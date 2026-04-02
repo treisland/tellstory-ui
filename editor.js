@@ -13,36 +13,814 @@
   // --- No default portrait tiers — loaded from characters.js per character ---
   var PORTRAIT_TIERS = [];
 
-  // --- New story template ---
-  var NEW_STORY_TEMPLATE = [
-    'VAR example_var = 0',
-    '',
-    '-> start',
-    '',
-    '=== start ===',
-    'Your story begins here.',
-    '',
-    '* [First choice] -> next_scene',
-    '* [Second choice] -> next_scene',
-    '',
-    '=== next_scene ===',
-    'Continue your story...',
-    '',
-    '* [Continue] -> ending',
-    '',
-    '=== ending ===',
-    '# ENDING: MY_ENDING',
-    '',
-    'The end.',
-    '',
-    '-> END'
-  ].join('\n');
+  // --- Story templates ---
+  var STORY_TEMPLATES = {
+    blank: {
+      name: 'Blank Story',
+      description: 'A minimal starting point with one scene and a choice.',
+      source: [
+        'VAR example_var = 0',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        'Your story begins here.',
+        '',
+        '* [First choice] -> next_scene',
+        '* [Second choice] -> next_scene',
+        '',
+        '=== next_scene ===',
+        'Continue your story...',
+        '',
+        '* [Continue] -> ending',
+        '',
+        '=== ending ===',
+        '# ENDING: MY_ENDING',
+        '',
+        'The end.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    mystery: {
+      name: 'Mystery Investigation',
+      description: 'A short mystery with clues, suspects, and two endings.',
+      source: [
+        'VAR found_clue = false',
+        'VAR suspect_trust = 0',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: plot',
+        'You arrive at the old library. The lights flicker overhead. A book lies open on the desk, and a strange noise echoes from the basement.',
+        '',
+        '* [Examine the open book] -> examine_book',
+        '* [Investigate the basement noise] -> basement',
+        '* [Look around the room] -> look_around',
+        '',
+        '=== examine_book ===',
+        '# TYPE: investigation',
+        'The book is a journal. The last entry reads: "They will come for me tonight. The proof is hidden where the light doesn\'t reach."',
+        '~ found_clue = true',
+        '',
+        '* [Go to the basement] -> basement',
+        '* [Search for more journals] -> look_around',
+        '',
+        '=== look_around ===',
+        '# TYPE: investigation',
+        'The room is dusty but orderly. A photograph on the wall shows two people — one face has been scratched out.',
+        '',
+        '* [Examine the open book] -> examine_book',
+        '* [Head to the basement] -> basement',
+        '',
+        '=== basement ===',
+        '# TYPE: decision',
+        'The basement is dark. You hear breathing. Someone is here.',
+        '',
+        '* {found_clue} ["I know about the journal."] -> confront_truth',
+        '* [Call out cautiously] -> cautious_approach',
+        '* [Turn on your flashlight] -> flashlight',
+        '',
+        '=== cautious_approach ===',
+        '# TYPE: character',
+        '"Don\'t be afraid," a voice whispers. "I\'ve been waiting for someone to find this place."',
+        '~ suspect_trust = suspect_trust + 1',
+        '',
+        '* [Ask who they are] -> confront_truth',
+        '* [Back away slowly] -> ending_leave',
+        '',
+        '=== flashlight ===',
+        '# TYPE: plot',
+        'The light reveals an elderly woman clutching a stack of papers. She shields her eyes.',
+        '"Please," she says. "I can explain everything."',
+        '',
+        '* [Listen to her story] -> confront_truth',
+        '* [Take the papers and leave] -> ending_leave',
+        '',
+        '=== confront_truth ===',
+        '# TYPE: plot',
+        'The truth unfolds: the library holds secrets that someone powerful wants buried. She\'s been guarding them alone for years.',
+        '',
+        '* [Help her protect the secret] -> ending_help',
+        '* [This is too dangerous — leave] -> ending_leave',
+        '',
+        '=== ending_help ===',
+        '# ENDING: GOOD_ENDING',
+        'Together, you find a way to share the truth with the world. The library\'s secret is finally safe — not because it\'s hidden, but because everyone knows.',
+        '',
+        '-> END',
+        '',
+        '=== ending_leave ===',
+        '# ENDING: NEUTRAL_ENDING',
+        'You walk away from the library into the cold night air. Some mysteries are better left unsolved. But the question lingers: what was in those papers?',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    dialogue: {
+      name: 'Character Dialogue',
+      description: 'A conversation between two characters with trust and branching.',
+      source: [
+        'VAR trust = 0',
+        'VAR has_apologized = false',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'You find Alex sitting alone at the cafe. They look up as you approach, their expression guarded.',
+        '',
+        '"Hey," Alex says. "I wasn\'t sure you\'d come."',
+        '',
+        '* ["Of course I came."] -> reassure',
+        '* ["We need to talk about what happened."] -> direct',
+        '* ["I almost didn\'t."] -> honest',
+        '',
+        '=== reassure ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        '~ trust = trust + 1',
+        'Alex\'s shoulders relax slightly. "That means a lot. Really."',
+        '',
+        '* ["What\'s been going on with you?"] -> deeper_talk',
+        '* ["I\'m sorry about last week."] -> apologize',
+        '',
+        '=== direct ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'Alex nods slowly. "Yeah. I figured. Go ahead."',
+        '',
+        '* ["I\'m sorry about last week."] -> apologize',
+        '* ["Why did you leave like that?"] -> confrontation',
+        '',
+        '=== honest ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        '~ trust = trust - 1',
+        'Alex winces. "At least you\'re honest." They stir their coffee. "That\'s more than most people give me."',
+        '',
+        '* ["I\'m here now. That\'s what matters."] -> reassure',
+        '* ["We need to sort this out."] -> direct',
+        '',
+        '=== apologize ===',
+        '# TYPE: decision',
+        '~ has_apologized = true',
+        '~ trust = trust + 2',
+        '"I\'m sorry," you say. "I should have handled it better."',
+        '',
+        'Alex is quiet for a moment, then smiles softly. "Thank you. That actually helps."',
+        '',
+        '* [Continue the conversation] -> deeper_talk',
+        '',
+        '=== confrontation ===',
+        '# TYPE: decision',
+        '~ trust = trust - 1',
+        '"Because I was scared," Alex admits. "I didn\'t know how to face you after what I said."',
+        '',
+        '* ["I understand."] -> deeper_talk',
+        '* ["That hurt me."] -> hurt',
+        '',
+        '=== hurt ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'Alex looks down. "I know. I\'m sorry." Their voice is barely a whisper.',
+        '',
+        '* ["Apology accepted."] -> deeper_talk',
+        '* [Say nothing — just sit together] -> ending_quiet',
+        '',
+        '=== deeper_talk ===',
+        '# TYPE: plot',
+        '{trust >= 2: Alex reaches across the table and squeezes your hand. "I\'m glad we talked."}',
+        '{trust < 2 && trust >= 0: "Well," Alex says, "at least we\'re talking."}',
+        '{trust < 0: The silence between you feels heavy. Alex stares out the window.}',
+        '',
+        '* {trust >= 1} ["Let\'s get out of here. Walk with me?"] -> ending_good',
+        '* ["I should go."] -> ending_leave',
+        '* [Sit together in comfortable silence] -> ending_quiet',
+        '',
+        '=== ending_good ===',
+        '# ENDING: GOOD',
+        'You walk together through the park as the sun sets. Not everything is fixed — but something important has been repaired. You both know it.',
+        '',
+        '-> END',
+        '',
+        '=== ending_quiet ===',
+        '# ENDING: BITTERSWEET',
+        'You sit together without speaking. Sometimes words aren\'t needed. The silence says enough.',
+        '',
+        '-> END',
+        '',
+        '=== ending_leave ===',
+        '# ENDING: DISTANT',
+        'You say goodbye and walk away. Alex watches you go. Maybe next time will be easier.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    branching: {
+      name: 'Branching Adventure',
+      description: 'An exploration story with multiple paths and a hub structure.',
+      source: [
+        'VAR has_key = false',
+        'VAR has_map = false',
+        'VAR explored_cave = false',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: hub',
+        'You stand at a crossroads in the forest. Three paths stretch before you. A wooden signpost has been knocked over, its arrows pointing uselessly at the sky.',
+        '',
+        '* [Take the path to the left — toward the river] -> river',
+        '* [Take the path straight ahead — into the dark woods] -> dark_woods',
+        '* [Take the path to the right — uphill toward the cave] -> cave_entrance',
+        '* {has_key && has_map} [Use the map and key to find the hidden path] -> hidden_path',
+        '',
+        '=== river ===',
+        '# TYPE: investigation',
+        'The river rushes past, cold and clear. An old boat is tied to the bank with a rusted padlock. Something glints beneath the water.',
+        '',
+        '* [Reach into the water] -> find_key',
+        '* [Follow the river downstream] -> downstream',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== find_key ===',
+        '# TYPE: plot',
+        '~ has_key = true',
+        'Your fingers close around a small brass key. It\'s old but solid.',
+        '',
+        '* [Go back to the crossroads] -> start',
+        '* [Try the key on the boat\'s padlock] -> downstream',
+        '',
+        '=== downstream ===',
+        '# TYPE: plot',
+        'The river leads to a waterfall. Behind the curtain of water, you glimpse something — a carved stone face set into the cliff. It looks like a door.',
+        '',
+        '* {has_key} [Use the key on the stone door] -> ending_waterfall',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== dark_woods ===',
+        '# TYPE: investigation',
+        'The trees grow thick and the light fades. You hear rustling. An old traveler sits by a small fire.',
+        '',
+        '"Lost?" they ask. "I have a map, but I need something in return."',
+        '',
+        '* {has_key} ["I have a brass key."] -> trade_key',
+        '* ["What do you need?"] -> traveler_quest',
+        '* [Leave them alone] -> start',
+        '',
+        '=== traveler_quest ===',
+        '# TYPE: character',
+        '"There\'s something shiny by the river," the traveler says. "Bring it to me and the map is yours."',
+        '',
+        '* [Go to the river] -> river',
+        '',
+        '=== trade_key ===',
+        '# TYPE: decision',
+        '~ has_key = false',
+        '~ has_map = true',
+        'The traveler takes the key and hands you a weathered map. "The hidden path," they say. "It leads somewhere special."',
+        '',
+        '* [Study the map] -> start',
+        '',
+        '=== cave_entrance ===',
+        '# TYPE: gate',
+        'The cave mouth yawns before you. Cold air flows from within. Scratch marks line the entrance.',
+        '',
+        '* [Enter the cave] -> cave_inside',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== cave_inside ===',
+        '# TYPE: investigation',
+        '~ explored_cave = true',
+        'The cave is deep and winding. On the wall, ancient paintings depict a hidden path through the forest. This must be what the map shows!',
+        '',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== hidden_path ===',
+        '# TYPE: plot',
+        'Following the map, you find a narrow trail between two ancient oaks. It leads to a clearing bathed in golden light.',
+        '',
+        '* [Step into the clearing] -> ending_clearing',
+        '',
+        '=== ending_waterfall ===',
+        '# ENDING: WATERFALL_SECRET',
+        'The stone door creaks open. Behind the waterfall is a chamber filled with crystals that catch the light like captured stars. You\'ve found the river\'s secret.',
+        '',
+        '-> END',
+        '',
+        '=== ending_clearing ===',
+        '# ENDING: HIDDEN_PATH',
+        'The clearing is alive with wildflowers and butterflies. In the center stands an ancient tree with a door in its trunk. Whatever lies beyond, your journey has only just begun.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    supermarket: {
+      name: 'Supermarket Showdown',
+      description: 'A shopping trip gone wrong — uses gates, conditions, variables, and multiple endings.',
+      source: [
+        'VAR has_shopping_list = false',
+        'VAR has_cart = false',
+        'VAR has_bread = false',
+        'VAR has_milk = false',
+        'VAR has_eggs = false',
+        'VAR items_collected = 0',
+        'VAR money = 20',
+        'VAR loyalty_card = false',
+        'VAR met_manager = false',
+        'VAR helped_old_lady = false',
+        'VAR spill_cleaned = false',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: hub',
+        'You pull into the MegaMart parking lot. The neon sign flickers overhead. You need to grab a few things for dinner tonight, but the store closes in 30 minutes.',
+        '',
+        '* [Head inside] -> entrance',
+        '',
+        '=== entrance ===',
+        '# TYPE: plot',
+        'The automatic doors whoosh open. A greeter nods at you. To the left is the customer service desk. Straight ahead, rows of aisles stretch into the distance. A stack of shopping baskets sits by the door.',
+        '',
+        '* [Grab a shopping cart] -> get_cart',
+        '* [Check the community board for deals] -> community_board',
+        '* [Head straight to the aisles] -> main_aisle',
+        '',
+        '=== get_cart ===',
+        '# TYPE: plot',
+        '~ has_cart = true',
+        'You grab a cart. One wheel squeaks loudly. Classic.',
+        '',
+        '* [Head to the aisles] -> main_aisle',
+        '',
+        '=== community_board ===',
+        '# TYPE: investigation',
+        'The board is covered in flyers. One catches your eye: "Loyalty card members get 20% off today!" A sign-up sheet sits on the counter.',
+        '',
+        '* [Sign up for a loyalty card] -> get_loyalty_card',
+        '* [Check your phone for your shopping list] -> check_phone',
+        '* [Head to the aisles] -> main_aisle',
+        '',
+        '=== get_loyalty_card ===',
+        '# TYPE: plot',
+        '~ loyalty_card = true',
+        'The cashier hands you a shiny new card. "You\'ll save a bundle today," she says with a wink.',
+        '',
+        '* [Nice! Head to the aisles] -> main_aisle',
+        '',
+        '=== check_phone ===',
+        '# TYPE: plot',
+        '~ has_shopping_list = true',
+        'You find the list your partner texted: bread, milk, eggs. Simple enough. But they also wrote: "DON\'T forget the eggs this time."',
+        '',
+        '* [Head to the aisles] -> main_aisle',
+        '',
+        '=== main_aisle ===',
+        '# TYPE: hub',
+        '# DISPLAY_NAME: Main Aisle',
+        'You stand at the head of the main aisle. Signs hang from the ceiling pointing to different sections.',
+        '',
+        '+ [Bakery — bread and pastries] -> bakery',
+        '+ [Dairy — milk, cheese, eggs] -> dairy',
+        '+ {not helped_old_lady} [Someone looks like they need help...] -> aisle_encounter',
+        '+ {items_collected >= 3} [Head to checkout — you have everything] -> checkout_gate',
+        '+ {has_shopping_list} [Check your list] -> review_list',
+        '',
+        '=== review_list ===',
+        '# TYPE: plot',
+        '{has_bread: Bread — got it!}',
+        '{not has_bread: Bread — still need this.}',
+        '{has_milk: Milk — got it!}',
+        '{not has_milk: Milk — still need this.}',
+        '{has_eggs: Eggs — got it!}',
+        '{not has_eggs: Eggs — DO NOT FORGET.}',
+        '',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== bakery ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Bakery Section',
+        'The smell of fresh bread fills the air. Sourdough loaves are stacked on the shelf. A baker is pulling a tray of croissants from the oven.',
+        '',
+        '+ {not has_bread} [Grab a sourdough loaf ($4)] -> buy_bread',
+        '+ [Talk to the baker] -> baker_chat',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== buy_bread ===',
+        '# TYPE: plot',
+        '~ has_bread = true',
+        '~ items_collected = items_collected + 1',
+        '~ money = money - 4',
+        '{has_cart: You place the warm loaf in your cart.}',
+        '{not has_cart: You tuck the loaf under your arm. This is going to get awkward without a cart.}',
+        '',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== baker_chat ===',
+        '# TYPE: character',
+        '# CHARACTER: Baker',
+        '"Try the sourdough," the baker says, dusting flour from his hands. "Baked fresh twenty minutes ago. Best batch this week."',
+        '',
+        '+ {not has_bread} [Grab a loaf ($4)] -> buy_bread',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== dairy ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Dairy Section',
+        'The refrigerated aisle hums with fluorescent light. Milk jugs line one side, egg cartons the other. There\'s a wet spill on the floor near the cheese section.',
+        '',
+        '+ {not has_milk} [Grab a gallon of milk ($5)] -> buy_milk',
+        '+ {not has_eggs} [Grab a dozen eggs ($3)] -> buy_eggs',
+        '+ [Clean up the spill] -> clean_spill',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== buy_milk ===',
+        '# TYPE: plot',
+        '~ has_milk = true',
+        '~ items_collected = items_collected + 1',
+        '~ money = money - 5',
+        'You grab a gallon of whole milk and check the date. Still good for a week.',
+        '',
+        '+ [Keep shopping in dairy] -> dairy',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== buy_eggs ===',
+        '# TYPE: plot',
+        '~ has_eggs = true',
+        '~ items_collected = items_collected + 1',
+        '~ money = money - 3',
+        'You carefully select a carton and open it to check — all twelve intact. Your partner will be proud.',
+        '',
+        '+ [Keep shopping in dairy] -> dairy',
+        '+ [Back to the main aisle] -> main_aisle',
+        '',
+        '=== clean_spill ===',
+        '# TYPE: plot',
+        '~ spill_cleaned = true',
+        'You grab some paper towels from a nearby dispenser and mop up the puddle. An employee spots you and smiles.',
+        '"Hey, thanks! Most people just walk past that. Let me get the manager."',
+        '',
+        '+ [Wait for the manager] -> meet_manager',
+        '+ [No need — keep shopping] -> dairy',
+        '',
+        '=== meet_manager ===',
+        '# TYPE: character',
+        '# CHARACTER: Manager',
+        '~ met_manager = true',
+        'The store manager walks over, looking genuinely grateful.',
+        '"That was really kind of you. Tell you what — here\'s a 10% discount on your total today." She scribbles something on a card and hands it to you.',
+        '',
+        '+ [Thank her and continue shopping] -> main_aisle',
+        '',
+        '=== aisle_encounter ===',
+        '# TYPE: character',
+        '# CHARACTER: Old Lady',
+        '# DISPLAY_NAME: A Helping Hand',
+        'An elderly woman is struggling to reach a jar of pasta sauce on the top shelf. She notices you looking.',
+        '"Excuse me, dear — could you grab that for me? My arms aren\'t what they used to be."',
+        '',
+        '+ [Reach up and grab the jar for her] -> help_old_lady',
+        '+ [Apologize — you\'re in a hurry] -> main_aisle',
+        '',
+        '=== help_old_lady ===',
+        '# TYPE: plot',
+        '~ helped_old_lady = true',
+        '"Oh, bless you!" She clutches the jar happily. "Young people today aren\'t all bad. Thank you, dear."',
+        'She pats your arm and shuffles off with her cart.',
+        '',
+        '+ [Smile and continue shopping] -> main_aisle',
+        '',
+        '=== checkout_gate ===',
+        '# TYPE: gate',
+        '# DISPLAY_NAME: Checkout',
+        'You wheel up to the checkout lanes. The self-checkout is open, and Lane 3 has a short line.',
+        '',
+        '+ {has_bread and has_milk and has_eggs} [Get in line — you have everything] -> checkout',
+        '+ {not has_bread} [Wait, you forgot the bread!] -> bakery',
+        '+ {not has_milk} [Wait, you forgot the milk!] -> dairy',
+        '+ {not has_eggs} [Wait, you forgot the eggs!] -> dairy',
+        '',
+        '=== checkout ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: At the Register',
+        '{loyalty_card: You scan your loyalty card. The cashier nods approvingly.}',
+        '{met_manager: You hand over the manager\'s discount card. "Oh nice, you got the VIP treatment!" the cashier says.}',
+        '',
+        'The cashier rings everything up. Not bad at all.',
+        '',
+        '+ {helped_old_lady} [Head to the parking lot with a warm feeling] -> ending_good_samaritan',
+        '+ {met_manager and loyalty_card} [Head out — what a successful trip] -> ending_vip_shopper',
+        '+ [Grab your bags and head out] -> ending_regular',
+        '',
+        '=== ending_regular ===',
+        '# ENDING: REGULAR',
+        '# DISPLAY_NAME: Just Another Tuesday',
+        'You load the bags into your car. Bread, milk, eggs — mission accomplished. Your partner will be happy. The MegaMart sign flickers in your rearview mirror as you pull away.',
+        '',
+        'Just another Tuesday.',
+        '',
+        '-> END',
+        '',
+        '=== ending_vip_shopper ===',
+        '# ENDING: VIP',
+        '# DISPLAY_NAME: The VIP Treatment',
+        'You walk out with a loyalty card, a manager\'s discount, and all three items. The cashier even gave you a free cookie from the bakery sample tray.',
+        '',
+        'You are officially a MegaMart power shopper.',
+        '',
+        '-> END',
+        '',
+        '=== ending_good_samaritan ===',
+        '# ENDING: GOOD_SAMARITAN',
+        '# DISPLAY_NAME: The Good Samaritan',
+        'As you load your bags, the old woman from inside waves at you from across the lot. "Thank you again, dear!" she calls.',
+        '',
+        'You smile. Some trips to the store are about more than groceries.',
+        '',
+        '-> END'
+      ].join('\n')
+    }
+  };
+
+  var NEW_STORY_TEMPLATE = STORY_TEMPLATES.blank.source;
 
   // --- Character presets ---
   var CHARACTER_COLORS = [
     '#4A90D9', '#E74C3C', '#50C878', '#F5A623', '#7B68EE',
     '#FF6B6B', '#48C9B0', '#F39C12', '#8E44AD', '#1ABC9C'
   ];
+
+  // --- Type display names (writer-friendly labels) ---
+  var TYPE_DISPLAY_NAMES = {
+    plot: 'Plot',
+    morning: 'Morning',
+    evening: 'Evening',
+    hub: 'Hub',
+    ending: 'Ending',
+    utility: 'System',
+    character: 'Character',
+    decision: 'Decision',
+    investigation: 'Investigation',
+    transition: 'Transition',
+    trigger: 'Event Trigger',
+    merge: 'Path Join',
+    gate: 'Condition Gate'
+  };
+
+  function getTypeDisplayName(type) {
+    return TYPE_DISPLAY_NAMES[type] || type;
+  }
+
+  // --- Knot metadata helpers (extract from tags) ---
+  function getKnotMeta(knot, prefix) {
+    var tags = knot.tags || [];
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].toUpperCase().indexOf(prefix.toUpperCase() + ':') === 0) {
+        return tags[i].substring(prefix.length + 1).trim();
+      }
+    }
+    return null;
+  }
+
+  function setKnotMeta(knotName, prefix, value) {
+    var knot = state.parsedData && state.parsedData.knots[knotName];
+    if (!knot) return;
+    var tags = knot.tags || [];
+    var found = false;
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].toUpperCase().indexOf(prefix.toUpperCase() + ':') === 0) {
+        if (value) {
+          tags[i] = prefix.toUpperCase() + ': ' + value;
+        } else {
+          tags.splice(i, 1);
+        }
+        found = true;
+        break;
+      }
+    }
+    if (!found && value) {
+      tags.push(prefix.toUpperCase() + ': ' + value);
+    }
+    knot.tags = tags;
+
+    // Update rawSource to reflect the tag change
+    var sourceLines = (knot.rawSource || '').split('\n');
+    var newLines = [];
+    var tagAdded = false;
+    var headerDone = false;
+
+    for (var j = 0; j < sourceLines.length; j++) {
+      var line = sourceLines[j].trim();
+      if (line.match(/^===\s*\w+\s*===\s*$/)) {
+        newLines.push(sourceLines[j]);
+        headerDone = true;
+        continue;
+      }
+      if (headerDone && line.match(new RegExp('^#\\s+' + prefix.toUpperCase() + ':', 'i'))) {
+        if (value && !tagAdded) {
+          newLines.push('# ' + prefix.toUpperCase() + ': ' + value);
+          tagAdded = true;
+        }
+        continue; // skip old line (removed if no value)
+      }
+      // Insert new tag after header if not found
+      if (headerDone && !tagAdded && value && !line.match(/^#\s+/)) {
+        newLines.push('# ' + prefix.toUpperCase() + ': ' + value);
+        tagAdded = true;
+      }
+      newLines.push(sourceLines[j]);
+    }
+    knot.rawSource = newLines.join('\n');
+    knot._modified = true;
+  }
+
+  function countKnotWords(knot) {
+    var content = Array.isArray(knot.content) ? knot.content.join(' ') : (knot.content || '');
+    var words = content.replace(/#[^\n]*/g, '').replace(/[~*+\->={}\[\]]/g, ' ').trim().split(/\s+/).filter(function (w) { return w.length > 0; });
+    return words.length;
+  }
+
+  // --- Glossary (writer-friendly term explanations) ---
+  var GLOSSARY = {
+    knot: 'A scene or passage in your story. Each knot contains narrative text and choices.',
+    choice: 'An option the reader can pick. Choices link to other scenes (knots).',
+    divert: 'A connection from one scene to another — the path a reader follows.',
+    variable: 'A piece of information the story remembers, like a character\'s trust level or whether a door is locked.',
+    condition: 'A rule that checks a variable to decide what happens — e.g., "if trust > 5, show this option."',
+    validation: 'An automatic check for story problems like broken links, dead ends, or unreachable scenes.',
+    'condition gate': 'A scene that checks conditions before the reader can proceed — like a locked door.',
+    'path join': 'Where multiple story paths come back together into one scene.',
+    'event trigger': 'A scene that causes something to happen in the game — like sending a message or starting an event.',
+    tag: 'A label attached to a scene that describes its purpose, like # ENDING or # CHARACTER: Maya.'
+  };
+
+  // --- First-run tutorial ---
+  var TUTORIAL_KEY = 'tellstory_tutorial_done';
+  var TUTORIAL_STEPS = [
+    {
+      target: '#toolbar',
+      title: 'Welcome to TellStory',
+      text: 'This is your story editor toolbar. Load an existing .ink file, create a new story, export your work, and preview your story here.',
+      position: 'below'
+    },
+    {
+      target: '#knot-panel',
+      title: 'Scene List',
+      text: 'Your story is made up of scenes (called "knots"). This panel lists all scenes. Use the search bar and type filters to find specific ones.',
+      position: 'right'
+    },
+    {
+      target: '#graph-container',
+      title: 'Story Graph',
+      text: 'The main canvas shows your story as a visual map. Each box is a scene, and lines show how they connect. Click a scene to inspect it, double-click to edit.',
+      position: 'center'
+    },
+    {
+      target: '#right-panel',
+      title: 'Inspector',
+      text: 'When you select a scene, its details appear here — including its type, tags, choices, and connections. You can also manage characters and game systems.',
+      position: 'left'
+    },
+    {
+      target: '#validation-panel',
+      title: 'Story Health Check',
+      text: 'The validation panel checks for problems like broken links, dead ends, and unreachable scenes. It opens automatically when issues are found.',
+      position: 'above'
+    },
+    {
+      target: null,
+      title: 'Get Started!',
+      text: 'Click "New Story" to create from a template, or drag an .ink file onto the canvas. Press ? anytime to see keyboard shortcuts.',
+      position: 'center'
+    }
+  ];
+
+  function showTutorial() {
+    var currentStep = 0;
+
+    var overlay = document.createElement('div');
+    overlay.className = 'tutorial-overlay';
+    overlay.innerHTML = '<div class="tutorial-backdrop"></div>' +
+      '<div class="tutorial-card">' +
+        '<div class="tutorial-step-indicator"></div>' +
+        '<h3 class="tutorial-title"></h3>' +
+        '<p class="tutorial-text"></p>' +
+        '<div class="tutorial-actions">' +
+          '<button class="btn btn-secondary tutorial-skip">Skip tutorial</button>' +
+          '<button class="btn btn-primary tutorial-next">Next</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    var card = overlay.querySelector('.tutorial-card');
+    var titleEl = overlay.querySelector('.tutorial-title');
+    var textEl = overlay.querySelector('.tutorial-text');
+    var stepEl = overlay.querySelector('.tutorial-step-indicator');
+    var nextBtn = overlay.querySelector('.tutorial-next');
+    var skipBtn = overlay.querySelector('.tutorial-skip');
+
+    function renderStep() {
+      var step = TUTORIAL_STEPS[currentStep];
+      titleEl.textContent = step.title;
+      textEl.textContent = step.text;
+      stepEl.textContent = (currentStep + 1) + ' of ' + TUTORIAL_STEPS.length;
+      nextBtn.textContent = currentStep === TUTORIAL_STEPS.length - 1 ? 'Get Started' : 'Next';
+
+      // Remove previous highlight
+      var prev = document.querySelector('.tutorial-highlight');
+      if (prev) prev.classList.remove('tutorial-highlight');
+
+      // Position card near target
+      if (step.target) {
+        var el = document.querySelector(step.target);
+        if (el) {
+          el.classList.add('tutorial-highlight');
+          var rect = el.getBoundingClientRect();
+          card.style.position = 'fixed';
+          if (step.position === 'below') {
+            card.style.top = (rect.bottom + 12) + 'px';
+            card.style.left = (rect.left + rect.width / 2 - 160) + 'px';
+          } else if (step.position === 'right') {
+            card.style.top = (rect.top + 40) + 'px';
+            card.style.left = (rect.right + 12) + 'px';
+          } else if (step.position === 'left') {
+            card.style.top = (rect.top + 40) + 'px';
+            card.style.left = (rect.left - 332) + 'px';
+          } else if (step.position === 'above') {
+            card.style.top = (rect.top - 180) + 'px';
+            card.style.left = (rect.left + rect.width / 2 - 160) + 'px';
+          } else {
+            card.style.top = '50%';
+            card.style.left = '50%';
+            card.style.transform = 'translate(-50%, -50%)';
+          }
+        }
+      } else {
+        card.style.top = '50%';
+        card.style.left = '50%';
+        card.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+
+    function closeTutorial() {
+      var hl = document.querySelector('.tutorial-highlight');
+      if (hl) hl.classList.remove('tutorial-highlight');
+      overlay.remove();
+      try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) { /* ignore */ }
+    }
+
+    nextBtn.addEventListener('click', function () {
+      currentStep++;
+      if (currentStep >= TUTORIAL_STEPS.length) {
+        closeTutorial();
+      } else {
+        card.style.transform = '';
+        renderStep();
+      }
+    });
+
+    skipBtn.addEventListener('click', closeTutorial);
+
+    renderStep();
+  }
+
+  function checkFirstRun() {
+    try {
+      if (!localStorage.getItem(TUTORIAL_KEY)) {
+        setTimeout(showTutorial, 500);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // --- Keyboard shortcuts modal ---
+  function toggleShortcutsModal() {
+    var modal = document.getElementById('shortcuts-modal');
+    if (!modal) return;
+    modal.hidden = !modal.hidden;
+  }
+
+  function initShortcutsModal() {
+    var closeBtn = document.getElementById('shortcuts-close');
+    var modal = document.getElementById('shortcuts-modal');
+    if (closeBtn && modal) {
+      closeBtn.addEventListener('click', function () { modal.hidden = true; });
+      modal.querySelector('.node-editor-backdrop').addEventListener('click', function () { modal.hidden = true; });
+    }
+  }
+
+  function initGlossaryTooltips() {
+    document.querySelectorAll('[data-glossary]').forEach(function (el) {
+      var term = el.getAttribute('data-glossary');
+      var definition = GLOSSARY[term];
+      if (!definition) return;
+      el.classList.add('has-glossary');
+      el.setAttribute('title', definition);
+    });
+  }
 
   // --- State ---
   var state = {
@@ -60,8 +838,91 @@
     editingCharacterIdx: -1
   };
 
+  // --- Auto-save & Recent Files ---
+  var AUTO_SAVE_KEY = 'tellstory_autosave';
+  var RECENT_FILES_KEY = 'tellstory_recent_files';
+  var MAX_RECENT_FILES = 8;
+  var isDirty = false;
+
+  function autoSave() {
+    if (!state.rawSource) return;
+    try {
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({
+        fileName: state.fileName,
+        rawSource: state.rawSource,
+        savedAt: Date.now()
+      }));
+    } catch (e) {
+      // localStorage full or unavailable — silently ignore
+    }
+  }
+
+  function clearAutoSave() {
+    try { localStorage.removeItem(AUTO_SAVE_KEY); } catch (e) { /* ignore */ }
+  }
+
+  function getAutoSave() {
+    try {
+      var data = localStorage.getItem(AUTO_SAVE_KEY);
+      return data ? JSON.parse(data) : null;
+    } catch (e) { return null; }
+  }
+
+  function addRecentFile(fileName, source) {
+    try {
+      var recent = getRecentFiles();
+      // Remove duplicate
+      recent = recent.filter(function (r) { return r.fileName !== fileName; });
+      recent.unshift({ fileName: fileName, savedAt: Date.now(), sourceLength: source.length });
+      if (recent.length > MAX_RECENT_FILES) recent = recent.slice(0, MAX_RECENT_FILES);
+      localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recent));
+    } catch (e) { /* ignore */ }
+  }
+
+  function getRecentFiles() {
+    try {
+      var data = localStorage.getItem(RECENT_FILES_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (e) { return []; }
+  }
+
+  // --- Unsaved changes warning ---
+  window.addEventListener('beforeunload', function (e) {
+    if (isDirty && state.rawSource) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  // --- Theme toggle ---
+  var THEME_KEY = 'tellstory_theme';
+  try {
+    if (localStorage.getItem(THEME_KEY) === 'light') {
+      document.documentElement.classList.add('light-theme');
+    }
+  } catch (e) { /* ignore */ }
+
+  function toggleTheme() {
+    var isLight = document.documentElement.classList.toggle('light-theme');
+    try { localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark'); } catch (e) { /* ignore */ }
+  }
+
+  // --- Font size ---
+  var FONT_SIZE_KEY = 'tellstory_font_size';
+  var fontSize = 13;
+  try {
+    var savedSize = localStorage.getItem(FONT_SIZE_KEY);
+    if (savedSize) fontSize = parseInt(savedSize, 10) || 13;
+  } catch (e) { /* ignore */ }
+
+  function applyFontSize() {
+    document.documentElement.style.setProperty('--editor-font-size', fontSize + 'px');
+    try { localStorage.setItem(FONT_SIZE_KEY, fontSize); } catch (e) { /* ignore */ }
+  }
+
   // --- Undo Stack ---
   var undoStack = [];
+  var redoStack = [];
   var MAX_UNDO = 50;
 
   function pushUndo(description) {
@@ -71,13 +932,45 @@
       timestamp: Date.now()
     });
     if (undoStack.length > MAX_UNDO) undoStack.shift();
+    redoStack = []; // Clear redo on new action
+    updateUndoRedoButtons();
   }
 
   function undo() {
     if (undoStack.length === 0) return;
     var prev = undoStack.pop();
+    redoStack.push({
+      description: prev.description,
+      source: state.rawSource,
+      timestamp: Date.now()
+    });
     loadSource(prev.source);
+    isDirty = true;
+    autoSave();
     showToast('Undo: ' + prev.description);
+    updateUndoRedoButtons();
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return;
+    var next = redoStack.pop();
+    undoStack.push({
+      description: next.description,
+      source: state.rawSource,
+      timestamp: Date.now()
+    });
+    loadSource(next.source);
+    isDirty = true;
+    autoSave();
+    showToast('Redo: ' + next.description);
+    updateUndoRedoButtons();
+  }
+
+  function updateUndoRedoButtons() {
+    var btnUndo = document.getElementById('btn-undo');
+    var btnRedo = document.getElementById('btn-redo');
+    if (btnUndo) btnUndo.disabled = undoStack.length === 0;
+    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
   }
 
   function loadSource(source) {
@@ -105,6 +998,13 @@
     cacheDom();
     bindEvents();
     bindEditingEvents();
+    initGlossaryTooltips();
+    initShortcutsModal();
+    initAddVariable();
+    initSearchReplace();
+    initReadingView();
+    initVersionHistory();
+    checkFirstRun();
   }
 
   function cacheDom() {
@@ -241,11 +1141,30 @@
     });
 
     // Filter checkboxes (toolbar)
-    dom.filterMenu.querySelectorAll('input[data-type]').forEach(function (cb) {
+    var filterCheckboxes = dom.filterMenu.querySelectorAll('input[data-type]');
+    filterCheckboxes.forEach(function (cb) {
       cb.addEventListener('change', function () {
         updateTypeFilter();
       });
     });
+
+    // Filter Select All / None
+    var filterSelectAll = document.getElementById('filter-select-all');
+    var filterSelectNone = document.getElementById('filter-select-none');
+    if (filterSelectAll) {
+      filterSelectAll.addEventListener('click', function (e) {
+        e.stopPropagation();
+        filterCheckboxes.forEach(function (cb) { cb.checked = true; });
+        updateTypeFilter();
+      });
+    }
+    if (filterSelectNone) {
+      filterSelectNone.addEventListener('click', function (e) {
+        e.stopPropagation();
+        filterCheckboxes.forEach(function (cb) { cb.checked = false; });
+        updateTypeFilter();
+      });
+    }
 
     // Knot list search
     dom.knotSearch.addEventListener('input', function () {
@@ -253,14 +1172,7 @@
       renderKnotList();
     });
 
-    // Knot type filter chips (sidebar)
-    dom.knotTypeFilters.querySelectorAll('.type-chip').forEach(function (chip) {
-      chip.classList.add('active');
-      chip.addEventListener('click', function () {
-        chip.classList.toggle('active');
-        updateSidebarTypeFilter();
-      });
-    });
+    // (Sidebar type chips removed — filtering handled by toolbar dropdown)
 
     // Panel tabs
     dom.panelTabs.forEach(function (tab) {
@@ -270,8 +1182,11 @@
         tab.classList.add('active');
         dom.tabInspector.hidden = (tabName !== 'inspector');
         dom.tabCharacters.hidden = (tabName !== 'characters');
+        var tabVariables = document.getElementById('tab-variables');
+        if (tabVariables) tabVariables.hidden = (tabName !== 'variables');
         var tabSystems = document.getElementById('tab-systems');
         if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
+        if (tabName === 'variables') renderVariablesPanel();
       });
     });
 
@@ -313,6 +1228,30 @@
         openPreview(); // reload the iframe
       });
     }
+    // Preview text search
+    var previewSearchBtn = document.getElementById('preview-search-btn');
+    var previewSearchInput = document.getElementById('preview-search');
+    if (previewSearchBtn && previewSearchInput) {
+      previewSearchBtn.addEventListener('click', function () {
+        var query = previewSearchInput.value.trim();
+        if (!query) return;
+        var frame = document.getElementById('preview-frame');
+        if (frame && frame.contentWindow) {
+          try {
+            frame.contentWindow.find(query);
+          } catch (e) {
+            showToast('Cannot search in preview frame');
+          }
+        }
+      });
+      previewSearchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          previewSearchBtn.click();
+        }
+      });
+    }
+
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         var modal = document.getElementById('preview-modal');
@@ -369,8 +1308,43 @@
   }
 
   function newStory() {
-    state.fileName = 'new_story.ink';
-    processSource(NEW_STORY_TEMPLATE);
+    showTemplateSelector();
+  }
+
+  function showTemplateSelector() {
+    var modal = document.getElementById('template-modal');
+    if (!modal) {
+      // Fallback if modal HTML not loaded
+      state.fileName = 'new_story.ink';
+      processSource(NEW_STORY_TEMPLATE);
+      return;
+    }
+
+    var list = document.getElementById('template-list');
+    list.innerHTML = '';
+
+    Object.keys(STORY_TEMPLATES).forEach(function (key) {
+      var tmpl = STORY_TEMPLATES[key];
+      var card = document.createElement('button');
+      card.className = 'template-card';
+      card.innerHTML = '<h4 class="template-card-name">' + escapeHtml(tmpl.name) + '</h4>' +
+        '<p class="template-card-desc">' + escapeHtml(tmpl.description) + '</p>';
+      card.addEventListener('click', function () {
+        modal.hidden = true;
+        state.fileName = key + '_story.ink';
+        processSource(tmpl.source);
+        showToast('Created new story from "' + tmpl.name + '" template');
+      });
+      list.appendChild(card);
+    });
+
+    modal.hidden = false;
+
+    var closeBtn = document.getElementById('template-close');
+    var backdrop = modal.querySelector('.node-editor-backdrop');
+    function close() { modal.hidden = true; }
+    closeBtn.addEventListener('click', close);
+    backdrop.addEventListener('click', close);
   }
 
   function processSource(source, isGameStory) {
@@ -411,10 +1385,22 @@
     // Hide empty state
     if (dom.graphEmpty) dom.graphEmpty.style.display = 'none';
 
+    // Auto-show validation panel when errors exist (on initial load only)
+    var errors = (state.validationResults && state.validationResults.errors) || [];
+    if (errors.length > 0 && dom.validationPanel) {
+      dom.validationPanel.classList.remove('collapsed');
+      document.body.classList.add('validation-open');
+    }
+
     // Auto-select start knot
     if (state.parsedData.knots && state.parsedData.knots.start) {
       selectKnot('start');
     }
+
+    // Track recent file and mark dirty
+    if (state.fileName) addRecentFile(state.fileName, state.rawSource);
+    isDirty = false; // Fresh load is not dirty
+    autoSave();
 
     // Only load game character portraits when loading the game's own story
     if (isGameStory && projectConfig.charactersPath && typeof loadPortraitsFromProject === 'function') {
@@ -502,6 +1488,724 @@
   }
 
   // ============================================================
+  // Recent Files (rendered in empty state)
+  // ============================================================
+
+  function renderRecentFiles() {
+    var container = document.getElementById('recent-files-list');
+    if (!container) return;
+    var recent = getRecentFiles();
+    var saved = getAutoSave();
+    if (recent.length === 0) {
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+    container.innerHTML = '<h4 class="recent-files-title">Recent Files</h4>' +
+      recent.map(function (r) {
+        var canRestore = saved && saved.fileName === r.fileName;
+        if (canRestore) {
+          return '<button class="btn btn-link recent-file-item" data-filename="' + escapeHtml(r.fileName) + '">' +
+            escapeHtml(r.fileName) +
+            '</button>';
+        }
+        return '<span class="recent-file-item recent-file-inactive">' + escapeHtml(r.fileName) + '</span>';
+      }).join('');
+
+    container.querySelectorAll('button.recent-file-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var s = getAutoSave();
+        if (s && s.fileName === btn.getAttribute('data-filename')) {
+          state.fileName = s.fileName;
+          processSource(s.rawSource);
+          showToast('Loaded "' + s.fileName + '" from auto-save');
+        }
+      });
+    });
+  }
+
+  // ============================================================
+  // Variables Panel
+  // ============================================================
+
+  function renderVariablesPanel() {
+    var list = document.getElementById('variables-list');
+    var empty = document.getElementById('variables-empty');
+    if (!list) return;
+
+    var vars = (state.parsedData && state.parsedData.variables) || {};
+    var names = Object.keys(vars).sort();
+
+    if (names.length === 0) {
+      if (empty) empty.style.display = '';
+      list.innerHTML = '';
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+
+    var html = '<table class="variables-table">' +
+      '<thead><tr><th>Name</th><th>Type</th><th>Initial</th><th>Used in</th></tr></thead><tbody>';
+
+    names.forEach(function (name) {
+      var v = vars[name];
+      // Find which knots use this variable
+      var usedIn = [];
+      var knots = state.parsedData.knots || {};
+      Object.keys(knots).forEach(function (kn) {
+        var k = knots[kn];
+        if ((k.variablesSet || []).indexOf(name) !== -1 || (k.variablesRead || []).indexOf(name) !== -1) {
+          usedIn.push(kn);
+        }
+      });
+
+      html += '<tr>';
+      html += '<td class="var-name-cell">' + escapeHtml(name) + '</td>';
+      html += '<td><span class="var-type-badge var-type-' + (v.type || 'string') + '">' + escapeHtml(v.type || '?') + '</span></td>';
+      html += '<td>' + escapeHtml(v.initial || '') + '</td>';
+      html += '<td class="var-used-in">' + (usedIn.length > 0 ? usedIn.length + ' knot' + (usedIn.length !== 1 ? 's' : '') : '<em>unused</em>') + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    list.innerHTML = html;
+  }
+
+  function initAddVariable() {
+    var btn = document.getElementById('btn-add-variable');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      if (!state.parsedData) {
+        showToast('Load a story first');
+        return;
+      }
+      var name = prompt('Variable name (letters, numbers, underscores):');
+      if (!name || !name.match(/^\w+$/)) {
+        if (name !== null) showToast('Invalid variable name');
+        return;
+      }
+      if (state.parsedData.variables && state.parsedData.variables[name]) {
+        showToast('Variable "' + name + '" already exists');
+        return;
+      }
+      var type = prompt('Type: bool, number, or string', 'bool');
+      if (!type) return;
+      var initial = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+
+      pushUndo('add variable "' + name + '"');
+      // Prepend VAR declaration to source
+      state.rawSource = 'VAR ' + name + ' = ' + initial + '\n' + state.rawSource;
+      reprocessAfterEdit();
+      renderVariablesPanel();
+      showToast('Added variable "' + name + '"');
+    });
+  }
+
+  // ============================================================
+  // Search & Replace
+  // ============================================================
+
+  function showStoryStats() {
+    var modal = document.getElementById('stats-modal');
+    var body = document.getElementById('stats-body');
+    if (!modal || !body) return;
+
+    var stats = window.storyGraph && window.storyGraph.getStoryStats ? window.storyGraph.getStoryStats() : null;
+    if (!stats) {
+      body.innerHTML = '<p style="color:var(--text-muted)">Load a story first.</p>';
+      modal.hidden = false;
+      return;
+    }
+
+    body.innerHTML = '<table class="stats-table">' +
+      '<tr><td>Total Scenes</td><td><strong>' + stats.totalKnots + '</strong></td></tr>' +
+      '<tr><td>Total Choices</td><td><strong>' + stats.totalChoices + '</strong></td></tr>' +
+      '<tr><td>Total Words</td><td><strong>' + stats.totalWords.toLocaleString() + '</strong></td></tr>' +
+      '<tr><td>Estimated Reading Time</td><td><strong>' + Math.max(1, Math.round(stats.totalWords / 200)) + ' min</strong></td></tr>' +
+      '<tr><td>Endings</td><td><strong>' + stats.endings + '</strong></td></tr>' +
+      '<tr><td>Avg Branching Factor</td><td><strong>' + stats.avgBranching + '</strong></td></tr>' +
+      '<tr><td>Max Branching Factor</td><td><strong>' + stats.maxBranching + '</strong></td></tr>' +
+      '<tr><td>Dead Ends</td><td><strong>' + stats.deadEnds + '</strong></td></tr>' +
+      '</table>';
+
+    modal.hidden = false;
+  }
+
+  // ============================================================
+  // Version History (named snapshots)
+  // ============================================================
+
+  var SNAPSHOTS_KEY = 'tellstory_snapshots';
+  var MAX_SNAPSHOTS = 20;
+
+  function getSnapshots() {
+    try {
+      var data = localStorage.getItem(SNAPSHOTS_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (e) { return []; }
+  }
+
+  function saveSnapshot(name) {
+    if (!state.rawSource) return;
+    try {
+      var snapshots = getSnapshots();
+      snapshots.unshift({
+        name: name || 'Snapshot ' + (snapshots.length + 1),
+        fileName: state.fileName,
+        source: state.rawSource,
+        savedAt: Date.now()
+      });
+      if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
+      showToast('Snapshot saved: "' + (name || 'Snapshot') + '"');
+    } catch (e) {
+      showToast('Could not save snapshot (storage full?)');
+    }
+  }
+
+  function showVersionHistory() {
+    var modal = document.getElementById('version-modal');
+    var list = document.getElementById('version-list');
+    if (!modal || !list) return;
+
+    var snapshots = getSnapshots();
+    if (snapshots.length === 0) {
+      list.innerHTML = '<p style="color:var(--text-muted);font-size:12px">No snapshots yet. Click "Save Snapshot" to create one.</p>';
+    } else {
+      list.innerHTML = snapshots.map(function (s, idx) {
+        var date = new Date(s.savedAt);
+        var dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return '<div class="version-item" data-idx="' + idx + '">' +
+          '<div class="version-item-name">' + escapeHtml(s.name) + '</div>' +
+          '<div class="version-item-meta">' + escapeHtml(s.fileName || '') + ' &middot; ' + dateStr + '</div>' +
+          '<button class="btn btn-small btn-secondary version-restore">Restore</button>' +
+          '<button class="btn btn-small version-delete" style="color:var(--error)">Delete</button>' +
+          '</div>';
+      }).join('');
+
+      list.querySelectorAll('.version-restore').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.parentElement.getAttribute('data-idx'), 10);
+          var snap = snapshots[idx];
+          if (snap) {
+            pushUndo('restore snapshot "' + snap.name + '"');
+            state.fileName = snap.fileName || 'restored.ink';
+            processSource(snap.source);
+            modal.hidden = true;
+            showToast('Restored snapshot "' + snap.name + '"');
+          }
+        });
+      });
+
+      list.querySelectorAll('.version-delete').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.parentElement.getAttribute('data-idx'), 10);
+          snapshots.splice(idx, 1);
+          try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
+          showVersionHistory(); // re-render
+        });
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ============================================================
+  // View Modes (Standard / Zen / Fullscreen / Reading)
+  // ============================================================
+
+  var currentViewMode = 'standard';
+
+  function setViewMode(mode) {
+    // Exit current mode
+    exitViewMode(currentViewMode);
+    currentViewMode = mode;
+    enterViewMode(mode);
+
+    // Sync dropdown
+    var sel = document.getElementById('view-mode-select');
+    if (sel) sel.value = mode;
+  }
+
+  function exitViewMode(mode) {
+    document.body.classList.remove('mode-zen', 'mode-fullscreen', 'mode-reading', 'fullscreen-graph');
+
+    var zenBar = document.getElementById('zen-bar');
+    var fsToolbar = document.getElementById('fs-toolbar');
+    var readingFs = document.getElementById('reading-fullscreen');
+    if (zenBar) zenBar.hidden = true;
+    if (fsToolbar) fsToolbar.hidden = true;
+    if (readingFs) readingFs.hidden = true;
+
+    // Remove any old floating elements
+    var old = document.getElementById('fullscreen-exit');
+    if (old) old.remove();
+  }
+
+  function enterViewMode(mode) {
+    if (mode === 'standard') {
+      // Nothing extra — default layout
+    } else if (mode === 'zen') {
+      document.body.classList.add('mode-zen');
+      updateZenBar();
+      var zenBar = document.getElementById('zen-bar');
+      if (zenBar) zenBar.hidden = false;
+    } else if (mode === 'fullscreen') {
+      document.body.classList.add('mode-fullscreen', 'fullscreen-graph');
+      var fsToolbar = document.getElementById('fs-toolbar');
+      if (fsToolbar) fsToolbar.hidden = false;
+    } else if (mode === 'reading') {
+      document.body.classList.add('mode-reading');
+      var readingFs = document.getElementById('reading-fullscreen');
+      if (readingFs) {
+        readingFs.hidden = false;
+        renderReadingFullscreen();
+      }
+    }
+
+    // Resize graph after mode change
+    var graphCy = window.storyGraph && window.storyGraph.getCy();
+    if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 150);
+  }
+
+  function updateZenBar() {
+    var fnEl = document.getElementById('zen-filename');
+    var wcEl = document.getElementById('zen-wordcount');
+    var kcEl = document.getElementById('zen-knotcount');
+    if (fnEl) fnEl.textContent = state.fileName || 'Untitled';
+    if (state.parsedData && state.parsedData.metadata) {
+      if (wcEl) wcEl.textContent = (state.parsedData.metadata.totalWords || 0) + ' words';
+      if (kcEl) kcEl.textContent = (state.parsedData.metadata.totalKnots || 0) + ' scenes';
+    }
+  }
+
+  function renderReadingFullscreen() {
+    var content = document.getElementById('reading-fs-content');
+    var titleEl = document.getElementById('reading-fs-title');
+    if (!content) return;
+    if (titleEl) titleEl.textContent = state.fileName || 'Story';
+
+    if (!state.parsedData || !state.parsedData.knots) {
+      content.innerHTML = '<p class="reading-fs-empty">Load a story first.</p>';
+      return;
+    }
+
+    // BFS topological order from start
+    var knots = state.parsedData.knots;
+    var startKnot = state.parsedData.startKnot || 'start';
+    var visited = {};
+    var ordered = [];
+    var queue = [startKnot];
+    visited[startKnot] = true;
+
+    while (queue.length > 0) {
+      var current = queue.shift();
+      if (!knots[current]) continue;
+      ordered.push(current);
+      var k = knots[current];
+      (k.choices || []).forEach(function (c) {
+        if (c.target && !visited[c.target]) { visited[c.target] = true; queue.push(c.target); }
+      });
+      (k.diverts || []).forEach(function (d) {
+        if (!visited[d]) { visited[d] = true; queue.push(d); }
+      });
+    }
+    Object.keys(knots).forEach(function (name) {
+      if (!visited[name]) ordered.push(name);
+    });
+
+    var html = '';
+    ordered.forEach(function (name) {
+      var k = knots[name];
+      var type = k.type || 'utility';
+      var displayName = getKnotMeta(k, 'DISPLAY_NAME');
+      var narrativeContent = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
+      var cleanLines = narrativeContent.split('\n').filter(function (line) {
+        var t = line.trim();
+        return t && !t.match(/^#\s/) && !t.match(/^~\s/) && !t.match(/^[\*\+]\s/) && !t.match(/^->\s/) && !t.match(/^\/\//);
+      });
+
+      html += '<div class="rfs-scene" id="rfs-' + escapeHtml(name) + '" data-knot="' + escapeHtml(name) + '">';
+      html += '<h2 class="rfs-title">' +
+        '<span class="type-badge type-' + type + '" style="font-size:10px;margin-right:8px">' + escapeHtml(getTypeDisplayName(type)) + '</span>' +
+        escapeHtml(displayName || name) +
+        '</h2>';
+
+      if (cleanLines.length > 0) {
+        html += '<div class="rfs-text">' + escapeHtml(cleanLines.join('\n')) + '</div>';
+      }
+
+      var choices = k.choices || [];
+      if (choices.length > 0) {
+        html += '<ul class="rfs-choices">';
+        choices.forEach(function (c) {
+          html += '<li class="rfs-choice">' + escapeHtml(c.text || '(unnamed)');
+          if (c.target) html += ' <a class="rfs-target" href="#rfs-' + escapeHtml(c.target) + '" data-knot="' + escapeHtml(c.target) + '">&rarr; ' + escapeHtml(c.target) + '</a>';
+          if (c.condition) html += ' <span class="rfs-cond">[if ' + escapeHtml(c.condition) + ']</span>';
+          html += '</li>';
+        });
+        html += '</ul>';
+      }
+
+      html += '</div>';
+    });
+
+    content.innerHTML = html;
+
+    // Click scene title to go to graph
+    content.querySelectorAll('.rfs-title').forEach(function (el) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', function () {
+        var kn = el.parentElement.getAttribute('data-knot');
+        if (kn) {
+          setViewMode('standard');
+          selectKnot(kn);
+        }
+      });
+    });
+
+    // Click choice target to scroll to that scene
+    content.querySelectorAll('.rfs-target').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        var targetKnot = el.getAttribute('data-knot');
+        var targetEl = document.getElementById('rfs-' + targetKnot);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          // Brief highlight
+          targetEl.classList.add('rfs-highlight');
+          setTimeout(function () { targetEl.classList.remove('rfs-highlight'); }, 1500);
+        }
+      });
+    });
+  }
+
+  function initViewModes() {
+    // View mode dropdown
+    var viewSelect = document.getElementById('view-mode-select');
+    if (viewSelect) {
+      viewSelect.addEventListener('change', function () {
+        setViewMode(viewSelect.value);
+      });
+    }
+
+    // Zen mode exit
+    var zenExit = document.getElementById('zen-exit');
+    if (zenExit) {
+      zenExit.addEventListener('click', function () { setViewMode('standard'); });
+    }
+
+    // Fullscreen toolbar controls
+    var fsExit = document.getElementById('fs-exit');
+    if (fsExit) {
+      fsExit.addEventListener('click', function () { setViewMode('standard'); });
+    }
+
+    var fsLayoutSelect = document.getElementById('fs-layout-select');
+    if (fsLayoutSelect) {
+      fsLayoutSelect.addEventListener('change', function () {
+        if (window.storyGraph) window.storyGraph.setLayout(fsLayoutSelect.value);
+      });
+    }
+
+    var fsZoomIn = document.getElementById('fs-zoom-in');
+    if (fsZoomIn) {
+      fsZoomIn.addEventListener('click', function () {
+        var cy = window.storyGraph && window.storyGraph.getCy();
+        if (cy) cy.zoom(cy.zoom() * 1.3);
+      });
+    }
+    var fsZoomOut = document.getElementById('fs-zoom-out');
+    if (fsZoomOut) {
+      fsZoomOut.addEventListener('click', function () {
+        var cy = window.storyGraph && window.storyGraph.getCy();
+        if (cy) cy.zoom(cy.zoom() / 1.3);
+      });
+    }
+    var fsZoomFit = document.getElementById('fs-zoom-fit');
+    if (fsZoomFit) {
+      fsZoomFit.addEventListener('click', function () {
+        var cy = window.storyGraph && window.storyGraph.getCy();
+        if (cy) cy.fit(undefined, 40);
+      });
+    }
+    var fsExportPng = document.getElementById('fs-export-png');
+    if (fsExportPng) {
+      fsExportPng.addEventListener('click', function () {
+        if (window.storyGraph && window.storyGraph.exportPng) {
+          window.storyGraph.exportPng();
+          showToast('Graph exported as PNG');
+        }
+      });
+    }
+
+    // Reading mode exit
+    var readingExit = document.getElementById('reading-fs-exit');
+    if (readingExit) {
+      readingExit.addEventListener('click', function () { setViewMode('standard'); });
+    }
+
+    // Escape exits any non-standard mode
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && currentViewMode !== 'standard') {
+        // Don't exit if a modal is open
+        var openModals = document.querySelectorAll('.node-editor-modal:not([hidden]), .confirm-dialog:not([hidden]), .preview-modal:not([hidden])');
+        if (openModals.length > 0) return;
+        setViewMode('standard');
+      }
+    });
+
+    // Zen mode keyboard nav (arrow keys between connected nodes)
+    document.addEventListener('keydown', function (e) {
+      if (currentViewMode !== 'zen') return;
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+      var cy = window.storyGraph && window.storyGraph.getCy();
+      if (!cy || !state.selectedKnot) return;
+
+      var currentNode = cy.getElementById(state.selectedKnot);
+      if (!currentNode || currentNode.empty()) return;
+
+      var targetNode = null;
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        // Navigate to first outgoing connection
+        var outEdges = currentNode.outgoers('node');
+        if (outEdges.length > 0) targetNode = outEdges[0];
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        // Navigate to first incoming connection
+        var inEdges = currentNode.incomers('node');
+        if (inEdges.length > 0) targetNode = inEdges[0];
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        openNodeEditor(state.selectedKnot);
+        return;
+      }
+
+      if (targetNode && !targetNode.empty()) {
+        e.preventDefault();
+        selectKnot(targetNode.id());
+        cy.animate({ center: { eles: targetNode }, duration: 200 });
+      }
+    });
+  }
+
+  function initVersionHistory() {
+    var btnSaveSnap = document.getElementById('btn-save-snapshot');
+    if (btnSaveSnap) {
+      btnSaveSnap.addEventListener('click', function () {
+        var name = prompt('Snapshot name:', 'Snapshot ' + new Date().toLocaleDateString());
+        if (name !== null) saveSnapshot(name);
+      });
+    }
+    var btnHistory = document.getElementById('btn-version-history');
+    if (btnHistory) btnHistory.addEventListener('click', showVersionHistory);
+    var closeBtn = document.getElementById('version-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        document.getElementById('version-modal').hidden = true;
+      });
+      var backdrop = document.getElementById('version-modal').querySelector('.node-editor-backdrop');
+      if (backdrop) backdrop.addEventListener('click', function () {
+        document.getElementById('version-modal').hidden = true;
+      });
+    }
+  }
+
+  // ============================================================
+  // Linear Reading View
+  // ============================================================
+
+  function showReadingView() {
+    var modal = document.getElementById('reading-modal');
+    var content = document.getElementById('reading-content');
+    if (!modal || !content) return;
+
+    if (!state.parsedData || !state.parsedData.knots) {
+      content.innerHTML = '<p style="color:var(--text-muted)">Load a story first.</p>';
+      modal.hidden = false;
+      return;
+    }
+
+    // Topological sort using BFS from start knot
+    var knots = state.parsedData.knots;
+    var startKnot = state.parsedData.startKnot || 'start';
+    var visited = {};
+    var ordered = [];
+    var queue = [startKnot];
+    visited[startKnot] = true;
+
+    while (queue.length > 0) {
+      var current = queue.shift();
+      if (!knots[current]) continue;
+      ordered.push(current);
+      var k = knots[current];
+      // Follow choices and diverts in order
+      (k.choices || []).forEach(function (c) {
+        if (c.target && !visited[c.target]) {
+          visited[c.target] = true;
+          queue.push(c.target);
+        }
+      });
+      (k.diverts || []).forEach(function (d) {
+        if (!visited[d]) {
+          visited[d] = true;
+          queue.push(d);
+        }
+      });
+    }
+
+    // Add any orphan knots at the end
+    Object.keys(knots).forEach(function (name) {
+      if (!visited[name]) ordered.push(name);
+    });
+
+    var html = '';
+    ordered.forEach(function (name) {
+      var k = knots[name];
+      var type = k.type || 'utility';
+      var displayName = getKnotMeta(k, 'DISPLAY_NAME');
+      var narrativeContent = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
+      // Strip tags, variable mutations, choice syntax for clean reading
+      var cleanLines = narrativeContent.split('\n').filter(function (line) {
+        var t = line.trim();
+        return t && !t.match(/^#\s/) && !t.match(/^~\s/) && !t.match(/^[\*\+]\s/) && !t.match(/^->\s/) && !t.match(/^\/\//);
+      });
+
+      html += '<div class="reading-scene" data-knot="' + escapeHtml(name) + '">';
+      html += '<h3 class="reading-scene-title">';
+      html += '<span class="type-badge type-' + type + '" style="font-size:10px;margin-right:6px">' + escapeHtml(getTypeDisplayName(type)) + '</span>';
+      html += escapeHtml(displayName || name);
+      html += '</h3>';
+
+      if (cleanLines.length > 0) {
+        html += '<div class="reading-scene-text">' + escapeHtml(cleanLines.join('\n')) + '</div>';
+      }
+
+      var choices = k.choices || [];
+      if (choices.length > 0) {
+        html += '<div class="reading-choices">';
+        choices.forEach(function (c) {
+          html += '<div class="reading-choice">&rarr; ' + escapeHtml(c.text || '(unnamed)');
+          if (c.target) html += ' <span class="reading-choice-target">(' + escapeHtml(c.target) + ')</span>';
+          if (c.condition) html += ' <span class="reading-choice-cond">if: ' + escapeHtml(c.condition) + '</span>';
+          html += '</div>';
+        });
+        html += '</div>';
+      }
+
+      html += '</div>';
+    });
+
+    content.innerHTML = html;
+
+    // Click scene title to navigate to knot in graph
+    content.querySelectorAll('.reading-scene').forEach(function (scene) {
+      scene.querySelector('.reading-scene-title').addEventListener('click', function () {
+        var kn = scene.getAttribute('data-knot');
+        if (kn) {
+          modal.hidden = true;
+          selectKnot(kn);
+        }
+      });
+    });
+
+    modal.hidden = false;
+  }
+
+  function initReadingView() {
+    var btn = document.getElementById('btn-reading-view');
+    if (btn) btn.addEventListener('click', showReadingView);
+    var closeBtn = document.getElementById('reading-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        document.getElementById('reading-modal').hidden = true;
+      });
+    }
+  }
+
+  // ============================================================
+  // Knot Grouping (tag-based chapters)
+  // ============================================================
+
+  function initKnotGrouping() {
+    // Knot grouping uses # GROUP: tag to assign knots to chapters/acts
+    // The knot list groups by these tags when present
+    // This is handled in renderKnotList via getKnotMeta
+  }
+
+  function initSearchReplace() {
+    var modal = document.getElementById('search-modal');
+    if (!modal) return;
+
+    var closeBtn = document.getElementById('search-close');
+    var findInput = document.getElementById('search-find');
+    var replaceInput = document.getElementById('search-replace');
+    var findBtn = document.getElementById('search-find-btn');
+    var replaceBtn = document.getElementById('search-replace-btn');
+    var resultsEl = document.getElementById('search-results');
+
+    function close() { modal.hidden = true; }
+    closeBtn.addEventListener('click', close);
+    modal.querySelector('.node-editor-backdrop').addEventListener('click', close);
+
+    // Ctrl+F / Cmd+F opens search
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+        e.preventDefault();
+        modal.hidden = false;
+        findInput.focus();
+      }
+    });
+
+    findBtn.addEventListener('click', function () {
+      var query = findInput.value;
+      if (!query || !state.rawSource) return;
+      var matches = [];
+      var knots = (state.parsedData && state.parsedData.knots) || {};
+      Object.keys(knots).forEach(function (name) {
+        var knot = knots[name];
+        var src = knot.rawSource || '';
+        var count = src.split(query).length - 1;
+        if (count > 0) matches.push({ knot: name, count: count });
+      });
+      if (matches.length === 0) {
+        resultsEl.innerHTML = '<p style="color:var(--text-muted);font-size:12px">No matches found.</p>';
+      } else {
+        var total = matches.reduce(function (s, m) { return s + m.count; }, 0);
+        resultsEl.innerHTML = '<p style="font-size:12px;color:var(--text-secondary)">' + total + ' match' + (total !== 1 ? 'es' : '') + ' in ' + matches.length + ' knot' + (matches.length !== 1 ? 's' : '') + '</p>' +
+          matches.map(function (m) {
+            return '<div class="search-match" data-knot="' + escapeHtml(m.knot) + '">' + escapeHtml(m.knot) + ' (' + m.count + ')</div>';
+          }).join('');
+        resultsEl.querySelectorAll('.search-match').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectKnot(el.getAttribute('data-knot'));
+          });
+        });
+      }
+    });
+
+    replaceBtn.addEventListener('click', function () {
+      var query = findInput.value;
+      var replacement = replaceInput.value;
+      if (!query || !state.rawSource) return;
+      if (state.rawSource.indexOf(query) === -1) {
+        showToast('No matches found');
+        return;
+      }
+      var count = state.rawSource.split(query).length - 1;
+      pushUndo('replace "' + query + '" with "' + replacement + '"');
+      // Replace all occurrences
+      while (state.rawSource.indexOf(query) !== -1) {
+        state.rawSource = state.rawSource.replace(query, replacement);
+      }
+      reprocessAfterEdit();
+      resultsEl.innerHTML = '<p style="font-size:12px;color:var(--success)">Replaced ' + count + ' occurrence' + (count !== 1 ? 's' : '') + '.</p>';
+      showToast('Replaced ' + count + ' occurrence' + (count !== 1 ? 's' : ''));
+    });
+  }
+
+  // ============================================================
   // Validation
   // ============================================================
 
@@ -543,6 +2247,49 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    isDirty = false;
+  }
+
+  function exportSelectedKnots(knotNames) {
+    if (!state.parsedData || !state.parsedData.knots) return;
+    var knots = state.parsedData.knots;
+    var parts = [];
+
+    // Include relevant variables
+    var vars = state.parsedData.variables || {};
+    var usedVars = {};
+    knotNames.forEach(function (name) {
+      var k = knots[name];
+      if (!k) return;
+      (k.variablesSet || []).forEach(function (v) { usedVars[v] = true; });
+      (k.variablesRead || []).forEach(function (v) { usedVars[v] = true; });
+    });
+    Object.keys(vars).forEach(function (v) {
+      if (usedVars[v]) {
+        parts.push('VAR ' + v + ' = ' + vars[v].initial);
+      }
+    });
+    if (parts.length > 0) parts.push('');
+
+    knotNames.forEach(function (name) {
+      var k = knots[name];
+      if (k && k.rawSource) {
+        parts.push(k.rawSource);
+        parts.push('');
+      }
+    });
+
+    var source = parts.join('\n');
+    var blob = new Blob([source], { type: 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'selection_' + (state.fileName || 'story.ink');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Exported ' + knotNames.length + ' knots');
   }
 
   // ============================================================
@@ -829,17 +2576,11 @@
     var names = Object.keys(knots).sort();
     var filter = state.knotListFilter;
 
-    // Get active sidebar types
-    var activeChips = dom.knotTypeFilters.querySelectorAll('.type-chip.active');
-    var sidebarTypes = new Set();
-    activeChips.forEach(function (chip) {
-      sidebarTypes.add(chip.getAttribute('data-type'));
-    });
-
+    // Use toolbar filter types (activeTypes from state)
     var filtered = names.filter(function (name) {
       var knot = knots[name];
       var type = knot.type || 'utility';
-      if (!sidebarTypes.has(type)) return false;
+      if (!state.activeTypes.has(type)) return false;
       if (filter && name.toLowerCase().indexOf(filter) === -1) return false;
       return true;
     });
@@ -853,9 +2594,15 @@
       var choiceCount = (knot.choices || []).length;
       var selected = (state.selectedKnot === name) ? ' selected' : '';
 
-      html += '<li class="knot-item' + selected + '" data-knot="' + name + '">';
-      html += '<span class="knot-item-name">' + escapeHtml(name) + '</span>';
-      html += '<span class="knot-item-type type-' + type + '">' + type + '</span>';
+      var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
+      var knotStatus = getKnotMeta(knot, 'STATUS');
+
+      html += '<li class="knot-item' + selected + '" data-knot="' + name + '" tabindex="0" role="option">';
+      html += '<span class="knot-item-name">' + escapeHtml(displayName || name) + '</span>';
+      if (knotStatus) {
+        html += '<span class="knot-status-badge status-' + knotStatus.toLowerCase().replace(/\s+/g, '-') + '">' + escapeHtml(knotStatus) + '</span>';
+      }
+      html += '<span class="knot-item-type type-' + type + '">' + getTypeDisplayName(type) + '</span>';
       if (choiceCount > 0) {
         html += '<span class="knot-item-choices">' + choiceCount + '</span>';
       }
@@ -864,11 +2611,25 @@
 
     dom.knotList.innerHTML = html;
 
-    // Bind click handlers
+    // Bind click and keyboard handlers
     dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
       item.addEventListener('click', function () {
         var knotName = item.getAttribute('data-knot');
         selectKnot(knotName);
+      });
+      item.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectKnot(item.getAttribute('data-knot'));
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          var next = item.nextElementSibling;
+          if (next) next.focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          var prev = item.previousElementSibling;
+          if (prev) prev.focus();
+        }
       });
     });
   }
@@ -986,7 +2747,7 @@
     // Name and type
     dom.inspectorName.textContent = name;
     var type = knot.type || 'utility';
-    dom.inspectorType.textContent = type;
+    dom.inspectorType.textContent = getTypeDisplayName(type);
     dom.inspectorType.className = 'type-badge type-' + type;
 
     // Type override dropdown
@@ -1000,7 +2761,41 @@
     }
 
     // Line number
-    dom.inspectorLine.textContent = 'Line ' + (knot.lineNumber || '?');
+    dom.inspectorLine.textContent = 'Line ' + (knot.line || knot.lineNumber || '?');
+
+    // Display name
+    var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
+    var displayNameEl = document.getElementById('inspector-display-name');
+    if (displayNameEl) {
+      displayNameEl.value = displayName || '';
+      displayNameEl.placeholder = name;
+    }
+
+    // Status
+    var status = getKnotMeta(knot, 'STATUS') || '';
+    var statusEl = document.getElementById('inspector-status');
+    if (statusEl) statusEl.value = status.toLowerCase();
+
+    // Note
+    var note = getKnotMeta(knot, 'NOTE') || '';
+    var noteEl = document.getElementById('inspector-note');
+    if (noteEl) noteEl.value = note;
+
+    // Word count
+    var wc = countKnotWords(knot);
+    var readTime = Math.max(1, Math.round(wc / 200)); // ~200 wpm
+    var wcEl = document.getElementById('inspector-word-count');
+    if (wcEl) wcEl.textContent = wc + ' words (~' + readTime + ' min read)';
+
+    // Mood tag
+    var mood = getKnotMeta(knot, 'MOOD') || '';
+    var moodEl = document.getElementById('inspector-mood');
+    if (moodEl) moodEl.value = mood;
+
+    // Media tag
+    var media = getKnotMeta(knot, 'MEDIA') || '';
+    var mediaEl = document.getElementById('inspector-media');
+    if (mediaEl) mediaEl.value = media;
 
     // Tags
     var tags = knot.tags || [];
@@ -1376,12 +3171,12 @@
       if (cb.checked) types.push(cb.getAttribute('data-type'));
     });
 
+    state.activeTypes = new Set(types);
+
     if (window.storyGraph) {
       window.storyGraph.filterByType(types);
     }
-  }
 
-  function updateSidebarTypeFilter() {
     renderKnotList();
   }
 
@@ -1506,6 +3301,10 @@
     if (selectedBefore && state.parsedData.knots && state.parsedData.knots[selectedBefore]) {
       selectKnotQuiet(selectedBefore);
     }
+
+    // Mark dirty and auto-save
+    isDirty = true;
+    autoSave();
   }
 
   // ============================================================
@@ -1513,15 +3312,167 @@
   // ============================================================
 
   function bindEditingEvents() {
-    // Ctrl+Z for undo
+    // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo, ? for shortcuts
     document.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        // Don't undo if in a textarea
-        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
         e.preventDefault();
         undo();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        redo();
+      } else if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        toggleShortcutsModal();
       }
     });
+
+    // Undo/redo toolbar buttons
+    var btnUndo = document.getElementById('btn-undo');
+    var btnRedo = document.getElementById('btn-redo');
+    if (btnUndo) btnUndo.addEventListener('click', undo);
+    if (btnRedo) btnRedo.addEventListener('click', redo);
+    updateUndoRedoButtons();
+
+    // Font size controls
+    var btnFontUp = document.getElementById('btn-font-up');
+    var btnFontDown = document.getElementById('btn-font-down');
+    if (btnFontUp) {
+      btnFontUp.addEventListener('click', function () {
+        if (fontSize < 24) { fontSize++; applyFontSize(); }
+      });
+    }
+    if (btnFontDown) {
+      btnFontDown.addEventListener('click', function () {
+        if (fontSize > 9) { fontSize--; applyFontSize(); }
+      });
+    }
+    applyFontSize();
+
+    // Panel collapse buttons
+    var btnCollapseLeft = document.getElementById('btn-collapse-left');
+    if (btnCollapseLeft) {
+      btnCollapseLeft.addEventListener('click', function () {
+        var panel = document.getElementById('knot-panel');
+        panel.classList.toggle('collapsed');
+        // Flip arrow direction
+        var svg = btnCollapseLeft.querySelector('svg path');
+        if (panel.classList.contains('collapsed')) {
+          svg.setAttribute('d', 'M5 2l5 5-5 5V2z'); // right arrow
+        } else {
+          svg.setAttribute('d', 'M9 2L4 7l5 5V2z'); // left arrow
+        }
+        // Notify cytoscape to resize
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+      });
+    }
+
+    var btnCollapseRight = document.getElementById('btn-collapse-right');
+    if (btnCollapseRight) {
+      btnCollapseRight.addEventListener('click', function () {
+        var panel = document.getElementById('right-panel');
+        panel.classList.toggle('collapsed');
+        var svg = btnCollapseRight.querySelector('svg path');
+        if (panel.classList.contains('collapsed')) {
+          svg.setAttribute('d', 'M9 2L4 7l5 5V2z'); // left arrow
+        } else {
+          svg.setAttribute('d', 'M5 2l5 5-5 5V2z'); // right arrow
+        }
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+      });
+    }
+
+    // --- View Mode System ---
+    initViewModes();
+
+    // Theme toggle
+    var btnTheme = document.getElementById('btn-theme');
+    if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+
+    // Graph export PNG
+    var btnExportPng = document.getElementById('btn-export-png');
+    if (btnExportPng) {
+      btnExportPng.addEventListener('click', function () {
+        if (window.storyGraph && window.storyGraph.exportPng) {
+          window.storyGraph.exportPng();
+          showToast('Graph exported as PNG');
+        }
+      });
+    }
+
+    // Story statistics
+    var btnStats = document.getElementById('btn-stats');
+    if (btnStats) {
+      btnStats.addEventListener('click', showStoryStats);
+    }
+    var statsClose = document.getElementById('stats-close');
+    if (statsClose) {
+      statsClose.addEventListener('click', function () {
+        document.getElementById('stats-modal').hidden = true;
+      });
+      var statsBackdrop = document.getElementById('stats-modal').querySelector('.node-editor-backdrop');
+      if (statsBackdrop) statsBackdrop.addEventListener('click', function () {
+        document.getElementById('stats-modal').hidden = true;
+      });
+    }
+
+
+    // Drag-and-drop .ink file loading
+    var dropTarget = document.getElementById('graph-container');
+    if (dropTarget) {
+      dropTarget.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        dropTarget.classList.add('drag-over');
+      });
+      dropTarget.addEventListener('dragleave', function (e) {
+        if (!dropTarget.contains(e.relatedTarget)) {
+          dropTarget.classList.remove('drag-over');
+        }
+      });
+      dropTarget.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dropTarget.classList.remove('drag-over');
+        var files = e.dataTransfer.files;
+        if (files.length > 0) {
+          var file = files[0];
+          if (file.name.match(/\.(ink|txt)$/i)) {
+            if (isDirty) {
+              showConfirmDialog('Load New File', 'You have unsaved changes. Load "' + file.name + '" anyway?', '', function () {
+                loadFile(file);
+              });
+            } else {
+              loadFile(file);
+            }
+          } else {
+            showToast('Please drop an .ink or .txt file');
+          }
+        }
+      });
+    }
+
+    // Auto-save recovery check on init
+    var saved = getAutoSave();
+    if (saved && saved.rawSource && !state.rawSource) {
+      var age = Date.now() - saved.savedAt;
+      var ageMin = Math.max(0, Math.round(age / 60000));
+      var ageStr = ageMin === 0 ? 'just now' : ageMin < 60 ? ageMin + ' min ago' : Math.round(ageMin / 60) + 'h ago';
+      showConfirmDialog(
+        'Recover Auto-Save',
+        'Found auto-saved work: "' + (saved.fileName || 'untitled') + '" (' + ageStr + '). Restore it?',
+        '',
+        function () {
+          state.fileName = saved.fileName || 'recovered.ink';
+          processSource(saved.rawSource);
+          showToast('Restored auto-saved work');
+        }
+      );
+    }
+
+    // Render recent files in empty state
+    renderRecentFiles();
 
     // Undo toast dismiss
     var toastDismiss = document.getElementById('undo-toast-dismiss');
@@ -1552,6 +3503,86 @@
     if (btnDeleteKnot) {
       btnDeleteKnot.addEventListener('click', function () {
         if (state.selectedKnot) deleteKnotWithConfirm(state.selectedKnot);
+      });
+    }
+
+    // --- Path highlight buttons ---
+    var btnShowPaths = document.getElementById('btn-show-paths');
+    if (btnShowPaths) {
+      btnShowPaths.addEventListener('click', function () {
+        if (state.selectedKnot && window.storyGraph && window.storyGraph.highlightReachableFrom) {
+          var reachable = window.storyGraph.highlightReachableFrom(state.selectedKnot);
+          if (reachable) showToast(reachable.length + ' reachable scene' + (reachable.length !== 1 ? 's' : '') + ' from "' + state.selectedKnot + '"');
+        }
+      });
+    }
+    var btnClearPaths = document.getElementById('btn-clear-paths');
+    if (btnClearPaths) {
+      btnClearPaths.addEventListener('click', function () {
+        if (window.storyGraph && window.storyGraph.clearHighlights) {
+          window.storyGraph.clearHighlights();
+        }
+      });
+    }
+
+    // --- Mood field ---
+    var inspMood = document.getElementById('inspector-mood');
+    if (inspMood) {
+      inspMood.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change mood on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'MOOD', inspMood.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Media field ---
+    var inspMedia = document.getElementById('inspector-media');
+    if (inspMedia) {
+      inspMedia.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change media on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'MEDIA', inspMedia.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Duplicate Knot button (inspector) ---
+    var btnDupKnot = document.getElementById('btn-duplicate-knot');
+    if (btnDupKnot) {
+      btnDupKnot.addEventListener('click', function () {
+        if (state.selectedKnot) duplicateKnot(state.selectedKnot);
+      });
+    }
+
+    // --- Metadata fields (display name, status, note) ---
+    var inspDisplayName = document.getElementById('inspector-display-name');
+    if (inspDisplayName) {
+      inspDisplayName.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change display name of "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'DISPLAY_NAME', inspDisplayName.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    var inspStatus = document.getElementById('inspector-status');
+    if (inspStatus) {
+      inspStatus.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change status of "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'STATUS', inspStatus.value);
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    var inspNote = document.getElementById('inspector-note');
+    if (inspNote) {
+      inspNote.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change note on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'NOTE', inspNote.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
       });
     }
 
@@ -1691,6 +3722,36 @@
       });
     }
 
+    // --- Bulk status apply ---
+    var multiStatusApply = document.getElementById('multi-status-apply');
+    if (multiStatusApply) {
+      multiStatusApply.addEventListener('click', function () {
+        var statusVal = document.getElementById('multi-status-select').value;
+        if (!statusVal) return;
+        var selected = window.storyGraph ? window.storyGraph.getSelectedNodes() : [];
+        if (!selected || selected.length === 0) return;
+        pushUndo('bulk set status on ' + selected.length + ' knots');
+        selected.forEach(function (name) {
+          setKnotMeta(name, 'STATUS', statusVal);
+        });
+        reprocessAfterEdit();
+        showToast('Set status "' + statusVal + '" on ' + selected.length + ' knots');
+      });
+    }
+
+    // --- Partial export (selected knots) ---
+    var multiExport = document.getElementById('multi-export');
+    if (multiExport) {
+      multiExport.addEventListener('click', function () {
+        var selected = window.storyGraph ? window.storyGraph.getSelectedNodes() : [];
+        if (!selected || selected.length === 0) {
+          showToast('Select knots first');
+          return;
+        }
+        exportSelectedKnots(selected);
+      });
+    }
+
     // --- Node Editor Modal ---
     bindNodeEditorModal();
 
@@ -1711,6 +3772,490 @@
   // Node Editor Modal
   // ============================================================
 
+  // ============================================================
+  // Structured Editor — Parse source into form fields
+  // ============================================================
+
+  function parseKnotForStructuredEdit(knot) {
+    var source = '';
+    if (knot.rawSource) {
+      var srcLines = knot.rawSource.split('\n');
+      if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
+        source = srcLines.slice(1).join('\n');
+      } else {
+        source = knot.rawSource;
+      }
+    } else if (Array.isArray(knot.content)) {
+      source = knot.content.join('\n');
+    }
+
+    var lines = source.split('\n');
+    var narrative = [];
+    var tags = [];
+    var choices = [];
+    var varMutations = [];
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var trimmed = line.trim();
+
+      // Tags
+      if (trimmed.match(/^#\s+(.+)$/)) {
+        tags.push(trimmed.replace(/^#\s+/, ''));
+        continue;
+      }
+
+      // Variable mutations
+      if (trimmed.match(/^~\s+/)) {
+        varMutations.push(trimmed.replace(/^~\s+/, ''));
+        continue;
+      }
+
+      // Choices
+      var choiceMatch = trimmed.match(/^(\*|\+)\s*(.*)/);
+      if (choiceMatch) {
+        var sticky = choiceMatch[1] === '+';
+        var rest = choiceMatch[2];
+        var condition = '';
+        var condMatch = rest.match(/^\{(.+?)\}\s*(.*)/);
+        if (condMatch) {
+          condition = condMatch[1].trim();
+          rest = condMatch[2];
+        }
+        var text = '';
+        var target = '';
+        var bracketMatch = rest.match(/\[([^\]]*)\]\s*(.*)/);
+        if (bracketMatch) {
+          text = bracketMatch[1];
+          var afterBracket = bracketMatch[2];
+          var divertMatch = afterBracket.match(/->\s*(\w+)/);
+          if (divertMatch) target = divertMatch[1];
+        } else {
+          var simpleDivert = rest.match(/(.*?)\s*->\s*(\w+)/);
+          if (simpleDivert) {
+            text = simpleDivert[1].trim();
+            target = simpleDivert[2];
+          } else {
+            text = rest.trim();
+          }
+        }
+
+        // Collect indented content lines following the choice
+        var subContent = [];
+        while (i + 1 < lines.length) {
+          var nextLine = lines[i + 1];
+          var nextTrimmed = nextLine.trim();
+          if (nextTrimmed === '' || nextTrimmed.match(/^(\*|\+)\s/) || nextTrimmed.match(/^#\s/) || nextTrimmed.match(/^~\s/) || nextTrimmed.match(/^===/) || nextTrimmed.match(/^->/)) break;
+          if (nextLine.match(/^\s+/) || nextLine.match(/^\t/)) {
+            subContent.push(nextTrimmed);
+            i++;
+          } else {
+            break;
+          }
+        }
+
+        choices.push({
+          text: text,
+          target: target,
+          condition: condition,
+          sticky: sticky,
+          subContent: subContent.join('\n')
+        });
+        continue;
+      }
+
+      // Track -> END or -> target diverts
+      if (trimmed.match(/^->\s*END\s*$/)) {
+        // Will be re-added by reconstructSourceFromForm if no choices
+        continue;
+      }
+      if (trimmed.match(/^->\s*\w+/)) {
+        continue;
+      }
+
+      // Comments — keep in narrative
+      if (trimmed === '' || trimmed.match(/^\/\//)) {
+        narrative.push(line);
+        continue;
+      }
+
+      // Conditionals and regular narrative
+      narrative.push(line);
+    }
+
+    // Trim trailing blank lines from narrative
+    while (narrative.length > 0 && narrative[narrative.length - 1].trim() === '') {
+      narrative.pop();
+    }
+
+    return {
+      narrative: narrative.join('\n'),
+      tags: tags,
+      choices: choices,
+      varMutations: varMutations
+    };
+  }
+
+  function reconstructSourceFromForm(knotName) {
+    var seNarrative = document.getElementById('se-narrative');
+    var seTagsInput = document.getElementById('se-tags');
+    var choicesList = document.getElementById('se-choices-list');
+    var varsList = document.getElementById('se-vars-list');
+
+    var lines = [];
+
+    // Tags
+    var tagsStr = seTagsInput ? seTagsInput.value.trim() : '';
+    if (tagsStr) {
+      tagsStr.split(',').forEach(function (t) {
+        var tag = t.trim();
+        if (tag) lines.push('# ' + tag);
+      });
+    }
+
+    // Variable mutations
+    if (varsList) {
+      varsList.querySelectorAll('.se-var-row').forEach(function (row) {
+        var varName = row.querySelector('.se-var-name');
+        var op = row.querySelector('.se-var-op');
+        var val = row.querySelector('.se-var-value');
+        if (varName && varName.value && varName.value !== '__new__') {
+          var ink = mutationToInk(varName.value, op ? op.value : 'set', val ? val.value.trim() : '');
+          if (ink) lines.push('~ ' + ink);
+        }
+      });
+    }
+
+    // Narrative
+    var narrativeText = seNarrative ? seNarrative.value : '';
+    if (narrativeText.trim()) {
+      if (lines.length > 0) lines.push('');
+      lines.push(narrativeText);
+    }
+
+    // Choices
+    if (choicesList) {
+      var choiceRows = choicesList.querySelectorAll('.se-choice-row');
+      if (choiceRows.length > 0 && narrativeText.trim()) lines.push('');
+      choiceRows.forEach(function (row) {
+        var text = row.querySelector('.se-choice-text').value.trim();
+        var target = row.querySelector('.se-choice-target').value;
+        var condVarEl = row.querySelector('.se-cond-var');
+        var condOpEl = row.querySelector('.se-cond-op');
+        var condValEl = row.querySelector('.se-cond-value');
+        var condVal = '';
+        if (condVarEl && condVarEl.value && condVarEl.value !== '__new__' && condOpEl && condOpEl.value) {
+          condVal = conditionToInk(condVarEl.value, condOpEl.value, condValEl ? condValEl.value.trim() : '');
+        }
+        var sticky = row.querySelector('.se-choice-sticky');
+        var isSticky = sticky && sticky.checked;
+        var subContent = row.querySelector('.se-choice-subcontent');
+        var subText = subContent ? subContent.value.trim() : '';
+
+        var prefix = isSticky ? '+ ' : '* ';
+        var choiceLine = prefix;
+        if (condVal) choiceLine += '{' + condVal + '} ';
+        choiceLine += '[' + text + ']';
+        if (target) choiceLine += ' -> ' + target;
+        lines.push(choiceLine);
+        if (subText) {
+          subText.split('\n').forEach(function (sl) {
+            lines.push('  ' + sl);
+          });
+        }
+      });
+    }
+
+    // If no choices were added, append -> END to prevent "ran out of content"
+    var hasChoices = choicesList && choicesList.querySelectorAll('.se-choice-row').length > 0;
+    if (!hasChoices) {
+      lines.push('');
+      lines.push('-> END');
+    }
+
+    return '=== ' + knotName + ' ===\n' + lines.join('\n');
+  }
+
+  function renderStructuredEditor(knotName, parsed) {
+    var seNarrative = document.getElementById('se-narrative');
+    var seTagsInput = document.getElementById('se-tags');
+    var seChoicesList = document.getElementById('se-choices-list');
+    var seVarsList = document.getElementById('se-vars-list');
+    var seChoiceCount = document.getElementById('se-choice-count');
+
+    if (seNarrative) seNarrative.value = parsed.narrative;
+    if (seTagsInput) seTagsInput.value = parsed.tags.join(', ');
+
+    // Choices
+    if (seChoicesList) {
+      seChoicesList.innerHTML = '';
+      parsed.choices.forEach(function (c, idx) {
+        addChoiceRow(seChoicesList, c, knotName);
+      });
+      if (seChoiceCount) seChoiceCount.textContent = parsed.choices.length;
+    }
+
+    // Variable mutations
+    if (seVarsList) {
+      seVarsList.innerHTML = '';
+      parsed.varMutations.forEach(function (v) {
+        addVarMutationRow(seVarsList, v);
+      });
+    }
+  }
+
+  // --- Variable helpers for structured editor ---
+  function getVariableOptions(selectedVar) {
+    var vars = (state.parsedData && state.parsedData.variables) || {};
+    var names = Object.keys(vars).sort();
+    var html = '<option value="">— choose variable —</option>';
+
+    var bools = [];
+    var nums = [];
+    var strings = [];
+    names.forEach(function (n) {
+      var v = vars[n];
+      if (v.type === 'bool') bools.push(n);
+      else if (v.type === 'number') nums.push(n);
+      else strings.push(n);
+    });
+
+    if (bools.length > 0) {
+      html += '<optgroup label="True/False">';
+      bools.forEach(function (n) {
+        html += '<option value="' + escapeHtml(n) + '"' + (n === selectedVar ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      });
+      html += '</optgroup>';
+    }
+    if (nums.length > 0) {
+      html += '<optgroup label="Numbers">';
+      nums.forEach(function (n) {
+        html += '<option value="' + escapeHtml(n) + '"' + (n === selectedVar ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      });
+      html += '</optgroup>';
+    }
+    if (strings.length > 0) {
+      html += '<optgroup label="Text">';
+      strings.forEach(function (n) {
+        html += '<option value="' + escapeHtml(n) + '"' + (n === selectedVar ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      });
+      html += '</optgroup>';
+    }
+    html += '<option value="__new__">+ Create new variable...</option>';
+    return html;
+  }
+
+  function getVarType(varName) {
+    var vars = (state.parsedData && state.parsedData.variables) || {};
+    return vars[varName] ? vars[varName].type : 'number';
+  }
+
+  function handleCreateNewVar(selectEl) {
+    var name = prompt('Variable name (letters, numbers, underscores):');
+    if (!name || !name.match(/^\w+$/)) {
+      selectEl.value = '';
+      if (name !== null) showToast('Invalid variable name');
+      return null;
+    }
+    if (state.parsedData && state.parsedData.variables && state.parsedData.variables[name]) {
+      selectEl.value = name;
+      return name;
+    }
+    var type = prompt('Type: bool, number, or string', 'number');
+    if (!type) { selectEl.value = ''; return null; }
+    var initial = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    state.rawSource = 'VAR ' + name + ' = ' + initial + '\n' + state.rawSource;
+    // Re-parse to register the new variable
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+    showToast('Created variable "' + name + '"');
+    // Rebuild the select options with the new variable
+    selectEl.innerHTML = getVariableOptions(name);
+    selectEl.value = name;
+    return name;
+  }
+
+  function getOperationsForType(type) {
+    if (type === 'bool') {
+      return '<option value="set_true">Set to true</option>' +
+        '<option value="set_false">Set to false</option>' +
+        '<option value="toggle">Toggle</option>';
+    }
+    return '<option value="set">Set to</option>' +
+      '<option value="add">Add</option>' +
+      '<option value="subtract">Subtract</option>';
+  }
+
+  function getConditionOpsForType(type) {
+    if (type === 'bool') {
+      return '<option value="== true">is true</option>' +
+        '<option value="== false">is false</option>';
+    }
+    return '<option value="==">equals</option>' +
+      '<option value="!=">does not equal</option>' +
+      '<option value=">">is greater than</option>' +
+      '<option value="<">is less than</option>' +
+      '<option value=">=">is at least</option>' +
+      '<option value="<=">is at most</option>';
+  }
+
+  function mutationToInk(varName, operation, value) {
+    if (!varName) return '';
+    if (operation === 'set_true') return varName + ' = true';
+    if (operation === 'set_false') return varName + ' = false';
+    if (operation === 'toggle') return varName + ' = !' + varName;
+    if (operation === 'add') return varName + ' = ' + varName + ' + ' + (value || '1');
+    if (operation === 'subtract') return varName + ' = ' + varName + ' - ' + (value || '1');
+    if (operation === 'set') return varName + ' = ' + (value || '0');
+    return varName + ' = ' + (value || '0');
+  }
+
+  function conditionToInk(varName, operator, value) {
+    if (!varName) return '';
+    if (operator === '== true') return varName;
+    if (operator === '== false') return varName + ' == false';
+    return varName + ' ' + operator + ' ' + (value || '0');
+  }
+
+  function parseMutationFromInk(inkStr) {
+    // Parse "trust = trust + 1" or "has_key = true" etc.
+    var m = inkStr.match(/^(\w+)\s*=\s*(.+)$/);
+    if (!m) return { varName: '', operation: 'set', value: inkStr };
+    var varName = m[1];
+    var expr = m[2].trim();
+    if (expr === 'true') return { varName: varName, operation: 'set_true', value: '' };
+    if (expr === 'false') return { varName: varName, operation: 'set_false', value: '' };
+    if (expr.match(/^!\s*\(?\s*\w+\s*\)?$/)) return { varName: varName, operation: 'toggle', value: '' };
+    var addMatch = expr.match(new RegExp('^' + varName + '\\s*\\+\\s*(.+)$'));
+    if (addMatch) return { varName: varName, operation: 'add', value: addMatch[1].trim() };
+    var subMatch = expr.match(new RegExp('^' + varName + '\\s*-\\s*(.+)$'));
+    if (subMatch) return { varName: varName, operation: 'subtract', value: subMatch[1].trim() };
+    return { varName: varName, operation: 'set', value: expr };
+  }
+
+  function parseConditionFromInk(inkStr) {
+    if (!inkStr) return { varName: '', operator: '', value: '' };
+    // "has_key" (truthy bool)
+    if (inkStr.match(/^\w+$/)) return { varName: inkStr, operator: '== true', value: '' };
+    // "has_key == false"
+    var m = inkStr.match(/^(\w+)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
+    if (m) {
+      if (m[2] === '==' && m[3].trim() === 'true') return { varName: m[1], operator: '== true', value: '' };
+      if (m[2] === '==' && m[3].trim() === 'false') return { varName: m[1], operator: '== false', value: '' };
+      return { varName: m[1], operator: m[2], value: m[3].trim() };
+    }
+    return { varName: '', operator: '', value: inkStr };
+  }
+
+  function addChoiceRow(container, choice, knotName) {
+    var knots = state.parsedData ? Object.keys(state.parsedData.knots).sort() : [];
+    var row = document.createElement('div');
+    row.className = 'se-choice-row';
+
+    var targetOptions = '<option value="">— no target —</option>';
+    knots.forEach(function (name) {
+      var sel = (choice && choice.target === name) ? ' selected' : '';
+      targetOptions += '<option value="' + escapeHtml(name) + '"' + sel + '>' + escapeHtml(name) + '</option>';
+    });
+
+    var condParsed = choice ? parseConditionFromInk(choice.condition) : { varName: '', operator: '', value: '' };
+    var condVarType = condParsed.varName ? getVarType(condParsed.varName) : 'number';
+
+    row.innerHTML =
+      '<div class="se-choice-main">' +
+        '<input type="text" class="form-input se-choice-text" placeholder="Choice text..." value="' + escapeHtml((choice && choice.text) || '') + '">' +
+        '<select class="form-input se-choice-target">' + targetOptions + '</select>' +
+        '<button class="btn btn-icon se-choice-remove" title="Remove choice">&times;</button>' +
+      '</div>' +
+      '<div class="se-choice-extras">' +
+        '<span class="se-cond-label">Only show if:</span>' +
+        '<select class="form-input form-input-sm se-cond-var">' + getVariableOptions(condParsed.varName) + '</select>' +
+        '<select class="form-input form-input-sm se-cond-op">' + (condParsed.varName ? getConditionOpsForType(condVarType) : '<option value="">—</option>') + '</select>' +
+        '<input type="text" class="form-input form-input-sm se-cond-value" placeholder="value" value="' + escapeHtml(condParsed.value) + '"' + (condVarType === 'bool' || !condParsed.varName ? ' hidden' : '') + '>' +
+        '<label class="se-choice-sticky-label"><input type="checkbox" class="se-choice-sticky"' + (choice && choice.sticky ? ' checked' : '') + '> Repeatable</label>' +
+      '</div>' +
+      (choice && choice.subContent ? '<textarea class="form-input form-input-sm se-choice-subcontent" rows="2" placeholder="Text shown after choosing...">' + escapeHtml(choice.subContent) + '</textarea>' : '<textarea class="form-input form-input-sm se-choice-subcontent" rows="2" placeholder="Text shown after choosing..." hidden></textarea>');
+
+    // Set condition operator
+    var condOp = row.querySelector('.se-cond-op');
+    if (condParsed.operator) condOp.value = condParsed.operator;
+
+    // Condition variable change handler
+    var condVar = row.querySelector('.se-cond-var');
+    var condValue = row.querySelector('.se-cond-value');
+    condVar.addEventListener('change', function () {
+      if (condVar.value === '__new__') {
+        handleCreateNewVar(condVar);
+      }
+      if (condVar.value && condVar.value !== '__new__') {
+        var t = getVarType(condVar.value);
+        condOp.innerHTML = getConditionOpsForType(t);
+        condValue.hidden = (t === 'bool');
+        condValue.value = '';
+      } else {
+        condOp.innerHTML = '<option value="">—</option>';
+        condValue.hidden = true;
+      }
+    });
+
+    condOp.addEventListener('change', function () {
+      var op = condOp.value;
+      condValue.hidden = (op === '== true' || op === '== false' || !condVar.value);
+    });
+
+    row.querySelector('.se-choice-remove').addEventListener('click', function () {
+      row.remove();
+      var countEl = document.getElementById('se-choice-count');
+      if (countEl) countEl.textContent = container.querySelectorAll('.se-choice-row').length;
+    });
+
+    container.appendChild(row);
+  }
+
+  function addVarMutationRow(container, value) {
+    var parsed = parseMutationFromInk(value || '');
+    var varType = parsed.varName ? getVarType(parsed.varName) : 'number';
+    var row = document.createElement('div');
+    row.className = 'se-var-row';
+
+    row.innerHTML =
+      '<select class="form-input form-input-sm se-var-name">' + getVariableOptions(parsed.varName) + '</select>' +
+      '<select class="form-input form-input-sm se-var-op">' + getOperationsForType(varType) + '</select>' +
+      '<input type="text" class="form-input form-input-sm se-var-value" placeholder="value" value="' + escapeHtml(parsed.value) + '">' +
+      '<button class="btn btn-icon se-var-remove" title="Remove">&times;</button>';
+
+    // Set operation
+    var opSelect = row.querySelector('.se-var-op');
+    if (parsed.operation) opSelect.value = parsed.operation;
+
+    // Hide value field for bool operations
+    var valueInput = row.querySelector('.se-var-value');
+    if (varType === 'bool' || parsed.operation === 'toggle' || parsed.operation === 'set_true' || parsed.operation === 'set_false') {
+      valueInput.hidden = true;
+    }
+
+    // Variable change: update operations and value visibility
+    var varSelect = row.querySelector('.se-var-name');
+    varSelect.addEventListener('change', function () {
+      if (varSelect.value === '__new__') {
+        handleCreateNewVar(varSelect);
+      }
+      var t = getVarType(varSelect.value);
+      opSelect.innerHTML = getOperationsForType(t);
+      valueInput.hidden = (t === 'bool');
+      valueInput.value = '';
+    });
+
+    opSelect.addEventListener('change', function () {
+      var op = opSelect.value;
+      valueInput.hidden = (op === 'set_true' || op === 'set_false' || op === 'toggle');
+    });
+
+    row.querySelector('.se-var-remove').addEventListener('click', function () { row.remove(); });
+    container.appendChild(row);
+  }
+
   function bindNodeEditorModal() {
     var modal = document.getElementById('node-editor-modal');
     var textarea = document.getElementById('node-editor-textarea');
@@ -1719,21 +4264,82 @@
     var btnCancel = document.getElementById('node-editor-cancel');
     var btnClose = document.getElementById('node-editor-close');
     var backdrop = modal ? modal.querySelector('.node-editor-backdrop') : null;
+    var structuredEditor = document.getElementById('structured-editor');
+    var rawEditor = document.getElementById('raw-editor');
 
     if (!modal) return;
 
-    function closeModal() {
-      modal.hidden = true;
-    }
+    var currentMode = 'structured';
+
+    // Mode tab switching
+    modal.querySelectorAll('.mode-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        modal.querySelectorAll('.mode-tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        currentMode = tab.getAttribute('data-mode');
+
+        if (currentMode === 'raw') {
+          if (structuredEditor) structuredEditor.hidden = true;
+          if (rawEditor) rawEditor.hidden = false;
+          // Sync structured -> raw
+          var knotName = modal.getAttribute('data-knot');
+          if (knotName) {
+            var rawSource = reconstructSourceFromForm(knotName);
+            var srcLines = rawSource.split('\n');
+            if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
+              textarea.value = srcLines.slice(1).join('\n');
+            } else {
+              textarea.value = rawSource;
+            }
+            updateSyntaxPreview(textarea.value, preview);
+          }
+        } else {
+          if (structuredEditor) structuredEditor.hidden = false;
+          if (rawEditor) rawEditor.hidden = true;
+          // Sync raw -> structured
+          var kn = modal.getAttribute('data-knot');
+          if (kn && textarea.value) {
+            var tempKnot = { rawSource: '=== ' + kn + ' ===\n' + textarea.value };
+            var parsed = parseKnotForStructuredEdit(tempKnot);
+            renderStructuredEditor(kn, parsed);
+          }
+        }
+      });
+    });
+
+    function closeModal() { modal.hidden = true; }
 
     btnCancel && btnCancel.addEventListener('click', closeModal);
     btnClose && btnClose.addEventListener('click', closeModal);
     backdrop && backdrop.addEventListener('click', closeModal);
 
-    // Live syntax preview on input
+    // Live syntax preview on raw input
     textarea && textarea.addEventListener('input', function () {
       updateSyntaxPreview(textarea.value, preview);
     });
+
+    // Add choice button
+    var btnAddChoice = document.getElementById('se-add-choice');
+    if (btnAddChoice) {
+      btnAddChoice.addEventListener('click', function () {
+        var kn = modal.getAttribute('data-knot');
+        var container = document.getElementById('se-choices-list');
+        if (container) {
+          addChoiceRow(container, null, kn);
+          var countEl = document.getElementById('se-choice-count');
+          if (countEl) countEl.textContent = container.querySelectorAll('.se-choice-row').length;
+        }
+      });
+    }
+
+    // Add var mutation button
+    var btnAddVar = document.getElementById('se-add-var');
+    if (btnAddVar) {
+      btnAddVar.addEventListener('click', function () {
+        var container = document.getElementById('se-vars-list');
+        if (container) addVarMutationRow(container, '');
+      });
+    }
 
     btnSave && btnSave.addEventListener('click', function () {
       var knotName = modal.getAttribute('data-knot');
@@ -1741,7 +4347,13 @@
 
       pushUndo('edit knot "' + knotName + '"');
 
-      var newSource = '=== ' + knotName + ' ===\n' + textarea.value;
+      var newSource;
+      if (currentMode === 'structured') {
+        newSource = reconstructSourceFromForm(knotName);
+      } else {
+        newSource = '=== ' + knotName + ' ===\n' + textarea.value;
+      }
+
       state.parsedData.knots[knotName].rawSource = newSource;
       state.parsedData.knots[knotName]._modified = true;
 
@@ -1755,6 +4367,8 @@
     var textarea = document.getElementById('node-editor-textarea');
     var preview = document.getElementById('node-editor-preview');
     var title = document.getElementById('node-editor-title');
+    var structuredEditor = document.getElementById('structured-editor');
+    var rawEditor = document.getElementById('raw-editor');
 
     if (!modal || !textarea) return;
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;
@@ -1762,7 +4376,6 @@
     var knot = state.parsedData.knots[knotName];
     var source = '';
     if (knot.rawSource) {
-      // Strip the === header line
       var srcLines = knot.rawSource.split('\n');
       if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
         source = srcLines.slice(1).join('\n');
@@ -1777,10 +4390,23 @@
 
     modal.setAttribute('data-knot', knotName);
     title.textContent = 'Edit: ' + knotName;
+
+    // Reset to structured mode
+    modal.querySelectorAll('.mode-tab').forEach(function (t) { t.classList.remove('active'); });
+    var structTab = modal.querySelector('.mode-tab[data-mode="structured"]');
+    if (structTab) structTab.classList.add('active');
+    if (structuredEditor) structuredEditor.hidden = false;
+    if (rawEditor) rawEditor.hidden = true;
+
+    // Populate raw editor
     textarea.value = source;
     updateSyntaxPreview(source, preview);
+
+    // Populate structured editor
+    var parsed = parseKnotForStructuredEdit(knot);
+    renderStructuredEditor(knotName, parsed);
+
     modal.hidden = false;
-    textarea.focus();
   }
 
   function updateSyntaxPreview(source, previewEl) {
@@ -1832,7 +4458,11 @@
     if (!modal) return;
 
     var nameInput = document.getElementById('add-knot-name');
-    var contentInput = document.getElementById('add-knot-content');
+    var displayNameInput = document.getElementById('add-knot-display-name');
+    var narrativeInput = document.getElementById('add-knot-narrative');
+    var typeSelect = document.getElementById('add-knot-type');
+    var choiceText = document.getElementById('add-knot-choice-text');
+    var choiceTarget = document.getElementById('add-knot-choice-target');
     var errorEl = document.getElementById('add-knot-error');
     var btnSave = document.getElementById('add-knot-save');
     var btnCancel = document.getElementById('add-knot-cancel');
@@ -1851,47 +4481,62 @@
     btnSave && btnSave.addEventListener('click', function () {
       var name = (nameInput.value || '').trim();
 
-      // Validate
       if (!name) {
-        errorEl.textContent = 'Knot name is required.';
+        errorEl.textContent = 'Scene name is required.';
         errorEl.hidden = false;
         return;
       }
       if (name.match(/\s/)) {
-        errorEl.textContent = 'Knot name cannot contain spaces. Use underscores.';
+        errorEl.textContent = 'Scene name cannot contain spaces. Use underscores instead.';
         errorEl.hidden = false;
         return;
       }
       if (!name.match(/^\w+$/)) {
-        errorEl.textContent = 'Knot name must be alphanumeric with underscores only.';
+        errorEl.textContent = 'Scene name must use only letters, numbers, and underscores.';
         errorEl.hidden = false;
         return;
       }
       if (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
-        errorEl.textContent = 'A knot named "' + name + '" already exists.';
+        errorEl.textContent = 'A scene named "' + name + '" already exists.';
         errorEl.hidden = false;
         return;
       }
 
-      pushUndo('add knot "' + name + '"');
+      pushUndo('add scene "' + name + '"');
 
-      var content = (contentInput.value || '').trim();
-      if (!content) {
-        content = 'Your text here.\n\n* [Choice] -> start';
+      // Build source from form fields
+      var contentLines = [];
+      var typeVal = typeSelect ? typeSelect.value : '';
+      if (typeVal) contentLines.push('# TYPE: ' + typeVal);
+      var dn = displayNameInput ? displayNameInput.value.trim() : '';
+      if (dn) contentLines.push('# DISPLAY_NAME: ' + dn);
+
+      var narrative = narrativeInput ? narrativeInput.value.trim() : '';
+      if (narrative) {
+        if (contentLines.length > 0) contentLines.push('');
+        contentLines.push(narrative);
+      } else {
+        contentLines.push('');
+        contentLines.push('Your story continues here...');
       }
 
-      var rawSource = '=== ' + name + ' ===\n' + content;
+      var ct = choiceText ? choiceText.value.trim() : '';
+      var ctarget = choiceTarget ? choiceTarget.value : '';
+      if (ct) {
+        contentLines.push('');
+        contentLines.push('* [' + ct + ']' + (ctarget ? ' -> ' + ctarget : ''));
+      }
+
+      var rawSource = '=== ' + name + ' ===\n' + contentLines.join('\n');
 
       if (!state.parsedData) {
         state.parsedData = { knots: {}, variables: {}, startKnot: 'start', metadata: {} };
       }
 
-      // Append new knot to rawSource so re-parse will find it
       var separator = state.rawSource.trimEnd().length > 0 ? '\n\n' : '';
       state.rawSource = state.rawSource.trimEnd() + separator + rawSource + '\n';
 
       closeModal();
-      // Re-parse from updated rawSource (no need to go through rebuildSource)
       if (typeof window.parseInk === 'function') {
         state.parsedData = window.parseInk(state.rawSource);
       }
@@ -1908,20 +4553,36 @@
         window.storyExport.markModified(name);
       }
       selectKnotQuiet(name);
-      showToast('Created knot "' + name + '"');
+      showToast('Created scene "' + name + '"');
     });
   }
 
   function openAddKnotModal() {
     var modal = document.getElementById('add-knot-modal');
     var nameInput = document.getElementById('add-knot-name');
-    var contentInput = document.getElementById('add-knot-content');
+    var displayNameInput = document.getElementById('add-knot-display-name');
+    var narrativeInput = document.getElementById('add-knot-narrative');
+    var typeSelect = document.getElementById('add-knot-type');
+    var choiceText = document.getElementById('add-knot-choice-text');
+    var choiceTarget = document.getElementById('add-knot-choice-target');
     var errorEl = document.getElementById('add-knot-error');
     if (!modal) return;
 
     nameInput.value = '';
-    contentInput.value = '';
+    if (displayNameInput) displayNameInput.value = '';
+    if (narrativeInput) narrativeInput.value = '';
+    if (typeSelect) typeSelect.value = '';
+    if (choiceText) choiceText.value = '';
     errorEl.hidden = true;
+
+    // Populate target dropdown with existing knots
+    if (choiceTarget && state.parsedData && state.parsedData.knots) {
+      choiceTarget.innerHTML = '<option value="">— target scene —</option>';
+      Object.keys(state.parsedData.knots).sort().forEach(function (kn) {
+        choiceTarget.innerHTML += '<option value="' + escapeHtml(kn) + '">' + escapeHtml(kn) + '</option>';
+      });
+    }
+
     modal.hidden = false;
     nameInput.focus();
   }
@@ -1930,17 +4591,54 @@
   // Delete Knot
   // ============================================================
 
+  function duplicateKnot(knotName) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+    var knot = state.parsedData.knots[knotName];
+
+    // Generate unique copy name
+    var baseName = knotName + '_copy';
+    var copyName = baseName;
+    var counter = 1;
+    while (state.parsedData.knots[copyName]) {
+      counter++;
+      copyName = baseName + counter;
+    }
+
+    pushUndo('duplicate knot "' + knotName + '"');
+
+    // Build new knot source, replacing the header name
+    var newSource = (knot.rawSource || '').replace(
+      /^(===\s*)\w+(\s*===)/, '$1' + copyName + '$2'
+    );
+
+    state.rawSource = state.rawSource.trimEnd() + '\n\n' + newSource + '\n';
+    reprocessAfterEdit(copyName);
+    selectKnot(copyName);
+    showToast('Duplicated as "' + copyName + '"');
+  }
+
   function deleteKnotWithConfirm(knotName) {
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;
 
     var incoming = findIncomingConnections(knotName);
+    var knot = state.parsedData.knots[knotName];
+    var choiceCount = (knot.choices || []).length;
+    var choiceTargets = (knot.choices || []).filter(function (c) { return c.target; }).length;
+    var outgoing = (knot.diverts || []).length + choiceTargets;
     var message = 'Delete knot "' + knotName + '"?';
-    var details = '';
+    var detailParts = [];
 
     if (incoming.length > 0) {
-      details = 'Warning: The following knots have diverts to this knot that will break:\n' +
-        incoming.join(', ');
+      detailParts.push('Will break ' + incoming.length + ' incoming connection' +
+        (incoming.length !== 1 ? 's' : '') + ' from: ' + incoming.join(', '));
     }
+    if (choiceCount > 0) {
+      detailParts.push('Contains ' + choiceCount + ' choice' + (choiceCount !== 1 ? 's' : ''));
+    }
+    if (outgoing > 0) {
+      detailParts.push('Has ' + outgoing + ' outgoing connection' + (outgoing !== 1 ? 's' : ''));
+    }
+    var details = detailParts.length > 0 ? detailParts.join('\n') : '';
 
     showConfirmDialog('Delete Knot', message, details, function () {
       pushUndo('delete knot "' + knotName + '"');
@@ -2047,8 +4745,8 @@
     row.style.flexWrap = 'wrap';
     row.innerHTML =
       '<div style="display:flex;gap:6px;align-items:center;width:100%">' +
-      '<input type="text" class="form-input" placeholder="Choice text..." id="new-choice-text">' +
-      '<select id="new-choice-target">' +
+      '<input type="text" class="form-input form-input-sm" placeholder="Choice text..." id="new-choice-text" style="flex:1">' +
+      '<select class="form-input form-input-sm" id="new-choice-target" style="flex:1">' +
       '<option value="">Target...</option>' +
       knotNames.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('') +
       '<option value="__new__">+ New knot...</option>' +
@@ -2056,18 +4754,39 @@
       '<button class="btn btn-primary btn-small" id="new-choice-save">Add</button>' +
       '<button class="btn btn-secondary btn-small" id="new-choice-cancel">X</button>' +
       '</div>' +
-      '<div style="width:100%"><div class="condition-section-label">Condition (optional)</div><div id="new-choice-condition-container"></div></div>';
+      '<div style="display:flex;gap:4px;align-items:center;width:100%;margin-top:4px">' +
+      '<span class="se-cond-label">Only show if:</span>' +
+      '<select class="form-input form-input-sm" id="new-choice-cond-var" style="flex:2">' + getVariableOptions('') + '</select>' +
+      '<select class="form-input form-input-sm" id="new-choice-cond-op" style="flex:1.5"><option value="">—</option></select>' +
+      '<input type="text" class="form-input form-input-sm" id="new-choice-cond-value" placeholder="value" style="flex:1" hidden>' +
+      '</div>';
 
     choicesList.appendChild(row);
 
-    // Attach condition builder
-    var condContainer = row.querySelector('#new-choice-condition-container');
-    var choiceCondBuilder = null;
-    if (window.conditionBuilder && condContainer) {
-      choiceCondBuilder = window.conditionBuilder.create(condContainer, {
-        mode: 'ink'
-      });
-    }
+    // Condition builder dropdowns
+    var condVarSelect = row.querySelector('#new-choice-cond-var');
+    var condOpSelect = row.querySelector('#new-choice-cond-op');
+    var condValueInput = row.querySelector('#new-choice-cond-value');
+
+    condVarSelect.addEventListener('change', function () {
+      if (condVarSelect.value === '__new__') {
+        handleCreateNewVar(condVarSelect);
+      }
+      if (condVarSelect.value && condVarSelect.value !== '__new__') {
+        var t = getVarType(condVarSelect.value);
+        condOpSelect.innerHTML = getConditionOpsForType(t);
+        condValueInput.hidden = (t === 'bool');
+        condValueInput.value = '';
+      } else {
+        condOpSelect.innerHTML = '<option value="">—</option>';
+        condValueInput.hidden = true;
+      }
+    });
+
+    condOpSelect.addEventListener('change', function () {
+      var op = condOpSelect.value;
+      condValueInput.hidden = (op === '== true' || op === '== false' || !condVarSelect.value);
+    });
 
     var textInput = row.querySelector('#new-choice-text');
     var targetSelect = row.querySelector('#new-choice-target');
@@ -2121,15 +4840,12 @@
 
       pushUndo('add choice in "' + knotName + '"');
 
-      // Get condition from builder
+      // Get condition from visual builder
       var condStr = null;
       var condData = null;
-      if (choiceCondBuilder) {
-        var conds = choiceCondBuilder.getConditions();
-        if (conds.length > 0) {
-          condStr = choiceCondBuilder.getInkString();
-          condData = condStr;
-        }
+      if (condVarSelect.value && condVarSelect.value !== '__new__' && condOpSelect.value) {
+        condStr = conditionToInk(condVarSelect.value, condOpSelect.value, condValueInput.value.trim());
+        condData = condStr;
       }
 
       var knot = knots[knotName];
@@ -2267,36 +4983,49 @@
     var row = document.createElement('li');
     row.className = 'var-mutation-row';
     row.innerHTML =
-      '<select id="mut-var-name" style="flex:1">' +
-      '<option value="">Variable...</option>' +
-      allVars.map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('') +
+      '<select class="form-input form-input-sm" id="mut-var-name" style="flex:2">' + getVariableOptions('') + '</select>' +
+      '<select class="form-input form-input-sm" id="mut-op" style="flex:1.5">' +
+      '<option value="set">Set to</option><option value="add">Add</option><option value="subtract">Subtract</option>' +
       '</select>' +
-      '<select id="mut-op" style="flex:0 0 50px">' +
-      '<option value="=">=</option>' +
-      '<option value="+=">+=</option>' +
-      '<option value="-=">-=</option>' +
-      '</select>' +
-      '<input type="text" class="form-input" id="mut-value" placeholder="value" style="flex:0 0 60px">' +
+      '<input type="text" class="form-input form-input-sm" id="mut-value" placeholder="value" style="flex:1">' +
       '<button class="btn btn-primary btn-small" id="mut-save">Add</button>' +
       '<button class="btn btn-secondary btn-small" id="mut-cancel">X</button>';
 
     varList.appendChild(row);
 
+    var mutVarSelect = row.querySelector('#mut-var-name');
+    var mutOpSelect = row.querySelector('#mut-op');
+    var mutValueInput = row.querySelector('#mut-value');
     var btnSave = row.querySelector('#mut-save');
     var btnCancel = row.querySelector('#mut-cancel');
+
+    mutVarSelect.addEventListener('change', function () {
+      if (mutVarSelect.value === '__new__') {
+        handleCreateNewVar(mutVarSelect);
+      }
+      var t = getVarType(mutVarSelect.value);
+      mutOpSelect.innerHTML = getOperationsForType(t);
+      mutValueInput.hidden = (t === 'bool');
+      mutValueInput.value = '';
+    });
+
+    mutOpSelect.addEventListener('change', function () {
+      var op = mutOpSelect.value;
+      mutValueInput.hidden = (op === 'set_true' || op === 'set_false' || op === 'toggle');
+    });
 
     btnCancel.addEventListener('click', function () { row.remove(); });
 
     btnSave.addEventListener('click', function () {
-      var varName = row.querySelector('#mut-var-name').value;
-      var op = row.querySelector('#mut-op').value;
-      var value = row.querySelector('#mut-value').value.trim();
-      if (!varName || !value) return;
+      var varName = mutVarSelect.value;
+      var op = mutOpSelect.value;
+      if (!varName || varName === '__new__') { mutVarSelect.focus(); return; }
 
-      pushUndo('add variable mutation in "' + knotName + '"');
+      pushUndo('add variable change in "' + knotName + '"');
 
       var knot = state.parsedData.knots[knotName];
-      var mutation = '~ ' + varName + ' ' + op + ' ' + value;
+      var inkStr = mutationToInk(varName, op, mutValueInput.value.trim());
+      var mutation = '~ ' + inkStr;
 
       if (knot.rawSource) {
         // Insert before first choice or at end
@@ -3400,7 +6129,9 @@
     openAddKnotModal: openAddKnotModal,
     deleteKnotWithConfirm: deleteKnotWithConfirm,
     undo: undo,
+    redo: redo,
     rebuildSource: rebuildSource,
+    getTypeDisplayName: getTypeDisplayName,
 
     // Expose state via getters
     get state() { return state; }

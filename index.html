@@ -9,7 +9,7 @@
 </head>
 <body>
   <!-- TOOLBAR -->
-  <header id="toolbar">
+  <header id="toolbar" role="toolbar" aria-label="Story editor toolbar">
     <div class="toolbar-left">
       <span class="toolbar-brand">TELLSTORY</span>
       <span class="toolbar-subtitle">Visual Ink Editor</span>
@@ -22,9 +22,21 @@
       <button class="btn btn-secondary" id="btn-load-game">Load from project</button>
       <button class="btn btn-secondary" id="btn-new">New Story</button>
       <button class="btn btn-secondary" id="btn-export">Export .ink</button>
+      <button class="btn btn-secondary" id="btn-version-history" title="Version history">History</button>
       <button class="btn btn-accent" id="btn-validate">Validate</button>
       <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
       <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
+      <div class="toolbar-divider"></div>
+      <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
+        </svg>
+      </button>
       <div class="toolbar-divider"></div>
       <select id="layout-select" class="layout-select" title="Graph layout">
         <option value="dagre">Dagre (L→R)</option>
@@ -57,23 +69,63 @@
           <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
         </svg>
       </button>
+      <button class="btn btn-icon" id="btn-reading-view" title="Linear reading view">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 2h12v1H2V2zm0 3h10v1H2V5zm0 3h12v1H2V8zm0 3h8v1H2v-1zm0 3h10v1H2v-1z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-export-png" title="Export graph as image">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-stats" title="Story statistics">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 14V8h3v6H2zm4.5 0V4h3v10h-3zM11 14V2h3v12h-3z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-font-down" title="Decrease font size">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 4h6l-3 9H2L5 4zm7 4h5v2H9V8z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-font-up" title="Increase font size">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 4h6l-3 9H2L5 4zm9 3h2v2h2v2h-2v2H11v-2H9V9h2V7z"/>
+        </svg>
+      </button>
       <div class="toolbar-divider"></div>
+      <select id="view-mode-select" class="layout-select" title="View mode">
+        <option value="standard">Standard</option>
+        <option value="zen">Zen</option>
+        <option value="fullscreen">Fullscreen</option>
+        <option value="reading">Reading</option>
+      </select>
+      <button class="btn btn-icon" id="btn-theme" title="Toggle light/dark theme">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
+        </svg>
+      </button>
       <div class="filter-dropdown" id="filter-dropdown">
         <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
         <div class="filter-menu" id="filter-menu">
+          <div class="filter-actions">
+            <button class="btn btn-link btn-small" id="filter-select-all">All</button>
+            <button class="btn btn-link btn-small" id="filter-select-none">None</button>
+          </div>
           <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:#4A90D9"></span>Plot</label>
           <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:#F5A623"></span>Morning</label>
           <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:#7B68EE"></span>Evening</label>
           <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:#50C878"></span>Hub</label>
           <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:#E74C3C"></span>Ending</label>
-          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:#95A5A6"></span>Utility</label>
+          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:#95A5A6"></span>System</label>
           <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:#00BCD4"></span>Character</label>
           <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:#FFD700"></span>Decision</label>
           <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:#26A69A"></span>Investigation</label>
           <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:#78909C"></span>Transition</label>
-          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:#FFB300"></span>Trigger</label>
-          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:#FF7043"></span>Merge</label>
-          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:#FF5252"></span>Gate</label>
+          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:#FFB300"></span>Event Trigger</label>
+          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:#FF7043"></span>Path Join</label>
+          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:#FF5252"></span>Condition Gate</label>
         </div>
       </div>
     </div>
@@ -82,33 +134,22 @@
   <!-- MAIN LAYOUT -->
   <div id="main-layout">
     <!-- LEFT SIDEBAR: Knot List -->
-    <aside id="knot-panel" class="panel">
+    <aside id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
       <div class="panel-header">
-        <h3>Knots <span id="knot-count" class="badge">0</span></h3>
+        <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
+        <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-left" title="Collapse panel">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
+        </button>
       </div>
       <div class="panel-search">
         <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
       </div>
-      <div class="panel-filter-types" id="knot-type-filters">
-        <label class="type-chip" data-type="plot"><span class="chip-dot" style="background:#4A90D9"></span>Plot</label>
-        <label class="type-chip" data-type="morning"><span class="chip-dot" style="background:#F5A623"></span>Morning</label>
-        <label class="type-chip" data-type="evening"><span class="chip-dot" style="background:#7B68EE"></span>Evening</label>
-        <label class="type-chip" data-type="hub"><span class="chip-dot" style="background:#50C878"></span>Hub</label>
-        <label class="type-chip" data-type="ending"><span class="chip-dot" style="background:#E74C3C"></span>Ending</label>
-        <label class="type-chip" data-type="utility"><span class="chip-dot" style="background:#95A5A6"></span>Utility</label>
-        <label class="type-chip" data-type="character"><span class="chip-dot" style="background:#00BCD4"></span>Character</label>
-        <label class="type-chip" data-type="decision"><span class="chip-dot" style="background:#FFD700"></span>Decision</label>
-        <label class="type-chip" data-type="investigation"><span class="chip-dot" style="background:#26A69A"></span>Investigation</label>
-        <label class="type-chip" data-type="transition"><span class="chip-dot" style="background:#78909C"></span>Transition</label>
-        <label class="type-chip" data-type="trigger"><span class="chip-dot" style="background:#FFB300"></span>Trigger</label>
-        <label class="type-chip" data-type="merge"><span class="chip-dot" style="background:#FF7043"></span>Merge</label>
-        <label class="type-chip" data-type="gate"><span class="chip-dot" style="background:#FF5252"></span>Gate</label>
-      </div>
-      <ul id="knot-list" class="knot-list"></ul>
+      <div class="panel-filter-types" id="knot-type-filters" hidden></div>
+      <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
     </aside>
 
     <!-- CENTER: Graph Canvas -->
-    <main id="graph-container">
+    <main id="graph-container" role="main" aria-label="Story graph">
       <div id="cy"></div>
       <div id="lane-labels"></div>
       <div id="graph-loading" class="loading-overlay" hidden>
@@ -123,15 +164,21 @@
           <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
           <button class="btn btn-secondary" id="btn-empty-game">Load from project</button>
         </div>
+        <div id="recent-files-list" class="recent-files" hidden></div>
+        <p class="empty-hint">You can also drag and drop an .ink file here</p>
       </div>
     </main>
 
     <!-- RIGHT SIDEBAR: Inspector + Characters -->
-    <aside id="right-panel" class="panel">
+    <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
-        <button class="panel-tab active" data-tab="inspector">Inspector</button>
-        <button class="panel-tab" data-tab="characters">Characters</button>
-        <button class="panel-tab" data-tab="systems">Systems</button>
+        <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
+        </button>
+        <button class="panel-tab active" data-tab="inspector" title="Inspector">Info</button>
+        <button class="panel-tab" data-tab="characters" title="Characters">Chars</button>
+        <button class="panel-tab" data-tab="variables" title="Variables">Vars</button>
+        <button class="panel-tab" data-tab="systems" title="Systems">Sys</button>
       </div>
 
       <!-- Inspector Tab -->
@@ -155,22 +202,34 @@
                 <label style="font-size:11px;flex:0 0 70px">Set type:</label>
                 <select id="multi-type-select" class="type-override-select" style="flex:1">
                   <option value="">—</option>
-                  <option value="plot">plot</option>
-                  <option value="character">character</option>
-                  <option value="decision">decision</option>
-                  <option value="investigation">investigation</option>
-                  <option value="merge">merge</option>
-                  <option value="gate">gate</option>
-                  <option value="transition">transition</option>
-                  <option value="trigger">trigger</option>
-                  <option value="morning">morning</option>
-                  <option value="evening">evening</option>
-                  <option value="hub">hub</option>
-                  <option value="ending">ending</option>
-                  <option value="utility">utility</option>
+                  <option value="plot">Plot</option>
+                  <option value="character">Character</option>
+                  <option value="decision">Decision</option>
+                  <option value="investigation">Investigation</option>
+                  <option value="merge">Path Join</option>
+                  <option value="gate">Condition Gate</option>
+                  <option value="transition">Transition</option>
+                  <option value="trigger">Event Trigger</option>
+                  <option value="morning">Morning</option>
+                  <option value="evening">Evening</option>
+                  <option value="hub">Hub</option>
+                  <option value="ending">Ending</option>
+                  <option value="utility">System</option>
                 </select>
                 <button class="btn btn-primary btn-small" id="multi-type-apply">Apply</button>
               </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <label style="font-size:11px;flex:0 0 70px">Set status:</label>
+                <select id="multi-status-select" class="form-input form-input-sm" style="flex:1">
+                  <option value="">—</option>
+                  <option value="draft">Draft</option>
+                  <option value="in-progress">In Progress</option>
+                  <option value="needs-review">Needs Review</option>
+                  <option value="complete">Complete</option>
+                </select>
+                <button class="btn btn-primary btn-small" id="multi-status-apply">Apply</button>
+              </div>
+              <button class="btn btn-small" id="multi-export" style="border-color:var(--accent);color:var(--accent)">Export selected knots</button>
               <button class="btn btn-small" id="multi-delete" style="color:var(--error);border-color:var(--error)">Delete selected knots</button>
             </div>
           </div>
@@ -181,29 +240,60 @@
             <span id="inspector-type" class="type-badge"></span>
             <select id="inspector-type-override" class="type-override-select" title="Override knot type">
               <option value="">(auto)</option>
-              <option value="plot">plot</option>
-              <option value="character">character</option>
-              <option value="decision">decision</option>
-              <option value="investigation">investigation</option>
-              <option value="merge">merge</option>
-              <option value="gate">gate</option>
-              <option value="transition">transition</option>
-              <option value="trigger">trigger</option>
-              <option value="morning">morning</option>
-              <option value="evening">evening</option>
-              <option value="hub">hub</option>
-              <option value="ending">ending</option>
-              <option value="utility">utility</option>
+              <option value="plot">Plot</option>
+              <option value="character">Character</option>
+              <option value="decision">Decision</option>
+              <option value="investigation">Investigation</option>
+              <option value="merge">Path Join</option>
+              <option value="gate">Condition Gate</option>
+              <option value="transition">Transition</option>
+              <option value="trigger">Event Trigger</option>
+              <option value="morning">Morning</option>
+              <option value="evening">Evening</option>
+              <option value="hub">Hub</option>
+              <option value="ending">Ending</option>
+              <option value="utility">System</option>
             </select>
             <button class="btn btn-small btn-accent" id="btn-edit-knot" title="Edit knot source">Edit</button>
+            <button class="btn btn-small" id="btn-duplicate-knot" title="Duplicate knot">Dup</button>
             <button class="btn btn-small" id="btn-delete-knot" title="Delete knot" style="color:var(--error);border-color:var(--error)">Del</button>
           </div>
-          <div class="inspector-section">
-            <h4>Line</h4>
+          <div class="inspector-meta-row">
             <span id="inspector-line" class="inspector-line"></span>
+            <span id="inspector-word-count" class="inspector-word-count"></span>
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Display Name</label>
+            <input type="text" id="inspector-display-name" class="form-input form-input-sm" placeholder="(auto from knot name)">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Status</label>
+            <select id="inspector-status" class="form-input form-input-sm">
+              <option value="">None</option>
+              <option value="draft">Draft</option>
+              <option value="in-progress">In Progress</option>
+              <option value="needs-review">Needs Review</option>
+              <option value="complete">Complete</option>
+            </select>
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Note</label>
+            <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Mood</label>
+            <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Media</label>
+            <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
+            <button class="btn btn-small btn-secondary" id="btn-clear-paths">Clear</button>
           </div>
           <div class="inspector-section" id="inspector-tags-section">
-            <h4>Tags</h4>
+            <h4><span data-glossary="tag">Tags</span></h4>
             <div id="inspector-tags" class="tag-list"></div>
           </div>
           <div class="inspector-section">
@@ -212,21 +302,21 @@
             <button id="inspector-expand" class="btn btn-link" hidden>Show more</button>
           </div>
           <div class="inspector-section" id="inspector-choices-section">
-            <h4>Choices <span id="inspector-choice-count" class="badge"></span></h4>
+            <h4><span data-glossary="choice">Choices</span> <span id="inspector-choice-count" class="badge"></span></h4>
             <ul id="inspector-choices" class="choice-list"></ul>
             <button class="btn btn-link" id="btn-add-choice" style="margin-top:6px">+ Add Choice</button>
           </div>
           <div class="inspector-section" id="inspector-vars-set-section">
-            <h4>Variables Set</h4>
+            <h4><span data-glossary="variable">Variables Set</span></h4>
             <ul id="inspector-vars-set" class="var-list"></ul>
             <button class="btn btn-link" id="btn-add-var-mutation" style="margin-top:6px">+ Add Variable Mutation</button>
           </div>
           <div class="inspector-section" id="inspector-vars-read-section">
-            <h4>Variables Read (Conditions)</h4>
+            <h4><span data-glossary="condition">Variables Read (Conditions)</span></h4>
             <ul id="inspector-vars-read" class="var-list"></ul>
           </div>
           <div class="inspector-section" id="inspector-incoming-section">
-            <h4>Incoming Connections <span id="inspector-incoming-count" class="badge"></span></h4>
+            <h4><span data-glossary="divert">Incoming Connections</span> <span id="inspector-incoming-count" class="badge"></span></h4>
             <ul id="inspector-incoming" class="connection-list"></ul>
           </div>
           <div class="inspector-section" id="inspector-issues-section">
@@ -269,6 +359,17 @@
         <div id="characters-list" class="characters-list"></div>
       </div>
 
+      <!-- Variables Tab -->
+      <div id="tab-variables" class="tab-content" hidden>
+        <div class="variables-toolbar">
+          <button class="btn btn-small btn-primary" id="btn-add-variable">+ Add Variable</button>
+        </div>
+        <div id="variables-empty" class="inspector-empty">
+          <p>Load a story to see variables</p>
+        </div>
+        <div id="variables-list" class="variables-list"></div>
+      </div>
+
       <!-- Systems Tab -->
       <div id="tab-systems" class="tab-content" hidden>
         <div class="systems-subtabs">
@@ -293,7 +394,7 @@
   <!-- VALIDATION PANEL (Bottom, collapsible) -->
   <div id="validation-panel" class="panel validation-panel collapsed">
     <div class="validation-header" id="validation-toggle">
-      <h3>Validation</h3>
+      <h3><span data-glossary="validation">Validation</span></h3>
       <span id="validation-summary" class="validation-summary">No story loaded</span>
       <span class="validation-chevron">&#9660;</span>
     </div>
@@ -311,15 +412,43 @@
     </div>
   </div>
 
-  <!-- Node Editor Modal -->
+  <!-- Node Editor Modal (Structured + Raw) -->
   <div id="node-editor-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>
-    <div class="node-editor-dialog">
+    <div class="node-editor-dialog node-editor-wide">
       <div class="node-editor-header">
         <h3 id="node-editor-title">Edit Knot</h3>
+        <div class="node-editor-mode-tabs">
+          <button class="mode-tab active" data-mode="structured">Visual</button>
+          <button class="mode-tab" data-mode="raw">Advanced (Ink)</button>
+        </div>
         <button class="btn btn-icon node-editor-close" id="node-editor-close">&times;</button>
       </div>
-      <div class="node-editor-body">
+      <!-- Structured Editor -->
+      <div id="structured-editor" class="node-editor-body structured-editor-body">
+        <div class="se-section">
+          <label class="se-label">What happens in this scene</label>
+          <textarea id="se-narrative" class="se-textarea" placeholder="Write the scene text that the reader sees..." rows="6"></textarea>
+        </div>
+        <div class="se-section">
+          <label class="se-label">When entering this scene, change:</label>
+          <div id="se-vars-list" class="se-vars-list"></div>
+          <button class="btn btn-link" id="se-add-var">+ Add variable change</button>
+        </div>
+        <div class="se-section">
+          <label class="se-label">Reader's choices <span id="se-choice-count" class="badge">0</span></label>
+          <div id="se-choices-list" class="se-choices-list"></div>
+          <button class="btn btn-link" id="se-add-choice">+ Add choice</button>
+        </div>
+        <div class="se-section se-section-row">
+          <div class="se-field">
+            <label class="se-label">Tags</label>
+            <input type="text" id="se-tags" class="form-input" placeholder="Comma-separated, e.g. TYPE: plot, CHARACTER: Maya">
+          </div>
+        </div>
+      </div>
+      <!-- Raw Editor (hidden by default) -->
+      <div id="raw-editor" class="node-editor-body" hidden>
         <textarea id="node-editor-textarea" class="ink-editor" spellcheck="false" placeholder="Enter Ink source..."></textarea>
       </div>
       <div id="node-editor-preview" class="ink-editor-preview" hidden></div>
@@ -333,23 +462,41 @@
   <!-- Add Knot Modal -->
   <div id="add-knot-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>
-    <div class="node-editor-dialog" style="max-width:420px">
+    <div class="node-editor-dialog" style="max-width:480px">
       <div class="node-editor-header">
-        <h3>Add New Knot</h3>
+        <h3>Add New Scene</h3>
         <button class="btn btn-icon node-editor-close" id="add-knot-close">&times;</button>
       </div>
       <div class="node-editor-body" style="padding:16px">
-        <label class="form-label">Knot Name</label>
-        <input type="text" id="add-knot-name" class="form-input" placeholder="my_knot_name" autocomplete="off">
+        <label class="form-label">Scene Name <span class="form-hint">(letters, numbers, underscores)</span></label>
+        <input type="text" id="add-knot-name" class="form-input" placeholder="my_scene_name" autocomplete="off">
         <p id="add-knot-error" class="form-error" hidden></p>
-        <label class="form-label" style="margin-top:12px">Initial Content (optional)</label>
-        <textarea id="add-knot-content" class="ink-editor" style="height:120px" placeholder="Your text here.
-
-* [Choice] -> start"></textarea>
+        <label class="form-label" style="margin-top:12px">Display Name <span class="form-hint">(optional, shown in the editor)</span></label>
+        <input type="text" id="add-knot-display-name" class="form-input" placeholder="e.g. The Library at Midnight">
+        <label class="form-label" style="margin-top:12px">Scene Text</label>
+        <textarea id="add-knot-narrative" class="form-input" style="height:80px" placeholder="Write what the reader sees in this scene..."></textarea>
+        <label class="form-label" style="margin-top:12px">Type</label>
+        <select id="add-knot-type" class="form-input">
+          <option value="">(auto-detect)</option>
+          <option value="plot">Plot</option>
+          <option value="character">Character</option>
+          <option value="decision">Decision</option>
+          <option value="investigation">Investigation</option>
+          <option value="hub">Hub</option>
+          <option value="ending">Ending</option>
+          <option value="utility">System</option>
+        </select>
+        <label class="form-label" style="margin-top:12px">First Choice <span class="form-hint">(optional)</span></label>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="add-knot-choice-text" class="form-input" placeholder="Choice text..." style="flex:1">
+          <select id="add-knot-choice-target" class="form-input" style="flex:1">
+            <option value="">— target scene —</option>
+          </select>
+        </div>
       </div>
       <div class="node-editor-footer">
         <button class="btn btn-secondary" id="add-knot-cancel">Cancel</button>
-        <button class="btn btn-primary" id="add-knot-save">Create Knot</button>
+        <button class="btn btn-primary" id="add-knot-save">Create Scene</button>
       </div>
     </div>
   </div>
@@ -428,6 +575,150 @@
     <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
   </div>
 
+  <!-- Version History Modal -->
+  <div id="version-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:440px">
+      <div class="node-editor-header">
+        <h3>Version History</h3>
+        <button class="btn btn-icon node-editor-close" id="version-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn btn-small btn-primary" id="btn-save-snapshot">Save Snapshot</button>
+        </div>
+        <div id="version-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Linear Reading View Modal -->
+  <div id="reading-modal" class="reading-modal" hidden>
+    <div class="reading-header">
+      <span class="reading-title">Linear Reading View</span>
+      <button class="btn btn-icon" id="reading-close">&times;</button>
+    </div>
+    <div id="reading-content" class="reading-content"></div>
+  </div>
+
+  <!-- Story Statistics Modal -->
+  <div id="stats-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:380px">
+      <div class="node-editor-header">
+        <h3>Story Statistics</h3>
+        <button class="btn btn-icon node-editor-close" id="stats-close">&times;</button>
+      </div>
+      <div id="stats-body" class="node-editor-body" style="padding:16px"></div>
+    </div>
+  </div>
+
+  <!-- Search & Replace Modal -->
+  <div id="search-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:440px">
+      <div class="node-editor-header">
+        <h3>Search & Replace</h3>
+        <button class="btn btn-icon node-editor-close" id="search-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <label class="form-label">Find</label>
+        <input type="text" id="search-find" class="form-input" placeholder="Search text..." autocomplete="off">
+        <label class="form-label" style="margin-top:10px">Replace with</label>
+        <input type="text" id="search-replace" class="form-input" placeholder="Replacement text..." autocomplete="off">
+        <div id="search-results" class="search-results" style="margin-top:10px"></div>
+      </div>
+      <div class="node-editor-footer">
+        <button class="btn btn-secondary" id="search-find-btn">Find</button>
+        <button class="btn btn-accent" id="search-replace-btn">Replace All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Template Selector Modal -->
+  <div id="template-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:520px">
+      <div class="node-editor-header">
+        <h3>Choose a Story Template</h3>
+        <button class="btn btn-icon node-editor-close" id="template-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">Pick a template to get started. Each one includes example scenes, choices, and variables you can customize.</p>
+        <div id="template-list" class="template-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:440px">
+      <div class="node-editor-header">
+        <h3>Keyboard Shortcuts</h3>
+        <button class="btn btn-icon node-editor-close" id="shortcuts-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <table class="shortcuts-table">
+          <tr><td class="shortcut-key">Ctrl/Cmd + Z</td><td>Undo</td></tr>
+          <tr><td class="shortcut-key">Ctrl/Cmd + Y</td><td>Redo</td></tr>
+          <tr><td class="shortcut-key">Ctrl/Cmd + Shift + Z</td><td>Redo (alternate)</td></tr>
+          <tr><td class="shortcut-key">Escape</td><td>Close modal / preview</td></tr>
+          <tr><td class="shortcut-key">?</td><td>Show this help</td></tr>
+          <tr><td colspan="2" style="padding-top:12px;color:var(--text-muted);font-size:11px">GRAPH INTERACTIONS</td></tr>
+          <tr><td class="shortcut-key">Click node</td><td>Select and inspect</td></tr>
+          <tr><td class="shortcut-key">Shift + Click</td><td>Multi-select nodes</td></tr>
+          <tr><td class="shortcut-key">Drag select</td><td>Box-select multiple nodes</td></tr>
+          <tr><td class="shortcut-key">Alt + Drag</td><td>Connect two nodes</td></tr>
+          <tr><td class="shortcut-key">Right-drag</td><td>Connect two nodes (alternate)</td></tr>
+          <tr><td class="shortcut-key">Double-click node</td><td>Open editor</td></tr>
+          <tr><td class="shortcut-key">Scroll wheel</td><td>Zoom in/out</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Mode Overlays -->
+  <div id="zen-bar" class="zen-bar" hidden>
+    <span id="zen-filename" class="zen-filename"></span>
+    <span class="zen-divider">&middot;</span>
+    <span id="zen-wordcount" class="zen-stat"></span>
+    <span class="zen-divider">&middot;</span>
+    <span id="zen-knotcount" class="zen-stat"></span>
+    <button class="btn btn-small zen-exit" id="zen-exit">Exit Zen</button>
+  </div>
+
+  <div id="fs-toolbar" class="fs-toolbar" hidden>
+    <select id="fs-layout-select" class="layout-select" title="Graph layout">
+      <option value="dagre">Dagre (L→R)</option>
+      <option value="dagre-tb">Dagre (T→B)</option>
+      <option value="breadthfirst">Breadthfirst</option>
+      <option value="cose">Force-directed</option>
+      <option value="circle">Circle</option>
+    </select>
+    <button class="btn btn-icon" id="fs-zoom-in" title="Zoom in">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7 3v4H3v2h4v4h2V9h4V7H9V3H7z"/></svg>
+    </button>
+    <button class="btn btn-icon" id="fs-zoom-out" title="Zoom out">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 7h10v2H3V7z"/></svg>
+    </button>
+    <button class="btn btn-icon" id="fs-zoom-fit" title="Fit to view">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/></svg>
+    </button>
+    <button class="btn btn-icon" id="fs-export-png" title="Export PNG">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/></svg>
+    </button>
+    <button class="btn btn-small" id="fs-exit">Exit</button>
+  </div>
+
+  <div id="reading-fullscreen" class="reading-fullscreen" hidden>
+    <div class="reading-fs-header">
+      <span id="reading-fs-title" class="reading-title">Story</span>
+      <button class="btn btn-small" id="reading-fs-exit">Exit Reading</button>
+    </div>
+    <div id="reading-fs-content" class="reading-fs-body"></div>
+  </div>
+
   <!-- Undo Toast -->
   <div id="undo-toast" class="undo-toast" hidden>
     <span id="undo-toast-message"></span>
@@ -439,6 +730,8 @@
     <div class="preview-header">
       <span class="preview-title">&#9654; PLAY PREVIEW</span>
       <div class="preview-actions">
+        <input type="text" id="preview-search" class="form-input form-input-sm" placeholder="Search text..." style="width:160px" autocomplete="off">
+        <button class="btn btn-secondary btn-small" id="preview-search-btn">Find</button>
         <button class="btn btn-secondary btn-small" id="preview-restart">Restart</button>
         <button class="btn btn-icon" id="preview-close">&times;</button>
       </div>
