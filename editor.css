@@ -96,8 +96,12 @@
 /* --- Panel collapse & fullscreen --- */
 .panel-collapse-btn {
   flex-shrink: 0;
+  flex-grow: 0;
   opacity: 0.5;
   transition: opacity var(--transition);
+  padding: 4px;
+  width: 24px;
+  height: 24px;
 }
 
 .panel-collapse-btn:hover {
@@ -153,19 +157,19 @@
 }
 
 body.fullscreen-graph #toolbar {
-  display: none;
+  display: none !important;
 }
 
 body.fullscreen-graph #knot-panel {
-  display: none;
+  display: none !important;
 }
 
 body.fullscreen-graph #right-panel {
-  display: none;
+  display: none !important;
 }
 
 body.fullscreen-graph #validation-panel {
-  display: none;
+  display: none !important;
 }
 
 body.fullscreen-graph #main-layout {
@@ -741,18 +745,22 @@ body.validation-open #main-layout {
 
 .panel-tab {
   flex: 1;
-  padding: 10px 12px;
+  padding: 8px 6px;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
   cursor: pointer;
   transition: all var(--transition);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .panel-tab:hover {
