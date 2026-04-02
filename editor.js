@@ -3534,8 +3534,25 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     }
 
-    // Tags — hidden from inspector, editable in the editor modal only
-    dom.inspectorTagsSection.hidden = true;
+    // Tags — filter out metadata tags, show as interactive chips
+    var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); }).sort();
+    if (tags.length > 0) {
+      dom.inspectorTagsSection.style.display = '';
+      dom.inspectorTags.innerHTML = tags.map(function (t) {
+        return '<span class="tag-chip">' + escapeHtml(t) +
+          '<button class="tag-remove" data-tag="' + escapeHtml(t) + '" title="Remove tag">&times;</button></span>';
+      }).join('');
+      dom.inspectorTags.querySelectorAll('.tag-remove').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          pushUndo('remove tag "' + btn.getAttribute('data-tag') + '"');
+          removeTagFromKnot(state.selectedKnot, btn.getAttribute('data-tag'));
+          reprocessAfterEdit(state.selectedKnot);
+        });
+      });
+    } else {
+      dom.inspectorTagsSection.style.display = 'none';
+    }
 
     // Content preview
     var content = Array.isArray(knot.content) ? knot.content.join('\n').trim() : (knot.content || '').trim();
