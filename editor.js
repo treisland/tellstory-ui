@@ -946,32 +946,7 @@
       renderKnotList();
     });
 
-    // Knot type filter chips (sidebar)
-    // Click = solo-select (show only this type), Shift+click = toggle
-    var sidebarChips = dom.knotTypeFilters.querySelectorAll('.type-chip');
-    sidebarChips.forEach(function (chip) {
-      chip.classList.add('active');
-      chip.addEventListener('click', function (e) {
-        if (e.shiftKey) {
-          // Shift+click: toggle this one
-          chip.classList.toggle('active');
-        } else {
-          // Check if this is already the only active one
-          var activeChips = dom.knotTypeFilters.querySelectorAll('.type-chip.active');
-          var isOnlySolo = activeChips.length === 1 && activeChips[0] === chip;
-
-          if (isOnlySolo) {
-            // Clicking the solo chip again: re-select all
-            sidebarChips.forEach(function (c) { c.classList.add('active'); });
-          } else {
-            // Solo-select: deactivate all, activate only this one
-            sidebarChips.forEach(function (c) { c.classList.remove('active'); });
-            chip.classList.add('active');
-          }
-        }
-        updateSidebarTypeFilter();
-      });
-    });
+    // (Sidebar type chips removed — filtering handled by toolbar dropdown)
 
     // Panel tabs
     dom.panelTabs.forEach(function (tab) {
@@ -2095,17 +2070,11 @@
     var names = Object.keys(knots).sort();
     var filter = state.knotListFilter;
 
-    // Get active sidebar types
-    var activeChips = dom.knotTypeFilters.querySelectorAll('.type-chip.active');
-    var sidebarTypes = new Set();
-    activeChips.forEach(function (chip) {
-      sidebarTypes.add(chip.getAttribute('data-type'));
-    });
-
+    // Use toolbar filter types (activeTypes from state)
     var filtered = names.filter(function (name) {
       var knot = knots[name];
       var type = knot.type || 'utility';
-      if (!sidebarTypes.has(type)) return false;
+      if (!state.activeTypes.has(type)) return false;
       if (filter && name.toLowerCase().indexOf(filter) === -1) return false;
       return true;
     });
@@ -2696,12 +2665,12 @@
       if (cb.checked) types.push(cb.getAttribute('data-type'));
     });
 
+    state.activeTypes = new Set(types);
+
     if (window.storyGraph) {
       window.storyGraph.filterByType(types);
     }
-  }
 
-  function updateSidebarTypeFilter() {
     renderKnotList();
   }
 
