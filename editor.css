@@ -1100,15 +1100,20 @@ body.validation-open #main-layout {
 
 .choice-item {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 4px 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
   font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.choice-item:last-child {
+  border-bottom: none;
 }
 
 .choice-text {
   color: var(--text);
-  flex: 1;
+  line-height: 1.4;
 }
 
 .choice-target {
@@ -1116,7 +1121,6 @@ body.validation-open #main-layout {
   font-size: 11px;
   color: var(--accent);
   cursor: pointer;
-  flex-shrink: 0;
 }
 
 .choice-target:hover {
@@ -1127,8 +1131,6 @@ body.validation-open #main-layout {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--warning);
-  display: block;
-  margin-top: 2px;
 }
 
 /* --- Variable List --- */
