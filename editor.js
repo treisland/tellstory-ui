@@ -1483,6 +1483,271 @@
     modal.hidden = false;
   }
 
+  // ============================================================
+  // View Modes (Standard / Zen / Fullscreen / Reading)
+  // ============================================================
+
+  var currentViewMode = 'standard';
+
+  function setViewMode(mode) {
+    // Exit current mode
+    exitViewMode(currentViewMode);
+    currentViewMode = mode;
+    enterViewMode(mode);
+
+    // Sync dropdown
+    var sel = document.getElementById('view-mode-select');
+    if (sel) sel.value = mode;
+  }
+
+  function exitViewMode(mode) {
+    document.body.classList.remove('mode-zen', 'mode-fullscreen', 'mode-reading', 'fullscreen-graph');
+
+    var zenBar = document.getElementById('zen-bar');
+    var fsToolbar = document.getElementById('fs-toolbar');
+    var readingFs = document.getElementById('reading-fullscreen');
+    if (zenBar) zenBar.hidden = true;
+    if (fsToolbar) fsToolbar.hidden = true;
+    if (readingFs) readingFs.hidden = true;
+
+    // Remove any old floating elements
+    var old = document.getElementById('fullscreen-exit');
+    if (old) old.remove();
+  }
+
+  function enterViewMode(mode) {
+    if (mode === 'standard') {
+      // Nothing extra — default layout
+    } else if (mode === 'zen') {
+      document.body.classList.add('mode-zen');
+      updateZenBar();
+      var zenBar = document.getElementById('zen-bar');
+      if (zenBar) zenBar.hidden = false;
+    } else if (mode === 'fullscreen') {
+      document.body.classList.add('mode-fullscreen', 'fullscreen-graph');
+      var fsToolbar = document.getElementById('fs-toolbar');
+      if (fsToolbar) fsToolbar.hidden = false;
+    } else if (mode === 'reading') {
+      document.body.classList.add('mode-reading');
+      var readingFs = document.getElementById('reading-fullscreen');
+      if (readingFs) {
+        readingFs.hidden = false;
+        renderReadingFullscreen();
+      }
+    }
+
+    // Resize graph after mode change
+    var graphCy = window.storyGraph && window.storyGraph.getCy();
+    if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 150);
+  }
+
+  function updateZenBar() {
+    var fnEl = document.getElementById('zen-filename');
+    var wcEl = document.getElementById('zen-wordcount');
+    var kcEl = document.getElementById('zen-knotcount');
+    if (fnEl) fnEl.textContent = state.fileName || 'Untitled';
+    if (state.parsedData && state.parsedData.metadata) {
+      if (wcEl) wcEl.textContent = (state.parsedData.metadata.totalWords || 0) + ' words';
+      if (kcEl) kcEl.textContent = (state.parsedData.metadata.totalKnots || 0) + ' scenes';
+    }
+  }
+
+  function renderReadingFullscreen() {
+    var content = document.getElementById('reading-fs-content');
+    var titleEl = document.getElementById('reading-fs-title');
+    if (!content) return;
+    if (titleEl) titleEl.textContent = state.fileName || 'Story';
+
+    if (!state.parsedData || !state.parsedData.knots) {
+      content.innerHTML = '<p class="reading-fs-empty">Load a story first.</p>';
+      return;
+    }
+
+    // BFS topological order from start
+    var knots = state.parsedData.knots;
+    var startKnot = state.parsedData.startKnot || 'start';
+    var visited = {};
+    var ordered = [];
+    var queue = [startKnot];
+    visited[startKnot] = true;
+
+    while (queue.length > 0) {
+      var current = queue.shift();
+      if (!knots[current]) continue;
+      ordered.push(current);
+      var k = knots[current];
+      (k.choices || []).forEach(function (c) {
+        if (c.target && !visited[c.target]) { visited[c.target] = true; queue.push(c.target); }
+      });
+      (k.diverts || []).forEach(function (d) {
+        if (!visited[d]) { visited[d] = true; queue.push(d); }
+      });
+    }
+    Object.keys(knots).forEach(function (name) {
+      if (!visited[name]) ordered.push(name);
+    });
+
+    var html = '';
+    ordered.forEach(function (name) {
+      var k = knots[name];
+      var type = k.type || 'utility';
+      var displayName = getKnotMeta(k, 'DISPLAY_NAME');
+      var narrativeContent = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
+      var cleanLines = narrativeContent.split('\n').filter(function (line) {
+        var t = line.trim();
+        return t && !t.match(/^#\s/) && !t.match(/^~\s/) && !t.match(/^[\*\+]\s/) && !t.match(/^->\s/) && !t.match(/^\/\//);
+      });
+
+      html += '<div class="rfs-scene" data-knot="' + escapeHtml(name) + '">';
+      html += '<h2 class="rfs-title">' +
+        '<span class="type-badge type-' + type + '" style="font-size:10px;margin-right:8px">' + escapeHtml(getTypeDisplayName(type)) + '</span>' +
+        escapeHtml(displayName || name) +
+        '</h2>';
+
+      if (cleanLines.length > 0) {
+        html += '<div class="rfs-text">' + escapeHtml(cleanLines.join('\n')) + '</div>';
+      }
+
+      var choices = k.choices || [];
+      if (choices.length > 0) {
+        html += '<ul class="rfs-choices">';
+        choices.forEach(function (c) {
+          html += '<li class="rfs-choice">' + escapeHtml(c.text || '(unnamed)');
+          if (c.target) html += ' <span class="rfs-target">&rarr; ' + escapeHtml(c.target) + '</span>';
+          if (c.condition) html += ' <span class="rfs-cond">[if ' + escapeHtml(c.condition) + ']</span>';
+          html += '</li>';
+        });
+        html += '</ul>';
+      }
+
+      html += '</div>';
+    });
+
+    content.innerHTML = html;
+
+    // Click scene title to go to graph
+    content.querySelectorAll('.rfs-title').forEach(function (el) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', function () {
+        var kn = el.parentElement.getAttribute('data-knot');
+        if (kn) {
+          setViewMode('standard');
+          selectKnot(kn);
+        }
+      });
+    });
+  }
+
+  function initViewModes() {
+    // View mode dropdown
+    var viewSelect = document.getElementById('view-mode-select');
+    if (viewSelect) {
+      viewSelect.addEventListener('change', function () {
+        setViewMode(viewSelect.value);
+      });
+    }
+
+    // Zen mode exit
+    var zenExit = document.getElementById('zen-exit');
+    if (zenExit) {
+      zenExit.addEventListener('click', function () { setViewMode('standard'); });
+    }
+
+    // Fullscreen toolbar controls
+    var fsExit = document.getElementById('fs-exit');
+    if (fsExit) {
+      fsExit.addEventListener('click', function () { setViewMode('standard'); });
+    }
+
+    var fsLayoutSelect = document.getElementById('fs-layout-select');
+    if (fsLayoutSelect) {
+      fsLayoutSelect.addEventListener('change', function () {
+        if (window.storyGraph) window.storyGraph.setLayout(fsLayoutSelect.value);
+      });
+    }
+
+    var fsZoomIn = document.getElementById('fs-zoom-in');
+    if (fsZoomIn) {
+      fsZoomIn.addEventListener('click', function () {
+        var cy = window.storyGraph && window.storyGraph.getCy();
+        if (cy) cy.zoom(cy.zoom() * 1.3);
+      });
+    }
+    var fsZoomOut = document.getElementById('fs-zoom-out');
+    if (fsZoomOut) {
+      fsZoomOut.addEventListener('click', function () {
+        var cy = window.storyGraph && window.storyGraph.getCy();
+        if (cy) cy.zoom(cy.zoom() / 1.3);
+      });
+    }
+    var fsZoomFit = document.getElementById('fs-zoom-fit');
+    if (fsZoomFit) {
+      fsZoomFit.addEventListener('click', function () {
+        var cy = window.storyGraph && window.storyGraph.getCy();
+        if (cy) cy.fit(undefined, 40);
+      });
+    }
+    var fsExportPng = document.getElementById('fs-export-png');
+    if (fsExportPng) {
+      fsExportPng.addEventListener('click', function () {
+        if (window.storyGraph && window.storyGraph.exportPng) {
+          window.storyGraph.exportPng();
+          showToast('Graph exported as PNG');
+        }
+      });
+    }
+
+    // Reading mode exit
+    var readingExit = document.getElementById('reading-fs-exit');
+    if (readingExit) {
+      readingExit.addEventListener('click', function () { setViewMode('standard'); });
+    }
+
+    // Escape exits any non-standard mode
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && currentViewMode !== 'standard') {
+        // Don't exit if a modal is open
+        var openModals = document.querySelectorAll('.node-editor-modal:not([hidden]), .confirm-dialog:not([hidden]), .preview-modal:not([hidden])');
+        if (openModals.length > 0) return;
+        setViewMode('standard');
+      }
+    });
+
+    // Zen mode keyboard nav (arrow keys between connected nodes)
+    document.addEventListener('keydown', function (e) {
+      if (currentViewMode !== 'zen') return;
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+      var cy = window.storyGraph && window.storyGraph.getCy();
+      if (!cy || !state.selectedKnot) return;
+
+      var currentNode = cy.getElementById(state.selectedKnot);
+      if (!currentNode || currentNode.empty()) return;
+
+      var targetNode = null;
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        // Navigate to first outgoing connection
+        var outEdges = currentNode.outgoers('node');
+        if (outEdges.length > 0) targetNode = outEdges[0];
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        // Navigate to first incoming connection
+        var inEdges = currentNode.incomers('node');
+        if (inEdges.length > 0) targetNode = inEdges[0];
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        openNodeEditor(state.selectedKnot);
+        return;
+      }
+
+      if (targetNode && !targetNode.empty()) {
+        e.preventDefault();
+        selectKnot(targetNode.id());
+        cy.animate({ center: { eles: targetNode }, duration: 200 });
+      }
+    });
+  }
+
   function initVersionHistory() {
     var btnSaveSnap = document.getElementById('btn-save-snapshot');
     if (btnSaveSnap) {
@@ -2878,43 +3143,8 @@
       });
     }
 
-    // Fullscreen graph toggle
-    var btnFullscreen = document.getElementById('btn-fullscreen');
-    if (btnFullscreen) {
-      btnFullscreen.addEventListener('click', function () {
-        var isFullscreen = document.body.classList.toggle('fullscreen-graph');
-        if (isFullscreen) {
-          // Add floating exit button
-          var exitBtn = document.createElement('button');
-          exitBtn.className = 'fullscreen-exit-btn';
-          exitBtn.id = 'fullscreen-exit';
-          exitBtn.textContent = 'Exit Fullscreen (Esc)';
-          exitBtn.addEventListener('click', function () {
-            document.body.classList.remove('fullscreen-graph');
-            exitBtn.remove();
-            var graphCy = window.storyGraph && window.storyGraph.getCy();
-            if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 100);
-          });
-          document.body.appendChild(exitBtn);
-        } else {
-          var existing = document.getElementById('fullscreen-exit');
-          if (existing) existing.remove();
-        }
-        var graphCy = window.storyGraph && window.storyGraph.getCy();
-        if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 100);
-      });
-    }
-
-    // Escape exits fullscreen
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && document.body.classList.contains('fullscreen-graph')) {
-        document.body.classList.remove('fullscreen-graph');
-        var exitBtn = document.getElementById('fullscreen-exit');
-        if (exitBtn) exitBtn.remove();
-        var graphCy = window.storyGraph && window.storyGraph.getCy();
-        if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 100);
-      }
-    });
+    // --- View Mode System ---
+    initViewModes();
 
     // Theme toggle
     var btnTheme = document.getElementById('btn-theme');
