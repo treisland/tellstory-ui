@@ -3,7 +3,7 @@
    Visual editor for Ink interactive fiction
    Exposes: window.editor
    ============================================================ */
-console.log('[TellStory] editor.js v3 loaded');
+console.log('[TellStory] editor.js v4 loaded');
 
 (function () {
   'use strict';
@@ -3523,8 +3523,9 @@ console.log('[TellStory] editor.js v3 loaded');
       var groupDl = document.getElementById('group-suggestions');
       if (groupDl) {
         var existingGroups = {};
-        Object.keys(knots).forEach(function (n) {
-          var g = getKnotMeta(knots[n], 'GROUP');
+        var allKnots = state.parsedData.knots;
+        Object.keys(allKnots).forEach(function (n) {
+          var g = getKnotMeta(allKnots[n], 'GROUP');
           if (g) existingGroups[g] = true;
         });
         groupDl.innerHTML = Object.keys(existingGroups).sort().map(function (g) {
@@ -3533,8 +3534,8 @@ console.log('[TellStory] editor.js v3 loaded');
       }
     }
 
-    // Tags — filter out metadata tags that have dedicated form fields
-    var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); });
+    // Tags — filter out metadata tags that have dedicated form fields, sort alphabetically
+    var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); }).sort();
     if (tags.length > 0) {
       dom.inspectorTagsSection.style.display = '';
       dom.inspectorTags.innerHTML = tags.map(function (t) {
@@ -4807,7 +4808,7 @@ console.log('[TellStory] editor.js v3 loaded');
 
     if (seNarrative) seNarrative.value = parsed.narrative;
     if (seTagsChips) {
-      seTagsChips.innerHTML = parsed.tags.filter(function(t) { return !isMetadataTag(t); }).map(function (t) {
+      seTagsChips.innerHTML = parsed.tags.filter(function(t) { return !isMetadataTag(t); }).sort().map(function (t) {
         return '<span class="tag-chip" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) +
           '<button class="tag-remove se-tag-remove" data-tag="' + escapeHtml(t) + '">&times;</button></span>';
       }).join('');
@@ -4827,7 +4828,7 @@ console.log('[TellStory] editor.js v3 loaded');
         var existing = [];
         seTagsChips.querySelectorAll('.tag-chip').forEach(function(c) { existing.push(c.getAttribute('data-tag')); });
         var existingSet = new Set(existing);
-        dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.map(function(p) { return p + ': '; }))
+        dl.innerHTML = collectAllTags(state.parsedData)
           .filter(function(t) { return !existingSet.has(t); })
           .map(function(t) { return '<option value="' + escapeHtml(t) + '">'; })
           .join('');
