@@ -68,6 +68,16 @@
           <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
         </svg>
       </button>
+      <button class="btn btn-icon" id="btn-export-png" title="Export graph as image">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-stats" title="Story statistics">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 14V8h3v6H2zm4.5 0V4h3v10h-3zM11 14V2h3v12h-3z"/>
+        </svg>
+      </button>
       <button class="btn btn-icon" id="btn-font-down" title="Decrease font size">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 4h6l-3 9H2L5 4zm7 4h5v2H9V8z"/>
@@ -244,6 +254,14 @@
           <div class="inspector-section inspector-compact">
             <label class="form-label-inline">Note</label>
             <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Mood</label>
+            <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
+            <button class="btn btn-small btn-secondary" id="btn-clear-paths">Clear</button>
           </div>
           <div class="inspector-section" id="inspector-tags-section">
             <h4><span data-glossary="tag">Tags</span></h4>
@@ -480,6 +498,18 @@
     <div class="context-menu-item" id="ctx-add-knot">Add Knot Here</div>
     <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
     <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+  </div>
+
+  <!-- Story Statistics Modal -->
+  <div id="stats-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:380px">
+      <div class="node-editor-header">
+        <h3>Story Statistics</h3>
+        <button class="btn btn-icon node-editor-close" id="stats-close">&times;</button>
+      </div>
+      <div id="stats-body" class="node-editor-body" style="padding:16px"></div>
+    </div>
   </div>
 
   <!-- Search & Replace Modal -->

@@ -1327,6 +1327,32 @@
   // Search & Replace
   // ============================================================
 
+  function showStoryStats() {
+    var modal = document.getElementById('stats-modal');
+    var body = document.getElementById('stats-body');
+    if (!modal || !body) return;
+
+    var stats = window.storyGraph && window.storyGraph.getStoryStats ? window.storyGraph.getStoryStats() : null;
+    if (!stats) {
+      body.innerHTML = '<p style="color:var(--text-muted)">Load a story first.</p>';
+      modal.hidden = false;
+      return;
+    }
+
+    body.innerHTML = '<table class="stats-table">' +
+      '<tr><td>Total Scenes</td><td><strong>' + stats.totalKnots + '</strong></td></tr>' +
+      '<tr><td>Total Choices</td><td><strong>' + stats.totalChoices + '</strong></td></tr>' +
+      '<tr><td>Total Words</td><td><strong>' + stats.totalWords.toLocaleString() + '</strong></td></tr>' +
+      '<tr><td>Estimated Reading Time</td><td><strong>' + Math.max(1, Math.round(stats.totalWords / 200)) + ' min</strong></td></tr>' +
+      '<tr><td>Endings</td><td><strong>' + stats.endings + '</strong></td></tr>' +
+      '<tr><td>Avg Branching Factor</td><td><strong>' + stats.avgBranching + '</strong></td></tr>' +
+      '<tr><td>Max Branching Factor</td><td><strong>' + stats.maxBranching + '</strong></td></tr>' +
+      '<tr><td>Dead Ends</td><td><strong>' + stats.deadEnds + '</strong></td></tr>' +
+      '</table>';
+
+    modal.hidden = false;
+  }
+
   function initSearchReplace() {
     var modal = document.getElementById('search-modal');
     if (!modal) return;
@@ -1931,6 +1957,11 @@
     var wcEl = document.getElementById('inspector-word-count');
     if (wcEl) wcEl.textContent = wc + ' words (~' + readTime + ' min read)';
 
+    // Mood tag
+    var mood = getKnotMeta(knot, 'MOOD') || '';
+    var moodEl = document.getElementById('inspector-mood');
+    if (moodEl) moodEl.value = mood;
+
     // Tags
     var tags = knot.tags || [];
     if (tags.length > 0) {
@@ -2483,6 +2514,34 @@
     }
     applyFontSize();
 
+    // Graph export PNG
+    var btnExportPng = document.getElementById('btn-export-png');
+    if (btnExportPng) {
+      btnExportPng.addEventListener('click', function () {
+        if (window.storyGraph && window.storyGraph.exportPng) {
+          window.storyGraph.exportPng();
+          showToast('Graph exported as PNG');
+        }
+      });
+    }
+
+    // Story statistics
+    var btnStats = document.getElementById('btn-stats');
+    if (btnStats) {
+      btnStats.addEventListener('click', showStoryStats);
+    }
+    var statsClose = document.getElementById('stats-close');
+    if (statsClose) {
+      statsClose.addEventListener('click', function () {
+        document.getElementById('stats-modal').hidden = true;
+      });
+      var statsBackdrop = document.getElementById('stats-modal').querySelector('.node-editor-backdrop');
+      if (statsBackdrop) statsBackdrop.addEventListener('click', function () {
+        document.getElementById('stats-modal').hidden = true;
+      });
+    }
+
+
     // Drag-and-drop .ink file loading
     var dropTarget = document.getElementById('graph-container');
     if (dropTarget) {
@@ -2567,6 +2626,36 @@
     if (btnDeleteKnot) {
       btnDeleteKnot.addEventListener('click', function () {
         if (state.selectedKnot) deleteKnotWithConfirm(state.selectedKnot);
+      });
+    }
+
+    // --- Path highlight buttons ---
+    var btnShowPaths = document.getElementById('btn-show-paths');
+    if (btnShowPaths) {
+      btnShowPaths.addEventListener('click', function () {
+        if (state.selectedKnot && window.storyGraph && window.storyGraph.highlightReachableFrom) {
+          var reachable = window.storyGraph.highlightReachableFrom(state.selectedKnot);
+          if (reachable) showToast(reachable.length + ' reachable scene' + (reachable.length !== 1 ? 's' : '') + ' from "' + state.selectedKnot + '"');
+        }
+      });
+    }
+    var btnClearPaths = document.getElementById('btn-clear-paths');
+    if (btnClearPaths) {
+      btnClearPaths.addEventListener('click', function () {
+        if (window.storyGraph && window.storyGraph.clearHighlights) {
+          window.storyGraph.clearHighlights();
+        }
+      });
+    }
+
+    // --- Mood field ---
+    var inspMood = document.getElementById('inspector-mood');
+    if (inspMood) {
+      inspMood.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change mood on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'MOOD', inspMood.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
       });
     }
 

@@ -732,6 +732,15 @@
       cy.on('viewport', function () { renderLaneLabels(); });
     }
 
+    // Initialize and update minimap
+    if (!minimapCanvas) initMinimap();
+    setTimeout(updateMinimap, 300);
+
+    // Update minimap on viewport/position changes
+    if (cy) {
+      cy.on('viewport', function () { updateMinimap(); });
+    }
+
     // Notify editor
     if (typeof window.editor !== 'undefined' && window.editor.onGraphReady) {
       window.editor.onGraphReady();
@@ -972,6 +981,194 @@
     }
   }
 
+  // --- Highlight all reachable nodes from a given node (BFS) ---
+  function highlightReachableFrom(nodeName) {
+    if (!cy) return;
+    var startNode = cy.getElementById(nodeName);
+    if (!startNode || startNode.empty()) return;
+
+    var visited = {};
+    var queue = [nodeName];
+    visited[nodeName] = true;
+
+    while (queue.length > 0) {
+      var current = queue.shift();
+      var node = cy.getElementById(current);
+      if (node && !node.empty()) {
+        node.outgoers('edge').forEach(function (edge) {
+          var targetId = edge.target().id();
+          if (!visited[targetId]) {
+            visited[targetId] = true;
+            queue.push(targetId);
+          }
+        });
+      }
+    }
+
+    cy.elements().addClass('dimmed').removeClass('highlighted');
+
+    Object.keys(visited).forEach(function (id) {
+      var node = cy.getElementById(id);
+      if (node && !node.empty()) {
+        node.removeClass('dimmed').addClass('highlighted');
+        node.connectedEdges().forEach(function (edge) {
+          if (visited[edge.source().id()] && visited[edge.target().id()]) {
+            edge.removeClass('dimmed').addClass('highlighted');
+          }
+        });
+      }
+    });
+
+    return Object.keys(visited);
+  }
+
+  // --- Clear all highlights ---
+  function clearHighlights() {
+    if (!cy) return;
+    cy.elements().removeClass('dimmed').removeClass('highlighted');
+  }
+
+  // --- Export graph as PNG ---
+  function exportPng() {
+    if (!cy) return;
+    var pngData = cy.png({ scale: 2, bg: '#1a1a2e', full: true });
+    var a = document.createElement('a');
+    a.href = pngData;
+    a.download = 'story-graph.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  // --- Minimap ---
+  var minimapCanvas = null;
+  var minimapCtx = null;
+
+  function initMinimap() {
+    var container = document.getElementById('graph-container');
+    if (!container) return;
+
+    minimapCanvas = document.createElement('canvas');
+    minimapCanvas.id = 'graph-minimap';
+    minimapCanvas.className = 'graph-minimap';
+    minimapCanvas.width = 160;
+    minimapCanvas.height = 100;
+    container.appendChild(minimapCanvas);
+    minimapCtx = minimapCanvas.getContext('2d');
+
+    minimapCanvas.addEventListener('click', function (e) {
+      if (!cy) return;
+      var rect = minimapCanvas.getBoundingClientRect();
+      var mx = (e.clientX - rect.left) / rect.width;
+      var my = (e.clientY - rect.top) / rect.height;
+      var bb = cy.elements().boundingBox();
+      var x = bb.x1 + mx * bb.w;
+      var y = bb.y1 + my * bb.h;
+      cy.center({ eles: cy.nodes().filter(function (n) {
+        var pos = n.position();
+        return Math.abs(pos.x - x) < bb.w * 0.1 && Math.abs(pos.y - y) < bb.h * 0.1;
+      })});
+    });
+  }
+
+  function updateMinimap() {
+    if (!minimapCtx || !cy || cy.nodes().length === 0) {
+      if (minimapCanvas) minimapCanvas.style.display = 'none';
+      return;
+    }
+
+    // Only show minimap for stories with 10+ nodes
+    if (cy.nodes().length < 10) {
+      minimapCanvas.style.display = 'none';
+      return;
+    }
+    minimapCanvas.style.display = '';
+
+    var w = minimapCanvas.width;
+    var h = minimapCanvas.height;
+    minimapCtx.clearRect(0, 0, w, h);
+    minimapCtx.fillStyle = 'rgba(22, 33, 62, 0.85)';
+    minimapCtx.fillRect(0, 0, w, h);
+
+    var bb = cy.elements().boundingBox();
+    if (bb.w === 0 || bb.h === 0) return;
+
+    var scale = Math.min(w / bb.w, h / bb.h) * 0.9;
+    var ox = (w - bb.w * scale) / 2 - bb.x1 * scale;
+    var oy = (h - bb.h * scale) / 2 - bb.y1 * scale;
+
+    // Draw edges
+    minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    minimapCtx.lineWidth = 0.5;
+    cy.edges().forEach(function (edge) {
+      var sp = edge.source().position();
+      var tp = edge.target().position();
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(sp.x * scale + ox, sp.y * scale + oy);
+      minimapCtx.lineTo(tp.x * scale + ox, tp.y * scale + oy);
+      minimapCtx.stroke();
+    });
+
+    // Draw nodes
+    cy.nodes().forEach(function (node) {
+      var pos = node.position();
+      var x = pos.x * scale + ox;
+      var y = pos.y * scale + oy;
+      var color = TYPE_COLORS[node.data('type')] || '#95A5A6';
+      minimapCtx.fillStyle = node.hasClass('highlighted') ? '#fff' : color;
+      minimapCtx.fillRect(x - 2, y - 2, 4, 4);
+    });
+
+    // Draw viewport rectangle
+    var ext = cy.extent();
+    minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    minimapCtx.lineWidth = 1;
+    minimapCtx.strokeRect(
+      ext.x1 * scale + ox, ext.y1 * scale + oy,
+      ext.w * scale, ext.h * scale
+    );
+  }
+
+  // --- Story statistics ---
+  function getStoryStats() {
+    if (!parsedData || !parsedData.knots) return null;
+    var knots = parsedData.knots;
+    var names = Object.keys(knots);
+    var totalKnots = names.length;
+    var totalChoices = 0;
+    var totalWords = 0;
+    var endings = [];
+    var maxOutgoing = 0;
+    var deadEnds = 0;
+
+    names.forEach(function (name) {
+      var k = knots[name];
+      var choiceCount = (k.choices || []).length;
+      totalChoices += choiceCount;
+      var outgoing = (k.diverts || []).length + choiceCount;
+      if (outgoing > maxOutgoing) maxOutgoing = outgoing;
+      if (outgoing === 0) deadEnds++;
+
+      var content = Array.isArray(k.content) ? k.content.join(' ') : (k.content || '');
+      totalWords += content.trim().split(/\s+/).filter(function (w) { return w.length > 0; }).length;
+
+      var ktype = k.type || '';
+      if (ktype === 'ending') endings.push(name);
+    });
+
+    var avgBranching = totalKnots > 0 ? (totalChoices / totalKnots).toFixed(1) : 0;
+
+    return {
+      totalKnots: totalKnots,
+      totalChoices: totalChoices,
+      totalWords: totalWords,
+      endings: endings.length,
+      avgBranching: avgBranching,
+      maxBranching: maxOutgoing,
+      deadEnds: deadEnds
+    };
+  }
+
   // --- Expose API ---
   window.storyGraph = {
     render: render,
@@ -984,7 +1181,13 @@
     setLayout: setLayout,
     filterByType: filterByType,
     clearSelection: clearSelection,
-    getCy: function () { return cy; }
+    getCy: function () { return cy; },
+    highlightReachableFrom: highlightReachableFrom,
+    clearHighlights: clearHighlights,
+    exportPng: exportPng,
+    initMinimap: initMinimap,
+    updateMinimap: updateMinimap,
+    getStoryStats: getStoryStats
   };
 
 })();
