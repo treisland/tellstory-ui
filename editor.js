@@ -349,6 +349,75 @@
     return TYPE_DISPLAY_NAMES[type] || type;
   }
 
+  // --- Knot metadata helpers (extract from tags) ---
+  function getKnotMeta(knot, prefix) {
+    var tags = knot.tags || [];
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].toUpperCase().indexOf(prefix.toUpperCase() + ':') === 0) {
+        return tags[i].substring(prefix.length + 1).trim();
+      }
+    }
+    return null;
+  }
+
+  function setKnotMeta(knotName, prefix, value) {
+    var knot = state.parsedData && state.parsedData.knots[knotName];
+    if (!knot) return;
+    var tags = knot.tags || [];
+    var found = false;
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].toUpperCase().indexOf(prefix.toUpperCase() + ':') === 0) {
+        if (value) {
+          tags[i] = prefix.toUpperCase() + ': ' + value;
+        } else {
+          tags.splice(i, 1);
+        }
+        found = true;
+        break;
+      }
+    }
+    if (!found && value) {
+      tags.push(prefix.toUpperCase() + ': ' + value);
+    }
+    knot.tags = tags;
+
+    // Update rawSource to reflect the tag change
+    var sourceLines = (knot.rawSource || '').split('\n');
+    var newLines = [];
+    var tagAdded = false;
+    var headerDone = false;
+
+    for (var j = 0; j < sourceLines.length; j++) {
+      var line = sourceLines[j].trim();
+      if (line.match(/^===\s*\w+\s*===\s*$/)) {
+        newLines.push(sourceLines[j]);
+        headerDone = true;
+        continue;
+      }
+      if (headerDone && line.match(new RegExp('^#\\s+' + prefix.toUpperCase() + ':', 'i'))) {
+        if (value && !tagAdded) {
+          newLines.push('# ' + prefix.toUpperCase() + ': ' + value);
+          tagAdded = true;
+        }
+        continue; // skip old line (removed if no value)
+      }
+      // Insert new tag after header if not found
+      if (headerDone && !tagAdded && value && !line.match(/^#\s+/)) {
+        newLines.push('# ' + prefix.toUpperCase() + ': ' + value);
+        tagAdded = true;
+      }
+      newLines.push(sourceLines[j]);
+    }
+    knot.rawSource = newLines.join('\n');
+    knot._modified = true;
+  }
+
+  function countKnotWords(knot) {
+    var content = Array.isArray(knot.content) ? knot.content.join(' ') : (knot.content || '');
+    var words = content.replace(/#[^\n]*/g, '').replace(/[~*+\->={}\[\]]/g, ' ').trim().split(/\s+/).filter(function (w) { return w.length > 0; });
+    return words.length;
+  }
+
   // --- Glossary (writer-friendly term explanations) ---
   var GLOSSARY = {
     knot: 'A scene or passage in your story. Each knot contains narrative text and choices.',
@@ -692,6 +761,8 @@
     bindEditingEvents();
     initGlossaryTooltips();
     initShortcutsModal();
+    initAddVariable();
+    initSearchReplace();
     checkFirstRun();
   }
 
@@ -858,8 +929,11 @@
         tab.classList.add('active');
         dom.tabInspector.hidden = (tabName !== 'inspector');
         dom.tabCharacters.hidden = (tabName !== 'characters');
+        var tabVariables = document.getElementById('tab-variables');
+        if (tabVariables) tabVariables.hidden = (tabName !== 'variables');
         var tabSystems = document.getElementById('tab-systems');
         if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
+        if (tabName === 'variables') renderVariablesPanel();
       });
     });
 
@@ -1170,6 +1244,158 @@
           showToast('Loaded "' + s.fileName + '" from auto-save');
         }
       });
+    });
+  }
+
+  // ============================================================
+  // Variables Panel
+  // ============================================================
+
+  function renderVariablesPanel() {
+    var list = document.getElementById('variables-list');
+    var empty = document.getElementById('variables-empty');
+    if (!list) return;
+
+    var vars = (state.parsedData && state.parsedData.variables) || {};
+    var names = Object.keys(vars).sort();
+
+    if (names.length === 0) {
+      if (empty) empty.style.display = '';
+      list.innerHTML = '';
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+
+    var html = '<table class="variables-table">' +
+      '<thead><tr><th>Name</th><th>Type</th><th>Initial</th><th>Used in</th></tr></thead><tbody>';
+
+    names.forEach(function (name) {
+      var v = vars[name];
+      // Find which knots use this variable
+      var usedIn = [];
+      var knots = state.parsedData.knots || {};
+      Object.keys(knots).forEach(function (kn) {
+        var k = knots[kn];
+        if ((k.variablesSet || []).indexOf(name) !== -1 || (k.variablesRead || []).indexOf(name) !== -1) {
+          usedIn.push(kn);
+        }
+      });
+
+      html += '<tr>';
+      html += '<td class="var-name-cell">' + escapeHtml(name) + '</td>';
+      html += '<td><span class="var-type-badge var-type-' + (v.type || 'string') + '">' + escapeHtml(v.type || '?') + '</span></td>';
+      html += '<td>' + escapeHtml(v.initial || '') + '</td>';
+      html += '<td class="var-used-in">' + (usedIn.length > 0 ? usedIn.length + ' knot' + (usedIn.length !== 1 ? 's' : '') : '<em>unused</em>') + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    list.innerHTML = html;
+  }
+
+  function initAddVariable() {
+    var btn = document.getElementById('btn-add-variable');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      if (!state.parsedData) {
+        showToast('Load a story first');
+        return;
+      }
+      var name = prompt('Variable name (letters, numbers, underscores):');
+      if (!name || !name.match(/^\w+$/)) {
+        if (name !== null) showToast('Invalid variable name');
+        return;
+      }
+      if (state.parsedData.variables && state.parsedData.variables[name]) {
+        showToast('Variable "' + name + '" already exists');
+        return;
+      }
+      var type = prompt('Type: bool, number, or string', 'bool');
+      if (!type) return;
+      var initial = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+
+      pushUndo('add variable "' + name + '"');
+      // Prepend VAR declaration to source
+      state.rawSource = 'VAR ' + name + ' = ' + initial + '\n' + state.rawSource;
+      reprocessAfterEdit();
+      renderVariablesPanel();
+      showToast('Added variable "' + name + '"');
+    });
+  }
+
+  // ============================================================
+  // Search & Replace
+  // ============================================================
+
+  function initSearchReplace() {
+    var modal = document.getElementById('search-modal');
+    if (!modal) return;
+
+    var closeBtn = document.getElementById('search-close');
+    var findInput = document.getElementById('search-find');
+    var replaceInput = document.getElementById('search-replace');
+    var findBtn = document.getElementById('search-find-btn');
+    var replaceBtn = document.getElementById('search-replace-btn');
+    var resultsEl = document.getElementById('search-results');
+
+    function close() { modal.hidden = true; }
+    closeBtn.addEventListener('click', close);
+    modal.querySelector('.node-editor-backdrop').addEventListener('click', close);
+
+    // Ctrl+F / Cmd+F opens search
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+        e.preventDefault();
+        modal.hidden = false;
+        findInput.focus();
+      }
+    });
+
+    findBtn.addEventListener('click', function () {
+      var query = findInput.value;
+      if (!query || !state.rawSource) return;
+      var matches = [];
+      var knots = (state.parsedData && state.parsedData.knots) || {};
+      Object.keys(knots).forEach(function (name) {
+        var knot = knots[name];
+        var src = knot.rawSource || '';
+        var count = src.split(query).length - 1;
+        if (count > 0) matches.push({ knot: name, count: count });
+      });
+      if (matches.length === 0) {
+        resultsEl.innerHTML = '<p style="color:var(--text-muted);font-size:12px">No matches found.</p>';
+      } else {
+        var total = matches.reduce(function (s, m) { return s + m.count; }, 0);
+        resultsEl.innerHTML = '<p style="font-size:12px;color:var(--text-secondary)">' + total + ' match' + (total !== 1 ? 'es' : '') + ' in ' + matches.length + ' knot' + (matches.length !== 1 ? 's' : '') + '</p>' +
+          matches.map(function (m) {
+            return '<div class="search-match" data-knot="' + escapeHtml(m.knot) + '">' + escapeHtml(m.knot) + ' (' + m.count + ')</div>';
+          }).join('');
+        resultsEl.querySelectorAll('.search-match').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectKnot(el.getAttribute('data-knot'));
+          });
+        });
+      }
+    });
+
+    replaceBtn.addEventListener('click', function () {
+      var query = findInput.value;
+      var replacement = replaceInput.value;
+      if (!query || !state.rawSource) return;
+      if (state.rawSource.indexOf(query) === -1) {
+        showToast('No matches found');
+        return;
+      }
+      var count = state.rawSource.split(query).length - 1;
+      pushUndo('replace "' + query + '" with "' + replacement + '"');
+      // Replace all occurrences
+      while (state.rawSource.indexOf(query) !== -1) {
+        state.rawSource = state.rawSource.replace(query, replacement);
+      }
+      reprocessAfterEdit();
+      resultsEl.innerHTML = '<p style="font-size:12px;color:var(--success)">Replaced ' + count + ' occurrence' + (count !== 1 ? 's' : '') + '.</p>';
+      showToast('Replaced ' + count + ' occurrence' + (count !== 1 ? 's' : ''));
     });
   }
 
@@ -1526,8 +1752,14 @@
       var choiceCount = (knot.choices || []).length;
       var selected = (state.selectedKnot === name) ? ' selected' : '';
 
+      var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
+      var knotStatus = getKnotMeta(knot, 'STATUS');
+
       html += '<li class="knot-item' + selected + '" data-knot="' + name + '">';
-      html += '<span class="knot-item-name">' + escapeHtml(name) + '</span>';
+      html += '<span class="knot-item-name">' + escapeHtml(displayName || name) + '</span>';
+      if (knotStatus) {
+        html += '<span class="knot-status-badge status-' + knotStatus.toLowerCase().replace(/\s+/g, '-') + '">' + escapeHtml(knotStatus) + '</span>';
+      }
       html += '<span class="knot-item-type type-' + type + '">' + getTypeDisplayName(type) + '</span>';
       if (choiceCount > 0) {
         html += '<span class="knot-item-choices">' + choiceCount + '</span>';
@@ -1673,7 +1905,31 @@
     }
 
     // Line number
-    dom.inspectorLine.textContent = 'Line ' + (knot.lineNumber || '?');
+    dom.inspectorLine.textContent = 'Line ' + (knot.line || knot.lineNumber || '?');
+
+    // Display name
+    var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
+    var displayNameEl = document.getElementById('inspector-display-name');
+    if (displayNameEl) {
+      displayNameEl.value = displayName || '';
+      displayNameEl.placeholder = name;
+    }
+
+    // Status
+    var status = getKnotMeta(knot, 'STATUS') || '';
+    var statusEl = document.getElementById('inspector-status');
+    if (statusEl) statusEl.value = status.toLowerCase();
+
+    // Note
+    var note = getKnotMeta(knot, 'NOTE') || '';
+    var noteEl = document.getElementById('inspector-note');
+    if (noteEl) noteEl.value = note;
+
+    // Word count
+    var wc = countKnotWords(knot);
+    var readTime = Math.max(1, Math.round(wc / 200)); // ~200 wpm
+    var wcEl = document.getElementById('inspector-word-count');
+    if (wcEl) wcEl.textContent = wc + ' words (~' + readTime + ' min read)';
 
     // Tags
     var tags = knot.tags || [];
@@ -2314,6 +2570,45 @@
       });
     }
 
+    // --- Duplicate Knot button (inspector) ---
+    var btnDupKnot = document.getElementById('btn-duplicate-knot');
+    if (btnDupKnot) {
+      btnDupKnot.addEventListener('click', function () {
+        if (state.selectedKnot) duplicateKnot(state.selectedKnot);
+      });
+    }
+
+    // --- Metadata fields (display name, status, note) ---
+    var inspDisplayName = document.getElementById('inspector-display-name');
+    if (inspDisplayName) {
+      inspDisplayName.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change display name of "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'DISPLAY_NAME', inspDisplayName.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    var inspStatus = document.getElementById('inspector-status');
+    if (inspStatus) {
+      inspStatus.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change status of "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'STATUS', inspStatus.value);
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    var inspNote = document.getElementById('inspector-note');
+    if (inspNote) {
+      inspNote.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change note on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'NOTE', inspNote.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
     // --- Type Override dropdown (inspector) ---
     if (dom.inspectorTypeOverride) {
       dom.inspectorTypeOverride.addEventListener('change', function () {
@@ -2688,6 +2983,32 @@
   // ============================================================
   // Delete Knot
   // ============================================================
+
+  function duplicateKnot(knotName) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+    var knot = state.parsedData.knots[knotName];
+
+    // Generate unique copy name
+    var baseName = knotName + '_copy';
+    var copyName = baseName;
+    var counter = 1;
+    while (state.parsedData.knots[copyName]) {
+      counter++;
+      copyName = baseName + counter;
+    }
+
+    pushUndo('duplicate knot "' + knotName + '"');
+
+    // Build new knot source, replacing the header name
+    var newSource = (knot.rawSource || '').replace(
+      /^(===\s*)\w+(\s*===)/, '$1' + copyName + '$2'
+    );
+
+    state.rawSource = state.rawSource.trimEnd() + '\n\n' + newSource + '\n';
+    reprocessAfterEdit(copyName);
+    selectKnot(copyName);
+    showToast('Duplicated as "' + copyName + '"');
+  }
 
   function deleteKnotWithConfirm(knotName) {
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;

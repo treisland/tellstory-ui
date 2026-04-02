@@ -2511,6 +2511,121 @@ body.validation-open #main-layout {
   color: var(--text-muted);
 }
 
+/* ============================================================
+   Phase 3: Writer Metadata & Tools
+   ============================================================ */
+
+/* --- Inspector metadata --- */
+.inspector-meta-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.inspector-word-count {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.inspector-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px !important;
+}
+
+.form-label-inline {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  min-width: 72px;
+}
+
+.form-input-sm {
+  font-size: 12px;
+  padding: 3px 6px;
+  height: 26px;
+}
+
+/* --- Knot status badges --- */
+.knot-status-badge {
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+}
+
+.status-draft { background: #4a4a2e; color: #F5A623; }
+.status-in-progress { background: #2e3a4a; color: #4A90D9; }
+.status-needs-review { background: #4a2e3a; color: #E74C3C; }
+.status-complete { background: #2e4a3a; color: #50C878; }
+
+/* --- Variables panel --- */
+.variables-toolbar {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.variables-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.variables-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.variables-table td {
+  padding: 5px 8px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+.var-name-cell {
+  font-family: var(--font-mono);
+  color: var(--accent);
+}
+
+.var-type-badge {
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.var-type-bool { background: #2e3a2e; color: #50C878; }
+.var-type-number { background: #3a3a2e; color: #F5A623; }
+.var-type-string { background: #2e2e3a; color: #7B68EE; }
+
+.var-used-in { color: var(--text-secondary); }
+
+/* --- Search results --- */
+.search-results {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.search-match {
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.search-match:hover {
+  background: var(--bg-hover);
+}
+
 /* --- Template selector --- */
 .template-list {
   display: flex;

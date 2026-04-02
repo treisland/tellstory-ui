@@ -154,6 +154,7 @@
       <div class="panel-tabs">
         <button class="panel-tab active" data-tab="inspector">Inspector</button>
         <button class="panel-tab" data-tab="characters">Characters</button>
+        <button class="panel-tab" data-tab="variables">Variables</button>
         <button class="panel-tab" data-tab="systems">Systems</button>
       </div>
 
@@ -219,11 +220,30 @@
               <option value="utility">System</option>
             </select>
             <button class="btn btn-small btn-accent" id="btn-edit-knot" title="Edit knot source">Edit</button>
+            <button class="btn btn-small" id="btn-duplicate-knot" title="Duplicate knot">Dup</button>
             <button class="btn btn-small" id="btn-delete-knot" title="Delete knot" style="color:var(--error);border-color:var(--error)">Del</button>
           </div>
-          <div class="inspector-section">
-            <h4>Line</h4>
+          <div class="inspector-meta-row">
             <span id="inspector-line" class="inspector-line"></span>
+            <span id="inspector-word-count" class="inspector-word-count"></span>
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Display Name</label>
+            <input type="text" id="inspector-display-name" class="form-input form-input-sm" placeholder="(auto from knot name)">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Status</label>
+            <select id="inspector-status" class="form-input form-input-sm">
+              <option value="">None</option>
+              <option value="draft">Draft</option>
+              <option value="in-progress">In Progress</option>
+              <option value="needs-review">Needs Review</option>
+              <option value="complete">Complete</option>
+            </select>
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Note</label>
+            <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
           </div>
           <div class="inspector-section" id="inspector-tags-section">
             <h4><span data-glossary="tag">Tags</span></h4>
@@ -290,6 +310,17 @@
           <p>Load a story to see characters</p>
         </div>
         <div id="characters-list" class="characters-list"></div>
+      </div>
+
+      <!-- Variables Tab -->
+      <div id="tab-variables" class="tab-content" hidden>
+        <div class="variables-toolbar">
+          <button class="btn btn-small btn-primary" id="btn-add-variable">+ Add Variable</button>
+        </div>
+        <div id="variables-empty" class="inspector-empty">
+          <p>Load a story to see variables</p>
+        </div>
+        <div id="variables-list" class="variables-list"></div>
       </div>
 
       <!-- Systems Tab -->
@@ -449,6 +480,28 @@
     <div class="context-menu-item" id="ctx-add-knot">Add Knot Here</div>
     <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
     <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+  </div>
+
+  <!-- Search & Replace Modal -->
+  <div id="search-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:440px">
+      <div class="node-editor-header">
+        <h3>Search & Replace</h3>
+        <button class="btn btn-icon node-editor-close" id="search-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <label class="form-label">Find</label>
+        <input type="text" id="search-find" class="form-input" placeholder="Search text..." autocomplete="off">
+        <label class="form-label" style="margin-top:10px">Replace with</label>
+        <input type="text" id="search-replace" class="form-input" placeholder="Replacement text..." autocomplete="off">
+        <div id="search-results" class="search-results" style="margin-top:10px"></div>
+      </div>
+      <div class="node-editor-footer">
+        <button class="btn btn-secondary" id="search-find-btn">Find</button>
+        <button class="btn btn-accent" id="search-replace-btn">Replace All</button>
+      </div>
+    </div>
   </div>
 
   <!-- Template Selector Modal -->
