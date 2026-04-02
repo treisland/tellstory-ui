@@ -328,9 +328,9 @@ console.log('[TellStory] graph.js v3 loaded');
           'font-weight': 600,
           'text-wrap': 'ellipsis',
           'text-max-width': function (ele) { return ele.data('size') - 8; },
-          'text-outline-width': 2,
+          'text-outline-width': 1,
           'text-outline-color': getThemeColor('--bg-body', '#000000'),
-          'text-outline-opacity': 0.5,
+          'text-outline-opacity': 0.7,
           'overlay-padding': 4,
           'z-index': 10,
           'background-image': function (ele) {
@@ -407,7 +407,7 @@ console.log('[TellStory] graph.js v3 loaded');
           'color': getThemeColor('--text-secondary', '#8892a8'),
           'text-rotation': 'autorotate',
           'text-margin-y': -8,
-          'text-outline-width': 2,
+          'text-outline-width': 1,
           'text-outline-color': getThemeColor('--bg-body', '#1a1a2e'),
           'text-outline-opacity': 0.8,
           'opacity': 0.7
