@@ -343,6 +343,29 @@
       }
     });
 
+    // --- 11. Tag validation ---
+    var knownPrefixes = (typeof window !== 'undefined' && window.KNOWN_TAG_PREFIXES) || [];
+    if (knownPrefixes.length > 0) {
+      knotNames.forEach(function (name) {
+        var knot = knots[name];
+        (knot.tags || []).forEach(function (tag) {
+          var colonIdx = tag.indexOf(':');
+          var prefix = colonIdx > 0 ? tag.substring(0, colonIdx).trim().toUpperCase() : tag.trim().toUpperCase();
+          if (prefix && knownPrefixes.indexOf(prefix) === -1) {
+            var dn = getDisplayName(knots, name);
+            warnings.push({
+              type: 'unknown_tag',
+              knot: name,
+              tag: tag,
+              message: 'Tag "' + tag + '" on knot "' + name + '" uses an unrecognized prefix "' + prefix + '".',
+              friendlyMessage: 'The tag "' + tag + '" on scene ' + dn + ' uses an unknown prefix. Check for typos. Known prefixes: ' + knownPrefixes.slice(0, 8).join(', ') + '...',
+              severity: 'warning'
+            });
+          }
+        });
+      });
+    }
+
     // --- Compute max depth (longest shortest path from start via BFS) ---
     var maxDepth = computeMaxDepth(graph, startKnot, knots);
 

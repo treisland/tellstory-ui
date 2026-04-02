@@ -145,6 +145,9 @@
       </div>
       <div class="panel-search">
         <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
+        <select id="knot-tag-filter" class="form-input form-input-sm" style="margin-top:4px">
+          <option value="">All tags</option>
+        </select>
       </div>
       <div class="panel-filter-types" id="knot-type-filters" hidden></div>
       <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
@@ -289,6 +292,11 @@
           <div class="inspector-section inspector-compact">
             <label class="form-label-inline">Media</label>
             <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Group</label>
+            <input type="text" id="inspector-group" class="form-input form-input-sm" placeholder="e.g. Act 1, Chapter 2" list="group-suggestions">
+            <datalist id="group-suggestions"></datalist>
           </div>
           <div class="inspector-section inspector-compact">
             <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
@@ -454,7 +462,9 @@
         <div class="se-section se-section-row">
           <div class="se-field">
             <label class="se-label">Tags</label>
-            <input type="text" id="se-tags" class="form-input" placeholder="Comma-separated, e.g. TYPE: plot, CHARACTER: Maya">
+            <div id="se-tags-chips" class="tag-chip-container"></div>
+            <input type="text" id="se-tag-input" class="form-input form-input-sm" placeholder="Type tag and press Enter..." autocomplete="off" list="se-tag-suggestions">
+            <datalist id="se-tag-suggestions"></datalist>
           </div>
         </div>
       </div>

@@ -776,6 +776,40 @@ body.validation-open #main-layout {
   flex-shrink: 0;
 }
 
+/* --- Knot Group Headers --- */
+.knot-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.knot-group-header:hover {
+  background: var(--bg-hover);
+}
+
+.knot-group-toggle {
+  font-size: 10px;
+  width: 12px;
+}
+
+.knot-group-count {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
 /* Type badge colors */
 .type-badge, .knot-item-type {
   color: #fff;
@@ -1091,6 +1125,61 @@ body.validation-open #main-layout {
   border: 1px solid var(--border);
   border-radius: 3px;
   color: var(--accent);
+}
+
+.tag-chip-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 4px 2px 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+.tag-chip:hover {
+  border-color: var(--accent);
+}
+
+.tag-remove {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.tag-remove:hover {
+  color: var(--error);
+  background: rgba(231, 76, 60, 0.15);
+}
+
+.tag-add-row {
+  margin-top: 6px;
+}
+
+.tag-add-row .form-input-sm {
+  width: 100%;
+  font-size: 11px;
+  padding: 4px 8px;
 }
 
 /* --- Choice List --- */

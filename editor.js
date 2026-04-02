@@ -899,6 +899,76 @@
     return TYPE_DISPLAY_NAMES[type] || type;
   }
 
+  // --- Tag system constants ---
+  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
+  var KNOWN_TAG_PREFIXES = [
+    'TYPE', 'DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'DAY', 'GROUP',
+    'CHARACTER', 'ENDING', 'DECISION', 'INVESTIGATION', 'TRANSITION', 'TRIGGER',
+    'MERGE', 'GATE', 'FACT_CHECK', 'FACT_CHECK_DONE'
+  ];
+  // Expose for validator.js
+  window.KNOWN_TAG_PREFIXES = KNOWN_TAG_PREFIXES;
+
+  function getTagPrefix(tagStr) {
+    var idx = tagStr.indexOf(':');
+    return idx > 0 ? tagStr.substring(0, idx).trim().toUpperCase() : tagStr.trim().toUpperCase();
+  }
+
+  function isMetadataTag(tagStr) {
+    var prefix = getTagPrefix(tagStr);
+    return METADATA_PREFIXES.indexOf(prefix) !== -1;
+  }
+
+  function collectAllTags(parsedData) {
+    if (!parsedData || !parsedData.knots) return [];
+    var seen = {};
+    Object.keys(parsedData.knots).forEach(function (name) {
+      (parsedData.knots[name].tags || []).forEach(function (t) {
+        if (!isMetadataTag(t)) seen[t] = true;
+      });
+    });
+    return Object.keys(seen).sort();
+  }
+
+  function addTagToKnot(knotName, tagString) {
+    var knot = state.parsedData && state.parsedData.knots[knotName];
+    if (!knot) return;
+    knot.tags = knot.tags || [];
+    knot.tags.push(tagString);
+
+    var sourceLines = (knot.rawSource || '').split('\n');
+    var newLines = [];
+    var inserted = false;
+    for (var i = 0; i < sourceLines.length; i++) {
+      newLines.push(sourceLines[i]);
+      if (!inserted && sourceLines[i].trim().match(/^===\s*\w+\s*===\s*$/)) {
+        // Insert after header, but after any existing tags
+        var j = i + 1;
+        while (j < sourceLines.length && sourceLines[j].trim().match(/^#\s+/)) {
+          newLines.push(sourceLines[j]);
+          j++;
+        }
+        newLines.push('# ' + tagString);
+        inserted = true;
+        i = j - 1;
+      }
+    }
+    knot.rawSource = newLines.join('\n');
+    knot._modified = true;
+  }
+
+  function removeTagFromKnot(knotName, tagString) {
+    var knot = state.parsedData && state.parsedData.knots[knotName];
+    if (!knot) return;
+    knot.tags = (knot.tags || []).filter(function (t) { return t !== tagString; });
+
+    var sourceLines = (knot.rawSource || '').split('\n');
+    knot.rawSource = sourceLines.filter(function (line) {
+      return line.trim() !== '# ' + tagString;
+    }).join('\n');
+    knot._modified = true;
+  }
+
   // --- Knot metadata helpers (extract from tags) ---
   function getKnotMeta(knot, prefix) {
     var tags = knot.tags || [];
@@ -1297,6 +1367,7 @@
     fileName: '',
     selectedKnot: null,
     knotListFilter: '',
+    tagFilter: '',
     activeTypes: new Set(['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
       'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate']),
     characters: [],
@@ -1653,6 +1724,14 @@
       renderKnotList();
     });
 
+    var tagFilter = document.getElementById('knot-tag-filter');
+    if (tagFilter) {
+      tagFilter.addEventListener('change', function () {
+        state.tagFilter = tagFilter.value;
+        renderKnotList();
+      });
+    }
+
     // (Sidebar type chips removed — filtering handled by toolbar dropdown)
 
     // Panel tabs
@@ -1928,6 +2007,7 @@
 
     // Update UI
     renderKnotList();
+    populateTagFilter();
     renderCharacters();
     renderValidation();
 
@@ -3117,6 +3197,30 @@
   // Knot List
   // ============================================================
 
+  function populateTagFilter() {
+    var select = document.getElementById('knot-tag-filter');
+    if (!select) return;
+    var currentVal = select.value;
+    var allTags = collectAllTags(state.parsedData);
+
+    // Group by prefix
+    var prefixGroups = {};
+    allTags.forEach(function (t) {
+      var prefix = t.indexOf(':') > 0 ? t.substring(0, t.indexOf(':')).trim() : 'Other';
+      if (!prefixGroups[prefix]) prefixGroups[prefix] = [];
+      prefixGroups[prefix].push(t);
+    });
+
+    var html = '<option value="">All tags</option>';
+    Object.keys(prefixGroups).sort().forEach(function (prefix) {
+      prefixGroups[prefix].forEach(function (tag) {
+        html += '<option value="' + tag.replace(/"/g, '&quot;') + '"' +
+          (tag === currentVal ? ' selected' : '') + '>' + tag + '</option>';
+      });
+    });
+    select.innerHTML = html;
+  }
+
   function renderKnotList() {
     if (!state.parsedData || !state.parsedData.knots) {
       dom.knotList.innerHTML = '';
@@ -3134,34 +3238,92 @@
       var type = knot.type || 'utility';
       if (!state.activeTypes.has(type)) return false;
       if (filter && name.toLowerCase().indexOf(filter) === -1) return false;
+      if (state.tagFilter) {
+        var hasTag = (knot.tags || []).some(function(t) {
+          return t === state.tagFilter;
+        });
+        if (!hasTag) return false;
+      }
       return true;
     });
 
     dom.knotCount.textContent = filtered.length;
 
-    var html = '';
-    filtered.forEach(function (name) {
-      var knot = knots[name];
+    function renderKnotItem(name, knot) {
       var type = knot.type || 'utility';
       var choiceCount = (knot.choices || []).length;
       var selected = (state.selectedKnot === name) ? ' selected' : '';
-
       var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
       var knotStatus = getKnotMeta(knot, 'STATUS');
-
-      html += '<li class="knot-item' + selected + '" data-knot="' + name + '" tabindex="0" role="option">';
-      html += '<span class="knot-item-name">' + escapeHtml(displayName || name) + '</span>';
+      var itemHtml = '<li class="knot-item' + selected + '" data-knot="' + name + '" tabindex="0" role="option">';
+      itemHtml += '<span class="knot-item-name">' + escapeHtml(displayName || name) + '</span>';
       if (knotStatus) {
-        html += '<span class="knot-status-badge status-' + knotStatus.toLowerCase().replace(/\s+/g, '-') + '">' + escapeHtml(knotStatus) + '</span>';
+        itemHtml += '<span class="knot-status-badge status-' + knotStatus.toLowerCase().replace(/\s+/g, '-') + '">' + escapeHtml(knotStatus) + '</span>';
       }
-      html += '<span class="knot-item-type type-' + type + '">' + getTypeDisplayName(type) + '</span>';
+      itemHtml += '<span class="knot-item-type type-' + type + '">' + getTypeDisplayName(type) + '</span>';
       if (choiceCount > 0) {
-        html += '<span class="knot-item-choices">' + choiceCount + '</span>';
+        itemHtml += '<span class="knot-item-choices">' + choiceCount + '</span>';
       }
-      html += '</li>';
+      itemHtml += '</li>';
+      return itemHtml;
+    }
+
+    // Build groups map
+    var groupsMap = {};
+    var ungrouped = [];
+    filtered.forEach(function (name) {
+      var knot = knots[name];
+      var group = getKnotMeta(knot, 'GROUP');
+      if (group) {
+        if (!groupsMap[group]) groupsMap[group] = [];
+        groupsMap[group].push(name);
+      } else {
+        ungrouped.push(name);
+      }
     });
+    var groupNames = Object.keys(groupsMap).sort();
+
+    var html = '';
+    var hasGroups = groupNames.length > 0;
+
+    if (hasGroups) {
+      groupNames.forEach(function (gName) {
+        html += '<li class="knot-group-header" data-group="' + escapeHtml(gName) + '">' +
+          '<span class="knot-group-toggle">&#9662;</span> ' + escapeHtml(gName) +
+          '<span class="knot-group-count">' + groupsMap[gName].length + '</span></li>';
+        groupsMap[gName].forEach(function (name) {
+          html += renderKnotItem(name, knots[name]);
+        });
+      });
+      if (ungrouped.length > 0) {
+        html += '<li class="knot-group-header" data-group="__ungrouped__">' +
+          '<span class="knot-group-toggle">&#9662;</span> Ungrouped' +
+          '<span class="knot-group-count">' + ungrouped.length + '</span></li>';
+        ungrouped.forEach(function (name) {
+          html += renderKnotItem(name, knots[name]);
+        });
+      }
+    } else {
+      filtered.forEach(function (name) {
+        html += renderKnotItem(name, knots[name]);
+      });
+    }
 
     dom.knotList.innerHTML = html;
+
+    // Bind group header collapse/expand
+    dom.knotList.querySelectorAll('.knot-group-header').forEach(function (header) {
+      header.addEventListener('click', function () {
+        var toggle = header.querySelector('.knot-group-toggle');
+        var collapsed = toggle.textContent === '\u25B8';
+        toggle.textContent = collapsed ? '\u25BE' : '\u25B8';
+        var next = header.nextElementSibling;
+        while (next && !next.classList.contains('knot-group-header')) {
+          next.style.display = collapsed ? '' : 'none';
+          next = next.nextElementSibling;
+        }
+      });
+    });
 
     // Bind click and keyboard handlers
     dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
@@ -3176,10 +3338,12 @@
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
           var next = item.nextElementSibling;
+          while (next && next.classList.contains('knot-group-header')) next = next.nextElementSibling;
           if (next) next.focus();
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           var prev = item.previousElementSibling;
+          while (prev && prev.classList.contains('knot-group-header')) prev = prev.previousElementSibling;
           if (prev) prev.focus();
         }
       });
@@ -3349,15 +3513,94 @@
     var mediaEl = document.getElementById('inspector-media');
     if (mediaEl) mediaEl.value = media;
 
-    // Tags
-    var tags = knot.tags || [];
+    // Group
+    var group = getKnotMeta(knot, 'GROUP') || '';
+    var groupEl = document.getElementById('inspector-group');
+    if (groupEl) {
+      groupEl.value = group;
+      // Populate suggestions with existing groups
+      var groupDl = document.getElementById('group-suggestions');
+      if (groupDl) {
+        var existingGroups = {};
+        Object.keys(knots).forEach(function (n) {
+          var g = getKnotMeta(knots[n], 'GROUP');
+          if (g) existingGroups[g] = true;
+        });
+        groupDl.innerHTML = Object.keys(existingGroups).sort().map(function (g) {
+          return '<option value="' + escapeHtml(g) + '">';
+        }).join('');
+      }
+    }
+
+    // Tags — filter out metadata tags that have dedicated form fields
+    var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); });
     if (tags.length > 0) {
       dom.inspectorTagsSection.style.display = '';
       dom.inspectorTags.innerHTML = tags.map(function (t) {
-        return '<span class="tag-item">' + escapeHtml(t) + '</span>';
-      }).join('');
+        return '<span class="tag-chip">' + escapeHtml(t) +
+          '<button class="tag-remove" data-tag="' + escapeHtml(t) + '" title="Remove tag">&times;</button></span>';
+      }).join('') +
+        '<div class="tag-add-row">' +
+          '<input type="text" id="inspector-tag-input" class="form-input form-input-sm" placeholder="Add tag..." autocomplete="off" list="tag-suggestions">' +
+          '<datalist id="tag-suggestions"></datalist>' +
+        '</div>';
+      // Bind remove buttons
+      dom.inspectorTags.querySelectorAll('.tag-remove').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var tag = btn.getAttribute('data-tag');
+          pushUndo('remove tag "' + tag + '"');
+          removeTagFromKnot(state.selectedKnot, tag);
+          reprocessAfterEdit(state.selectedKnot);
+        });
+      });
+      // Bind add tag input
+      var tagInput = document.getElementById('inspector-tag-input');
+      if (tagInput) {
+        tagInput.addEventListener('focus', function () {
+          var dl = document.getElementById('tag-suggestions');
+          if (!dl) return;
+          var existing = new Set(knot.tags || []);
+          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.map(function (p) { return p + ': '; }))
+            .filter(function (t) { return !existing.has(t); })
+            .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
+            .join('');
+        });
+        tagInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && tagInput.value.trim()) {
+            e.preventDefault();
+            var newTag = tagInput.value.trim();
+            pushUndo('add tag "' + newTag + '"');
+            addTagToKnot(state.selectedKnot, newTag);
+            reprocessAfterEdit(state.selectedKnot);
+          }
+        });
+      }
     } else {
-      dom.inspectorTagsSection.style.display = 'none';
+      dom.inspectorTagsSection.style.display = '';
+      dom.inspectorTags.innerHTML = '<div class="tag-add-row">' +
+        '<input type="text" id="inspector-tag-input" class="form-input form-input-sm" placeholder="Add tag..." autocomplete="off" list="tag-suggestions">' +
+        '<datalist id="tag-suggestions"></datalist>' +
+        '</div>';
+      var tagInput2 = document.getElementById('inspector-tag-input');
+      if (tagInput2) {
+        tagInput2.addEventListener('focus', function () {
+          var dl = document.getElementById('tag-suggestions');
+          if (!dl) return;
+          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.map(function (p) { return p + ': '; }))
+            .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
+            .join('');
+        });
+        tagInput2.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && tagInput2.value.trim()) {
+            e.preventDefault();
+            var newTag = tagInput2.value.trim();
+            pushUndo('add tag "' + newTag + '"');
+            addTagToKnot(state.selectedKnot, newTag);
+            reprocessAfterEdit(state.selectedKnot);
+          }
+        });
+      }
     }
 
     // Content preview
@@ -3843,6 +4086,7 @@
 
     // Update UI
     renderKnotList();
+    populateTagFilter();
     renderCharacters();
     renderValidation();
 
@@ -4097,6 +4341,17 @@
         if (!state.selectedKnot) return;
         pushUndo('change media on "' + state.selectedKnot + '"');
         setKnotMeta(state.selectedKnot, 'MEDIA', inspMedia.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Group field ---
+    var inspGroup = document.getElementById('inspector-group');
+    if (inspGroup) {
+      inspGroup.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('set group on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'GROUP', inspGroup.value.trim());
         reprocessAfterEdit(state.selectedKnot);
       });
     }
@@ -4452,17 +4707,16 @@
 
   function reconstructSourceFromForm(knotName) {
     var seNarrative = document.getElementById('se-narrative');
-    var seTagsInput = document.getElementById('se-tags');
+    var seTagsChips = document.getElementById('se-tags-chips');
     var choicesList = document.getElementById('se-choices-list');
     var varsList = document.getElementById('se-vars-list');
 
     var lines = [];
 
     // Tags
-    var tagsStr = seTagsInput ? seTagsInput.value.trim() : '';
-    if (tagsStr) {
-      tagsStr.split(',').forEach(function (t) {
-        var tag = t.trim();
+    if (seTagsChips) {
+      seTagsChips.querySelectorAll('.tag-chip').forEach(function (chip) {
+        var tag = chip.getAttribute('data-tag');
         if (tag) lines.push('# ' + tag);
       });
     }
@@ -4532,13 +4786,54 @@
 
   function renderStructuredEditor(knotName, parsed) {
     var seNarrative = document.getElementById('se-narrative');
-    var seTagsInput = document.getElementById('se-tags');
+    var seTagsChips = document.getElementById('se-tags-chips');
+    var seTagInput = document.getElementById('se-tag-input');
     var seChoicesList = document.getElementById('se-choices-list');
     var seVarsList = document.getElementById('se-vars-list');
     var seChoiceCount = document.getElementById('se-choice-count');
 
     if (seNarrative) seNarrative.value = parsed.narrative;
-    if (seTagsInput) seTagsInput.value = parsed.tags.join(', ');
+    if (seTagsChips) {
+      seTagsChips.innerHTML = parsed.tags.filter(function(t) { return !isMetadataTag(t); }).map(function (t) {
+        return '<span class="tag-chip" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) +
+          '<button class="tag-remove se-tag-remove" data-tag="' + escapeHtml(t) + '">&times;</button></span>';
+      }).join('');
+      // Bind remove
+      seTagsChips.querySelectorAll('.se-tag-remove').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var chip = btn.closest('.tag-chip');
+          if (chip) chip.remove();
+        });
+      });
+    }
+    if (seTagInput) {
+      // Populate suggestions on focus
+      seTagInput.addEventListener('focus', function () {
+        var dl = document.getElementById('se-tag-suggestions');
+        if (!dl) return;
+        var existing = [];
+        seTagsChips.querySelectorAll('.tag-chip').forEach(function(c) { existing.push(c.getAttribute('data-tag')); });
+        var existingSet = new Set(existing);
+        dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.map(function(p) { return p + ': '; }))
+          .filter(function(t) { return !existingSet.has(t); })
+          .map(function(t) { return '<option value="' + escapeHtml(t) + '">'; })
+          .join('');
+      });
+      // Add chip on Enter
+      seTagInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && seTagInput.value.trim()) {
+          e.preventDefault();
+          var newTag = seTagInput.value.trim();
+          var chip = document.createElement('span');
+          chip.className = 'tag-chip';
+          chip.setAttribute('data-tag', newTag);
+          chip.innerHTML = escapeHtml(newTag) + '<button class="tag-remove se-tag-remove">&times;</button>';
+          chip.querySelector('.se-tag-remove').addEventListener('click', function () { chip.remove(); });
+          seTagsChips.appendChild(chip);
+          seTagInput.value = '';
+        }
+      });
+    }
 
     // Choices
     if (seChoicesList) {
