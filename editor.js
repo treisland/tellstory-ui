@@ -4745,8 +4745,8 @@
     row.style.flexWrap = 'wrap';
     row.innerHTML =
       '<div style="display:flex;gap:6px;align-items:center;width:100%">' +
-      '<input type="text" class="form-input" placeholder="Choice text..." id="new-choice-text">' +
-      '<select id="new-choice-target">' +
+      '<input type="text" class="form-input form-input-sm" placeholder="Choice text..." id="new-choice-text" style="flex:1">' +
+      '<select class="form-input form-input-sm" id="new-choice-target" style="flex:1">' +
       '<option value="">Target...</option>' +
       knotNames.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('') +
       '<option value="__new__">+ New knot...</option>' +
@@ -4754,18 +4754,39 @@
       '<button class="btn btn-primary btn-small" id="new-choice-save">Add</button>' +
       '<button class="btn btn-secondary btn-small" id="new-choice-cancel">X</button>' +
       '</div>' +
-      '<div style="width:100%"><div class="condition-section-label">Condition (optional)</div><div id="new-choice-condition-container"></div></div>';
+      '<div style="display:flex;gap:4px;align-items:center;width:100%;margin-top:4px">' +
+      '<span class="se-cond-label">Only show if:</span>' +
+      '<select class="form-input form-input-sm" id="new-choice-cond-var" style="flex:2">' + getVariableOptions('') + '</select>' +
+      '<select class="form-input form-input-sm" id="new-choice-cond-op" style="flex:1.5"><option value="">—</option></select>' +
+      '<input type="text" class="form-input form-input-sm" id="new-choice-cond-value" placeholder="value" style="flex:1" hidden>' +
+      '</div>';
 
     choicesList.appendChild(row);
 
-    // Attach condition builder
-    var condContainer = row.querySelector('#new-choice-condition-container');
-    var choiceCondBuilder = null;
-    if (window.conditionBuilder && condContainer) {
-      choiceCondBuilder = window.conditionBuilder.create(condContainer, {
-        mode: 'ink'
-      });
-    }
+    // Condition builder dropdowns
+    var condVarSelect = row.querySelector('#new-choice-cond-var');
+    var condOpSelect = row.querySelector('#new-choice-cond-op');
+    var condValueInput = row.querySelector('#new-choice-cond-value');
+
+    condVarSelect.addEventListener('change', function () {
+      if (condVarSelect.value === '__new__') {
+        handleCreateNewVar(condVarSelect);
+      }
+      if (condVarSelect.value && condVarSelect.value !== '__new__') {
+        var t = getVarType(condVarSelect.value);
+        condOpSelect.innerHTML = getConditionOpsForType(t);
+        condValueInput.hidden = (t === 'bool');
+        condValueInput.value = '';
+      } else {
+        condOpSelect.innerHTML = '<option value="">—</option>';
+        condValueInput.hidden = true;
+      }
+    });
+
+    condOpSelect.addEventListener('change', function () {
+      var op = condOpSelect.value;
+      condValueInput.hidden = (op === '== true' || op === '== false' || !condVarSelect.value);
+    });
 
     var textInput = row.querySelector('#new-choice-text');
     var targetSelect = row.querySelector('#new-choice-target');
@@ -4819,15 +4840,12 @@
 
       pushUndo('add choice in "' + knotName + '"');
 
-      // Get condition from builder
+      // Get condition from visual builder
       var condStr = null;
       var condData = null;
-      if (choiceCondBuilder) {
-        var conds = choiceCondBuilder.getConditions();
-        if (conds.length > 0) {
-          condStr = choiceCondBuilder.getInkString();
-          condData = condStr;
-        }
+      if (condVarSelect.value && condVarSelect.value !== '__new__' && condOpSelect.value) {
+        condStr = conditionToInk(condVarSelect.value, condOpSelect.value, condValueInput.value.trim());
+        condData = condStr;
       }
 
       var knot = knots[knotName];
@@ -4965,36 +4983,49 @@
     var row = document.createElement('li');
     row.className = 'var-mutation-row';
     row.innerHTML =
-      '<select id="mut-var-name" style="flex:1">' +
-      '<option value="">Variable...</option>' +
-      allVars.map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('') +
+      '<select class="form-input form-input-sm" id="mut-var-name" style="flex:2">' + getVariableOptions('') + '</select>' +
+      '<select class="form-input form-input-sm" id="mut-op" style="flex:1.5">' +
+      '<option value="set">Set to</option><option value="add">Add</option><option value="subtract">Subtract</option>' +
       '</select>' +
-      '<select id="mut-op" style="flex:0 0 50px">' +
-      '<option value="=">=</option>' +
-      '<option value="+=">+=</option>' +
-      '<option value="-=">-=</option>' +
-      '</select>' +
-      '<input type="text" class="form-input" id="mut-value" placeholder="value" style="flex:0 0 60px">' +
+      '<input type="text" class="form-input form-input-sm" id="mut-value" placeholder="value" style="flex:1">' +
       '<button class="btn btn-primary btn-small" id="mut-save">Add</button>' +
       '<button class="btn btn-secondary btn-small" id="mut-cancel">X</button>';
 
     varList.appendChild(row);
 
+    var mutVarSelect = row.querySelector('#mut-var-name');
+    var mutOpSelect = row.querySelector('#mut-op');
+    var mutValueInput = row.querySelector('#mut-value');
     var btnSave = row.querySelector('#mut-save');
     var btnCancel = row.querySelector('#mut-cancel');
+
+    mutVarSelect.addEventListener('change', function () {
+      if (mutVarSelect.value === '__new__') {
+        handleCreateNewVar(mutVarSelect);
+      }
+      var t = getVarType(mutVarSelect.value);
+      mutOpSelect.innerHTML = getOperationsForType(t);
+      mutValueInput.hidden = (t === 'bool');
+      mutValueInput.value = '';
+    });
+
+    mutOpSelect.addEventListener('change', function () {
+      var op = mutOpSelect.value;
+      mutValueInput.hidden = (op === 'set_true' || op === 'set_false' || op === 'toggle');
+    });
 
     btnCancel.addEventListener('click', function () { row.remove(); });
 
     btnSave.addEventListener('click', function () {
-      var varName = row.querySelector('#mut-var-name').value;
-      var op = row.querySelector('#mut-op').value;
-      var value = row.querySelector('#mut-value').value.trim();
-      if (!varName || !value) return;
+      var varName = mutVarSelect.value;
+      var op = mutOpSelect.value;
+      if (!varName || varName === '__new__') { mutVarSelect.focus(); return; }
 
-      pushUndo('add variable mutation in "' + knotName + '"');
+      pushUndo('add variable change in "' + knotName + '"');
 
       var knot = state.parsedData.knots[knotName];
-      var mutation = '~ ' + varName + ' ' + op + ' ' + value;
+      var inkStr = mutationToInk(varName, op, mutValueInput.value.trim());
+      var mutation = '~ ' + inkStr;
 
       if (knot.rawSource) {
         // Insert before first choice or at end
