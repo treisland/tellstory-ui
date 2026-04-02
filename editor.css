@@ -93,6 +93,77 @@
   }
 }
 
+/* --- Panel collapse & fullscreen --- */
+.panel-collapse-btn {
+  flex-shrink: 0;
+  opacity: 0.5;
+  transition: opacity var(--transition);
+}
+
+.panel-collapse-btn:hover {
+  opacity: 1;
+}
+
+#knot-panel.collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  overflow: hidden;
+}
+
+#right-panel.collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  overflow: hidden;
+}
+
+body.fullscreen-graph #toolbar {
+  display: none;
+}
+
+body.fullscreen-graph #knot-panel {
+  display: none;
+}
+
+body.fullscreen-graph #right-panel {
+  display: none;
+}
+
+body.fullscreen-graph #validation-panel {
+  display: none;
+}
+
+body.fullscreen-graph #main-layout {
+  height: 100vh;
+}
+
+body.fullscreen-graph #graph-container {
+  position: relative;
+}
+
+/* Floating exit fullscreen button */
+.fullscreen-exit-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.fullscreen-exit-btn:hover {
+  background: var(--bg-hover);
+}
+
 /* --- Version history --- */
 .version-item {
   display: flex;

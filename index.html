@@ -95,6 +95,11 @@
         </svg>
       </button>
       <div class="toolbar-divider"></div>
+      <button class="btn btn-icon" id="btn-fullscreen" title="Fullscreen graph (hides panels)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 2h5v1H3v4H2V2zm7 0h5v5h-1V3H9V2zM2 9h1v4h4v1H2V9zm11 4H9v1h5V9h-1v4z"/>
+        </svg>
+      </button>
       <button class="btn btn-icon" id="btn-theme" title="Toggle light/dark theme">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
@@ -127,6 +132,9 @@
     <aside id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
       <div class="panel-header">
         <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
+        <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-left" title="Collapse panel">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
+        </button>
       </div>
       <div class="panel-search">
         <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
@@ -173,6 +181,9 @@
     <!-- RIGHT SIDEBAR: Inspector + Characters -->
     <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
+        <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
+        </button>
         <button class="panel-tab active" data-tab="inspector">Inspector</button>
         <button class="panel-tab" data-tab="characters">Characters</button>
         <button class="panel-tab" data-tab="variables">Variables</button>

@@ -2837,6 +2837,79 @@
     }
     applyFontSize();
 
+    // Panel collapse buttons
+    var btnCollapseLeft = document.getElementById('btn-collapse-left');
+    if (btnCollapseLeft) {
+      btnCollapseLeft.addEventListener('click', function () {
+        var panel = document.getElementById('knot-panel');
+        panel.classList.toggle('collapsed');
+        // Flip arrow direction
+        var svg = btnCollapseLeft.querySelector('svg path');
+        if (panel.classList.contains('collapsed')) {
+          svg.setAttribute('d', 'M5 2l5 5-5 5V2z'); // right arrow
+        } else {
+          svg.setAttribute('d', 'M9 2L4 7l5 5V2z'); // left arrow
+        }
+        // Notify cytoscape to resize
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+      });
+    }
+
+    var btnCollapseRight = document.getElementById('btn-collapse-right');
+    if (btnCollapseRight) {
+      btnCollapseRight.addEventListener('click', function () {
+        var panel = document.getElementById('right-panel');
+        panel.classList.toggle('collapsed');
+        var svg = btnCollapseRight.querySelector('svg path');
+        if (panel.classList.contains('collapsed')) {
+          svg.setAttribute('d', 'M9 2L4 7l5 5V2z'); // left arrow
+        } else {
+          svg.setAttribute('d', 'M5 2l5 5-5 5V2z'); // right arrow
+        }
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+      });
+    }
+
+    // Fullscreen graph toggle
+    var btnFullscreen = document.getElementById('btn-fullscreen');
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener('click', function () {
+        var isFullscreen = document.body.classList.toggle('fullscreen-graph');
+        if (isFullscreen) {
+          // Add floating exit button
+          var exitBtn = document.createElement('button');
+          exitBtn.className = 'fullscreen-exit-btn';
+          exitBtn.id = 'fullscreen-exit';
+          exitBtn.textContent = 'Exit Fullscreen (Esc)';
+          exitBtn.addEventListener('click', function () {
+            document.body.classList.remove('fullscreen-graph');
+            exitBtn.remove();
+            var graphCy = window.storyGraph && window.storyGraph.getCy();
+            if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 100);
+          });
+          document.body.appendChild(exitBtn);
+        } else {
+          var existing = document.getElementById('fullscreen-exit');
+          if (existing) existing.remove();
+        }
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 100);
+      });
+    }
+
+    // Escape exits fullscreen
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.body.classList.contains('fullscreen-graph')) {
+        document.body.classList.remove('fullscreen-graph');
+        var exitBtn = document.getElementById('fullscreen-exit');
+        if (exitBtn) exitBtn.remove();
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (graphCy) setTimeout(function () { graphCy.resize(); graphCy.fit(undefined, 40); }, 100);
+      }
+    });
+
     // Theme toggle
     var btnTheme = document.getElementById('btn-theme');
     if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
