@@ -16,6 +16,16 @@
    * @param {object} parsedData - Output from parseInk()
    * @returns {object} Validation results
    */
+  function getDisplayName(knots, name) {
+    if (!knots || !knots[name]) return '"' + name + '"';
+    var tags = knots[name].tags || [];
+    for (var i = 0; i < tags.length; i++) {
+      var m = tags[i].match(/^DISPLAY_NAME:\s*(.+)$/i);
+      if (m) return '"' + m[1].trim() + '" (' + name + ')';
+    }
+    return '"' + name + '"';
+  }
+
   function validateStory(parsedData) {
     var knots = parsedData.knots;
     var variables = parsedData.variables;
@@ -58,6 +68,7 @@
             knot: name,
             target: target,
             message: 'Knot "' + name + '" diverts to "' + target + '" which does not exist.',
+            friendlyMessage: 'The scene ' + getDisplayName(knots, name) + ' has a path leading to "' + target + '", but no scene with that name exists. Check for typos or create a scene called "' + target + '".',
             severity: 'error'
           });
         }
@@ -71,6 +82,7 @@
             knot: name,
             target: choice.target,
             message: 'Choice "' + choice.text + '" in knot "' + name + '" targets "' + choice.target + '" which does not exist (line ' + choice.line + ').',
+            friendlyMessage: 'The choice "' + choice.text + '" in scene ' + getDisplayName(knots, name) + ' points to "' + choice.target + '", but that scene doesn\'t exist yet. Create it or pick a different destination.',
             severity: 'error'
           });
         }
@@ -90,6 +102,7 @@
           type: 'dead_end',
           knot: name,
           message: 'Knot "' + name + '" has no outgoing diverts and does not end with -> END. Players will be trapped.',
+          friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is a dead end \u2014 readers who reach it have nowhere to go. Add a choice, connect it to another scene, or mark it as an ending.',
           severity: 'error'
         });
       }
@@ -129,6 +142,7 @@
           type: 'orphan',
           knot: name,
           message: 'Knot "' + name + '" is never diverted to by any other knot. It may be unreachable content.',
+          friendlyMessage: 'No other scene leads to ' + getDisplayName(knots, name) + '. Readers can never reach it unless you connect it from another scene.',
           severity: 'warning'
         });
       }
@@ -158,6 +172,7 @@
           type: 'variable_unused',
           variable: v,
           message: 'Variable "' + v + '" is set in knot(s) [' + allVarsSet[v].join(', ') + '] but never read in any condition.',
+          friendlyMessage: 'The variable "' + v + '" is changed but never checked anywhere. You can safely remove it, or add a condition that uses it.',
           severity: 'warning'
         });
       }
@@ -170,6 +185,7 @@
           type: 'variable_undeclared',
           variable: v,
           message: 'Variable "' + v + '" is read in condition(s) in knot(s) [' + allVarsRead[v].join(', ') + '] but is never declared or set.',
+          friendlyMessage: 'The variable "' + v + '" is checked in conditions but was never created. Add it in the Variables panel or declare it at the top of your story.',
           severity: 'warning'
         });
       }
@@ -189,6 +205,7 @@
           type: 'choice_exhaustion',
           knot: name,
           message: 'Knot "' + name + '" has only non-sticky choices (*) and is part of a cycle. Revisiting this knot will cause "ran out of content" errors.',
+          friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' uses one-time choices (*) and can be revisited. After all choices are used, readers will get stuck. Use sticky choices (+) instead.',
           severity: 'warning'
         });
       }
@@ -216,6 +233,7 @@
             type: 'missing_day',
             day: d,
             message: 'No knot has a "# DAY: ' + d + '" tag. Day ' + d + ' may be missing from the story.',
+            friendlyMessage: 'Your story has scenes for other days but nothing happens on Day ' + d + '. Add a scene with a "DAY: ' + d + '" tag or check your day numbering.',
             severity: 'warning'
           });
         }
@@ -233,6 +251,7 @@
             type: 'unreachable_ending',
             knot: name,
             message: 'Ending knot "' + name + '" is not reachable from "' + startKnot + '". Players can never reach this ending.',
+            friendlyMessage: 'The ending ' + getDisplayName(knots, name) + ' can\'t be reached from the start of your story. Make sure there\'s a path of choices that leads to it.',
             severity: 'warning'
           });
         }
@@ -250,6 +269,7 @@
           type: 'unreachable',
           knot: name,
           message: 'Knot "' + name + '" is not reachable from "' + startKnot + '" via any path.',
+          friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is cut off from the rest of your story. No chain of choices from the start can reach it.',
           severity: 'warning'
         });
       }
@@ -267,6 +287,7 @@
             type: 'decision_no_branch',
             knot: name,
             message: 'Decision knot "' + name + '" has fewer than 2 outgoing paths. Decision knots should branch.',
+            friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is marked as a Decision but has fewer than 2 choices. Decision scenes should give readers options to choose from.',
             severity: 'warning'
           });
         }
@@ -279,6 +300,7 @@
             type: 'gate_no_vars',
             knot: name,
             message: 'Gate knot "' + name + '" does not read any variables. Gate knots should check conditions.',
+            friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is marked as a Gate but doesn\'t check any conditions. Gates should use variables to control which path readers take.',
             severity: 'warning'
           });
         }
@@ -292,6 +314,7 @@
             type: 'merge_single_source',
             knot: name,
             message: 'Merge knot "' + name + '" has fewer than 2 incoming paths.',
+            friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is a Path Join but only one scene leads to it. Path Joins bring multiple branches back together \u2014 connect more scenes to it.',
             severity: 'warning'
           });
         }
@@ -313,11 +336,35 @@
             type: 'character_no_hub',
             knot: name,
             message: 'Character knot "' + name + '" has no direct connection to a hub knot.',
+            friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is a Character scene but isn\'t connected to a Hub. Character scenes usually branch off from and return to a Hub scene.',
             severity: 'warning'
           });
         }
       }
     });
+
+    // --- 11. Tag validation ---
+    var knownPrefixes = (typeof window !== 'undefined' && window.KNOWN_TAG_PREFIXES) || [];
+    if (knownPrefixes.length > 0) {
+      knotNames.forEach(function (name) {
+        var knot = knots[name];
+        (knot.tags || []).forEach(function (tag) {
+          var colonIdx = tag.indexOf(':');
+          var prefix = colonIdx > 0 ? tag.substring(0, colonIdx).trim().toUpperCase() : tag.trim().toUpperCase();
+          if (prefix && knownPrefixes.indexOf(prefix) === -1) {
+            var dn = getDisplayName(knots, name);
+            warnings.push({
+              type: 'unknown_tag',
+              knot: name,
+              tag: tag,
+              message: 'Tag "' + tag + '" on knot "' + name + '" uses an unrecognized prefix "' + prefix + '".',
+              friendlyMessage: 'The tag "' + tag + '" on scene ' + dn + ' uses an unknown prefix. Check for typos. Known prefixes: ' + knownPrefixes.slice(0, 8).join(', ') + '...',
+              severity: 'warning'
+            });
+          }
+        });
+      });
+    }
 
     // --- Compute max depth (longest shortest path from start via BFS) ---
     var maxDepth = computeMaxDepth(graph, startKnot, knots);

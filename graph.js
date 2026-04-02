@@ -2,6 +2,7 @@
    graph.js — Cytoscape.js graph renderer for TellStory UI
    Exposes: window.storyGraph
    ============================================================ */
+console.log('[TellStory] graph.js v3 loaded');
 
 (function () {
   'use strict';
@@ -445,6 +446,31 @@
           'label': '',
           'events': 'no'
         }
+      },
+      {
+        selector: 'node.drag-source',
+        style: {
+          'border-width': 4,
+          'border-color': '#4A90D9',
+          'border-opacity': 0.8
+        }
+      },
+      {
+        selector: 'node.drop-target',
+        style: {
+          'border-width': 3,
+          'border-color': '#50C878',
+          'border-opacity': 0.6,
+          'border-style': 'dashed'
+        }
+      },
+      {
+        selector: 'node.drop-hover',
+        style: {
+          'border-width': 4,
+          'border-color': '#50C878',
+          'border-opacity': 1.0
+        }
       }
     ];
   }
@@ -652,7 +678,9 @@
 
       // --- Event handlers ---
 
-      // Node click -> select (shift/ctrl for multi-select)
+      // Node click -> select (with manual double-click detection)
+      var lastTapNode = null;
+      var lastTapTime = 0;
       cy.on('tap', 'node', function (evt) {
         var node = evt.target;
         var originalEvent = evt.originalEvent;
@@ -666,9 +694,23 @@
             node.select();
           }
           notifySelection();
-        } else {
-          selectNode(node.id());
+          lastTapNode = null;
+          return;
         }
+
+        var now = Date.now();
+        if (lastTapNode === node.id() && (now - lastTapTime) < 400) {
+          // Double tap detected
+          lastTapNode = null;
+          lastTapTime = 0;
+          if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
+            window.editor.openNodeEditor(node.id());
+          }
+          return;
+        }
+        lastTapNode = node.id();
+        lastTapTime = now;
+        selectNode(node.id());
       });
 
       // Box selection complete
@@ -689,13 +731,6 @@
       cy.on('tap', function (evt) {
         if (evt.target === cy) {
           clearSelection();
-        }
-      });
-
-      // Double-click node
-      cy.on('dbltap', 'node', function (evt) {
-        if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
-          window.editor.openNodeEditor(evt.target.id());
         }
       });
 
