@@ -3561,7 +3561,7 @@
           var dl = document.getElementById('tag-suggestions');
           if (!dl) return;
           var existing = new Set(knot.tags || []);
-          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.map(function (p) { return p + ': '; }))
+          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.filter(function (p) { return METADATA_PREFIXES.indexOf(p) === -1; }).map(function (p) { return p + ': '; }))
             .filter(function (t) { return !existing.has(t); })
             .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
             .join('');
@@ -3593,7 +3593,7 @@
         tagInput2.addEventListener('focus', function () {
           var dl = document.getElementById('tag-suggestions');
           if (!dl) return;
-          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.map(function (p) { return p + ': '; }))
+          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.filter(function (p) { return METADATA_PREFIXES.indexOf(p) === -1; }).map(function (p) { return p + ': '; }))
             .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
             .join('');
         });
@@ -6321,11 +6321,10 @@
       graphCy.nodes('.drop-hover').removeClass('drop-hover');
       var dragLabel = document.getElementById('drag-connect-label');
       if (dragLabel) dragLabel.hidden = true;
-      if (dragSource) {
-        var srcNode = graphCy.getElementById(dragSource);
-        if (srcNode && !srcNode.empty()) srcNode.grabify();
-      }
+      // Re-grabify all nodes to ensure none are stuck
+      graphCy.nodes().grabify();
       dragSource = null;
+      dragPending = null;
       removeGhostEdge(graphCy);
       var container = document.getElementById('cy');
       if (container) container.style.cursor = '';

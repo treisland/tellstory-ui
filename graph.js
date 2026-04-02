@@ -717,12 +717,14 @@
         }
       });
 
-      // Double-click node
-      cy.on('dbltap', 'node', function (evt) {
+      // Double-click node (dbltap for touch, dblclick for mouse)
+      function handleDoubleClick(evt) {
         if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
           window.editor.openNodeEditor(evt.target.id());
         }
-      });
+      }
+      cy.on('dbltap', 'node', handleDoubleClick);
+      cy.on('dblclick', 'node', handleDoubleClick);
 
       // Hover tooltip
       cy.on('mouseover', 'node', function (evt) {
