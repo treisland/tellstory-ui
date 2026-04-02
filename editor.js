@@ -763,6 +763,7 @@
     initShortcutsModal();
     initAddVariable();
     initSearchReplace();
+    initReadingView();
     checkFirstRun();
   }
 
@@ -1351,6 +1352,128 @@
       '</table>';
 
     modal.hidden = false;
+  }
+
+  // ============================================================
+  // Linear Reading View
+  // ============================================================
+
+  function showReadingView() {
+    var modal = document.getElementById('reading-modal');
+    var content = document.getElementById('reading-content');
+    if (!modal || !content) return;
+
+    if (!state.parsedData || !state.parsedData.knots) {
+      content.innerHTML = '<p style="color:var(--text-muted)">Load a story first.</p>';
+      modal.hidden = false;
+      return;
+    }
+
+    // Topological sort using BFS from start knot
+    var knots = state.parsedData.knots;
+    var startKnot = state.parsedData.startKnot || 'start';
+    var visited = {};
+    var ordered = [];
+    var queue = [startKnot];
+    visited[startKnot] = true;
+
+    while (queue.length > 0) {
+      var current = queue.shift();
+      if (!knots[current]) continue;
+      ordered.push(current);
+      var k = knots[current];
+      // Follow choices and diverts in order
+      (k.choices || []).forEach(function (c) {
+        if (c.target && !visited[c.target]) {
+          visited[c.target] = true;
+          queue.push(c.target);
+        }
+      });
+      (k.diverts || []).forEach(function (d) {
+        if (!visited[d]) {
+          visited[d] = true;
+          queue.push(d);
+        }
+      });
+    }
+
+    // Add any orphan knots at the end
+    Object.keys(knots).forEach(function (name) {
+      if (!visited[name]) ordered.push(name);
+    });
+
+    var html = '';
+    ordered.forEach(function (name) {
+      var k = knots[name];
+      var type = k.type || 'utility';
+      var displayName = getKnotMeta(k, 'DISPLAY_NAME');
+      var narrativeContent = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
+      // Strip tags, variable mutations, choice syntax for clean reading
+      var cleanLines = narrativeContent.split('\n').filter(function (line) {
+        var t = line.trim();
+        return t && !t.match(/^#\s/) && !t.match(/^~\s/) && !t.match(/^[\*\+]\s/) && !t.match(/^->\s/) && !t.match(/^\/\//);
+      });
+
+      html += '<div class="reading-scene" data-knot="' + escapeHtml(name) + '">';
+      html += '<h3 class="reading-scene-title">';
+      html += '<span class="type-badge type-' + type + '" style="font-size:10px;margin-right:6px">' + escapeHtml(getTypeDisplayName(type)) + '</span>';
+      html += escapeHtml(displayName || name);
+      html += '</h3>';
+
+      if (cleanLines.length > 0) {
+        html += '<div class="reading-scene-text">' + escapeHtml(cleanLines.join('\n')) + '</div>';
+      }
+
+      var choices = k.choices || [];
+      if (choices.length > 0) {
+        html += '<div class="reading-choices">';
+        choices.forEach(function (c) {
+          html += '<div class="reading-choice">&rarr; ' + escapeHtml(c.text || '(unnamed)');
+          if (c.target) html += ' <span class="reading-choice-target">(' + escapeHtml(c.target) + ')</span>';
+          if (c.condition) html += ' <span class="reading-choice-cond">if: ' + escapeHtml(c.condition) + '</span>';
+          html += '</div>';
+        });
+        html += '</div>';
+      }
+
+      html += '</div>';
+    });
+
+    content.innerHTML = html;
+
+    // Click scene title to navigate to knot in graph
+    content.querySelectorAll('.reading-scene').forEach(function (scene) {
+      scene.querySelector('.reading-scene-title').addEventListener('click', function () {
+        var kn = scene.getAttribute('data-knot');
+        if (kn) {
+          modal.hidden = true;
+          selectKnot(kn);
+        }
+      });
+    });
+
+    modal.hidden = false;
+  }
+
+  function initReadingView() {
+    var btn = document.getElementById('btn-reading-view');
+    if (btn) btn.addEventListener('click', showReadingView);
+    var closeBtn = document.getElementById('reading-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        document.getElementById('reading-modal').hidden = true;
+      });
+    }
+  }
+
+  // ============================================================
+  // Knot Grouping (tag-based chapters)
+  // ============================================================
+
+  function initKnotGrouping() {
+    // Knot grouping uses # GROUP: tag to assign knots to chapters/acts
+    // The knot list groups by these tags when present
+    // This is handled in renderKnotList via getKnotMeta
   }
 
   function initSearchReplace() {
@@ -2854,6 +2977,261 @@
   // Node Editor Modal
   // ============================================================
 
+  // ============================================================
+  // Structured Editor — Parse source into form fields
+  // ============================================================
+
+  function parseKnotForStructuredEdit(knot) {
+    var source = '';
+    if (knot.rawSource) {
+      var srcLines = knot.rawSource.split('\n');
+      if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
+        source = srcLines.slice(1).join('\n');
+      } else {
+        source = knot.rawSource;
+      }
+    } else if (Array.isArray(knot.content)) {
+      source = knot.content.join('\n');
+    }
+
+    var lines = source.split('\n');
+    var narrative = [];
+    var tags = [];
+    var choices = [];
+    var varMutations = [];
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var trimmed = line.trim();
+
+      // Tags
+      if (trimmed.match(/^#\s+(.+)$/)) {
+        tags.push(trimmed.replace(/^#\s+/, ''));
+        continue;
+      }
+
+      // Variable mutations
+      if (trimmed.match(/^~\s+/)) {
+        varMutations.push(trimmed.replace(/^~\s+/, ''));
+        continue;
+      }
+
+      // Choices
+      var choiceMatch = trimmed.match(/^(\*|\+)\s*(.*)/);
+      if (choiceMatch) {
+        var sticky = choiceMatch[1] === '+';
+        var rest = choiceMatch[2];
+        var condition = '';
+        var condMatch = rest.match(/^\{(.+?)\}\s*(.*)/);
+        if (condMatch) {
+          condition = condMatch[1].trim();
+          rest = condMatch[2];
+        }
+        var text = '';
+        var target = '';
+        var bracketMatch = rest.match(/\[([^\]]*)\]\s*(.*)/);
+        if (bracketMatch) {
+          text = bracketMatch[1];
+          var afterBracket = bracketMatch[2];
+          var divertMatch = afterBracket.match(/->\s*(\w+)/);
+          if (divertMatch) target = divertMatch[1];
+        } else {
+          var simpleDivert = rest.match(/(.*?)\s*->\s*(\w+)/);
+          if (simpleDivert) {
+            text = simpleDivert[1].trim();
+            target = simpleDivert[2];
+          } else {
+            text = rest.trim();
+          }
+        }
+
+        // Collect indented content lines following the choice
+        var subContent = [];
+        while (i + 1 < lines.length) {
+          var nextLine = lines[i + 1];
+          var nextTrimmed = nextLine.trim();
+          if (nextTrimmed === '' || nextTrimmed.match(/^(\*|\+)\s/) || nextTrimmed.match(/^#\s/) || nextTrimmed.match(/^~\s/) || nextTrimmed.match(/^===/) || nextTrimmed.match(/^->/)) break;
+          if (nextLine.match(/^\s+/) || nextLine.match(/^\t/)) {
+            subContent.push(nextTrimmed);
+            i++;
+          } else {
+            break;
+          }
+        }
+
+        choices.push({
+          text: text,
+          target: target,
+          condition: condition,
+          sticky: sticky,
+          subContent: subContent.join('\n')
+        });
+        continue;
+      }
+
+      // Skip blank -> END or -> target at end
+      if (trimmed.match(/^->\s*\w+/) || trimmed.match(/^->\s*END/)) {
+        continue;
+      }
+
+      // Comments — keep in narrative
+      if (trimmed === '' || trimmed.match(/^\/\//)) {
+        narrative.push(line);
+        continue;
+      }
+
+      // Conditionals and regular narrative
+      narrative.push(line);
+    }
+
+    // Trim trailing blank lines from narrative
+    while (narrative.length > 0 && narrative[narrative.length - 1].trim() === '') {
+      narrative.pop();
+    }
+
+    return {
+      narrative: narrative.join('\n'),
+      tags: tags,
+      choices: choices,
+      varMutations: varMutations
+    };
+  }
+
+  function reconstructSourceFromForm(knotName) {
+    var seNarrative = document.getElementById('se-narrative');
+    var seTagsInput = document.getElementById('se-tags');
+    var choicesList = document.getElementById('se-choices-list');
+    var varsList = document.getElementById('se-vars-list');
+
+    var lines = [];
+
+    // Tags
+    var tagsStr = seTagsInput ? seTagsInput.value.trim() : '';
+    if (tagsStr) {
+      tagsStr.split(',').forEach(function (t) {
+        var tag = t.trim();
+        if (tag) lines.push('# ' + tag);
+      });
+    }
+
+    // Variable mutations
+    if (varsList) {
+      varsList.querySelectorAll('.se-var-row').forEach(function (row) {
+        var val = row.querySelector('.se-var-input');
+        if (val && val.value.trim()) {
+          lines.push('~ ' + val.value.trim());
+        }
+      });
+    }
+
+    // Narrative
+    var narrativeText = seNarrative ? seNarrative.value : '';
+    if (narrativeText.trim()) {
+      if (lines.length > 0) lines.push('');
+      lines.push(narrativeText);
+    }
+
+    // Choices
+    if (choicesList) {
+      var choiceRows = choicesList.querySelectorAll('.se-choice-row');
+      if (choiceRows.length > 0 && narrativeText.trim()) lines.push('');
+      choiceRows.forEach(function (row) {
+        var text = row.querySelector('.se-choice-text').value.trim();
+        var target = row.querySelector('.se-choice-target').value;
+        var cond = row.querySelector('.se-choice-condition');
+        var condVal = cond ? cond.value.trim() : '';
+        var sticky = row.querySelector('.se-choice-sticky');
+        var isSticky = sticky && sticky.checked;
+        var subContent = row.querySelector('.se-choice-subcontent');
+        var subText = subContent ? subContent.value.trim() : '';
+
+        var prefix = isSticky ? '+ ' : '* ';
+        var choiceLine = prefix;
+        if (condVal) choiceLine += '{' + condVal + '} ';
+        choiceLine += '[' + text + ']';
+        if (target) choiceLine += ' -> ' + target;
+        lines.push(choiceLine);
+        if (subText) {
+          subText.split('\n').forEach(function (sl) {
+            lines.push('  ' + sl);
+          });
+        }
+      });
+    }
+
+    return '=== ' + knotName + ' ===\n' + lines.join('\n');
+  }
+
+  function renderStructuredEditor(knotName, parsed) {
+    var seNarrative = document.getElementById('se-narrative');
+    var seTagsInput = document.getElementById('se-tags');
+    var seChoicesList = document.getElementById('se-choices-list');
+    var seVarsList = document.getElementById('se-vars-list');
+    var seChoiceCount = document.getElementById('se-choice-count');
+
+    if (seNarrative) seNarrative.value = parsed.narrative;
+    if (seTagsInput) seTagsInput.value = parsed.tags.join(', ');
+
+    // Choices
+    if (seChoicesList) {
+      seChoicesList.innerHTML = '';
+      parsed.choices.forEach(function (c, idx) {
+        addChoiceRow(seChoicesList, c, knotName);
+      });
+      if (seChoiceCount) seChoiceCount.textContent = parsed.choices.length;
+    }
+
+    // Variable mutations
+    if (seVarsList) {
+      seVarsList.innerHTML = '';
+      parsed.varMutations.forEach(function (v) {
+        addVarMutationRow(seVarsList, v);
+      });
+    }
+  }
+
+  function addChoiceRow(container, choice, knotName) {
+    var knots = state.parsedData ? Object.keys(state.parsedData.knots).sort() : [];
+    var row = document.createElement('div');
+    row.className = 'se-choice-row';
+
+    var targetOptions = '<option value="">— no target —</option>';
+    knots.forEach(function (name) {
+      var sel = (choice && choice.target === name) ? ' selected' : '';
+      targetOptions += '<option value="' + escapeHtml(name) + '"' + sel + '>' + escapeHtml(name) + '</option>';
+    });
+
+    row.innerHTML =
+      '<div class="se-choice-main">' +
+        '<input type="text" class="form-input se-choice-text" placeholder="Choice text..." value="' + escapeHtml((choice && choice.text) || '') + '">' +
+        '<select class="form-input se-choice-target">' + targetOptions + '</select>' +
+        '<button class="btn btn-icon se-choice-remove" title="Remove choice">&times;</button>' +
+      '</div>' +
+      '<div class="se-choice-extras">' +
+        '<input type="text" class="form-input form-input-sm se-choice-condition" placeholder="Condition (optional, e.g. trust > 5)" value="' + escapeHtml((choice && choice.condition) || '') + '">' +
+        '<label class="se-choice-sticky-label"><input type="checkbox" class="se-choice-sticky"' + (choice && choice.sticky ? ' checked' : '') + '> Repeatable</label>' +
+      '</div>' +
+      (choice && choice.subContent ? '<textarea class="form-input form-input-sm se-choice-subcontent" rows="2" placeholder="Text shown after choosing...">' + escapeHtml(choice.subContent) + '</textarea>' : '<textarea class="form-input form-input-sm se-choice-subcontent" rows="2" placeholder="Text shown after choosing..." hidden></textarea>');
+
+    row.querySelector('.se-choice-remove').addEventListener('click', function () {
+      row.remove();
+      var countEl = document.getElementById('se-choice-count');
+      if (countEl) countEl.textContent = container.querySelectorAll('.se-choice-row').length;
+    });
+
+    container.appendChild(row);
+  }
+
+  function addVarMutationRow(container, value) {
+    var row = document.createElement('div');
+    row.className = 'se-var-row';
+    row.innerHTML =
+      '<input type="text" class="form-input form-input-sm se-var-input" placeholder="e.g. trust = trust + 1" value="' + escapeHtml(value || '') + '">' +
+      '<button class="btn btn-icon se-var-remove" title="Remove">&times;</button>';
+    row.querySelector('.se-var-remove').addEventListener('click', function () { row.remove(); });
+    container.appendChild(row);
+  }
+
   function bindNodeEditorModal() {
     var modal = document.getElementById('node-editor-modal');
     var textarea = document.getElementById('node-editor-textarea');
@@ -2862,21 +3240,82 @@
     var btnCancel = document.getElementById('node-editor-cancel');
     var btnClose = document.getElementById('node-editor-close');
     var backdrop = modal ? modal.querySelector('.node-editor-backdrop') : null;
+    var structuredEditor = document.getElementById('structured-editor');
+    var rawEditor = document.getElementById('raw-editor');
 
     if (!modal) return;
 
-    function closeModal() {
-      modal.hidden = true;
-    }
+    var currentMode = 'structured';
+
+    // Mode tab switching
+    modal.querySelectorAll('.mode-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        modal.querySelectorAll('.mode-tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        currentMode = tab.getAttribute('data-mode');
+
+        if (currentMode === 'raw') {
+          if (structuredEditor) structuredEditor.hidden = true;
+          if (rawEditor) rawEditor.hidden = false;
+          // Sync structured -> raw
+          var knotName = modal.getAttribute('data-knot');
+          if (knotName) {
+            var rawSource = reconstructSourceFromForm(knotName);
+            var srcLines = rawSource.split('\n');
+            if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
+              textarea.value = srcLines.slice(1).join('\n');
+            } else {
+              textarea.value = rawSource;
+            }
+            updateSyntaxPreview(textarea.value, preview);
+          }
+        } else {
+          if (structuredEditor) structuredEditor.hidden = false;
+          if (rawEditor) rawEditor.hidden = true;
+          // Sync raw -> structured
+          var kn = modal.getAttribute('data-knot');
+          if (kn && textarea.value) {
+            var tempKnot = { rawSource: '=== ' + kn + ' ===\n' + textarea.value };
+            var parsed = parseKnotForStructuredEdit(tempKnot);
+            renderStructuredEditor(kn, parsed);
+          }
+        }
+      });
+    });
+
+    function closeModal() { modal.hidden = true; }
 
     btnCancel && btnCancel.addEventListener('click', closeModal);
     btnClose && btnClose.addEventListener('click', closeModal);
     backdrop && backdrop.addEventListener('click', closeModal);
 
-    // Live syntax preview on input
+    // Live syntax preview on raw input
     textarea && textarea.addEventListener('input', function () {
       updateSyntaxPreview(textarea.value, preview);
     });
+
+    // Add choice button
+    var btnAddChoice = document.getElementById('se-add-choice');
+    if (btnAddChoice) {
+      btnAddChoice.addEventListener('click', function () {
+        var kn = modal.getAttribute('data-knot');
+        var container = document.getElementById('se-choices-list');
+        if (container) {
+          addChoiceRow(container, null, kn);
+          var countEl = document.getElementById('se-choice-count');
+          if (countEl) countEl.textContent = container.querySelectorAll('.se-choice-row').length;
+        }
+      });
+    }
+
+    // Add var mutation button
+    var btnAddVar = document.getElementById('se-add-var');
+    if (btnAddVar) {
+      btnAddVar.addEventListener('click', function () {
+        var container = document.getElementById('se-vars-list');
+        if (container) addVarMutationRow(container, '');
+      });
+    }
 
     btnSave && btnSave.addEventListener('click', function () {
       var knotName = modal.getAttribute('data-knot');
@@ -2884,7 +3323,13 @@
 
       pushUndo('edit knot "' + knotName + '"');
 
-      var newSource = '=== ' + knotName + ' ===\n' + textarea.value;
+      var newSource;
+      if (currentMode === 'structured') {
+        newSource = reconstructSourceFromForm(knotName);
+      } else {
+        newSource = '=== ' + knotName + ' ===\n' + textarea.value;
+      }
+
       state.parsedData.knots[knotName].rawSource = newSource;
       state.parsedData.knots[knotName]._modified = true;
 
@@ -2898,6 +3343,8 @@
     var textarea = document.getElementById('node-editor-textarea');
     var preview = document.getElementById('node-editor-preview');
     var title = document.getElementById('node-editor-title');
+    var structuredEditor = document.getElementById('structured-editor');
+    var rawEditor = document.getElementById('raw-editor');
 
     if (!modal || !textarea) return;
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;
@@ -2905,7 +3352,6 @@
     var knot = state.parsedData.knots[knotName];
     var source = '';
     if (knot.rawSource) {
-      // Strip the === header line
       var srcLines = knot.rawSource.split('\n');
       if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
         source = srcLines.slice(1).join('\n');
@@ -2920,10 +3366,23 @@
 
     modal.setAttribute('data-knot', knotName);
     title.textContent = 'Edit: ' + knotName;
+
+    // Reset to structured mode
+    modal.querySelectorAll('.mode-tab').forEach(function (t) { t.classList.remove('active'); });
+    var structTab = modal.querySelector('.mode-tab[data-mode="structured"]');
+    if (structTab) structTab.classList.add('active');
+    if (structuredEditor) structuredEditor.hidden = false;
+    if (rawEditor) rawEditor.hidden = true;
+
+    // Populate raw editor
     textarea.value = source;
     updateSyntaxPreview(source, preview);
+
+    // Populate structured editor
+    var parsed = parseKnotForStructuredEdit(knot);
+    renderStructuredEditor(knotName, parsed);
+
     modal.hidden = false;
-    textarea.focus();
   }
 
   function updateSyntaxPreview(source, previewEl) {
@@ -2975,7 +3434,11 @@
     if (!modal) return;
 
     var nameInput = document.getElementById('add-knot-name');
-    var contentInput = document.getElementById('add-knot-content');
+    var displayNameInput = document.getElementById('add-knot-display-name');
+    var narrativeInput = document.getElementById('add-knot-narrative');
+    var typeSelect = document.getElementById('add-knot-type');
+    var choiceText = document.getElementById('add-knot-choice-text');
+    var choiceTarget = document.getElementById('add-knot-choice-target');
     var errorEl = document.getElementById('add-knot-error');
     var btnSave = document.getElementById('add-knot-save');
     var btnCancel = document.getElementById('add-knot-cancel');
@@ -2994,47 +3457,62 @@
     btnSave && btnSave.addEventListener('click', function () {
       var name = (nameInput.value || '').trim();
 
-      // Validate
       if (!name) {
-        errorEl.textContent = 'Knot name is required.';
+        errorEl.textContent = 'Scene name is required.';
         errorEl.hidden = false;
         return;
       }
       if (name.match(/\s/)) {
-        errorEl.textContent = 'Knot name cannot contain spaces. Use underscores.';
+        errorEl.textContent = 'Scene name cannot contain spaces. Use underscores instead.';
         errorEl.hidden = false;
         return;
       }
       if (!name.match(/^\w+$/)) {
-        errorEl.textContent = 'Knot name must be alphanumeric with underscores only.';
+        errorEl.textContent = 'Scene name must use only letters, numbers, and underscores.';
         errorEl.hidden = false;
         return;
       }
       if (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
-        errorEl.textContent = 'A knot named "' + name + '" already exists.';
+        errorEl.textContent = 'A scene named "' + name + '" already exists.';
         errorEl.hidden = false;
         return;
       }
 
-      pushUndo('add knot "' + name + '"');
+      pushUndo('add scene "' + name + '"');
 
-      var content = (contentInput.value || '').trim();
-      if (!content) {
-        content = 'Your text here.\n\n* [Choice] -> start';
+      // Build source from form fields
+      var contentLines = [];
+      var typeVal = typeSelect ? typeSelect.value : '';
+      if (typeVal) contentLines.push('# TYPE: ' + typeVal);
+      var dn = displayNameInput ? displayNameInput.value.trim() : '';
+      if (dn) contentLines.push('# DISPLAY_NAME: ' + dn);
+
+      var narrative = narrativeInput ? narrativeInput.value.trim() : '';
+      if (narrative) {
+        if (contentLines.length > 0) contentLines.push('');
+        contentLines.push(narrative);
+      } else {
+        contentLines.push('');
+        contentLines.push('Your story continues here...');
       }
 
-      var rawSource = '=== ' + name + ' ===\n' + content;
+      var ct = choiceText ? choiceText.value.trim() : '';
+      var ctarget = choiceTarget ? choiceTarget.value : '';
+      if (ct) {
+        contentLines.push('');
+        contentLines.push('* [' + ct + ']' + (ctarget ? ' -> ' + ctarget : ''));
+      }
+
+      var rawSource = '=== ' + name + ' ===\n' + contentLines.join('\n');
 
       if (!state.parsedData) {
         state.parsedData = { knots: {}, variables: {}, startKnot: 'start', metadata: {} };
       }
 
-      // Append new knot to rawSource so re-parse will find it
       var separator = state.rawSource.trimEnd().length > 0 ? '\n\n' : '';
       state.rawSource = state.rawSource.trimEnd() + separator + rawSource + '\n';
 
       closeModal();
-      // Re-parse from updated rawSource (no need to go through rebuildSource)
       if (typeof window.parseInk === 'function') {
         state.parsedData = window.parseInk(state.rawSource);
       }
@@ -3051,20 +3529,36 @@
         window.storyExport.markModified(name);
       }
       selectKnotQuiet(name);
-      showToast('Created knot "' + name + '"');
+      showToast('Created scene "' + name + '"');
     });
   }
 
   function openAddKnotModal() {
     var modal = document.getElementById('add-knot-modal');
     var nameInput = document.getElementById('add-knot-name');
-    var contentInput = document.getElementById('add-knot-content');
+    var displayNameInput = document.getElementById('add-knot-display-name');
+    var narrativeInput = document.getElementById('add-knot-narrative');
+    var typeSelect = document.getElementById('add-knot-type');
+    var choiceText = document.getElementById('add-knot-choice-text');
+    var choiceTarget = document.getElementById('add-knot-choice-target');
     var errorEl = document.getElementById('add-knot-error');
     if (!modal) return;
 
     nameInput.value = '';
-    contentInput.value = '';
+    if (displayNameInput) displayNameInput.value = '';
+    if (narrativeInput) narrativeInput.value = '';
+    if (typeSelect) typeSelect.value = '';
+    if (choiceText) choiceText.value = '';
     errorEl.hidden = true;
+
+    // Populate target dropdown with existing knots
+    if (choiceTarget && state.parsedData && state.parsedData.knots) {
+      choiceTarget.innerHTML = '<option value="">— target scene —</option>';
+      Object.keys(state.parsedData.knots).sort().forEach(function (kn) {
+        choiceTarget.innerHTML += '<option value="' + escapeHtml(kn) + '">' + escapeHtml(kn) + '</option>';
+      });
+    }
+
     modal.hidden = false;
     nameInput.focus();
   }

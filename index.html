@@ -68,6 +68,11 @@
           <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
         </svg>
       </button>
+      <button class="btn btn-icon" id="btn-reading-view" title="Linear reading view">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 2h12v1H2V2zm0 3h10v1H2V5zm0 3h12v1H2V8zm0 3h8v1H2v-1zm0 3h10v1H2v-1z"/>
+        </svg>
+      </button>
       <button class="btn btn-icon" id="btn-export-png" title="Export graph as image">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/>
@@ -383,15 +388,43 @@
     </div>
   </div>
 
-  <!-- Node Editor Modal -->
+  <!-- Node Editor Modal (Structured + Raw) -->
   <div id="node-editor-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>
-    <div class="node-editor-dialog">
+    <div class="node-editor-dialog node-editor-wide">
       <div class="node-editor-header">
         <h3 id="node-editor-title">Edit Knot</h3>
+        <div class="node-editor-mode-tabs">
+          <button class="mode-tab active" data-mode="structured">Visual</button>
+          <button class="mode-tab" data-mode="raw">Advanced (Ink)</button>
+        </div>
         <button class="btn btn-icon node-editor-close" id="node-editor-close">&times;</button>
       </div>
-      <div class="node-editor-body">
+      <!-- Structured Editor -->
+      <div id="structured-editor" class="node-editor-body structured-editor-body">
+        <div class="se-section">
+          <label class="se-label">Narrative Text</label>
+          <textarea id="se-narrative" class="se-textarea" placeholder="Write the scene text that the reader sees..." rows="6"></textarea>
+        </div>
+        <div class="se-section">
+          <label class="se-label">Choices <span id="se-choice-count" class="badge">0</span></label>
+          <div id="se-choices-list" class="se-choices-list"></div>
+          <button class="btn btn-link" id="se-add-choice">+ Add Choice</button>
+        </div>
+        <div class="se-section">
+          <label class="se-label">Variable Changes</label>
+          <div id="se-vars-list" class="se-vars-list"></div>
+          <button class="btn btn-link" id="se-add-var">+ Add Variable Change</button>
+        </div>
+        <div class="se-section se-section-row">
+          <div class="se-field">
+            <label class="se-label">Tags</label>
+            <input type="text" id="se-tags" class="form-input" placeholder="Comma-separated, e.g. TYPE: plot, CHARACTER: Maya">
+          </div>
+        </div>
+      </div>
+      <!-- Raw Editor (hidden by default) -->
+      <div id="raw-editor" class="node-editor-body" hidden>
         <textarea id="node-editor-textarea" class="ink-editor" spellcheck="false" placeholder="Enter Ink source..."></textarea>
       </div>
       <div id="node-editor-preview" class="ink-editor-preview" hidden></div>
@@ -405,23 +438,41 @@
   <!-- Add Knot Modal -->
   <div id="add-knot-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>
-    <div class="node-editor-dialog" style="max-width:420px">
+    <div class="node-editor-dialog" style="max-width:480px">
       <div class="node-editor-header">
-        <h3>Add New Knot</h3>
+        <h3>Add New Scene</h3>
         <button class="btn btn-icon node-editor-close" id="add-knot-close">&times;</button>
       </div>
       <div class="node-editor-body" style="padding:16px">
-        <label class="form-label">Knot Name</label>
-        <input type="text" id="add-knot-name" class="form-input" placeholder="my_knot_name" autocomplete="off">
+        <label class="form-label">Scene Name <span class="form-hint">(letters, numbers, underscores)</span></label>
+        <input type="text" id="add-knot-name" class="form-input" placeholder="my_scene_name" autocomplete="off">
         <p id="add-knot-error" class="form-error" hidden></p>
-        <label class="form-label" style="margin-top:12px">Initial Content (optional)</label>
-        <textarea id="add-knot-content" class="ink-editor" style="height:120px" placeholder="Your text here.
-
-* [Choice] -> start"></textarea>
+        <label class="form-label" style="margin-top:12px">Display Name <span class="form-hint">(optional, shown in the editor)</span></label>
+        <input type="text" id="add-knot-display-name" class="form-input" placeholder="e.g. The Library at Midnight">
+        <label class="form-label" style="margin-top:12px">Scene Text</label>
+        <textarea id="add-knot-narrative" class="form-input" style="height:80px" placeholder="Write what the reader sees in this scene..."></textarea>
+        <label class="form-label" style="margin-top:12px">Type</label>
+        <select id="add-knot-type" class="form-input">
+          <option value="">(auto-detect)</option>
+          <option value="plot">Plot</option>
+          <option value="character">Character</option>
+          <option value="decision">Decision</option>
+          <option value="investigation">Investigation</option>
+          <option value="hub">Hub</option>
+          <option value="ending">Ending</option>
+          <option value="utility">System</option>
+        </select>
+        <label class="form-label" style="margin-top:12px">First Choice <span class="form-hint">(optional)</span></label>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="add-knot-choice-text" class="form-input" placeholder="Choice text..." style="flex:1">
+          <select id="add-knot-choice-target" class="form-input" style="flex:1">
+            <option value="">— target scene —</option>
+          </select>
+        </div>
       </div>
       <div class="node-editor-footer">
         <button class="btn btn-secondary" id="add-knot-cancel">Cancel</button>
-        <button class="btn btn-primary" id="add-knot-save">Create Knot</button>
+        <button class="btn btn-primary" id="add-knot-save">Create Scene</button>
       </div>
     </div>
   </div>
@@ -498,6 +549,15 @@
     <div class="context-menu-item" id="ctx-add-knot">Add Knot Here</div>
     <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
     <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+  </div>
+
+  <!-- Linear Reading View Modal -->
+  <div id="reading-modal" class="reading-modal" hidden>
+    <div class="reading-header">
+      <span class="reading-title">Linear Reading View</span>
+      <button class="btn btn-icon" id="reading-close">&times;</button>
+    </div>
+    <div id="reading-content" class="reading-content"></div>
   </div>
 
   <!-- Story Statistics Modal -->
