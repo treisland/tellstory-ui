@@ -1433,17 +1433,47 @@ console.log('[TellStory] editor.js v4 loaded');
     }
   });
 
-  // --- Theme toggle ---
+  // --- Theme system ---
   var THEME_KEY = 'tellstory_theme';
+  var AVAILABLE_THEMES = ['dark', 'light', 'midnight', 'solarized', 'high-contrast'];
+  var currentTheme = 'dark';
+
+  function setTheme(name) {
+    if (AVAILABLE_THEMES.indexOf(name) === -1) name = 'dark';
+    currentTheme = name;
+    // Remove legacy class-based theme
+    document.documentElement.classList.remove('light-theme');
+    if (name === 'dark') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', name);
+    }
+    try { localStorage.setItem(THEME_KEY, name); } catch (e) { /* ignore */ }
+    // Update picker UI
+    var picker = document.getElementById('theme-picker');
+    if (picker) {
+      var items = picker.querySelectorAll('.theme-picker-item');
+      for (var i = 0; i < items.length; i++) {
+        items[i].classList.toggle('active', items[i].getAttribute('data-theme') === name);
+      }
+    }
+    // Notify graph to update theme-dependent colors
+    if (window.storyGraph && window.storyGraph.applyTheme) {
+      window.storyGraph.applyTheme();
+    }
+  }
+
+  // Backwards-compatible init: migrate 'light' from old toggle
   try {
-    if (localStorage.getItem(THEME_KEY) === 'light') {
-      document.documentElement.classList.add('light-theme');
+    var savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme && AVAILABLE_THEMES.indexOf(savedTheme) !== -1) {
+      setTheme(savedTheme);
     }
   } catch (e) { /* ignore */ }
 
+  // Legacy alias
   function toggleTheme() {
-    var isLight = document.documentElement.classList.toggle('light-theme');
-    try { localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark'); } catch (e) { /* ignore */ }
+    setTheme(currentTheme === 'dark' ? 'light' : 'dark');
   }
 
   // --- Font size ---
@@ -1545,6 +1575,7 @@ console.log('[TellStory] editor.js v4 loaded');
     initVersionHistory();
     bindPatternLibrary();
     bindSuggestions();
+    initStencilTray();
     checkFirstRun();
   }
 
@@ -2764,6 +2795,182 @@ console.log('[TellStory] editor.js v4 loaded');
     // Knot grouping uses # GROUP: tag to assign knots to chapters/acts
     // The knot list groups by these tags when present
     // This is handled in renderKnotList via getKnotMeta
+  }
+
+  // ============================================================
+  // Stencil Tray — drag knot types onto the graph
+  // ============================================================
+
+  // SVG shape generators (28x28 viewBox)
+  var STENCIL_SHAPES = {
+    roundrectangle: '<rect x="2" y="5" width="24" height="18" rx="4" fill="currentColor"/>',
+    diamond: '<polygon points="14,2 26,14 14,26 2,14" fill="currentColor"/>',
+    hexagon: '<polygon points="7,2 21,2 27,14 21,26 7,26 1,14" fill="currentColor"/>',
+    octagon: '<polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="currentColor"/>',
+    rectangle: '<rect x="2" y="5" width="24" height="18" fill="currentColor"/>',
+    tag: '<polygon points="2,4 20,4 26,14 20,24 2,24" fill="currentColor"/>'
+  };
+
+  // Type → shape mapping (mirrors graph.js TYPE_SHAPES)
+  var STENCIL_TYPE_SHAPES = {
+    plot: 'roundrectangle', morning: 'roundrectangle', evening: 'roundrectangle',
+    hub: 'octagon', ending: 'hexagon', utility: 'rectangle',
+    character: 'roundrectangle', decision: 'diamond', investigation: 'roundrectangle',
+    transition: 'roundrectangle', trigger: 'tag', merge: 'roundrectangle', gate: 'diamond'
+  };
+
+  function initStencilTray() {
+    var grid = document.getElementById('stencil-grid');
+    var tray = document.getElementById('stencil-tray');
+    var toggleBtn = document.getElementById('btn-stencil-toggle');
+    if (!grid || !tray) return;
+
+    // Build tiles
+    var types = Object.keys(TYPE_DISPLAY_NAMES);
+    types.forEach(function (type) {
+      var shapeName = STENCIL_TYPE_SHAPES[type] || 'roundrectangle';
+      var shapeSvg = STENCIL_SHAPES[shapeName] || STENCIL_SHAPES.roundrectangle;
+
+      var tile = document.createElement('div');
+      tile.className = 'stencil-tile';
+      tile.setAttribute('draggable', 'true');
+      tile.setAttribute('data-type', type);
+      tile.title = (NODE_TYPE_TEMPLATES[type] && NODE_TYPE_TEMPLATES[type].hint) || getTypeDisplayName(type);
+      tile.innerHTML =
+        '<svg width="28" height="28" viewBox="0 0 28 28" style="color:var(--type-' + type + ')">' + shapeSvg + '</svg>' +
+        '<span class="stencil-tile-label">' + escapeHtml(getTypeDisplayName(type)) + '</span>';
+
+      tile.addEventListener('dragstart', function (e) {
+        e.dataTransfer.setData('text/plain', 'stencil:' + type);
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+
+      grid.appendChild(tile);
+    });
+
+    // Toggle collapse
+    var header = tray.querySelector('.stencil-header');
+    if (header) {
+      header.addEventListener('click', function () {
+        tray.classList.toggle('collapsed');
+      });
+    }
+
+    // Accept drops on graph container
+    var graphContainer = document.getElementById('graph-container');
+    if (graphContainer) {
+      graphContainer.addEventListener('dragover', function (e) {
+        if (e.dataTransfer.types.indexOf('text/plain') === -1) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      });
+      graphContainer.addEventListener('drop', function (e) {
+        var data = e.dataTransfer.getData('text/plain');
+        if (!data || data.indexOf('stencil:') !== 0) return;
+        e.preventDefault();
+        var type = data.replace('stencil:', '');
+        var graphCy = window.storyGraph && window.storyGraph.getCy();
+        if (!graphCy) return;
+        var rect = graphContainer.getBoundingClientRect();
+        var renderedX = e.clientX - rect.left;
+        var renderedY = e.clientY - rect.top;
+        var pan = graphCy.pan();
+        var zoom = graphCy.zoom();
+        var modelPos = { x: (renderedX - pan.x) / zoom, y: (renderedY - pan.y) / zoom };
+        showStencilDropPopup(type, { x: renderedX, y: renderedY }, modelPos);
+      });
+    }
+  }
+
+  function showStencilDropPopup(type, renderedPos, modelPos) {
+    var popup = document.getElementById('drag-connect-popup');
+    if (!popup) return;
+
+    var title = document.getElementById('drag-connect-title');
+    var textInput = document.getElementById('drag-connect-text');
+    title.textContent = 'New ' + getTypeDisplayName(type) + ' scene';
+    textInput.value = '';
+    textInput.placeholder = 'Scene name (e.g. explore_cave)';
+
+    var container = document.getElementById('graph-container');
+    var rect = container ? container.getBoundingClientRect() : { left: 0, top: 0 };
+    popup.style.left = (rect.left + renderedPos.x) + 'px';
+    popup.style.top = (rect.top + renderedPos.y) + 'px';
+    popup.hidden = false;
+    textInput.focus();
+
+    var btnOk = document.getElementById('drag-connect-ok');
+    var btnCancel = document.getElementById('drag-connect-cancel');
+
+    function close() {
+      popup.hidden = true;
+      textInput.placeholder = 'Choice text...';
+      btnOk.removeEventListener('click', onOk);
+      btnCancel.removeEventListener('click', close);
+      textInput.removeEventListener('keydown', onEnter);
+    }
+
+    function onEnter(e) {
+      if (e.key === 'Enter') { e.preventDefault(); onOk(); }
+      if (e.key === 'Escape') close();
+    }
+
+    function onOk() {
+      var name = textInput.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+      if (!name) { textInput.focus(); return; }
+      if (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
+        textInput.value = name;
+        textInput.style.borderColor = 'var(--error)';
+        textInput.placeholder = 'Name already exists!';
+        textInput.focus();
+        setTimeout(function () { textInput.style.borderColor = ''; }, 1500);
+        return;
+      }
+
+      pushUndo('create ' + getTypeDisplayName(type) + ' scene "' + name + '"');
+
+      // Build knot source from type template
+      var tmpl = NODE_TYPE_TEMPLATES[type];
+      var contentLines = ['# TYPE: ' + type];
+      if (tmpl) {
+        contentLines.push('');
+        contentLines.push(tmpl.narrative);
+        if (tmpl.choices.length > 0) {
+          contentLines.push('');
+          tmpl.choices.forEach(function (ct) {
+            contentLines.push('* [' + ct + ']');
+          });
+        } else if (type === 'ending') {
+          contentLines.push('');
+          contentLines.push('-> END');
+        }
+      } else {
+        contentLines.push('');
+        contentLines.push('Your story continues here...');
+        contentLines.push('');
+        contentLines.push('-> END');
+      }
+
+      var rawSource = '=== ' + name + ' ===\n' + contentLines.join('\n');
+
+      if (!state.parsedData) {
+        state.parsedData = { knots: {}, variables: {}, startKnot: 'start', metadata: {} };
+      }
+      state.rawSource = state.rawSource.trimEnd() + '\n\n' + rawSource + '\n';
+
+      if (modelPos && window.storyGraph && window.storyGraph.setNodePosition) {
+        window.storyGraph.setNodePosition(name, { x: modelPos.x, y: modelPos.y });
+      }
+
+      close();
+      reprocessAfterEdit(name);
+      selectKnot(name);
+      showToast('Created ' + getTypeDisplayName(type) + ' scene "' + name + '"');
+    }
+
+    btnOk.addEventListener('click', onOk);
+    btnCancel.addEventListener('click', close);
+    textInput.addEventListener('keydown', onEnter);
   }
 
   function initSearchReplace() {
@@ -4136,9 +4343,28 @@ console.log('[TellStory] editor.js v4 loaded');
     // --- View Mode System ---
     initViewModes();
 
-    // Theme toggle
+    // Theme picker
     var btnTheme = document.getElementById('btn-theme');
-    if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+    var themePicker = document.getElementById('theme-picker');
+    if (btnTheme && themePicker) {
+      btnTheme.addEventListener('click', function (e) {
+        e.stopPropagation();
+        themePicker.hidden = !themePicker.hidden;
+      });
+      themePicker.addEventListener('click', function (e) {
+        var item = e.target.closest('.theme-picker-item');
+        if (item) {
+          setTheme(item.getAttribute('data-theme'));
+          themePicker.hidden = true;
+        }
+      });
+      // Close picker on outside click
+      document.addEventListener('click', function (e) {
+        if (!themePicker.hidden && !btnTheme.contains(e.target) && !themePicker.contains(e.target)) {
+          themePicker.hidden = true;
+        }
+      });
+    }
 
     // Graph export PNG
     var btnExportPng = document.getElementById('btn-export-png');
@@ -5458,6 +5684,8 @@ console.log('[TellStory] editor.js v4 loaded');
     });
   }
 
+
+
   function openAddKnotModal() {
     var modal = document.getElementById('add-knot-modal');
     var nameInput = document.getElementById('add-knot-name');
@@ -5797,6 +6025,72 @@ console.log('[TellStory] editor.js v4 loaded');
     reprocessAfterEdit(knotName);
   }
 
+  // Delete an edge (choice or divert) by its edge data, with a warning about consequences.
+  function deleteEdgeWithConfirm(edgeData) {
+    if (!edgeData || !state.parsedData || !state.parsedData.knots) return;
+    var sourceKnot = state.parsedData.knots[edgeData.source];
+    var targetKnot = state.parsedData.knots[edgeData.target];
+    if (!sourceKnot) return;
+
+    var isChoice = edgeData.edgeType === 'choice';
+    var label = isChoice
+      ? 'choice "' + (edgeData.choiceText || '') + '"'
+      : 'connection';
+
+    // Check for warnings
+    var warnings = [];
+
+    // Would the source become a dead end?
+    var sourceOutgoing = (sourceKnot.choices || []).length + (sourceKnot.diverts || []).filter(function (d) { return d !== 'END'; }).length;
+    if (sourceOutgoing <= 1) {
+      warnings.push('"' + edgeData.source + '" will become a dead end with no outgoing paths.');
+    }
+
+    // Would the target become an orphan?
+    if (targetKnot && edgeData.target !== (state.parsedData.startKnot || 'start')) {
+      var knots = state.parsedData.knots;
+      var incomingCount = 0;
+      Object.keys(knots).forEach(function (name) {
+        var k = knots[name];
+        (k.choices || []).forEach(function (c) { if (c.target === edgeData.target) incomingCount++; });
+        (k.diverts || []).forEach(function (d) { if (d === edgeData.target) incomingCount++; });
+      });
+      if (incomingCount <= 1) {
+        warnings.push('"' + edgeData.target + '" will become unreachable (no remaining connections to it).');
+      }
+    }
+
+    var warningText = warnings.length > 0
+      ? 'Warning: ' + warnings.join(' ')
+      : '';
+
+    var message = 'Delete ' + label + ' from "' + edgeData.source + '" to "' + edgeData.target + '"?';
+
+    showConfirmDialog('Delete Connection', message, warningText, function () {
+      if (isChoice) {
+        // Find the matching choice index
+        var choiceIdx = -1;
+        (sourceKnot.choices || []).forEach(function (c, idx) {
+          if (c.text === edgeData.choiceText && c.target === edgeData.target) {
+            choiceIdx = idx;
+          }
+        });
+        if (choiceIdx >= 0) {
+          deleteChoice(edgeData.source, choiceIdx);
+        }
+      } else {
+        // Divert — remove -> target from rawSource
+        pushUndo('delete connection from "' + edgeData.source + '" to "' + edgeData.target + '"');
+        if (sourceKnot.rawSource) {
+          var divertPattern = new RegExp('^(\\s*)->\\s*' + escapeRegex(edgeData.target) + '\\s*$', 'm');
+          sourceKnot.rawSource = sourceKnot.rawSource.replace(divertPattern, '').replace(/\n\n\n+/g, '\n\n');
+        }
+        sourceKnot._modified = true;
+        reprocessAfterEdit(edgeData.source);
+      }
+    });
+  }
+
   function editChoice(knotName, choiceIdx) {
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;
     var knot = state.parsedData.knots[knotName];
@@ -5970,12 +6264,16 @@ console.log('[TellStory] editor.js v4 loaded');
 
     var canvasItems = menu.querySelector('.ctx-canvas-items');
     var nodeItems = menu.querySelector('.ctx-node-items');
+    var edgeItems = menu.querySelector('.ctx-edge-items');
     var typeSubmenu = document.getElementById('ctx-type-submenu');
     var contextTarget = null;
+    var contextEdge = null; // edge data for edge right-click
 
-    function showMenu(x, y, isNode) {
-      if (canvasItems) canvasItems.hidden = isNode;
-      if (nodeItems) nodeItems.hidden = !isNode;
+    function showMenu(x, y, mode) {
+      // mode: 'canvas', 'node', or 'edge'
+      if (canvasItems) canvasItems.hidden = mode !== 'canvas';
+      if (nodeItems) nodeItems.hidden = mode !== 'node';
+      if (edgeItems) edgeItems.hidden = mode !== 'edge';
       if (typeSubmenu) typeSubmenu.hidden = true;
       menu.style.left = x + 'px';
       menu.style.top = y + 'px';
@@ -5986,6 +6284,7 @@ console.log('[TellStory] editor.js v4 loaded');
       menu.hidden = true;
       if (typeSubmenu) typeSubmenu.hidden = true;
       contextTarget = null;
+      contextEdge = null;
     }
 
     // Canvas right-click — just prevent default (menu shown via Cytoscape events)
@@ -6035,6 +6334,21 @@ console.log('[TellStory] editor.js v4 loaded');
         showToast('Alt+drag from "' + contextTarget + '" to another scene to connect them');
         selectKnot(contextTarget);
       }
+    });
+
+    // Edge items
+    document.getElementById('ctx-edge-info').addEventListener('click', function () {
+      if (contextEdge) {
+        selectKnot(contextEdge.source);
+        if (window.editor && window.editor.showEdgeInspector) {
+          window.editor.showEdgeInspector(contextEdge);
+        }
+      }
+      hideMenu();
+    });
+    document.getElementById('ctx-delete-edge').addEventListener('click', function () {
+      if (contextEdge) deleteEdgeWithConfirm(contextEdge);
+      hideMenu();
     });
 
     // Type submenu toggle
@@ -6092,15 +6406,25 @@ console.log('[TellStory] editor.js v4 loaded');
         contextTarget = nodeId;
         var rp = evt.renderedPosition;
         var rect = container.getBoundingClientRect();
-        showMenu(rect.left + rp.x, rect.top + rp.y, true);
+        showMenu(rect.left + rp.x, rect.top + rp.y, 'node');
       });
 
-      // Right-click on canvas (no node)
+      // Right-click on edge — show edge context menu
+      graphCy.on('cxttap', 'edge', function (evt) {
+        var edge = evt.target;
+        if (edge.hasClass('ghost-edge')) return;
+        contextEdge = edge.data();
+        var rp = evt.renderedPosition;
+        var rect = container.getBoundingClientRect();
+        showMenu(rect.left + rp.x, rect.top + rp.y, 'edge');
+      });
+
+      // Right-click on canvas (no node or edge)
       graphCy.on('cxttap', function (evt) {
         if (evt.target === graphCy) {
           var rp = evt.renderedPosition;
           var rect = container.getBoundingClientRect();
-          showMenu(rect.left + rp.x, rect.top + rp.y, false);
+          showMenu(rect.left + rp.x, rect.top + rp.y, 'canvas');
         }
       });
     };
@@ -6113,6 +6437,8 @@ console.log('[TellStory] editor.js v4 loaded');
   function bindDragConnect() {
     var dragSource = null;
     var ghostEdge = null;
+    var dragPending = null;
+    var dragMode = null; // 'right' or 'alt'
     var popup = document.getElementById('drag-connect-popup');
     if (!popup) return;
 
@@ -6127,11 +6453,51 @@ console.log('[TellStory] editor.js v4 loaded');
       var graphCy = window.storyGraph && window.storyGraph.getCy();
       if (!graphCy) return;
 
+      // Find the nearest valid drop-target node within proximity of a rendered position.
+      // Returns the node or null. Excludes the drag source and ghost nodes.
+      function findDropTarget(renderedPos, cy) {
+        var closest = null;
+        var closestDist = 50; // max drop distance in rendered pixels
+        cy.nodes().forEach(function (n) {
+          if (n.id() === dragSource || n.hasClass('ghost-node')) return;
+          if (n.hasClass('hidden-type')) return;
+          var npos = n.renderedPosition();
+          var dist = Math.sqrt(Math.pow(renderedPos.x - npos.x, 2) + Math.pow(renderedPos.y - npos.y, 2));
+          if (dist < closestDist) {
+            closestDist = dist;
+            closest = n;
+          }
+        });
+        return closest;
+      }
+
       // Right-click drag: start edge from node (with distance threshold)
-      var dragPending = null;
       graphCy.on('cxttapstart', 'node', function (evt) {
         // Don't start drag immediately — wait for movement to distinguish from context menu tap
         dragPending = { nodeId: evt.target.id(), startPos: evt.renderedPosition };
+        dragMode = 'right';
+      });
+
+      // Alt+left-click drag: start edge from node immediately
+      // Must prevent Cytoscape's internal node grab, otherwise the node
+      // moves with the cursor and the connection drag is broken.
+      graphCy.on('tapstart', 'node', function (evt) {
+        if (evt.originalEvent && evt.originalEvent.altKey) {
+          evt.originalEvent.preventDefault();
+          dragMode = 'alt';
+          var node = evt.target;
+          node.ungrabify();
+          node.lock();
+          startDrag(node.id(), graphCy);
+        }
+      });
+
+      // If Cytoscape grabs a node during alt-drag, release it immediately
+      graphCy.on('grab', 'node', function (evt) {
+        if (dragSource && dragMode === 'alt') {
+          evt.target.ungrabify();
+          evt.target.lock();
+        }
       });
 
       graphCy.on('mousemove', function (evt) {
@@ -6145,21 +6511,37 @@ console.log('[TellStory] editor.js v4 loaded');
         }
       });
 
-      graphCy.on('cxttapend', 'node', function (evt) {
-        if (dragSource) {
-          endDrag(evt.target.id(), evt.renderedPosition, graphCy);
+      // Shared logic: resolve a drag release — connect to node or offer to create one
+      function resolveDrop(renderedPos, modelPos, graphCy) {
+        var dropNode = findDropTarget(renderedPos, graphCy);
+        if (dropNode) {
+          endDrag(dropNode.id(), renderedPos, graphCy);
+        } else {
+          // Dropped on empty space — offer to create a new knot and connect
+          var source = dragSource;
+          cancelDrag(graphCy);
+          if (source) {
+            showCreateAndConnectPopup(source, renderedPos, modelPos, graphCy);
+          }
         }
-        dragPending = null;
-      });
+      }
 
+      // Right-click release: use proximity detection to find target node
+      // (evt.target can be an edge, ghost node, or background — not just the intended node)
       graphCy.on('cxttapend', function (evt) {
-        if (dragSource && evt.target === graphCy) cancelDrag(graphCy);
-        dragPending = null;
+        if (dragSource && dragMode === 'right') {
+          resolveDrop(evt.renderedPosition, evt.position, graphCy);
+        }
+        if (dragMode === 'right') dragPending = null;
       });
 
-      // Safety: cancel any drag on left-click release
-      graphCy.on('tapend', function () {
-        if (dragSource) {
+      // Left-click release: complete alt-drag connection or cancel
+      graphCy.on('tapend', function (evt) {
+        if (!dragSource) return;
+        if (dragMode === 'alt') {
+          resolveDrop(evt.renderedPosition, evt.position, graphCy);
+        } else if (dragMode === 'right') {
+          // Safety: cancel stale right-click drags on left-click
           cancelDrag(graphCy);
         }
       });
@@ -6243,8 +6625,17 @@ console.log('[TellStory] editor.js v4 loaded');
         return;
       }
       var source = dragSource;
-      cancelDrag(graphCy);
-      showDragConnectPopup(source, targetId, renderedPos);
+      // Reset drag state but keep ghost edge visible during the popup
+      graphCy.nodes().unlock();
+      graphCy.nodes().grabify();
+      dragSource = null;
+      dragPending = null;
+      dragMode = null;
+      var container = document.getElementById('cy');
+      if (container) container.style.cursor = '';
+      // Snap ghost edge to the actual target node for a clean preview
+      snapGhostToTarget(targetId, graphCy);
+      showDragConnectPopup(source, targetId, renderedPos, graphCy);
     }
 
     function cancelDrag(graphCy) {
@@ -6253,10 +6644,12 @@ console.log('[TellStory] editor.js v4 loaded');
       graphCy.nodes('.drop-hover').removeClass('drop-hover');
       var dragLabel = document.getElementById('drag-connect-label');
       if (dragLabel) dragLabel.hidden = true;
-      // Re-grabify all nodes to ensure none are stuck
+      // Re-grabify and unlock all nodes to ensure none are stuck
+      graphCy.nodes().unlock();
       graphCy.nodes().grabify();
       dragSource = null;
       dragPending = null;
+      dragMode = null;
       removeGhostEdge(graphCy);
       var container = document.getElementById('cy');
       if (container) container.style.cursor = '';
@@ -6270,10 +6663,31 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     }
 
-    function showDragConnectPopup(source, target, pos) {
+    // Snap the ghost edge to point at the actual target node instead of the cursor
+    function snapGhostToTarget(targetId, graphCy) {
+      if (!ghostEdge) return;
+      var targetNode = graphCy.getElementById(targetId);
+      if (!targetNode || targetNode.empty()) return;
+      // Remove the ghost node+edge and replace with an edge to the real target
+      var sourceId = ghostEdge.edge ? ghostEdge.edge.data('source') : null;
+      if (ghostEdge.edge) graphCy.remove(ghostEdge.edge);
+      if (ghostEdge.node) graphCy.remove(ghostEdge.node);
+      if (sourceId) {
+        ghostEdge = {
+          node: null,
+          edge: graphCy.add({
+            group: 'edges',
+            data: { id: '__ghost_edge__', source: sourceId, target: targetId, label: '' },
+            classes: 'ghost-edge'
+          })
+        };
+      }
+    }
+
+    function showDragConnectPopup(source, target, pos, graphCy) {
       var title = document.getElementById('drag-connect-title');
       var textInput = document.getElementById('drag-connect-text');
-      title.textContent = source + ' \u2192 ' + target;
+      title.textContent = 'Add choice: ' + source + ' \u2192 ' + target;
       textInput.value = '';
 
       var container = document.getElementById('graph-container');
@@ -6288,6 +6702,8 @@ console.log('[TellStory] editor.js v4 loaded');
 
       function close() {
         popup.hidden = true;
+        // Remove ghost edge preview on cancel
+        if (graphCy) removeGhostEdge(graphCy);
         btnOk.removeEventListener('click', onOk);
         btnCancel.removeEventListener('click', close);
         textInput.removeEventListener('keydown', onEnter);
@@ -6314,13 +6730,103 @@ console.log('[TellStory] editor.js v4 loaded');
           });
           var newLine = '* [' + text + '] -> ' + target;
           if (knot.rawSource) {
-            knot.rawSource = knot.rawSource.trimEnd() + '\n' + newLine;
+            // Remove trailing -> END so the new choice is reachable
+            // (reconstructSourceFromForm re-adds -> END only if there are no choices)
+            var src = knot.rawSource.trimEnd();
+            src = src.replace(/\n->\s*END\s*$/, '');
+            knot.rawSource = src.trimEnd() + '\n\n' + newLine;
           }
           knot._modified = true;
         }
 
-        close();
+        // Remove ghost edge before reprocess rebuilds the graph with the real edge
+        if (graphCy) removeGhostEdge(graphCy);
+        popup.hidden = true;
+        btnOk.removeEventListener('click', onOk);
+        btnCancel.removeEventListener('click', close);
+        textInput.removeEventListener('keydown', onEnter);
         reprocessAfterEdit(source);
+      }
+
+      btnOk.addEventListener('click', onOk);
+      btnCancel.addEventListener('click', close);
+      textInput.addEventListener('keydown', onEnter);
+    }
+
+    // Show a popup to create a new knot and connect it from the source knot
+    function showCreateAndConnectPopup(source, renderedPos, modelPos, graphCy) {
+      var container = document.getElementById('graph-container');
+      var rect = container ? container.getBoundingClientRect() : { left: 0, top: 0 };
+
+      // Reuse the drag-connect popup with extra fields
+      var title = document.getElementById('drag-connect-title');
+      var textInput = document.getElementById('drag-connect-text');
+      title.textContent = 'New scene from "' + source + '"';
+      textInput.value = '';
+      textInput.placeholder = 'Scene name (e.g. explore_cave)';
+
+      popup.style.left = (rect.left + renderedPos.x) + 'px';
+      popup.style.top = (rect.top + renderedPos.y) + 'px';
+      popup.hidden = false;
+      textInput.focus();
+
+      var btnOk = document.getElementById('drag-connect-ok');
+      var btnCancel = document.getElementById('drag-connect-cancel');
+
+      function close() {
+        popup.hidden = true;
+        textInput.placeholder = 'Choice text...';
+        btnOk.removeEventListener('click', onOk);
+        btnCancel.removeEventListener('click', close);
+        textInput.removeEventListener('keydown', onEnter);
+      }
+
+      function onEnter(e) {
+        if (e.key === 'Enter') { e.preventDefault(); onOk(); }
+        if (e.key === 'Escape') close();
+      }
+
+      function onOk() {
+        var name = textInput.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        if (!name) { textInput.focus(); return; }
+        if (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
+          textInput.value = name;
+          textInput.style.borderColor = 'var(--error)';
+          textInput.placeholder = 'Name already exists!';
+          textInput.focus();
+          setTimeout(function () { textInput.style.borderColor = ''; }, 1500);
+          return;
+        }
+
+        pushUndo('create scene "' + name + '" from "' + source + '"');
+
+        // Create the new knot source
+        var newKnotSource = '=== ' + name + ' ===\nYour story continues here...\n\n-> END';
+
+        // Add choice from source to new knot
+        var sourceKnot = state.parsedData.knots[source];
+        if (sourceKnot) {
+          var choiceLine = '* [Go to ' + name.replace(/_/g, ' ') + '] -> ' + name;
+          if (sourceKnot.rawSource) {
+            var src = sourceKnot.rawSource.trimEnd();
+            src = src.replace(/\n->\s*END\s*$/, '');
+            sourceKnot.rawSource = src.trimEnd() + '\n\n' + choiceLine;
+          }
+          sourceKnot._modified = true;
+        }
+
+        // Append new knot to source
+        state.rawSource = state.rawSource.trimEnd() + '\n\n' + newKnotSource + '\n';
+
+        // Pre-set the new knot's position where the user dropped
+        if (modelPos && window.storyGraph && window.storyGraph.setNodePosition) {
+          window.storyGraph.setNodePosition(name, { x: modelPos.x, y: modelPos.y });
+        }
+
+        close();
+        reprocessAfterEdit(name);
+        selectKnot(name);
+        showToast('Created "' + name + '" and connected from "' + source + '"');
       }
 
       btnOk.addEventListener('click', onOk);
