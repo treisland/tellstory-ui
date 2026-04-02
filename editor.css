@@ -105,19 +105,51 @@
 }
 
 #knot-panel.collapsed {
-  width: 0 !important;
-  min-width: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  overflow: hidden;
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  resize: none;
+}
+
+#knot-panel.collapsed .panel-search,
+#knot-panel.collapsed .panel-filter-types,
+#knot-panel.collapsed .knot-list,
+#knot-panel.collapsed .panel-header h3 {
+  display: none;
+}
+
+#knot-panel.collapsed .panel-header {
+  justify-content: center;
+  padding: 10px 4px;
 }
 
 #right-panel.collapsed {
-  width: 0 !important;
-  min-width: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  overflow: hidden;
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  resize: none;
+  direction: ltr;
+}
+
+#right-panel.collapsed .panel-tabs .panel-tab,
+#right-panel.collapsed .tab-content,
+#right-panel.collapsed .inspector-content,
+#right-panel.collapsed .inspector-empty,
+#right-panel.collapsed #inspector-multi {
+  display: none;
+}
+
+#right-panel.collapsed .panel-tabs {
+  flex-direction: column;
+  border-bottom: none;
+  padding: 8px 4px;
+  justify-content: flex-start;
+}
+
+/* Ensure collapse buttons are visible and centered when collapsed */
+.collapsed .panel-collapse-btn {
+  opacity: 1;
+  margin: 0 auto;
 }
 
 body.fullscreen-graph #toolbar {
@@ -692,7 +724,8 @@ body.validation-open #main-layout {
   border-top: none;
   resize: horizontal;
   direction: rtl;       /* makes resize handle on left side */
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 #right-panel > * {
