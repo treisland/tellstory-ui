@@ -3566,15 +3566,21 @@
             .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
             .join('');
         });
+        function commitTag(input) {
+          if (!input.value.trim()) return;
+          var newTag = input.value.trim();
+          pushUndo('add tag "' + newTag + '"');
+          addTagToKnot(state.selectedKnot, newTag);
+          input.value = '';
+          reprocessAfterEdit(state.selectedKnot);
+        }
         tagInput.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' && tagInput.value.trim()) {
+          if (e.key === 'Enter') {
             e.preventDefault();
-            var newTag = tagInput.value.trim();
-            pushUndo('add tag "' + newTag + '"');
-            addTagToKnot(state.selectedKnot, newTag);
-            reprocessAfterEdit(state.selectedKnot);
+            commitTag(tagInput);
           }
         });
+        tagInput.addEventListener('change', function () { commitTag(tagInput); });
       }
     } else {
       dom.inspectorTagsSection.style.display = '';
@@ -3591,15 +3597,21 @@
             .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
             .join('');
         });
+        function commitTag2(input) {
+          if (!input.value.trim()) return;
+          var newTag = input.value.trim();
+          pushUndo('add tag "' + newTag + '"');
+          addTagToKnot(state.selectedKnot, newTag);
+          input.value = '';
+          reprocessAfterEdit(state.selectedKnot);
+        }
         tagInput2.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' && tagInput2.value.trim()) {
+          if (e.key === 'Enter') {
             e.preventDefault();
-            var newTag = tagInput2.value.trim();
-            pushUndo('add tag "' + newTag + '"');
-            addTagToKnot(state.selectedKnot, newTag);
-            reprocessAfterEdit(state.selectedKnot);
+            commitTag2(tagInput2);
           }
         });
+        tagInput2.addEventListener('change', function () { commitTag2(tagInput2); });
       }
     }
 
@@ -4819,20 +4831,25 @@
           .map(function(t) { return '<option value="' + escapeHtml(t) + '">'; })
           .join('');
       });
-      // Add chip on Enter
+      // Add chip on Enter or datalist selection
+      function addSeTagChip() {
+        if (!seTagInput.value.trim()) return;
+        var newTag = seTagInput.value.trim();
+        var chip = document.createElement('span');
+        chip.className = 'tag-chip';
+        chip.setAttribute('data-tag', newTag);
+        chip.innerHTML = escapeHtml(newTag) + '<button class="tag-remove se-tag-remove">&times;</button>';
+        chip.querySelector('.se-tag-remove').addEventListener('click', function () { chip.remove(); });
+        seTagsChips.appendChild(chip);
+        seTagInput.value = '';
+      }
       seTagInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && seTagInput.value.trim()) {
+        if (e.key === 'Enter') {
           e.preventDefault();
-          var newTag = seTagInput.value.trim();
-          var chip = document.createElement('span');
-          chip.className = 'tag-chip';
-          chip.setAttribute('data-tag', newTag);
-          chip.innerHTML = escapeHtml(newTag) + '<button class="tag-remove se-tag-remove">&times;</button>';
-          chip.querySelector('.se-tag-remove').addEventListener('click', function () { chip.remove(); });
-          seTagsChips.appendChild(chip);
-          seTagInput.value = '';
+          addSeTagChip();
         }
       });
+      seTagInput.addEventListener('change', function () { addSeTagChip(); });
     }
 
     // Choices
@@ -6166,17 +6183,34 @@
       var graphCy = window.storyGraph && window.storyGraph.getCy();
       if (!graphCy) return;
 
-      // Right-click drag: start edge from node
+      // Right-click drag: start edge from node (with distance threshold)
+      var dragPending = null;
       graphCy.on('cxttapstart', 'node', function (evt) {
-        startDrag(evt.target.id(), graphCy);
+        // Don't start drag immediately — wait for movement to distinguish from context menu tap
+        dragPending = { nodeId: evt.target.id(), startPos: evt.renderedPosition };
+      });
+
+      graphCy.on('mousemove', function (evt) {
+        if (dragPending && !dragSource) {
+          var dx = evt.renderedPosition.x - dragPending.startPos.x;
+          var dy = evt.renderedPosition.y - dragPending.startPos.y;
+          if (Math.sqrt(dx * dx + dy * dy) > 10) {
+            startDrag(dragPending.nodeId, graphCy);
+            dragPending = null;
+          }
+        }
       });
 
       graphCy.on('cxttapend', 'node', function (evt) {
-        endDrag(evt.target.id(), evt.renderedPosition, graphCy);
+        if (dragSource) {
+          endDrag(evt.target.id(), evt.renderedPosition, graphCy);
+        }
+        dragPending = null;
       });
 
       graphCy.on('cxttapend', function (evt) {
-        if (evt.target === graphCy) cancelDrag(graphCy);
+        if (dragSource && evt.target === graphCy) cancelDrag(graphCy);
+        dragPending = null;
       });
 
       // Alt+mousedown on node: start edge drag with left button
