@@ -206,14 +206,19 @@
       });
     });
 
-    for (var d = 1; d <= 5; d++) {
-      if (!daysSeen[d]) {
-        warnings.push({
-          type: 'missing_day',
-          day: d,
-          message: 'No knot has a "# DAY: ' + d + '" tag. Day ' + d + ' may be missing from the story.',
-          severity: 'warning'
-        });
+    // Only check day continuity if the story uses DAY tags at all
+    var dayNums = Object.keys(daysSeen).map(Number);
+    if (dayNums.length > 0) {
+      var maxDay = Math.max.apply(null, dayNums);
+      for (var d = 1; d <= maxDay; d++) {
+        if (!daysSeen[d]) {
+          warnings.push({
+            type: 'missing_day',
+            day: d,
+            message: 'No knot has a "# DAY: ' + d + '" tag. Day ' + d + ' may be missing from the story.',
+            severity: 'warning'
+          });
+        }
       }
     }
 
