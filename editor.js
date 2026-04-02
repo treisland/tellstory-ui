@@ -6987,17 +6987,7 @@ console.log('[TellStory] editor.js v4 loaded');
         html += '<div class="character-meta">' + escapeHtml(ch.role) + '</div>';
       }
 
-      if (ch.knots.length > 0) {
-        html += '<div class="character-knots">';
-        var displayKnots = ch.knots.slice(0, 8);
-        displayKnots.forEach(function (knotName) {
-          html += '<span class="character-knot-link" data-knot="' + escapeHtml(knotName) + '">' + escapeHtml(knotName) + '</span>';
-        });
-        if (ch.knots.length > 8) {
-          html += '<span class="character-knot-link" style="cursor:default;color:var(--text-muted)">+' + (ch.knots.length - 8) + ' more</span>';
-        }
-        html += '</div>';
-      }
+      // Knot links hidden — character knot count shown in header
 
       html += '</div>';
     });
