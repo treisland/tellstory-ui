@@ -5813,7 +5813,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     item.innerHTML =
       '<input type="text" class="form-input" value="' + escapeHtml(choice.text || '') + '" style="flex:1;font-size:11px;padding:3px 6px">' +
-      '<select style="flex:0 0 100px;font-size:11px;padding:3px 6px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--font-mono)">' +
+      '<select style="flex:1;min-width:0;font-size:11px;padding:3px 6px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--font-mono)">' +
       knotNames.map(function (n) {
         return '<option value="' + escapeHtml(n) + '"' + (n === choice.target ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
       }).join('') +
