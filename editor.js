@@ -3638,8 +3638,12 @@
         continue;
       }
 
-      // Skip blank -> END or -> target at end
-      if (trimmed.match(/^->\s*\w+/) || trimmed.match(/^->\s*END/)) {
+      // Track -> END or -> target diverts
+      if (trimmed.match(/^->\s*END\s*$/)) {
+        // Will be re-added by reconstructSourceFromForm if no choices
+        continue;
+      }
+      if (trimmed.match(/^->\s*\w+/)) {
         continue;
       }
 
@@ -3734,6 +3738,13 @@
           });
         }
       });
+    }
+
+    // If no choices were added, append -> END to prevent "ran out of content"
+    var hasChoices = choicesList && choicesList.querySelectorAll('.se-choice-row').length > 0;
+    if (!hasChoices) {
+      lines.push('');
+      lines.push('-> END');
     }
 
     return '=== ' + knotName + ' ===\n' + lines.join('\n');
@@ -3867,7 +3878,7 @@
     if (!varName) return '';
     if (operation === 'set_true') return varName + ' = true';
     if (operation === 'set_false') return varName + ' = false';
-    if (operation === 'toggle') return varName + ' = !(' + varName + ')';
+    if (operation === 'toggle') return varName + ' = !' + varName;
     if (operation === 'add') return varName + ' = ' + varName + ' + ' + (value || '1');
     if (operation === 'subtract') return varName + ' = ' + varName + ' - ' + (value || '1');
     if (operation === 'set') return varName + ' = ' + (value || '0');

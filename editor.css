@@ -1007,10 +1007,10 @@ body.validation-open #main-layout {
 .inspector-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .inspector-header h3 {
