@@ -3561,7 +3561,7 @@
           var dl = document.getElementById('tag-suggestions');
           if (!dl) return;
           var existing = new Set(knot.tags || []);
-          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.filter(function (p) { return METADATA_PREFIXES.indexOf(p) === -1; }).map(function (p) { return p + ': '; }))
+          dl.innerHTML = collectAllTags(state.parsedData)
             .filter(function (t) { return !existing.has(t); })
             .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
             .join('');
@@ -3593,7 +3593,7 @@
         tagInput2.addEventListener('focus', function () {
           var dl = document.getElementById('tag-suggestions');
           if (!dl) return;
-          dl.innerHTML = collectAllTags(state.parsedData).concat(KNOWN_TAG_PREFIXES.filter(function (p) { return METADATA_PREFIXES.indexOf(p) === -1; }).map(function (p) { return p + ': '; }))
+          dl.innerHTML = collectAllTags(state.parsedData)
             .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
             .join('');
         });
@@ -6140,8 +6140,13 @@
       var graphCy = window.storyGraph && window.storyGraph.getCy();
       if (!graphCy) return;
 
+      // Double-click node to open editor (backup for graph.js dbltap)
+      graphCy.on('dblclick', 'node', function (evt) {
+        var nodeId = evt.target.id();
+        if (nodeId !== '__ghost_target__') openNodeEditor(nodeId);
+      });
+
       // Right-click on node — use 'cxttap' (quick right-click) to show context menu
-      // This works alongside cxttapstart (drag) for drag-to-connect
       graphCy.on('cxttap', 'node', function (evt) {
         var nodeId = evt.target.id();
         if (nodeId === '__ghost_target__') return;
@@ -6213,23 +6218,11 @@
         dragPending = null;
       });
 
-      // Alt+mousedown on node: start edge drag with left button
-      graphCy.on('mousedown', 'node', function (evt) {
-        var orig = evt.originalEvent;
-        if (orig && orig.altKey) {
-          orig.preventDefault();
-          startDrag(evt.target.id(), graphCy);
-        }
-      });
-
-      graphCy.on('mouseup', 'node', function (evt) {
+      // Safety: cancel any drag on left-click release
+      graphCy.on('tapend', function () {
         if (dragSource) {
-          endDrag(evt.target.id(), evt.renderedPosition, graphCy);
+          cancelDrag(graphCy);
         }
-      });
-
-      graphCy.on('mouseup', function (evt) {
-        if (dragSource && evt.target === graphCy) cancelDrag(graphCy);
       });
 
       // Draw ghost edge while dragging
