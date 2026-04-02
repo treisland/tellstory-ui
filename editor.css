@@ -296,8 +296,20 @@ body.mode-reading #validation-panel {
 }
 
 .rfs-target {
-  color: var(--text-muted);
+  color: var(--accent);
   font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.rfs-target:hover {
+  text-decoration: underline;
+}
+
+.rfs-highlight {
+  background: rgba(74, 144, 217, 0.1);
+  border-left: 3px solid var(--accent);
+  transition: background 0.3s ease;
 }
 
 .rfs-cond {

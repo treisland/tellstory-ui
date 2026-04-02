@@ -1598,7 +1598,7 @@
         return t && !t.match(/^#\s/) && !t.match(/^~\s/) && !t.match(/^[\*\+]\s/) && !t.match(/^->\s/) && !t.match(/^\/\//);
       });
 
-      html += '<div class="rfs-scene" data-knot="' + escapeHtml(name) + '">';
+      html += '<div class="rfs-scene" id="rfs-' + escapeHtml(name) + '" data-knot="' + escapeHtml(name) + '">';
       html += '<h2 class="rfs-title">' +
         '<span class="type-badge type-' + type + '" style="font-size:10px;margin-right:8px">' + escapeHtml(getTypeDisplayName(type)) + '</span>' +
         escapeHtml(displayName || name) +
@@ -1613,7 +1613,7 @@
         html += '<ul class="rfs-choices">';
         choices.forEach(function (c) {
           html += '<li class="rfs-choice">' + escapeHtml(c.text || '(unnamed)');
-          if (c.target) html += ' <span class="rfs-target">&rarr; ' + escapeHtml(c.target) + '</span>';
+          if (c.target) html += ' <a class="rfs-target" href="#rfs-' + escapeHtml(c.target) + '" data-knot="' + escapeHtml(c.target) + '">&rarr; ' + escapeHtml(c.target) + '</a>';
           if (c.condition) html += ' <span class="rfs-cond">[if ' + escapeHtml(c.condition) + ']</span>';
           html += '</li>';
         });
@@ -1633,6 +1633,21 @@
         if (kn) {
           setViewMode('standard');
           selectKnot(kn);
+        }
+      });
+    });
+
+    // Click choice target to scroll to that scene
+    content.querySelectorAll('.rfs-target').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        var targetKnot = el.getAttribute('data-knot');
+        var targetEl = document.getElementById('rfs-' + targetKnot);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          // Brief highlight
+          targetEl.classList.add('rfs-highlight');
+          setTimeout(function () { targetEl.classList.remove('rfs-highlight'); }, 1500);
         }
       });
     });
