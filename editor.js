@@ -1563,7 +1563,11 @@ console.log('[TellStory] editor.js v4 loaded');
   // Initialization
   // ============================================================
 
+  var cachedInkJs = '';
+
   function init() {
+    // Pre-fetch ink-full.js for sandboxed preview iframe (no allow-same-origin)
+    fetch('ink-full.js').then(function (r) { return r.text(); }).then(function (t) { cachedInkJs = t; });
     cacheDom();
     bindEvents();
     bindEditingEvents();
@@ -3141,6 +3145,10 @@ console.log('[TellStory] editor.js v4 loaded');
       alert('No story loaded. Load a file first.');
       return;
     }
+    if (!cachedInkJs) {
+      alert('Preview engine is still loading. Please try again in a moment.');
+      return;
+    }
 
     var modal = document.getElementById('preview-modal');
     var frame = document.getElementById('preview-frame');
@@ -3173,6 +3181,7 @@ console.log('[TellStory] editor.js v4 loaded');
     });
 
     frame.onload = function () {
+      // Target '*' required: sandboxed iframe without allow-same-origin has opaque origin
       frame.contentWindow.postMessage({ type: 'ink-source', source: source, portraits: previewPortraits }, '*');
     };
   }
@@ -3210,7 +3219,7 @@ console.log('[TellStory] editor.js v4 loaded');
       '</style></head><body>',
       '<h2>&#9654; Story Preview</h2>',
       '<div id="content"><p class="compiling">Compiling story...</p></div>',
-      '<script src="ink-full.js"><\/script>',
+      '<script>' + cachedInkJs + '<\/script>',
       '<script>',
       'var storyEl = document.getElementById("content");',
       'var story = null;',
@@ -3229,7 +3238,7 @@ console.log('[TellStory] editor.js v4 loaded');
       '    story = new inkjs.Story(compiled.ToJson());',
       '    render();',
       '  } catch(e) {',
-      '    storyEl.innerHTML = "<div class=\\"error\\">Compile error:\\n" + e.message + "</div>";',
+      '    var errDiv = document.createElement("div"); errDiv.className = "error"; errDiv.textContent = "Compile error:\\n" + e.message; storyEl.innerHTML = ""; storyEl.appendChild(errDiv);',
       '  }',
       '});',
       '',
@@ -3351,7 +3360,7 @@ console.log('[TellStory] editor.js v4 loaded');
       '      nameEl.textContent = speakerData.name;',
       '      var textEl = document.createElement("div");',
       '      textEl.className = "speaker-text";',
-      '      textEl.innerHTML = text;',
+      '      textEl.textContent = text;',
       '      bubble.appendChild(nameEl);',
       '      bubble.appendChild(textEl);',
       '      wrapper.appendChild(bubble);',
@@ -3361,13 +3370,13 @@ console.log('[TellStory] editor.js v4 loaded');
       '      // Same speaker continues — indent, no duplicate portrait',
       '      var p = document.createElement("div");',
       '      p.className = "speaker-continued";',
-      '      p.innerHTML = text;',
+      '      p.textContent = text;',
       '      storyEl.appendChild(p);',
       '    } else {',
       '      // Narrative / no speaker',
       '      var p = document.createElement("div");',
       '      p.className = "passage";',
-      '      p.innerHTML = text;',
+      '      p.textContent = text;',
       '      storyEl.appendChild(p);',
       '      // Long non-dialogue text resets speaker context',
       '      if (!hasQuotes(text) && text.replace(/<[^>]+>/g, "").length > 60) lastSpeaker = null;',
@@ -3392,7 +3401,7 @@ console.log('[TellStory] editor.js v4 loaded');
       '  } else {',
       '    var endDiv = document.createElement("div");',
       '    endDiv.className = "end";',
-      '    endDiv.innerHTML = "<h3>THE END</h3><p>Story complete.</p>";',
+      '    var endH = document.createElement("h3"); endH.textContent = "THE END"; var endP = document.createElement("p"); endP.textContent = "Story complete."; endDiv.appendChild(endH); endDiv.appendChild(endP);',
       '    storyEl.appendChild(endDiv);',
       '  }',
       '}',
