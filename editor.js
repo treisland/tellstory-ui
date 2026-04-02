@@ -1,0 +1,3433 @@
+/* ============================================================
+   editor.js — Main coordinator for TellStory UI
+   Visual editor for Ink interactive fiction
+   Exposes: window.editor
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  // --- Known characters (populated dynamically from loaded stories) ---
+  var KNOWN_CHARACTERS = [];
+
+  // --- No default portrait tiers — loaded from characters.js per character ---
+  var PORTRAIT_TIERS = [];
+
+  // --- New story template ---
+  var NEW_STORY_TEMPLATE = [
+    'VAR example_var = 0',
+    '',
+    '-> start',
+    '',
+    '=== start ===',
+    'Your story begins here.',
+    '',
+    '* [First choice] -> next_scene',
+    '* [Second choice] -> next_scene',
+    '',
+    '=== next_scene ===',
+    'Continue your story...',
+    '',
+    '* [Continue] -> ending',
+    '',
+    '=== ending ===',
+    '# ENDING: MY_ENDING',
+    '',
+    'The end.',
+    '',
+    '-> END'
+  ].join('\n');
+
+  // --- Character presets ---
+  var CHARACTER_COLORS = [
+    '#4A90D9', '#E74C3C', '#50C878', '#F5A623', '#7B68EE',
+    '#FF6B6B', '#48C9B0', '#F39C12', '#8E44AD', '#1ABC9C'
+  ];
+
+  // --- State ---
+  var state = {
+    parsedData: null,
+    validationResults: null,
+    rawSource: '',
+    fileName: '',
+    selectedKnot: null,
+    knotListFilter: '',
+    activeTypes: new Set(['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
+      'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate']),
+    characters: [],
+    heatmapActive: false,
+    heatmapCharacter: null,
+    editingCharacterIdx: -1
+  };
+
+  // --- Undo Stack ---
+  var undoStack = [];
+  var MAX_UNDO = 50;
+
+  function pushUndo(description) {
+    undoStack.push({
+      description: description,
+      source: state.rawSource,
+      timestamp: Date.now()
+    });
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return;
+    var prev = undoStack.pop();
+    loadSource(prev.source);
+    showToast('Undo: ' + prev.description);
+  }
+
+  function loadSource(source) {
+    processSource(source);
+  }
+
+  function showToast(message) {
+    var toast = document.getElementById('undo-toast');
+    var msg = document.getElementById('undo-toast-message');
+    if (!toast || !msg) return;
+    msg.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toast._timeout);
+    toast._timeout = setTimeout(function () { toast.hidden = true; }, 3500);
+  }
+
+  // --- DOM refs (populated on init) ---
+  var dom = {};
+
+  // ============================================================
+  // Initialization
+  // ============================================================
+
+  function init() {
+    cacheDom();
+    bindEvents();
+    bindEditingEvents();
+  }
+
+  function cacheDom() {
+    dom.fileInput = document.getElementById('file-input');
+    dom.btnLoad = document.getElementById('btn-load');
+    dom.btnLoadGame = document.getElementById('btn-load-game');
+    dom.btnNew = document.getElementById('btn-new');
+    dom.btnExport = document.getElementById('btn-export');
+    dom.btnValidate = document.getElementById('btn-validate');
+    dom.btnAutoLayout = document.getElementById('btn-auto-layout');
+    dom.btnZoomIn = document.getElementById('btn-zoom-in');
+    dom.btnZoomOut = document.getElementById('btn-zoom-out');
+    dom.btnZoomFit = document.getElementById('btn-zoom-fit');
+    dom.btnFilter = document.getElementById('btn-filter');
+    dom.filterDropdown = document.getElementById('filter-dropdown');
+    dom.filterMenu = document.getElementById('filter-menu');
+    dom.knotSearch = document.getElementById('knot-search');
+    dom.knotList = document.getElementById('knot-list');
+    dom.knotCount = document.getElementById('knot-count');
+    dom.knotTypeFilters = document.getElementById('knot-type-filters');
+    dom.graphEmpty = document.getElementById('graph-empty');
+    dom.graphLoading = document.getElementById('graph-loading');
+    dom.btnEmptyLoad = document.getElementById('btn-empty-load');
+    dom.btnEmptyNew = document.getElementById('btn-empty-new');
+    dom.btnEmptyGame = document.getElementById('btn-empty-game');
+
+    // Inspector
+    dom.inspectorEmpty = document.getElementById('inspector-empty');
+    dom.inspectorKnot = document.getElementById('inspector-knot');
+    dom.inspectorEdge = document.getElementById('inspector-edge');
+    dom.inspectorName = document.getElementById('inspector-name');
+    dom.inspectorType = document.getElementById('inspector-type');
+    dom.inspectorTypeOverride = document.getElementById('inspector-type-override');
+    dom.inspectorLine = document.getElementById('inspector-line');
+    dom.inspectorTags = document.getElementById('inspector-tags');
+    dom.inspectorTagsSection = document.getElementById('inspector-tags-section');
+    dom.inspectorContent = document.getElementById('inspector-content');
+    dom.inspectorExpand = document.getElementById('inspector-expand');
+    dom.inspectorChoices = document.getElementById('inspector-choices');
+    dom.inspectorChoiceCount = document.getElementById('inspector-choice-count');
+    dom.inspectorChoicesSection = document.getElementById('inspector-choices-section');
+    dom.inspectorVarsSet = document.getElementById('inspector-vars-set');
+    dom.inspectorVarsSetSection = document.getElementById('inspector-vars-set-section');
+    dom.inspectorVarsRead = document.getElementById('inspector-vars-read');
+    dom.inspectorVarsReadSection = document.getElementById('inspector-vars-read-section');
+    dom.inspectorIncoming = document.getElementById('inspector-incoming');
+    dom.inspectorIncomingCount = document.getElementById('inspector-incoming-count');
+    dom.inspectorIncomingSection = document.getElementById('inspector-incoming-section');
+    dom.inspectorIssues = document.getElementById('inspector-issues');
+    dom.inspectorIssuesSection = document.getElementById('inspector-issues-section');
+
+    // Edge inspector
+    dom.edgeSource = document.getElementById('edge-source');
+    dom.edgeTarget = document.getElementById('edge-target');
+    dom.edgeText = document.getElementById('edge-text');
+    dom.edgeTextSection = document.getElementById('edge-text-section');
+    dom.edgeCondition = document.getElementById('edge-condition');
+    dom.edgeConditionSection = document.getElementById('edge-condition-section');
+
+    // Tabs
+    dom.panelTabs = document.querySelectorAll('.panel-tab');
+    dom.tabInspector = document.getElementById('tab-inspector');
+    dom.tabCharacters = document.getElementById('tab-characters');
+    dom.charactersList = document.getElementById('characters-list');
+    dom.charactersEmpty = document.getElementById('characters-empty');
+
+    // Validation
+    dom.validationPanel = document.getElementById('validation-panel');
+    dom.validationToggle = document.getElementById('validation-toggle');
+    dom.validationSummary = document.getElementById('validation-summary');
+    dom.validationErrors = document.getElementById('validation-errors');
+    dom.validationWarnings = document.getElementById('validation-warnings');
+    dom.errorCount = document.getElementById('error-count');
+    dom.warningCount = document.getElementById('warning-count');
+    dom.validationTabs = document.querySelectorAll('.validation-tab');
+  }
+
+  function bindEvents() {
+    // File loading
+    dom.fileInput.addEventListener('change', function (e) {
+      if (e.target.files.length > 0) loadFile(e.target.files[0]);
+    });
+
+    dom.btnLoadGame.addEventListener('click', loadFromProject);
+    dom.btnNew.addEventListener('click', newStory);
+    dom.btnExport.addEventListener('click', exportInk);
+    dom.btnValidate.addEventListener('click', validate);
+
+    // Empty state buttons
+    dom.btnEmptyLoad.addEventListener('click', function () { dom.fileInput.click(); });
+    dom.btnEmptyNew.addEventListener('click', newStory);
+    dom.btnEmptyGame.addEventListener('click', loadFromProject);
+
+    // Layout selector
+    var layoutSelect = document.getElementById('layout-select');
+    if (layoutSelect) {
+      layoutSelect.addEventListener('change', function () {
+        if (window.storyGraph) window.storyGraph.setLayout(layoutSelect.value);
+      });
+    }
+
+    // Zoom & layout
+    dom.btnAutoLayout.addEventListener('click', function () {
+      if (window.storyGraph) window.storyGraph.updateLayout();
+    });
+
+    dom.btnZoomIn.addEventListener('click', function () {
+      var graphCy = window.storyGraph && window.storyGraph.getCy();
+      if (graphCy) graphCy.zoom(graphCy.zoom() * 1.3);
+    });
+
+    dom.btnZoomOut.addEventListener('click', function () {
+      var graphCy = window.storyGraph && window.storyGraph.getCy();
+      if (graphCy) graphCy.zoom(graphCy.zoom() / 1.3);
+    });
+
+    dom.btnZoomFit.addEventListener('click', function () {
+      var graphCy = window.storyGraph && window.storyGraph.getCy();
+      if (graphCy) graphCy.fit(undefined, 40);
+    });
+
+    // Filter dropdown
+    dom.btnFilter.addEventListener('click', function (e) {
+      e.stopPropagation();
+      dom.filterDropdown.classList.toggle('open');
+    });
+
+    document.addEventListener('click', function () {
+      dom.filterDropdown.classList.remove('open');
+    });
+
+    dom.filterMenu.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+
+    // Filter checkboxes (toolbar)
+    dom.filterMenu.querySelectorAll('input[data-type]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        updateTypeFilter();
+      });
+    });
+
+    // Knot list search
+    dom.knotSearch.addEventListener('input', function () {
+      state.knotListFilter = dom.knotSearch.value.toLowerCase();
+      renderKnotList();
+    });
+
+    // Knot type filter chips (sidebar)
+    dom.knotTypeFilters.querySelectorAll('.type-chip').forEach(function (chip) {
+      chip.classList.add('active');
+      chip.addEventListener('click', function () {
+        chip.classList.toggle('active');
+        updateSidebarTypeFilter();
+      });
+    });
+
+    // Panel tabs
+    dom.panelTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var tabName = tab.getAttribute('data-tab');
+        dom.panelTabs.forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        dom.tabInspector.hidden = (tabName !== 'inspector');
+        dom.tabCharacters.hidden = (tabName !== 'characters');
+        var tabSystems = document.getElementById('tab-systems');
+        if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
+      });
+    });
+
+    // Validation toggle
+    dom.validationToggle.addEventListener('click', function () {
+      dom.validationPanel.classList.toggle('collapsed');
+      document.body.classList.toggle('validation-open', !dom.validationPanel.classList.contains('collapsed'));
+    });
+
+    // Validation tabs
+    dom.validationTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var vtab = tab.getAttribute('data-vtab');
+        dom.validationTabs.forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        dom.validationErrors.hidden = (vtab !== 'errors');
+        dom.validationWarnings.hidden = (vtab !== 'warnings');
+      });
+    });
+
+    // Inspector expand
+    dom.inspectorExpand.addEventListener('click', function () {
+      dom.inspectorContent.classList.toggle('expanded');
+      dom.inspectorExpand.textContent = dom.inspectorContent.classList.contains('expanded') ? 'Show less' : 'Show more';
+    });
+
+    // Preview button
+    var btnPreview = document.getElementById('btn-preview');
+    if (btnPreview) {
+      btnPreview.addEventListener('click', openPreview);
+    }
+    var previewClose = document.getElementById('preview-close');
+    if (previewClose) {
+      previewClose.addEventListener('click', closePreview);
+    }
+    var previewRestart = document.getElementById('preview-restart');
+    if (previewRestart) {
+      previewRestart.addEventListener('click', function () {
+        openPreview(); // reload the iframe
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        var modal = document.getElementById('preview-modal');
+        if (modal && !modal.hidden) {
+          closePreview();
+          e.preventDefault();
+        }
+      }
+    });
+  }
+
+  // ============================================================
+  // File Loading
+  // ============================================================
+
+  function loadFile(file) {
+    state.fileName = file.name;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      processSource(e.target.result);
+    };
+    reader.readAsText(file);
+  }
+
+  // Project config — set via TellStory.configure() for game integration
+  var projectConfig = {
+    storyPath: null,        // e.g. '../story.ink'
+    charactersPath: null,   // e.g. '../characters.js'
+    systemPaths: {}         // e.g. { messages: '../messages.js', events: '../events.js' }
+  };
+
+  function loadFromProject() {
+    if (!projectConfig.storyPath) {
+      alert('No project configured. Use "Load .ink" to open a file, or call TellStory.configure() to set up a project.');
+      return;
+    }
+    dom.graphLoading && (dom.graphLoading.hidden = false);
+    fetch(projectConfig.storyPath)
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('Could not load: ' + resp.status);
+        return resp.text();
+      })
+      .then(function (text) {
+        state.fileName = projectConfig.storyPath.split('/').pop();
+        processSource(text, !!projectConfig.charactersPath);
+        if (window.systemsEditor && window.systemsEditor.loadFromProject) {
+          window.systemsEditor.loadFromProject(projectConfig.systemPaths);
+        }
+      })
+      .catch(function (err) {
+        dom.graphLoading && (dom.graphLoading.hidden = true);
+        alert('Failed to load from project: ' + err.message + '\n\nRequires serving via HTTP (not file:// protocol).');
+      });
+  }
+
+  function newStory() {
+    state.fileName = 'new_story.ink';
+    processSource(NEW_STORY_TEMPLATE);
+  }
+
+  function processSource(source, isGameStory) {
+    state.rawSource = source;
+    state.characters = []; // Reset characters for fresh detection
+
+    // Track original source for export diffing
+    if (window.storyExport) {
+      window.storyExport.setOriginalSource(source);
+      window.storyExport.clearModified();
+    }
+
+    // Parse
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(source);
+    } else {
+      console.warn('parseInk not available, using fallback minimal parser');
+      state.parsedData = fallbackParse(source);
+    }
+
+    // Validate
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    } else {
+      state.validationResults = { errors: [], warnings: [] };
+    }
+
+    // Render graph
+    if (window.storyGraph) {
+      window.storyGraph.render(state.parsedData, state.validationResults);
+    }
+
+    // Update UI
+    renderKnotList();
+    renderCharacters();
+    renderValidation();
+
+    // Hide empty state
+    if (dom.graphEmpty) dom.graphEmpty.style.display = 'none';
+
+    // Auto-select start knot
+    if (state.parsedData.knots && state.parsedData.knots.start) {
+      selectKnot('start');
+    }
+
+    // Only load game character portraits when loading the game's own story
+    if (isGameStory && projectConfig.charactersPath && typeof loadPortraitsFromProject === 'function') {
+      loadPortraitsFromProject();
+    }
+  }
+
+  // --- Fallback minimal parser (if parser.js not loaded) ---
+  function fallbackParse(source) {
+    var knots = {};
+    var lines = source.split('\n');
+    var currentKnot = null;
+    var lineNum = 0;
+
+    lines.forEach(function (line, idx) {
+      lineNum = idx + 1;
+      var knotMatch = line.match(/^===\s*(\w+)\s*===/);
+      if (knotMatch) {
+        currentKnot = knotMatch[1];
+        knots[currentKnot] = {
+          name: currentKnot,
+          type: 'utility',
+          content: '',
+          choices: [],
+          diverts: [],
+          tags: [],
+          variables_set: [],
+          variables_read: [],
+          lineNumber: lineNum
+        };
+        return;
+      }
+
+      if (currentKnot && knots[currentKnot]) {
+        knots[currentKnot].content += line + '\n';
+
+        // Parse choices
+        var choiceMatch = line.match(/^\s*[\*\+]\s*\[(.+?)\]\s*->\s*(\w+)/);
+        if (choiceMatch) {
+          knots[currentKnot].choices.push({
+            text: choiceMatch[1],
+            target: choiceMatch[2],
+            condition: ''
+          });
+        }
+
+        // Parse diverts
+        var divertMatch = line.match(/->\s*(\w+)/);
+        if (divertMatch && !choiceMatch) {
+          var target = divertMatch[1];
+          if (target !== 'END' && target !== 'DONE') {
+            knots[currentKnot].diverts.push(target);
+          }
+        }
+
+        // Parse tags
+        var tagMatch = line.match(/^#\s*(.+)/);
+        if (tagMatch) {
+          knots[currentKnot].tags.push(tagMatch[1].trim());
+        }
+      }
+    });
+
+    // Detect types from names/tags
+    Object.keys(knots).forEach(function (name) {
+      var knot = knots[name];
+      if (knot.tags.some(function (t) { return t.match(/ENDING/i); })) {
+        knot.type = 'ending';
+      } else if (name.match(/morning/i)) {
+        knot.type = 'morning';
+      } else if (name.match(/evening/i)) {
+        knot.type = 'evening';
+      } else if (name.match(/hub/i)) {
+        knot.type = 'hub';
+      } else {
+        knot.type = 'plot';
+      }
+    });
+
+    return {
+      knots: knots,
+      variables: {},
+      metadata: {}
+    };
+  }
+
+  // ============================================================
+  // Validation
+  // ============================================================
+
+  function validate() {
+    if (!state.parsedData) {
+      alert('No story loaded. Load a file first.');
+      return;
+    }
+
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    } else {
+      state.validationResults = { errors: [], warnings: [] };
+    }
+
+    renderValidation();
+
+    // Open validation panel
+    dom.validationPanel.classList.remove('collapsed');
+    document.body.classList.add('validation-open');
+  }
+
+  // ============================================================
+  // Export
+  // ============================================================
+
+  function exportInk() {
+    if (!state.rawSource) {
+      alert('No story to export. Load a file first.');
+      return;
+    }
+
+    var blob = new Blob([state.rawSource], { type: 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = state.fileName || 'story.ink';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ============================================================
+  // Preview — Play-test current story in iframe
+  // ============================================================
+
+  function openPreview() {
+    if (!state.rawSource && !state.parsedData) {
+      alert('No story loaded. Load a file first.');
+      return;
+    }
+
+    var modal = document.getElementById('preview-modal');
+    var frame = document.getElementById('preview-frame');
+    if (!modal || !frame) return;
+
+    // Get current source — use rebuilt source if edits exist
+    var source = state.rawSource;
+    var hasEdits = window.storyExport && window.storyExport.getModifiedKnots && Object.keys(window.storyExport.getModifiedKnots()).length > 0;
+    if (hasEdits) {
+      rebuildSource();
+      source = state.rawSource;
+    }
+
+    modal.hidden = false;
+
+    // Pass source to iframe via postMessage after it loads
+    var previewHtml = buildPreviewHtml();
+    frame.srcdoc = previewHtml;
+    // Build portrait map for preview
+    var previewPortraits = {};
+    (state.characters || []).forEach(function (ch) {
+      var key = (ch.key || ch.name || '').toLowerCase();
+      var name = ch.name || key;
+      if (ch.portraits && ch.portraits['default']) {
+        var val = ch.portraits['default'];
+        // Convert file paths to absolute-ish URLs; data URLs pass through
+        if (val.indexOf('data:') !== 0 && val.indexOf('../') !== 0) val = '../' + val;
+        previewPortraits[name.toLowerCase()] = { name: name, src: val, color: ch.color || '#4A90D9' };
+      }
+    });
+
+    frame.onload = function () {
+      frame.contentWindow.postMessage({ type: 'ink-source', source: source, portraits: previewPortraits }, '*');
+    };
+  }
+
+  function closePreview() {
+    var modal = document.getElementById('preview-modal');
+    var frame = document.getElementById('preview-frame');
+    if (modal) modal.hidden = true;
+    if (frame) frame.srcdoc = '';
+  }
+
+  function buildPreviewHtml() {
+    return [
+      '<!DOCTYPE html>',
+      '<html><head><meta charset="UTF-8"><style>',
+      'body { background: #1a1a2e; color: #e0e0e0; font-family: "Libre Franklin", "Segoe UI", sans-serif; padding: 24px; max-width: 700px; margin: 0 auto; line-height: 1.7; }',
+      'h2 { color: #4A90D9; margin-bottom: 16px; }',
+      '.passage { margin-bottom: 12px; }',
+      '.passage-with-speaker { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }',
+      '.speaker-portrait { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 2px solid #4A90D9; }',
+      '.speaker-bubble { flex: 1; }',
+      '.speaker-name { font-weight: 700; font-size: 13px; margin-bottom: 2px; display: block; }',
+      '.speaker-text { margin: 0; }',
+      '.speaker-continued { margin-left: 58px; margin-bottom: 12px; }',
+      '.choices { margin-top: 20px; }',
+      '.choice { display: block; background: #16213e; border: 1px solid #2a2a4a; color: #e0e0e0; padding: 10px 16px; margin: 6px 0; cursor: pointer; font-size: 14px; border-radius: 4px; text-align: left; width: 100%; font-family: inherit; transition: border-color 0.15s; }',
+      '.choice:hover { background: #243154; border-color: #4A90D9; }',
+      '.tag { font-size: 11px; color: #5a6278; font-family: "Source Code Pro", monospace; margin-bottom: 2px; }',
+      '.day-banner { text-align: center; margin: 24px 0 12px; padding: 8px 16px; background: rgba(74,144,217,0.1); border: 1px solid rgba(74,144,217,0.3); border-radius: 6px; color: #4A90D9; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }',
+      '.end { text-align: center; margin-top: 40px; padding: 20px; border: 1px solid #2a2a4a; border-radius: 8px; }',
+      '.end h3 { color: #50C878; margin-bottom: 8px; }',
+      '.error { color: #E74C3C; background: rgba(231,76,60,0.1); padding: 12px; border-radius: 4px; white-space: pre-wrap; font-family: "Source Code Pro", monospace; font-size: 12px; }',
+      '.compiling { color: #8892a8; font-style: italic; }',
+      '#content { min-height: 60vh; }',
+      '</style></head><body>',
+      '<h2>&#9654; Story Preview</h2>',
+      '<div id="content"><p class="compiling">Compiling story...</p></div>',
+      '<script src="ink-full.js"><\/script>',
+      '<script>',
+      'var storyEl = document.getElementById("content");',
+      'var story = null;',
+      'var portraits = {};',
+      'var charNames = [];',
+      '',
+      'window.addEventListener("message", function(evt) {',
+      '  if (!evt.data || evt.data.type !== "ink-source") return;',
+      '  if (evt.data.portraits) portraits = evt.data.portraits;',
+      '  charNames = Object.keys(portraits).map(function(k) {',
+      '    return { key: k, name: portraits[k].name, re: new RegExp("\\\\b" + portraits[k].name + "\\\\b", "gi") };',
+      '  });',
+      '  try {',
+      '    var compiler = new inkjs.Compiler(evt.data.source);',
+      '    var compiled = compiler.Compile();',
+      '    story = new inkjs.Story(compiled.ToJson());',
+      '    render();',
+      '  } catch(e) {',
+      '    storyEl.innerHTML = "<div class=\\"error\\">Compile error:\\n" + e.message + "</div>";',
+      '  }',
+      '});',
+      '',
+      'function parseTags(tags) {',
+      '  var info = { speaker: null, day: null, otherTags: [] };',
+      '  if (!tags) return info;',
+      '  for (var i = 0; i < tags.length; i++) {',
+      '    var tag = tags[i];',
+      '    var cm = tag.match(/^CHARACTER:\\s*(.+)$/i);',
+      '    var dm = tag.match(/^DAY:\\s*(\\d+)$/i);',
+      '    var sm = tag.match(/^speaker:\\s*(.+)$/i);',
+      '    if (cm) { info.speaker = cm[1].trim(); }',
+      '    else if (sm) { info.speaker = sm[1].trim(); }',
+      '    else if (dm) { info.day = dm[1]; }',
+      '    else if (/^(?:TYPE|DECISION|INVESTIGATION|TRANSITION|TRIGGER|MERGE|GATE)$/i.test(tag) || /^TYPE:/i.test(tag)) {}',
+      '    else { info.otherTags.push(tag); }',
+      '  }',
+      '  return info;',
+      '}',
+      '',
+      '// Detect speaker from text content — mirrors game detectSpeaker() logic',
+      'function detectSpeaker(text) {',
+      '  if (charNames.length === 0) return null;',
+      '  var plain = text.replace(/<[^>]+>/g, "");',
+      '  var hasDialogue = /[""\\u201C\\u201D]/.test(plain);',
+      '  var actionVerbs = /\\b(?:says?|asks?|whispers?|shouts?|laughs?|sighs?|stares?|nods?|slides?|pulls?|smiles?|texts?|calls?|appears?|narrows|lowers|bursts?|confirms?|tells?|looks? (?:up|down|away|at)|turns? (?:to|around)|walks?|stands?|sits?|leans?|grabs?|hands?|raises?|shakes?|frowns?|pauses?|puts?|cranks?|slaps?|flips?|kicks?|shines?|fires?|swings?|chants?|drops?|coughs?)\\b/i;',
+      '  var hasAction = actionVerbs.test(plain);',
+      '  if (!hasDialogue && !hasAction) return null;',
+      '',
+      '  // Build quote ranges',
+      '  var quoteRanges = [];',
+      '  var qre = /[""\\u201C]([^""\\u201D]*?)[""\\u201D]/g;',
+      '  var qm;',
+      '  while ((qm = qre.exec(plain)) !== null) { quoteRanges.push([qm.index, qm.index + qm[0].length]); }',
+      '  function isInQuote(pos) { for (var i=0;i<quoteRanges.length;i++) { if (pos>=quoteRanges[i][0]&&pos<quoteRanges[i][1]) return true; } return false; }',
+      '',
+      '  // Find all character mentions',
+      '  var mentions = [];',
+      '  for (var i = 0; i < charNames.length; i++) {',
+      '    var c = charNames[i];',
+      '    c.re.lastIndex = 0;',
+      '    var m;',
+      '    while ((m = c.re.exec(plain)) !== null) { mentions.push({ key: c.key, pos: m.index }); }',
+      '  }',
+      '  if (mentions.length === 0) return null;',
+      '',
+      '  // Prefer mentions outside quotes (narrator attribution)',
+      '  var outside = mentions.filter(function(m) { return !isInQuote(m.pos); });',
+      '  if (outside.length > 0) return outside[0].key;',
+      '',
+      '  // All inside quotes — only attribute if it looks like self-intro',
+      '  return null;',
+      '}',
+      '',
+      'function hasQuotes(text) { return /[""\\u201C\\u201D]/.test(text); }',
+      '',
+      'function render() {',
+      '  storyEl.innerHTML = "";',
+      '  var lastSpeaker = null;',
+      '  var tagSpeaker = null;',
+      '',
+      '  while (story.canContinue) {',
+      '    var text = story.Continue();',
+      '    var tags = story.currentTags;',
+      '    var tagInfo = parseTags(tags);',
+      '',
+      '    // Knot boundary: update tag-based speaker',
+      '    if (tags && tags.length > 0) {',
+      '      tagSpeaker = tagInfo.speaker ? tagInfo.speaker.toLowerCase() : null;',
+      '      lastSpeaker = null;',
+      '    }',
+      '',
+      '    if (tagInfo.day) {',
+      '      var dayBanner = document.createElement("div");',
+      '      dayBanner.className = "day-banner";',
+      '      dayBanner.textContent = "Day " + tagInfo.day;',
+      '      storyEl.appendChild(dayBanner);',
+      '    }',
+      '',
+      '    if (tagInfo.otherTags.length > 0) {',
+      '      var tagDiv = document.createElement("div");',
+      '      tagDiv.className = "tag";',
+      '      tagDiv.textContent = tagInfo.otherTags.join(" | ");',
+      '      storyEl.appendChild(tagDiv);',
+      '    }',
+      '',
+      '    if (!text.trim()) continue;',
+      '',
+      '    // Hybrid speaker detection: inline # speaker: tag > line-level name detection > knot-level CHARACTER: tag',
+      '    var lineSpeaker = detectSpeaker(text);',
+      '    var effectiveSpeaker = lineSpeaker || tagSpeaker;',
+      '',
+      '    // For bare dialogue with no detected speaker, inherit last speaker',
+      '    if (!effectiveSpeaker && hasQuotes(text) && lastSpeaker) {',
+      '      var outsideQuote = text.replace(/[""\\u201C][^""\\u201D]*[""\\u201D]/g, "").replace(/<[^>]+>/g, "").trim();',
+      '      if (outsideQuote.length < 20) effectiveSpeaker = lastSpeaker;',
+      '    }',
+      '',
+      '    var speakerData = effectiveSpeaker ? portraits[effectiveSpeaker] : null;',
+      '',
+      '    if (speakerData && effectiveSpeaker !== lastSpeaker) {',
+      '      // New speaker — show portrait + name',
+      '      var wrapper = document.createElement("div");',
+      '      wrapper.className = "passage-with-speaker";',
+      '      if (speakerData.src) {',
+      '        var img = document.createElement("img");',
+      '        img.className = "speaker-portrait";',
+      '        img.src = speakerData.src;',
+      '        img.alt = speakerData.name;',
+      '        img.style.borderColor = speakerData.color;',
+      '        img.onerror = function() { this.style.display = "none"; };',
+      '        wrapper.appendChild(img);',
+      '      }',
+      '      var bubble = document.createElement("div");',
+      '      bubble.className = "speaker-bubble";',
+      '      var nameEl = document.createElement("span");',
+      '      nameEl.className = "speaker-name";',
+      '      nameEl.style.color = speakerData.color;',
+      '      nameEl.textContent = speakerData.name;',
+      '      var textEl = document.createElement("div");',
+      '      textEl.className = "speaker-text";',
+      '      textEl.innerHTML = text;',
+      '      bubble.appendChild(nameEl);',
+      '      bubble.appendChild(textEl);',
+      '      wrapper.appendChild(bubble);',
+      '      storyEl.appendChild(wrapper);',
+      '      lastSpeaker = effectiveSpeaker;',
+      '    } else if (speakerData && effectiveSpeaker === lastSpeaker) {',
+      '      // Same speaker continues — indent, no duplicate portrait',
+      '      var p = document.createElement("div");',
+      '      p.className = "speaker-continued";',
+      '      p.innerHTML = text;',
+      '      storyEl.appendChild(p);',
+      '    } else {',
+      '      // Narrative / no speaker',
+      '      var p = document.createElement("div");',
+      '      p.className = "passage";',
+      '      p.innerHTML = text;',
+      '      storyEl.appendChild(p);',
+      '      // Long non-dialogue text resets speaker context',
+      '      if (!hasQuotes(text) && text.replace(/<[^>]+>/g, "").length > 60) lastSpeaker = null;',
+      '    }',
+      '  }',
+      '',
+      '  if (story.currentChoices.length > 0) {',
+      '    var choicesDiv = document.createElement("div");',
+      '    choicesDiv.className = "choices";',
+      '    story.currentChoices.forEach(function(choice, i) {',
+      '      var btn = document.createElement("button");',
+      '      btn.className = "choice";',
+      '      btn.textContent = choice.text;',
+      '      btn.addEventListener("click", function() {',
+      '        story.ChooseChoiceIndex(i);',
+      '        render();',
+      '        window.scrollTo(0, document.body.scrollHeight);',
+      '      });',
+      '      choicesDiv.appendChild(btn);',
+      '    });',
+      '    storyEl.appendChild(choicesDiv);',
+      '  } else {',
+      '    var endDiv = document.createElement("div");',
+      '    endDiv.className = "end";',
+      '    endDiv.innerHTML = "<h3>THE END</h3><p>Story complete.</p>";',
+      '    storyEl.appendChild(endDiv);',
+      '  }',
+      '}',
+      '<\/script>',
+      '</body></html>'
+    ].join('\n');
+  }
+
+  // ============================================================
+  // Knot List
+  // ============================================================
+
+  function renderKnotList() {
+    if (!state.parsedData || !state.parsedData.knots) {
+      dom.knotList.innerHTML = '';
+      dom.knotCount.textContent = '0';
+      return;
+    }
+
+    var knots = state.parsedData.knots;
+    var names = Object.keys(knots).sort();
+    var filter = state.knotListFilter;
+
+    // Get active sidebar types
+    var activeChips = dom.knotTypeFilters.querySelectorAll('.type-chip.active');
+    var sidebarTypes = new Set();
+    activeChips.forEach(function (chip) {
+      sidebarTypes.add(chip.getAttribute('data-type'));
+    });
+
+    var filtered = names.filter(function (name) {
+      var knot = knots[name];
+      var type = knot.type || 'utility';
+      if (!sidebarTypes.has(type)) return false;
+      if (filter && name.toLowerCase().indexOf(filter) === -1) return false;
+      return true;
+    });
+
+    dom.knotCount.textContent = filtered.length;
+
+    var html = '';
+    filtered.forEach(function (name) {
+      var knot = knots[name];
+      var type = knot.type || 'utility';
+      var choiceCount = (knot.choices || []).length;
+      var selected = (state.selectedKnot === name) ? ' selected' : '';
+
+      html += '<li class="knot-item' + selected + '" data-knot="' + name + '">';
+      html += '<span class="knot-item-name">' + escapeHtml(name) + '</span>';
+      html += '<span class="knot-item-type type-' + type + '">' + type + '</span>';
+      if (choiceCount > 0) {
+        html += '<span class="knot-item-choices">' + choiceCount + '</span>';
+      }
+      html += '</li>';
+    });
+
+    dom.knotList.innerHTML = html;
+
+    // Bind click handlers
+    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
+      item.addEventListener('click', function () {
+        var knotName = item.getAttribute('data-knot');
+        selectKnot(knotName);
+      });
+    });
+  }
+
+  // ============================================================
+  // Inspector
+  // ============================================================
+
+  function selectKnot(name) {
+    state.selectedKnot = name;
+
+    // Update knot list highlight
+    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
+      item.classList.toggle('selected', item.getAttribute('data-knot') === name);
+    });
+
+    // Center graph
+    if (window.storyGraph) {
+      window.storyGraph.centerOnKnot(name);
+    }
+
+    // Show inspector
+    showKnotInspector(name);
+  }
+
+  // Select without animated zoom (used after re-render to avoid visual flicker)
+  function selectKnotQuiet(name) {
+    state.selectedKnot = name;
+
+    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
+      item.classList.toggle('selected', item.getAttribute('data-knot') === name);
+    });
+
+    if (window.storyGraph) {
+      window.storyGraph.centerOnKnot(name, true);
+    }
+
+    showKnotInspector(name);
+  }
+
+  // ============================================================
+  // Multi-Selection Inspector
+  // ============================================================
+
+  function showMultiInspector(names) {
+    state.selectedKnot = null;
+
+    // Switch to inspector tab
+    dom.panelTabs.forEach(function (t) { t.classList.remove('active'); });
+    dom.panelTabs[0].classList.add('active');
+    dom.tabInspector.hidden = false;
+    dom.tabCharacters.hidden = true;
+    var tabSystems = document.getElementById('tab-systems');
+    if (tabSystems) tabSystems.hidden = true;
+
+    dom.inspectorEmpty.style.display = 'none';
+    dom.inspectorKnot.hidden = true;
+    if (dom.inspectorEdge) dom.inspectorEdge.hidden = true;
+
+    var multiPanel = document.getElementById('inspector-multi');
+    if (!multiPanel) return;
+    multiPanel.hidden = false;
+
+    // Update count
+    var countEl = document.getElementById('multi-count');
+    if (countEl) countEl.textContent = names.length + ' knots selected';
+
+    // Render list
+    var listEl = document.getElementById('multi-list');
+    if (listEl) {
+      var html = '';
+      names.forEach(function (n) {
+        var knot = state.parsedData && state.parsedData.knots[n];
+        var type = knot ? (knot.type || 'plot') : 'plot';
+        html += '<li class="knot-item" data-knot="' + escapeHtml(n) + '">' +
+          '<span class="knot-item-name">' + escapeHtml(n) + '</span>' +
+          '<span class="knot-item-type type-' + type + '">' + type + '</span></li>';
+      });
+      listEl.innerHTML = html;
+
+      // Click on item in list -> center on it
+      listEl.querySelectorAll('.knot-item').forEach(function (item) {
+        item.addEventListener('click', function () {
+          var kn = item.getAttribute('data-knot');
+          if (window.storyGraph) window.storyGraph.centerOnKnot(kn);
+        });
+      });
+    }
+
+    // Store selected names for bulk actions
+    multiPanel._selectedNames = names;
+  }
+
+  function showKnotInspector(name) {
+    if (!state.parsedData || !state.parsedData.knots) return;
+    var knot = state.parsedData.knots[name];
+    if (!knot) return;
+
+    // Hide multi panel if showing
+    var multiPanel = document.getElementById('inspector-multi');
+    if (multiPanel) multiPanel.hidden = true;
+
+    state.selectedKnot = name;
+
+    // Switch to inspector tab
+    dom.panelTabs.forEach(function (t) { t.classList.remove('active'); });
+    dom.panelTabs[0].classList.add('active');
+    dom.tabInspector.hidden = false;
+    dom.tabCharacters.hidden = true;
+
+    dom.inspectorEmpty.style.display = 'none';
+    dom.inspectorEdge.hidden = true;
+    dom.inspectorKnot.hidden = false;
+
+    // Name and type
+    dom.inspectorName.textContent = name;
+    var type = knot.type || 'utility';
+    dom.inspectorType.textContent = type;
+    dom.inspectorType.className = 'type-badge type-' + type;
+
+    // Type override dropdown
+    if (dom.inspectorTypeOverride) {
+      var overrideTag = null;
+      var knotTags = knot.tags || [];
+      for (var ti = 0; ti < knotTags.length; ti++) {
+        if (knotTags[ti].match(/^TYPE:\s*\w+$/i)) { overrideTag = knotTags[ti]; break; }
+      }
+      dom.inspectorTypeOverride.value = overrideTag ? overrideTag.replace(/^TYPE:\s*/i, '').toLowerCase() : '';
+    }
+
+    // Line number
+    dom.inspectorLine.textContent = 'Line ' + (knot.lineNumber || '?');
+
+    // Tags
+    var tags = knot.tags || [];
+    if (tags.length > 0) {
+      dom.inspectorTagsSection.style.display = '';
+      dom.inspectorTags.innerHTML = tags.map(function (t) {
+        return '<span class="tag-item">' + escapeHtml(t) + '</span>';
+      }).join('');
+    } else {
+      dom.inspectorTagsSection.style.display = 'none';
+    }
+
+    // Content preview
+    var content = Array.isArray(knot.content) ? knot.content.join('\n').trim() : (knot.content || '').trim();
+    dom.inspectorContent.textContent = content.substring(0, 200);
+    dom.inspectorContent.classList.remove('expanded');
+    if (content.length > 200) {
+      dom.inspectorExpand.hidden = false;
+      dom.inspectorExpand.textContent = 'Show more';
+      dom.inspectorContent.setAttribute('data-full', content);
+    } else {
+      dom.inspectorExpand.hidden = true;
+    }
+
+    // Choices
+    var choices = knot.choices || [];
+    if (choices.length > 0) {
+      dom.inspectorChoicesSection.style.display = '';
+      dom.inspectorChoiceCount.textContent = choices.length;
+      dom.inspectorChoices.innerHTML = choices.map(function (c) {
+        var html = '<li class="choice-item">';
+        html += '<span class="choice-text">' + escapeHtml(c.text || '(no text)') + '</span>';
+        if (c.target) {
+          html += '<span class="choice-target" data-target="' + escapeHtml(c.target) + '">&rarr; ' + escapeHtml(c.target) + '</span>';
+        }
+        if (c.condition) {
+          html += '<span class="choice-condition">if: ' + escapeHtml(c.condition) + '</span>';
+        }
+        html += '</li>';
+        return html;
+      }).join('');
+
+      // Bind choice target clicks
+      dom.inspectorChoices.querySelectorAll('.choice-target').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var target = el.getAttribute('data-target');
+          if (target) selectKnot(target);
+        });
+      });
+    } else {
+      dom.inspectorChoicesSection.style.display = '';
+      dom.inspectorChoiceCount.textContent = '0';
+      dom.inspectorChoices.innerHTML = '<li class="choice-item" style="color:var(--text-muted);font-style:italic">No choices</li>';
+    }
+
+    // Variables set
+    var varsSet = knot.variables_set || [];
+    if (varsSet.length > 0) {
+      dom.inspectorVarsSetSection.style.display = '';
+      dom.inspectorVarsSet.innerHTML = varsSet.map(function (v) {
+        var varName = typeof v === 'string' ? v : (v.name || v);
+        return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
+      }).join('');
+    } else {
+      dom.inspectorVarsSetSection.style.display = 'none';
+    }
+
+    // Variables read
+    var varsRead = knot.variables_read || [];
+    if (varsRead.length > 0) {
+      dom.inspectorVarsReadSection.style.display = '';
+      dom.inspectorVarsRead.innerHTML = varsRead.map(function (v) {
+        var varName = typeof v === 'string' ? v : (v.name || v);
+        return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
+      }).join('');
+    } else {
+      dom.inspectorVarsReadSection.style.display = 'none';
+    }
+
+    // Incoming connections
+    var incoming = findIncomingConnections(name);
+    if (incoming.length > 0) {
+      dom.inspectorIncomingSection.style.display = '';
+      dom.inspectorIncomingCount.textContent = incoming.length;
+      dom.inspectorIncoming.innerHTML = incoming.map(function (src) {
+        return '<li class="connection-item" data-target="' + escapeHtml(src) + '">' + escapeHtml(src) + '</li>';
+      }).join('');
+
+      dom.inspectorIncoming.querySelectorAll('.connection-item').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var target = el.getAttribute('data-target');
+          if (target) selectKnot(target);
+        });
+      });
+    } else {
+      dom.inspectorIncomingSection.style.display = 'none';
+    }
+
+    // Validation issues for this knot
+    var issues = [];
+    if (state.validationResults) {
+      (state.validationResults.errors || []).forEach(function (e) {
+        if (e.knot === name) issues.push({ type: 'error', message: e.message || e.type });
+      });
+      (state.validationResults.warnings || []).forEach(function (w) {
+        if (w.knot === name) issues.push({ type: 'warning', message: w.message || w.type });
+      });
+    }
+
+    if (issues.length > 0) {
+      dom.inspectorIssuesSection.style.display = '';
+      dom.inspectorIssues.innerHTML = issues.map(function (issue) {
+        var cls = issue.type === 'error' ? 'issue-error' : 'issue-warning';
+        var icon = issue.type === 'error' ? '\u2716' : '\u26A0';
+        return '<li class="issue-item ' + cls + '">' +
+          '<span class="issue-icon">' + icon + '</span>' +
+          '<span class="issue-message">' + escapeHtml(issue.message) + '</span>' +
+          '</li>';
+      }).join('');
+    } else {
+      dom.inspectorIssuesSection.style.display = 'none';
+    }
+
+    // Update knot list selection
+    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
+      item.classList.toggle('selected', item.getAttribute('data-knot') === name);
+    });
+  }
+
+  function showEdgeInspector(edgeData) {
+    dom.inspectorEmpty.style.display = 'none';
+    dom.inspectorKnot.hidden = true;
+    dom.inspectorEdge.hidden = false;
+
+    dom.edgeSource.textContent = edgeData.source || '';
+    dom.edgeSource.onclick = function () { selectKnot(edgeData.source); };
+
+    dom.edgeTarget.textContent = edgeData.target || '';
+    dom.edgeTarget.onclick = function () { selectKnot(edgeData.target); };
+
+    if (edgeData.choiceText) {
+      dom.edgeTextSection.style.display = '';
+      dom.edgeText.textContent = edgeData.choiceText;
+    } else {
+      dom.edgeTextSection.style.display = 'none';
+    }
+
+    if (edgeData.condition) {
+      dom.edgeConditionSection.style.display = '';
+      dom.edgeCondition.textContent = edgeData.condition;
+    } else {
+      dom.edgeConditionSection.style.display = 'none';
+    }
+  }
+
+  function clearInspector() {
+    state.selectedKnot = null;
+    dom.inspectorEmpty.style.display = '';
+    dom.inspectorKnot.hidden = true;
+    dom.inspectorEdge.hidden = true;
+    var multiPanel = document.getElementById('inspector-multi');
+    if (multiPanel) multiPanel.hidden = true;
+
+    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
+      item.classList.remove('selected');
+    });
+  }
+
+  function findIncomingConnections(knotName) {
+    if (!state.parsedData || !state.parsedData.knots) return [];
+    var knots = state.parsedData.knots;
+    var incoming = [];
+
+    Object.keys(knots).forEach(function (name) {
+      if (name === knotName) return;
+      var knot = knots[name];
+
+      var hasChoice = (knot.choices || []).some(function (c) { return c.target === knotName; });
+      var hasDivert = (knot.diverts || []).indexOf(knotName) !== -1;
+
+      if (hasChoice || hasDivert) {
+        incoming.push(name);
+      }
+    });
+
+    return incoming;
+  }
+
+  // ============================================================
+  // Characters Panel
+  // ============================================================
+
+  function renderCharacters() {
+    if (!state.parsedData || !state.parsedData.knots) {
+      dom.charactersEmpty.style.display = '';
+      dom.charactersList.innerHTML = '';
+      return;
+    }
+
+    var knots = state.parsedData.knots;
+    var variables = state.parsedData.variables || {};
+
+    // Build character data — auto-discover from story content
+    var characters = {};
+
+    function ensureChar(name) {
+      var cap = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+      if (!characters[cap]) characters[cap] = { name: cap, relationship: null, knots: [] };
+      return cap;
+    }
+
+    // 1. Discover from CHARACTER: tags on knots
+    Object.keys(knots).forEach(function (knotName) {
+      var tags = knots[knotName].tags || [];
+      tags.forEach(function (tag) {
+        var match = tag.match(/^CHARACTER:\s*(.+)$/i);
+        if (match) ensureChar(match[1].trim());
+      });
+    });
+
+    // 2. Discover from relationship/trust variables (relationship_X, trust_X)
+    Object.keys(variables).forEach(function (varName) {
+      var match = varName.match(/^(?:relationship|trust|loyalty|rep)_(\w+)$/i);
+      if (match) {
+        var cap = ensureChar(match[1]);
+        characters[cap].relationship = variables[varName];
+      }
+    });
+
+    // 3. Include manually-added KNOWN_CHARACTERS
+    KNOWN_CHARACTERS.forEach(function (charName) {
+      ensureChar(charName);
+    });
+
+    // 4. Include characters from state.characters (user-created via form)
+    (state.characters || []).forEach(function (ch) {
+      if (ch.name) ensureChar(ch.name);
+    });
+
+    // Scan knots for character mentions
+    Object.keys(knots).forEach(function (knotName) {
+      var rawContent = knots[knotName].content;
+      var content = (Array.isArray(rawContent) ? rawContent.join('\n') : (rawContent || '')).toLowerCase();
+      Object.keys(characters).forEach(function (charName) {
+        if (content.indexOf(charName.toLowerCase()) !== -1) {
+          characters[charName].knots.push(knotName);
+        }
+      });
+    });
+
+    // Filter to characters that actually appear in this story
+    var activeCharacters = Object.values(characters).filter(function (c) {
+      return c.knots.length > 0 || c.relationship !== null;
+    });
+
+    if (activeCharacters.length === 0) {
+      dom.charactersEmpty.style.display = '';
+      dom.charactersList.innerHTML = '';
+      return;
+    }
+
+    dom.charactersEmpty.style.display = 'none';
+
+    var html = '';
+    activeCharacters.sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+    activeCharacters.forEach(function (char) {
+      html += '<div class="character-card">';
+      html += '<div class="character-card-header">';
+
+      // Show portrait thumbnail if available
+      var portraitSrc = getCharacterPortrait(char.name);
+      if (portraitSrc) {
+        html += '<img class="character-card-portrait" src="../' + escapeHtml(portraitSrc) + '" alt="" onerror="this.style.display=\'none\'">';
+      }
+
+      html += '<span class="character-name">' + escapeHtml(char.name) + '</span>';
+      if (char.relationship !== null && char.relationship !== undefined) {
+        var relVal = typeof char.relationship === 'object' ? char.relationship.initial : char.relationship;
+        html += '<span class="character-relationship">rel: ' + relVal + '</span>';
+      }
+      html += '</div>';
+
+      if (char.knots.length > 0) {
+        html += '<div class="character-knots">';
+        // Show up to 10 knots
+        var displayKnots = char.knots.slice(0, 10);
+        displayKnots.forEach(function (knotName) {
+          html += '<span class="character-knot-link" data-knot="' + escapeHtml(knotName) + '">' + escapeHtml(knotName) + '</span>';
+        });
+        if (char.knots.length > 10) {
+          html += '<span class="character-knot-link" style="cursor:default;color:var(--text-muted)">+' + (char.knots.length - 10) + ' more</span>';
+        }
+        html += '</div>';
+      }
+
+      html += '</div>';
+    });
+
+    dom.charactersList.innerHTML = html;
+
+    // Bind clicks
+    dom.charactersList.querySelectorAll('.character-knot-link[data-knot]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var knotName = el.getAttribute('data-knot');
+        if (knotName) selectKnot(knotName);
+      });
+    });
+  }
+
+  // ============================================================
+  // Validation Panel
+  // ============================================================
+
+  function renderValidation() {
+    var errors = (state.validationResults && state.validationResults.errors) || [];
+    var warnings = (state.validationResults && state.validationResults.warnings) || [];
+
+    dom.errorCount.textContent = errors.length;
+    dom.warningCount.textContent = warnings.length;
+
+    // Summary text
+    if (errors.length === 0 && warnings.length === 0) {
+      dom.validationSummary.textContent = 'No issues found \u2713';
+      dom.validationSummary.className = 'validation-summary all-good';
+    } else {
+      var parts = [];
+      if (errors.length > 0) parts.push(errors.length + ' error' + (errors.length !== 1 ? 's' : ''));
+      if (warnings.length > 0) parts.push(warnings.length + ' warning' + (warnings.length !== 1 ? 's' : ''));
+      dom.validationSummary.textContent = parts.join(', ');
+      dom.validationSummary.className = 'validation-summary ' + (errors.length > 0 ? 'has-errors' : 'has-warnings');
+    }
+
+    // Errors list
+    dom.validationErrors.innerHTML = errors.map(function (err) {
+      return '<li class="validation-item validation-item-error" data-knot="' + escapeHtml(err.knot || '') + '">' +
+        '<span class="validation-item-icon">\u2716</span>' +
+        '<span class="validation-item-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
+        '<span class="validation-item-message">' + escapeHtml(err.message || err.type || 'Error') + '</span>' +
+        '<span class="validation-item-type">' + escapeHtml(err.type || '') + '</span>' +
+        '</li>';
+    }).join('');
+
+    // Warnings list
+    dom.validationWarnings.innerHTML = warnings.map(function (warn) {
+      return '<li class="validation-item validation-item-warning" data-knot="' + escapeHtml(warn.knot || '') + '">' +
+        '<span class="validation-item-icon">\u26A0</span>' +
+        '<span class="validation-item-knot">' + escapeHtml(warn.knot || 'global') + '</span>' +
+        '<span class="validation-item-message">' + escapeHtml(warn.message || warn.type || 'Warning') + '</span>' +
+        '<span class="validation-item-type">' + escapeHtml(warn.type || '') + '</span>' +
+        '</li>';
+    }).join('');
+
+    // Bind click navigation
+    dom.validationErrors.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
+    dom.validationWarnings.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
+  }
+
+  function bindValidationItemClick(item) {
+    item.addEventListener('click', function () {
+      var knotName = item.getAttribute('data-knot');
+      if (knotName) selectKnot(knotName);
+    });
+  }
+
+  // ============================================================
+  // Type Filtering
+  // ============================================================
+
+  function updateTypeFilter() {
+    var types = [];
+    dom.filterMenu.querySelectorAll('input[data-type]').forEach(function (cb) {
+      if (cb.checked) types.push(cb.getAttribute('data-type'));
+    });
+
+    if (window.storyGraph) {
+      window.storyGraph.filterByType(types);
+    }
+  }
+
+  function updateSidebarTypeFilter() {
+    renderKnotList();
+  }
+
+  // ============================================================
+  // Utility
+  // ============================================================
+
+  function getKnotSource(name) {
+    if (!state.parsedData || !state.parsedData.knots) return '';
+    var knot = state.parsedData.knots[name];
+    if (!knot) return '';
+    if (knot.rawSource) return knot.rawSource;
+    return Array.isArray(knot.content) ? knot.content.join('\n') : (knot.content || '');
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ============================================================
+  // Graph ready callback
+  // ============================================================
+
+  function onGraphReady() {
+    // Graph has finished rendering — any post-render tasks go here
+  }
+
+  // ============================================================
+  // Source Rebuilder
+  // ============================================================
+
+  function rebuildSource() {
+    if (!state.parsedData) return;
+
+    // Surgical approach: replace only modified knots in the original source.
+    // This preserves comments, blank lines, formatting, and variable order.
+    var sourceLines = state.rawSource.split('\n');
+    var knots = state.parsedData.knots || {};
+    var knotNames = Object.keys(knots);
+
+    // Build a list of knots sorted by line number (descending) so we can
+    // splice from bottom to top without invalidating line indices.
+    var modifiedKnots = [];
+    knotNames.forEach(function (name) {
+      var knot = knots[name];
+      if (knot._modified && knot.line) {
+        modifiedKnots.push(knot);
+      }
+    });
+
+    if (modifiedKnots.length === 0) return; // nothing changed
+
+    // Sort descending by line number so splicing from bottom doesn't shift upper lines
+    modifiedKnots.sort(function (a, b) { return b.line - a.line; });
+
+    modifiedKnots.forEach(function (knot) {
+      var startIdx = knot.line - 1; // 0-based index of the === header line
+
+      // Find end of this knot: next === line or end of file
+      var endIdx = sourceLines.length;
+      for (var i = startIdx + 1; i < sourceLines.length; i++) {
+        if (sourceLines[i].match(/^===\s*\w+\s*===\s*$/)) {
+          // Walk back over any trailing blank lines before the next knot header
+          endIdx = i;
+          while (endIdx > startIdx + 1 && sourceLines[endIdx - 1].trim() === '') {
+            endIdx--;
+          }
+          break;
+        }
+      }
+
+      // Replace the old knot lines with the new rawSource
+      var newLines = knot.rawSource.split('\n');
+      // Remove trailing empty lines from newLines (we'll add one separator)
+      while (newLines.length > 0 && newLines[newLines.length - 1].trim() === '') {
+        newLines.pop();
+      }
+
+      sourceLines.splice(startIdx, endIdx - startIdx, newLines.join('\n'));
+    });
+
+    state.rawSource = sourceLines.join('\n');
+
+    // Clear modified flags
+    knotNames.forEach(function (name) {
+      delete knots[name]._modified;
+    });
+  }
+
+  function reprocessAfterEdit(preserveSelection) {
+    var selectedBefore = preserveSelection || state.selectedKnot;
+    rebuildSource();
+
+    // Re-parse
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+
+    // Re-validate
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    }
+
+    // Re-render graph (preserve positions)
+    if (window.storyGraph) {
+      window.storyGraph.render(state.parsedData, state.validationResults);
+    }
+
+    // Update UI
+    renderKnotList();
+    renderCharacters();
+    renderValidation();
+
+    // Mark modified for export tracking
+    if (selectedBefore && window.storyExport && window.storyExport.markModified) {
+      window.storyExport.markModified(selectedBefore);
+    }
+
+    // Restore selection (without animation since graph just re-rendered)
+    if (selectedBefore && state.parsedData.knots && state.parsedData.knots[selectedBefore]) {
+      selectKnotQuiet(selectedBefore);
+    }
+  }
+
+  // ============================================================
+  // Editing Events Binding
+  // ============================================================
+
+  function bindEditingEvents() {
+    // Ctrl+Z for undo
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        // Don't undo if in a textarea
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+        e.preventDefault();
+        undo();
+      }
+    });
+
+    // Undo toast dismiss
+    var toastDismiss = document.getElementById('undo-toast-dismiss');
+    if (toastDismiss) {
+      toastDismiss.addEventListener('click', function () {
+        document.getElementById('undo-toast').hidden = true;
+      });
+    }
+
+    // --- Add Knot button (toolbar) ---
+    var btnAddKnot = document.getElementById('btn-add-knot');
+    if (btnAddKnot) {
+      btnAddKnot.addEventListener('click', function () {
+        openAddKnotModal();
+      });
+    }
+
+    // --- Edit Knot button (inspector) ---
+    var btnEditKnot = document.getElementById('btn-edit-knot');
+    if (btnEditKnot) {
+      btnEditKnot.addEventListener('click', function () {
+        if (state.selectedKnot) openNodeEditor(state.selectedKnot);
+      });
+    }
+
+    // --- Delete Knot button (inspector) ---
+    var btnDeleteKnot = document.getElementById('btn-delete-knot');
+    if (btnDeleteKnot) {
+      btnDeleteKnot.addEventListener('click', function () {
+        if (state.selectedKnot) deleteKnotWithConfirm(state.selectedKnot);
+      });
+    }
+
+    // --- Type Override dropdown (inspector) ---
+    if (dom.inspectorTypeOverride) {
+      dom.inspectorTypeOverride.addEventListener('change', function () {
+        if (!state.selectedKnot || !state.parsedData) return;
+        var knot = state.parsedData.knots[state.selectedKnot];
+        if (!knot) return;
+
+        pushUndo('change type of "' + state.selectedKnot + '"');
+
+        var newType = dom.inspectorTypeOverride.value;
+        var rawLines = (knot.rawSource || '').split('\n');
+
+        // Remove existing TYPE tag
+        rawLines = rawLines.filter(function (line) {
+          return !line.match(/^#\s*TYPE:\s*\w+/i);
+        });
+
+        // Insert new TYPE tag after the knot header if a type is selected
+        if (newType) {
+          // Find the === header line
+          var headerIdx = 0;
+          for (var i = 0; i < rawLines.length; i++) {
+            if (rawLines[i].match(/^===\s*\w+\s*===\s*$/)) {
+              headerIdx = i;
+              break;
+            }
+          }
+          rawLines.splice(headerIdx + 1, 0, '# TYPE: ' + newType);
+        }
+
+        knot.rawSource = rawLines.join('\n');
+        knot._modified = true;
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Add Choice button (inspector) ---
+    var btnAddChoice = document.getElementById('btn-add-choice');
+    if (btnAddChoice) {
+      btnAddChoice.addEventListener('click', function () {
+        if (state.selectedKnot) openAddChoiceInline(state.selectedKnot);
+      });
+    }
+
+    // --- Add Variable Mutation button ---
+    var btnAddVarMutation = document.getElementById('btn-add-var-mutation');
+    if (btnAddVarMutation) {
+      btnAddVarMutation.addEventListener('click', function () {
+        if (state.selectedKnot) openAddVarMutationInline(state.selectedKnot);
+      });
+    }
+
+    // --- Multi-select bulk actions ---
+    var multiTypeApply = document.getElementById('multi-type-apply');
+    if (multiTypeApply) {
+      multiTypeApply.addEventListener('click', function () {
+        var multiPanel = document.getElementById('inspector-multi');
+        var typeSelect = document.getElementById('multi-type-select');
+        if (!multiPanel || !typeSelect || !multiPanel._selectedNames) return;
+        var newType = typeSelect.value;
+        if (!newType) return;
+
+        pushUndo('bulk set type to "' + newType + '"');
+
+        multiPanel._selectedNames.forEach(function (knotName) {
+          var knot = state.parsedData && state.parsedData.knots[knotName];
+          if (!knot) return;
+
+          var rawLines = (knot.rawSource || '').split('\n');
+          // Remove existing TYPE tag
+          rawLines = rawLines.filter(function (line) {
+            return !line.match(/^#\s*TYPE:\s*\w+/i);
+          });
+          // Insert TYPE tag after header
+          var headerIdx = 0;
+          for (var i = 0; i < rawLines.length; i++) {
+            if (rawLines[i].match(/^===\s*\w+\s*===\s*$/)) { headerIdx = i; break; }
+          }
+          rawLines.splice(headerIdx + 1, 0, '# TYPE: ' + newType);
+          knot.rawSource = rawLines.join('\n');
+          knot._modified = true;
+        });
+
+        reprocessAfterEdit();
+        typeSelect.value = '';
+        showToast('Set ' + multiPanel._selectedNames.length + ' knots to type "' + newType + '"');
+      });
+    }
+
+    var multiDelete = document.getElementById('multi-delete');
+    if (multiDelete) {
+      multiDelete.addEventListener('click', function () {
+        var multiPanel = document.getElementById('inspector-multi');
+        if (!multiPanel || !multiPanel._selectedNames) return;
+        var names = multiPanel._selectedNames;
+
+        showConfirmDialog('Delete ' + names.length + ' Knots',
+          'Delete ' + names.length + ' selected knots?',
+          'This cannot be undone (use Ctrl+Z to undo).',
+          function () {
+            pushUndo('delete ' + names.length + ' knots');
+
+            names.forEach(function (knotName) {
+              var knot = state.parsedData && state.parsedData.knots[knotName];
+              if (knot && knot.line) {
+                var sourceLines = state.rawSource.split('\n');
+                var startIdx = knot.line - 1;
+                var endIdx = sourceLines.length;
+                for (var i = startIdx + 1; i < sourceLines.length; i++) {
+                  if (sourceLines[i].match(/^===\s*\w+\s*===\s*$/)) { endIdx = i; break; }
+                }
+                while (endIdx > startIdx && sourceLines[endIdx - 1].trim() === '') endIdx--;
+                sourceLines.splice(startIdx, endIdx - startIdx);
+                state.rawSource = sourceLines.join('\n');
+              }
+              delete state.parsedData.knots[knotName];
+            });
+
+            clearInspector();
+            if (typeof window.parseInk === 'function') {
+              state.parsedData = window.parseInk(state.rawSource);
+            }
+            if (typeof window.validateStory === 'function') {
+              state.validationResults = window.validateStory(state.parsedData);
+            }
+            if (window.storyGraph) {
+              window.storyGraph.render(state.parsedData, state.validationResults);
+            }
+            renderKnotList();
+            renderCharacters();
+            renderValidation();
+            showToast('Deleted ' + names.length + ' knots');
+          });
+      });
+    }
+
+    // --- Node Editor Modal ---
+    bindNodeEditorModal();
+
+    // --- Add Knot Modal ---
+    bindAddKnotModal();
+
+    // --- Character Management ---
+    bindCharacterEvents();
+
+    // --- Context Menu ---
+    bindContextMenu();
+
+    // --- Drag-to-Connect ---
+    bindDragConnect();
+  }
+
+  // ============================================================
+  // Node Editor Modal
+  // ============================================================
+
+  function bindNodeEditorModal() {
+    var modal = document.getElementById('node-editor-modal');
+    var textarea = document.getElementById('node-editor-textarea');
+    var preview = document.getElementById('node-editor-preview');
+    var btnSave = document.getElementById('node-editor-save');
+    var btnCancel = document.getElementById('node-editor-cancel');
+    var btnClose = document.getElementById('node-editor-close');
+    var backdrop = modal ? modal.querySelector('.node-editor-backdrop') : null;
+
+    if (!modal) return;
+
+    function closeModal() {
+      modal.hidden = true;
+    }
+
+    btnCancel && btnCancel.addEventListener('click', closeModal);
+    btnClose && btnClose.addEventListener('click', closeModal);
+    backdrop && backdrop.addEventListener('click', closeModal);
+
+    // Live syntax preview on input
+    textarea && textarea.addEventListener('input', function () {
+      updateSyntaxPreview(textarea.value, preview);
+    });
+
+    btnSave && btnSave.addEventListener('click', function () {
+      var knotName = modal.getAttribute('data-knot');
+      if (!knotName || !state.parsedData || !state.parsedData.knots[knotName]) return;
+
+      pushUndo('edit knot "' + knotName + '"');
+
+      var newSource = '=== ' + knotName + ' ===\n' + textarea.value;
+      state.parsedData.knots[knotName].rawSource = newSource;
+      state.parsedData.knots[knotName]._modified = true;
+
+      closeModal();
+      reprocessAfterEdit(knotName);
+    });
+  }
+
+  function openNodeEditor(knotName) {
+    var modal = document.getElementById('node-editor-modal');
+    var textarea = document.getElementById('node-editor-textarea');
+    var preview = document.getElementById('node-editor-preview');
+    var title = document.getElementById('node-editor-title');
+
+    if (!modal || !textarea) return;
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+
+    var knot = state.parsedData.knots[knotName];
+    var source = '';
+    if (knot.rawSource) {
+      // Strip the === header line
+      var srcLines = knot.rawSource.split('\n');
+      if (srcLines[0].match(/^===\s*\w+\s*===\s*$/)) {
+        source = srcLines.slice(1).join('\n');
+      } else {
+        source = knot.rawSource;
+      }
+    } else if (Array.isArray(knot.content)) {
+      source = knot.content.join('\n');
+    } else {
+      source = knot.content || '';
+    }
+
+    modal.setAttribute('data-knot', knotName);
+    title.textContent = 'Edit: ' + knotName;
+    textarea.value = source;
+    updateSyntaxPreview(source, preview);
+    modal.hidden = false;
+    textarea.focus();
+  }
+
+  function updateSyntaxPreview(source, previewEl) {
+    if (!previewEl) return;
+    var lines = source.split('\n');
+    var html = lines.map(function (line) {
+      var trimmed = line.trim();
+      // Comments
+      if (trimmed.match(/^\/\//)) {
+        return '<span class="syntax-comment">' + escapeHtml(line) + '</span>';
+      }
+      // Tags
+      if (trimmed.match(/^#\s/)) {
+        return '<span class="syntax-tag">' + escapeHtml(line) + '</span>';
+      }
+      // Variable assignments
+      if (trimmed.match(/^~/)) {
+        return '<span class="syntax-variable">' + escapeHtml(line) + '</span>';
+      }
+      // Choices
+      if (trimmed.match(/^[\*\+]\s/)) {
+        return '<span class="syntax-choice">' + escapeHtml(line) + '</span>';
+      }
+      // Knot headers
+      if (trimmed.match(/^===.*===$/)) {
+        return '<span class="syntax-knot-header">' + escapeHtml(line) + '</span>';
+      }
+      // Diverts (highlight -> portions)
+      var escaped = escapeHtml(line);
+      escaped = escaped.replace(/-&gt;\s*\w+/g, function (match) {
+        return '<span class="syntax-divert">' + match + '</span>';
+      });
+      // Conditionals
+      escaped = escaped.replace(/\{[^}]+\}/g, function (match) {
+        return '<span class="syntax-conditional">' + match + '</span>';
+      });
+      return escaped;
+    }).join('\n');
+    previewEl.innerHTML = html;
+    previewEl.style.display = 'block';
+  }
+
+  // ============================================================
+  // Add Knot Modal
+  // ============================================================
+
+  function bindAddKnotModal() {
+    var modal = document.getElementById('add-knot-modal');
+    if (!modal) return;
+
+    var nameInput = document.getElementById('add-knot-name');
+    var contentInput = document.getElementById('add-knot-content');
+    var errorEl = document.getElementById('add-knot-error');
+    var btnSave = document.getElementById('add-knot-save');
+    var btnCancel = document.getElementById('add-knot-cancel');
+    var btnClose = document.getElementById('add-knot-close');
+    var backdrop = modal.querySelector('.node-editor-backdrop');
+
+    function closeModal() {
+      modal.hidden = true;
+      errorEl.hidden = true;
+    }
+
+    btnCancel && btnCancel.addEventListener('click', closeModal);
+    btnClose && btnClose.addEventListener('click', closeModal);
+    backdrop && backdrop.addEventListener('click', closeModal);
+
+    btnSave && btnSave.addEventListener('click', function () {
+      var name = (nameInput.value || '').trim();
+
+      // Validate
+      if (!name) {
+        errorEl.textContent = 'Knot name is required.';
+        errorEl.hidden = false;
+        return;
+      }
+      if (name.match(/\s/)) {
+        errorEl.textContent = 'Knot name cannot contain spaces. Use underscores.';
+        errorEl.hidden = false;
+        return;
+      }
+      if (!name.match(/^\w+$/)) {
+        errorEl.textContent = 'Knot name must be alphanumeric with underscores only.';
+        errorEl.hidden = false;
+        return;
+      }
+      if (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
+        errorEl.textContent = 'A knot named "' + name + '" already exists.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      pushUndo('add knot "' + name + '"');
+
+      var content = (contentInput.value || '').trim();
+      if (!content) {
+        content = 'Your text here.\n\n* [Choice] -> start';
+      }
+
+      var rawSource = '=== ' + name + ' ===\n' + content;
+
+      if (!state.parsedData) {
+        state.parsedData = { knots: {}, variables: {}, startKnot: 'start', metadata: {} };
+      }
+
+      // Append new knot to rawSource so re-parse will find it
+      var separator = state.rawSource.trimEnd().length > 0 ? '\n\n' : '';
+      state.rawSource = state.rawSource.trimEnd() + separator + rawSource + '\n';
+
+      closeModal();
+      // Re-parse from updated rawSource (no need to go through rebuildSource)
+      if (typeof window.parseInk === 'function') {
+        state.parsedData = window.parseInk(state.rawSource);
+      }
+      if (typeof window.validateStory === 'function') {
+        state.validationResults = window.validateStory(state.parsedData);
+      }
+      if (window.storyGraph) {
+        window.storyGraph.render(state.parsedData, state.validationResults);
+      }
+      renderKnotList();
+      renderCharacters();
+      renderValidation();
+      if (window.storyExport && window.storyExport.markModified) {
+        window.storyExport.markModified(name);
+      }
+      selectKnotQuiet(name);
+      showToast('Created knot "' + name + '"');
+    });
+  }
+
+  function openAddKnotModal() {
+    var modal = document.getElementById('add-knot-modal');
+    var nameInput = document.getElementById('add-knot-name');
+    var contentInput = document.getElementById('add-knot-content');
+    var errorEl = document.getElementById('add-knot-error');
+    if (!modal) return;
+
+    nameInput.value = '';
+    contentInput.value = '';
+    errorEl.hidden = true;
+    modal.hidden = false;
+    nameInput.focus();
+  }
+
+  // ============================================================
+  // Delete Knot
+  // ============================================================
+
+  function deleteKnotWithConfirm(knotName) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+
+    var incoming = findIncomingConnections(knotName);
+    var message = 'Delete knot "' + knotName + '"?';
+    var details = '';
+
+    if (incoming.length > 0) {
+      details = 'Warning: The following knots have diverts to this knot that will break:\n' +
+        incoming.join(', ');
+    }
+
+    showConfirmDialog('Delete Knot', message, details, function () {
+      pushUndo('delete knot "' + knotName + '"');
+
+      // Remove knot from rawSource directly
+      var knot = state.parsedData.knots[knotName];
+      if (knot && knot.line) {
+        var sourceLines = state.rawSource.split('\n');
+        var startIdx = knot.line - 1;
+        var endIdx = sourceLines.length;
+        for (var i = startIdx + 1; i < sourceLines.length; i++) {
+          if (sourceLines[i].match(/^===\s*\w+\s*===\s*$/)) {
+            endIdx = i;
+            break;
+          }
+        }
+        // Remove trailing blank lines before next knot
+        while (endIdx > startIdx && sourceLines[endIdx - 1].trim() === '') {
+          endIdx--;
+        }
+        sourceLines.splice(startIdx, endIdx - startIdx);
+        state.rawSource = sourceLines.join('\n');
+      }
+
+      delete state.parsedData.knots[knotName];
+      clearInspector();
+      // Re-parse from updated rawSource
+      if (typeof window.parseInk === 'function') {
+        state.parsedData = window.parseInk(state.rawSource);
+      }
+      if (typeof window.validateStory === 'function') {
+        state.validationResults = window.validateStory(state.parsedData);
+      }
+      if (window.storyGraph) {
+        window.storyGraph.render(state.parsedData, state.validationResults);
+      }
+      renderKnotList();
+      renderCharacters();
+      renderValidation();
+      showToast('Deleted knot "' + knotName + '"');
+    });
+  }
+
+  // ============================================================
+  // Confirm Dialog
+  // ============================================================
+
+  function showConfirmDialog(title, message, details, onConfirm) {
+    var dialog = document.getElementById('confirm-dialog');
+    if (!dialog) return;
+
+    document.getElementById('confirm-dialog-title').textContent = title;
+    document.getElementById('confirm-dialog-message').textContent = message;
+
+    var detailsEl = document.getElementById('confirm-dialog-details');
+    if (details) {
+      detailsEl.textContent = details;
+      detailsEl.hidden = false;
+    } else {
+      detailsEl.hidden = true;
+    }
+
+    dialog.hidden = false;
+
+    var btnOk = document.getElementById('confirm-dialog-ok');
+    var btnCancel = document.getElementById('confirm-dialog-cancel');
+    var backdrop = dialog.querySelector('.node-editor-backdrop');
+
+    function close() {
+      dialog.hidden = true;
+      btnOk.removeEventListener('click', onOk);
+      btnCancel.removeEventListener('click', close);
+      backdrop.removeEventListener('click', close);
+    }
+
+    function onOk() {
+      close();
+      if (onConfirm) onConfirm();
+    }
+
+    btnOk.addEventListener('click', onOk);
+    btnCancel.addEventListener('click', close);
+    backdrop.addEventListener('click', close);
+  }
+
+  // ============================================================
+  // Add/Edit/Delete Choices (inline in inspector)
+  // ============================================================
+
+  function openAddChoiceInline(knotName) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+
+    var choicesList = document.getElementById('inspector-choices');
+    if (!choicesList) return;
+
+    // Check if already open
+    if (choicesList.querySelector('.choice-edit-row')) return;
+
+    var knots = state.parsedData.knots;
+    var knotNames = Object.keys(knots).sort();
+
+    var row = document.createElement('li');
+    row.className = 'choice-edit-row';
+    row.style.flexWrap = 'wrap';
+    row.innerHTML =
+      '<div style="display:flex;gap:6px;align-items:center;width:100%">' +
+      '<input type="text" class="form-input" placeholder="Choice text..." id="new-choice-text">' +
+      '<select id="new-choice-target">' +
+      '<option value="">Target...</option>' +
+      knotNames.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('') +
+      '<option value="__new__">+ New knot...</option>' +
+      '</select>' +
+      '<button class="btn btn-primary btn-small" id="new-choice-save">Add</button>' +
+      '<button class="btn btn-secondary btn-small" id="new-choice-cancel">X</button>' +
+      '</div>' +
+      '<div style="width:100%"><div class="condition-section-label">Condition (optional)</div><div id="new-choice-condition-container"></div></div>';
+
+    choicesList.appendChild(row);
+
+    // Attach condition builder
+    var condContainer = row.querySelector('#new-choice-condition-container');
+    var choiceCondBuilder = null;
+    if (window.conditionBuilder && condContainer) {
+      choiceCondBuilder = window.conditionBuilder.create(condContainer, {
+        mode: 'ink'
+      });
+    }
+
+    var textInput = row.querySelector('#new-choice-text');
+    var targetSelect = row.querySelector('#new-choice-target');
+    var btnSave = row.querySelector('#new-choice-save');
+    var btnCancel = row.querySelector('#new-choice-cancel');
+
+    textInput.focus();
+
+    targetSelect.addEventListener('change', function () {
+      if (targetSelect.value === '__new__') {
+        var newName = prompt('Enter new knot name:');
+        if (newName && newName.match(/^\w+$/) && !knots[newName]) {
+          // Create the new knot and append to rawSource
+          pushUndo('add knot "' + newName + '"');
+          var newKnotRaw = '=== ' + newName + ' ===\nYour text here.\n\n* [Choice] -> start';
+          var sep = state.rawSource.trimEnd().length > 0 ? '\n\n' : '';
+          state.rawSource = state.rawSource.trimEnd() + sep + newKnotRaw + '\n';
+          knots[newName] = {
+            name: newName,
+            rawSource: newKnotRaw,
+            content: ['Your text here.', '', '* [Choice] -> start'],
+            choices: [],
+            diverts: [],
+            tags: [],
+            variablesSet: [],
+            variablesRead: [],
+            type: 'plot',
+            lineNumber: 0
+          };
+          // Add option
+          var opt = document.createElement('option');
+          opt.value = newName;
+          opt.textContent = newName;
+          opt.selected = true;
+          targetSelect.insertBefore(opt, targetSelect.querySelector('option[value="__new__"]'));
+        } else {
+          targetSelect.value = '';
+        }
+      }
+    });
+
+    btnCancel.addEventListener('click', function () {
+      row.remove();
+    });
+
+    btnSave.addEventListener('click', function () {
+      var text = textInput.value.trim();
+      var target = targetSelect.value;
+      if (!text) { textInput.focus(); return; }
+      if (!target || target === '__new__') { targetSelect.focus(); return; }
+
+      pushUndo('add choice in "' + knotName + '"');
+
+      // Get condition from builder
+      var condStr = null;
+      var condData = null;
+      if (choiceCondBuilder) {
+        var conds = choiceCondBuilder.getConditions();
+        if (conds.length > 0) {
+          condStr = choiceCondBuilder.getInkString();
+          condData = condStr;
+        }
+      }
+
+      var knot = knots[knotName];
+      knot.choices.push({
+        text: text,
+        target: target,
+        condition: condData,
+        sticky: false
+      });
+
+      // Append to rawSource
+      var newLine = condStr ? '* {' + condStr + '} [' + text + '] -> ' + target : '* [' + text + '] -> ' + target;
+      if (knot.rawSource) {
+        knot.rawSource = knot.rawSource.trimEnd() + '\n' + newLine;
+      }
+      knot._modified = true;
+
+      row.remove();
+      reprocessAfterEdit(knotName);
+    });
+  }
+
+  function deleteChoice(knotName, choiceIdx) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+    var knot = state.parsedData.knots[knotName];
+    var choice = knot.choices[choiceIdx];
+    if (!choice) return;
+
+    pushUndo('delete choice "' + (choice.text || '') + '" from "' + knotName + '"');
+
+    // Remove from rawSource by rebuilding without this choice line
+    if (knot.rawSource) {
+      var srcLines = knot.rawSource.split('\n');
+      var choicePattern = new RegExp('^\\s*[\\*\\+]\\s*(\\{[^}]*\\}\\s*)?\\[' + escapeRegex(choice.text) + '\\]');
+      var newLines = [];
+      var skipIndented = false;
+      for (var i = 0; i < srcLines.length; i++) {
+        if (skipIndented) {
+          if (srcLines[i].match(/^\s{2,}/) || srcLines[i].match(/^\t/) || srcLines[i].trim() === '') {
+            continue;
+          }
+          skipIndented = false;
+        }
+        if (srcLines[i].trim().match(choicePattern)) {
+          skipIndented = true;
+          continue;
+        }
+        newLines.push(srcLines[i]);
+      }
+      knot.rawSource = newLines.join('\n');
+    }
+    knot._modified = true;
+
+    knot.choices.splice(choiceIdx, 1);
+    reprocessAfterEdit(knotName);
+  }
+
+  function editChoice(knotName, choiceIdx) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+    var knot = state.parsedData.knots[knotName];
+    var choice = knot.choices[choiceIdx];
+    if (!choice) return;
+
+    var choicesList = document.getElementById('inspector-choices');
+    var items = choicesList.querySelectorAll('.choice-item');
+    var item = items[choiceIdx];
+    if (!item) return;
+
+    var knotNames = Object.keys(state.parsedData.knots).sort();
+    var origHtml = item.innerHTML;
+
+    item.innerHTML =
+      '<input type="text" class="form-input" value="' + escapeHtml(choice.text || '') + '" style="flex:1;font-size:11px;padding:3px 6px">' +
+      '<select style="flex:0 0 100px;font-size:11px;padding:3px 6px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--font-mono)">' +
+      knotNames.map(function (n) {
+        return '<option value="' + escapeHtml(n) + '"' + (n === choice.target ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      }).join('') +
+      '</select>' +
+      '<button class="btn btn-primary" style="padding:2px 6px;font-size:10px">OK</button>' +
+      '<button class="btn btn-secondary" style="padding:2px 6px;font-size:10px">X</button>';
+
+    var textInput = item.querySelector('input');
+    var targetSelect = item.querySelector('select');
+    var btnSave = item.querySelectorAll('button')[0];
+    var btnCancel = item.querySelectorAll('button')[1];
+
+    textInput.focus();
+
+    btnCancel.addEventListener('click', function () {
+      item.innerHTML = origHtml;
+      showKnotInspector(knotName);
+    });
+
+    btnSave.addEventListener('click', function () {
+      var newText = textInput.value.trim();
+      var newTarget = targetSelect.value;
+      if (!newText) return;
+
+      pushUndo('edit choice in "' + knotName + '"');
+
+      // Update rawSource
+      if (knot.rawSource) {
+        var oldPattern = new RegExp('(\\s*[\\*\\+]\\s*(?:\\{[^}]*\\}\\s*)?)\\[' + escapeRegex(choice.text) + '\\](.*?->\\s*)' + escapeRegex(choice.target || ''));
+        knot.rawSource = knot.rawSource.replace(oldPattern, function (match, prefix, middle) {
+          return prefix + '[' + newText + ']' + middle + newTarget;
+        });
+      }
+
+      choice.text = newText;
+      choice.target = newTarget;
+      knot._modified = true;
+
+      reprocessAfterEdit(knotName);
+    });
+  }
+
+  function escapeRegex(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  // ============================================================
+  // Variable Mutations (inline)
+  // ============================================================
+
+  function openAddVarMutationInline(knotName) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+
+    var varList = document.getElementById('inspector-vars-set');
+    if (!varList) return;
+
+    if (varList.querySelector('.var-mutation-row')) return;
+
+    var allVars = Object.keys(state.parsedData.variables || {}).sort();
+
+    var row = document.createElement('li');
+    row.className = 'var-mutation-row';
+    row.innerHTML =
+      '<select id="mut-var-name" style="flex:1">' +
+      '<option value="">Variable...</option>' +
+      allVars.map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="mut-op" style="flex:0 0 50px">' +
+      '<option value="=">=</option>' +
+      '<option value="+=">+=</option>' +
+      '<option value="-=">-=</option>' +
+      '</select>' +
+      '<input type="text" class="form-input" id="mut-value" placeholder="value" style="flex:0 0 60px">' +
+      '<button class="btn btn-primary btn-small" id="mut-save">Add</button>' +
+      '<button class="btn btn-secondary btn-small" id="mut-cancel">X</button>';
+
+    varList.appendChild(row);
+
+    var btnSave = row.querySelector('#mut-save');
+    var btnCancel = row.querySelector('#mut-cancel');
+
+    btnCancel.addEventListener('click', function () { row.remove(); });
+
+    btnSave.addEventListener('click', function () {
+      var varName = row.querySelector('#mut-var-name').value;
+      var op = row.querySelector('#mut-op').value;
+      var value = row.querySelector('#mut-value').value.trim();
+      if (!varName || !value) return;
+
+      pushUndo('add variable mutation in "' + knotName + '"');
+
+      var knot = state.parsedData.knots[knotName];
+      var mutation = '~ ' + varName + ' ' + op + ' ' + value;
+
+      if (knot.rawSource) {
+        // Insert before first choice or at end
+        var srcLines = knot.rawSource.split('\n');
+        var insertIdx = srcLines.length;
+        for (var i = 0; i < srcLines.length; i++) {
+          if (srcLines[i].trim().match(/^[\*\+]\s/) || srcLines[i].trim().match(/^->\s/)) {
+            insertIdx = i;
+            break;
+          }
+        }
+        srcLines.splice(insertIdx, 0, mutation);
+        knot.rawSource = srcLines.join('\n');
+      }
+      knot._modified = true;
+
+      knot.variablesSet = knot.variablesSet || [];
+      knot.variablesSet.push(varName);
+
+      row.remove();
+      reprocessAfterEdit(knotName);
+    });
+  }
+
+  function deleteVarMutation(knotName, varName) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return;
+    var knot = state.parsedData.knots[knotName];
+
+    pushUndo('delete variable "' + varName + '" mutation from "' + knotName + '"');
+
+    if (knot.rawSource) {
+      var pattern = new RegExp('^\\s*~\\s+' + escapeRegex(varName) + '\\s*[=+\\-].*$', 'm');
+      knot.rawSource = knot.rawSource.replace(pattern, '').replace(/\n\n\n+/g, '\n\n');
+    }
+    knot._modified = true;
+
+    reprocessAfterEdit(knotName);
+  }
+
+  // ============================================================
+  // Context Menu
+  // ============================================================
+
+  function bindContextMenu() {
+    var container = document.getElementById('cy');
+    var menu = document.getElementById('context-menu');
+    if (!container || !menu) return;
+
+    container.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      menu.style.left = e.clientX + 'px';
+      menu.style.top = e.clientY + 'px';
+      menu.hidden = false;
+    });
+
+    document.addEventListener('click', function () {
+      menu.hidden = true;
+    });
+
+    document.getElementById('ctx-add-knot').addEventListener('click', function () {
+      openAddKnotModal();
+    });
+
+    document.getElementById('ctx-auto-layout').addEventListener('click', function () {
+      if (window.storyGraph) window.storyGraph.updateLayout();
+    });
+
+    document.getElementById('ctx-zoom-fit').addEventListener('click', function () {
+      var graphCy = window.storyGraph && window.storyGraph.getCy();
+      if (graphCy) graphCy.fit(undefined, 40);
+    });
+  }
+
+  // ============================================================
+  // Drag-to-Connect
+  // ============================================================
+
+  function bindDragConnect() {
+    var dragSource = null;
+    var ghostEdge = null;
+    var popup = document.getElementById('drag-connect-popup');
+    if (!popup) return;
+
+    var origOnGraphReady = onGraphReady;
+
+    onGraphReady = function () {
+      origOnGraphReady();
+      setupDragConnect();
+    };
+
+    function setupDragConnect() {
+      var graphCy = window.storyGraph && window.storyGraph.getCy();
+      if (!graphCy) return;
+
+      // Right-click drag: start edge from node
+      graphCy.on('cxttapstart', 'node', function (evt) {
+        startDrag(evt.target.id(), graphCy);
+      });
+
+      graphCy.on('cxttapend', 'node', function (evt) {
+        endDrag(evt.target.id(), evt.renderedPosition, graphCy);
+      });
+
+      graphCy.on('cxttapend', function (evt) {
+        if (evt.target === graphCy) cancelDrag(graphCy);
+      });
+
+      // Alt+mousedown on node: start edge drag with left button
+      graphCy.on('mousedown', 'node', function (evt) {
+        var orig = evt.originalEvent;
+        if (orig && orig.altKey) {
+          orig.preventDefault();
+          startDrag(evt.target.id(), graphCy);
+        }
+      });
+
+      graphCy.on('mouseup', 'node', function (evt) {
+        if (dragSource) {
+          endDrag(evt.target.id(), evt.renderedPosition, graphCy);
+        }
+      });
+
+      graphCy.on('mouseup', function (evt) {
+        if (dragSource && evt.target === graphCy) cancelDrag(graphCy);
+      });
+
+      // Draw ghost edge while dragging
+      graphCy.on('mousemove', function (evt) {
+        if (!dragSource) return;
+        var srcNode = graphCy.getElementById(dragSource);
+        if (!srcNode || srcNode.empty()) return;
+
+        removeGhostEdge(graphCy);
+        var pos = evt.position;
+        // Add temporary node and edge for visual feedback
+        ghostEdge = {
+          node: graphCy.add({
+            group: 'nodes',
+            data: { id: '__ghost_target__', label: '', size: 1, color: 'transparent', shape: 'ellipse' },
+            position: { x: pos.x, y: pos.y },
+            classes: 'ghost-node'
+          }),
+          edge: graphCy.add({
+            group: 'edges',
+            data: { id: '__ghost_edge__', source: dragSource, target: '__ghost_target__', label: '' },
+            classes: 'ghost-edge'
+          })
+        };
+      });
+    }
+
+    function startDrag(nodeId, graphCy) {
+      dragSource = nodeId;
+      var container = document.getElementById('cy');
+      if (container) container.style.cursor = 'crosshair';
+      // Disable node dragging while connecting
+      var srcNode = graphCy.getElementById(nodeId);
+      if (srcNode && !srcNode.empty()) srcNode.ungrabify();
+    }
+
+    function endDrag(targetId, renderedPos, graphCy) {
+      if (!dragSource || dragSource === targetId) {
+        cancelDrag(graphCy);
+        return;
+      }
+      var source = dragSource;
+      cancelDrag(graphCy);
+      showDragConnectPopup(source, targetId, renderedPos);
+    }
+
+    function cancelDrag(graphCy) {
+      if (dragSource) {
+        var srcNode = graphCy.getElementById(dragSource);
+        if (srcNode && !srcNode.empty()) srcNode.grabify();
+      }
+      dragSource = null;
+      removeGhostEdge(graphCy);
+      var container = document.getElementById('cy');
+      if (container) container.style.cursor = '';
+    }
+
+    function removeGhostEdge(graphCy) {
+      if (ghostEdge) {
+        if (ghostEdge.edge) graphCy.remove(ghostEdge.edge);
+        if (ghostEdge.node) graphCy.remove(ghostEdge.node);
+        ghostEdge = null;
+      }
+    }
+
+    function showDragConnectPopup(source, target, pos) {
+      var title = document.getElementById('drag-connect-title');
+      var textInput = document.getElementById('drag-connect-text');
+      title.textContent = source + ' \u2192 ' + target;
+      textInput.value = '';
+
+      var container = document.getElementById('graph-container');
+      var rect = container ? container.getBoundingClientRect() : { left: 0, top: 0 };
+      popup.style.left = (rect.left + (pos ? pos.x : 200)) + 'px';
+      popup.style.top = (rect.top + (pos ? pos.y : 200)) + 'px';
+      popup.hidden = false;
+      textInput.focus();
+
+      var btnOk = document.getElementById('drag-connect-ok');
+      var btnCancel = document.getElementById('drag-connect-cancel');
+
+      function close() {
+        popup.hidden = true;
+        btnOk.removeEventListener('click', onOk);
+        btnCancel.removeEventListener('click', close);
+        textInput.removeEventListener('keydown', onEnter);
+      }
+
+      function onEnter(e) {
+        if (e.key === 'Enter') { e.preventDefault(); onOk(); }
+        if (e.key === 'Escape') close();
+      }
+
+      function onOk() {
+        var text = textInput.value.trim();
+        if (!text) { textInput.focus(); return; }
+
+        pushUndo('add choice from "' + source + '" to "' + target + '"');
+
+        var knot = state.parsedData.knots[source];
+        if (knot) {
+          knot.choices.push({
+            text: text,
+            target: target,
+            condition: null,
+            sticky: false
+          });
+          var newLine = '* [' + text + '] -> ' + target;
+          if (knot.rawSource) {
+            knot.rawSource = knot.rawSource.trimEnd() + '\n' + newLine;
+          }
+          knot._modified = true;
+        }
+
+        close();
+        reprocessAfterEdit(source);
+      }
+
+      btnOk.addEventListener('click', onOk);
+      btnCancel.addEventListener('click', close);
+      textInput.addEventListener('keydown', onEnter);
+    }
+  }
+
+  // ============================================================
+  // Character Management
+  // ============================================================
+
+  function bindCharacterEvents() {
+    var btnAdd = document.getElementById('btn-add-character');
+    var btnHeatmap = document.getElementById('btn-char-heatmap');
+
+    if (btnAdd) {
+      btnAdd.addEventListener('click', function () {
+        openCharacterForm(-1);
+      });
+    }
+
+    if (btnHeatmap) {
+      btnHeatmap.addEventListener('click', function () {
+        state.heatmapActive = !state.heatmapActive;
+        btnHeatmap.classList.toggle('btn-primary', state.heatmapActive);
+        btnHeatmap.classList.toggle('btn-secondary', !state.heatmapActive);
+        if (!state.heatmapActive) {
+          state.heatmapCharacter = null;
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) {
+            graphCy.elements().removeClass('highlighted dimmed');
+          }
+        }
+        renderCharacters();
+      });
+    }
+
+    // Character form modal
+    var formModal = document.getElementById('character-form-modal');
+    if (!formModal) return;
+
+    var btnSave = document.getElementById('character-form-save');
+    var btnCancel = document.getElementById('character-form-cancel');
+    var btnClose = document.getElementById('character-form-close');
+    var backdrop = formModal.querySelector('.node-editor-backdrop');
+
+    function closeForm() {
+      formModal.hidden = true;
+    }
+
+    btnCancel && btnCancel.addEventListener('click', closeForm);
+    btnClose && btnClose.addEventListener('click', closeForm);
+    backdrop && backdrop.addEventListener('click', closeForm);
+
+    btnSave && btnSave.addEventListener('click', function () {
+      saveCharacterForm();
+    });
+
+    // Auto-generate key from display name
+    var nameInput = document.getElementById('char-display-name');
+    var keyInput = document.getElementById('char-key');
+    if (nameInput && keyInput) {
+      nameInput.addEventListener('input', function () {
+        if (state.editingCharacterIdx === -1) {
+          var name = nameInput.value.trim().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_');
+          keyInput.value = name;
+        }
+      });
+    }
+  }
+
+  function openCharacterForm(editIdx) {
+    var formModal = document.getElementById('character-form-modal');
+    if (!formModal) return;
+
+    state.editingCharacterIdx = editIdx;
+    var title = document.getElementById('character-form-title');
+    var errorEl = document.getElementById('character-form-error');
+    errorEl.hidden = true;
+
+    var nameInput = document.getElementById('char-display-name');
+    var keyInput = document.getElementById('char-key');
+    var shortInput = document.getElementById('char-short-name');
+    var roleInput = document.getElementById('char-role');
+    var colorInput = document.getElementById('char-color');
+    var relInput = document.getElementById('char-relationship');
+
+    if (editIdx >= 0 && state.characters[editIdx]) {
+      var ch = state.characters[editIdx];
+      title.textContent = 'Edit Character';
+      nameInput.value = ch.name || '';
+      keyInput.value = ch.key || '';
+      shortInput.value = ch.shortName || '';
+      roleInput.value = ch.role || '';
+      colorInput.value = ch.color || '#4A90D9';
+      relInput.value = (ch.relationship !== null && ch.relationship !== undefined) ? ch.relationship : 0;
+      renderPortraitGrid(ch.portraits || {}, ch.key);
+    } else {
+      title.textContent = 'Add Character';
+      nameInput.value = '';
+      keyInput.value = '';
+      shortInput.value = '';
+      roleInput.value = '';
+      colorInput.value = CHARACTER_COLORS[state.characters.length % CHARACTER_COLORS.length];
+      relInput.value = '0';
+      renderPortraitGrid({}, '');
+    }
+
+    formModal.hidden = false;
+    nameInput.focus();
+  }
+
+  function saveCharacterForm() {
+    var nameInput = document.getElementById('char-display-name');
+    var keyInput = document.getElementById('char-key');
+    var shortInput = document.getElementById('char-short-name');
+    var roleInput = document.getElementById('char-role');
+    var colorInput = document.getElementById('char-color');
+    var relInput = document.getElementById('char-relationship');
+    var errorEl = document.getElementById('character-form-error');
+
+    var displayName = (nameInput.value || '').trim();
+    var key = (keyInput.value || '').trim().toLowerCase();
+    var shortName = (shortInput.value || '').trim() || displayName.toUpperCase().split(' ')[0];
+    var role = (roleInput.value || '').trim();
+    var color = colorInput.value || '#4A90D9';
+    var initialRel = parseInt(relInput.value, 10) || 0;
+
+    if (!displayName) {
+      errorEl.textContent = 'Display name is required.';
+      errorEl.hidden = false;
+      return;
+    }
+    if (!key || !key.match(/^\w+$/)) {
+      errorEl.textContent = 'Key must be alphanumeric/underscores only.';
+      errorEl.hidden = false;
+      return;
+    }
+
+    var editIdx = state.editingCharacterIdx;
+    var isEdit = (editIdx >= 0);
+
+    // Check for duplicate key (unless editing same)
+    var varName = 'relationship_' + key;
+    if (!isEdit) {
+      if (state.parsedData && state.parsedData.variables && state.parsedData.variables[varName]) {
+        errorEl.textContent = 'A character with key "' + key + '" already exists.';
+        errorEl.hidden = false;
+        return;
+      }
+    }
+
+    pushUndo(isEdit ? 'edit character "' + displayName + '"' : 'add character "' + displayName + '"');
+
+    if (!state.parsedData) {
+      state.parsedData = { knots: {}, variables: {}, startKnot: 'start', metadata: {} };
+    }
+    if (!state.parsedData.variables) {
+      state.parsedData.variables = {};
+    }
+
+    if (isEdit && state.characters[editIdx]) {
+      var oldKey = state.characters[editIdx].key;
+      var oldVarName = 'relationship_' + oldKey;
+
+      // Rename variable if key changed
+      if (oldKey !== key) {
+        // Delete old variable
+        delete state.parsedData.variables[oldVarName];
+
+        // Rename in all knot sources
+        var oldPattern = new RegExp('relationship_' + escapeRegex(oldKey), 'g');
+        var knots = state.parsedData.knots;
+        Object.keys(knots).forEach(function (kn) {
+          if (knots[kn].rawSource) {
+            knots[kn].rawSource = knots[kn].rawSource.replace(oldPattern, 'relationship_' + key);
+          }
+        });
+      }
+
+      var portraits = collectPortraitData();
+      state.characters[editIdx] = {
+        name: displayName,
+        key: key,
+        shortName: shortName,
+        role: role,
+        color: color,
+        relationship: initialRel,
+        portraits: portraits,
+        knots: state.characters[editIdx].knots || []
+      };
+    } else {
+      var portraits = collectPortraitData();
+      state.characters.push({
+        name: displayName,
+        key: key,
+        shortName: shortName,
+        role: role,
+        color: color,
+        relationship: initialRel,
+        portraits: portraits,
+        knots: []
+      });
+    }
+
+    // Update/add variable
+    state.parsedData.variables[varName] = {
+      initial: String(initialRel),
+      type: 'number',
+      line: 0
+    };
+
+    // Also add to KNOWN_CHARACTERS if not present
+    var capName = displayName.split(' ')[0];
+    if (KNOWN_CHARACTERS.indexOf(capName) === -1) {
+      KNOWN_CHARACTERS.push(capName);
+    }
+
+    document.getElementById('character-form-modal').hidden = true;
+    reprocessAfterEdit();
+    showToast(isEdit ? 'Updated character "' + displayName + '"' : 'Added character "' + displayName + '"');
+  }
+
+  // ============================================================
+  // Portrait Management
+  // ============================================================
+
+  // Check if a string is an embedded data URL
+  function isDataUrl(str) {
+    return str && str.indexOf('data:') === 0;
+  }
+
+  // Resolve portrait src for display — data URLs used as-is, paths prefixed with ../
+  function portraitSrc(value) {
+    if (!value) return '';
+    if (isDataUrl(value)) return value;
+    return '../' + value;
+  }
+
+  function renderPortraitGrid(portraits, charKey) {
+    var grid = document.getElementById('portrait-grid');
+    if (!grid) return;
+
+    portraits = portraits || {};
+    var html = '';
+
+    // Show only tiers this character has — no hardcoded defaults
+    var tiers = Object.keys(portraits);
+    // Ensure 'default' is first if present
+    if (tiers.indexOf('default') > 0) {
+      tiers.splice(tiers.indexOf('default'), 1);
+      tiers.unshift('default');
+    }
+    // If no tiers at all, show just 'default' as a starting point
+    if (tiers.length === 0) {
+      tiers = ['default'];
+    }
+
+    tiers.forEach(function (tier) {
+      var value = portraits[tier] || '';
+      var isEmbed = isDataUrl(value);
+      html += '<div class="portrait-row" data-tier="' + escapeHtml(tier) + '">';
+      html += '<span class="portrait-tier-name">' + escapeHtml(tier) + '</span>';
+
+      if (value) {
+        html += '<img class="portrait-preview" src="' + escapeHtml(portraitSrc(value)) + '" alt="' + escapeHtml(tier) + '" onerror="this.className=\'portrait-preview-empty\';this.innerHTML=\'?\';this.src=\'\'">';
+      } else {
+        html += '<span class="portrait-preview-empty">+</span>';
+      }
+
+      // For embedded images show a truncated label; for paths show editable input
+      if (isEmbed) {
+        html += '<span class="portrait-embedded-label">Embedded image</span>';
+        html += '<input class="portrait-path" type="hidden" value="' + escapeHtml(value) + '" data-tier="' + escapeHtml(tier) + '">';
+      } else {
+        html += '<input class="portrait-path" type="text" value="' + escapeHtml(value) + '" placeholder="Browse or enter path..." data-tier="' + escapeHtml(tier) + '">';
+      }
+
+      html += '<label class="portrait-upload-btn">Browse<input type="file" accept="image/*" data-tier="' + escapeHtml(tier) + '" hidden></label>';
+
+      // All tiers except 'default' can be removed
+      if (tier !== 'default') {
+        html += '<button class="portrait-remove-btn" data-tier="' + escapeHtml(tier) + '" title="Remove tier">&times;</button>';
+      }
+
+      html += '</div>';
+    });
+
+    grid.innerHTML = html;
+
+    // Bind file inputs — convert to data URL on browse
+    grid.querySelectorAll('input[type="file"]').forEach(function (fileInput) {
+      fileInput.addEventListener('change', function (e) {
+        var tier = fileInput.getAttribute('data-tier');
+        if (!e.target.files.length) return;
+        var file = e.target.files[0];
+
+        // Validate size (max 200KB for embedded portraits)
+        if (file.size > 200 * 1024) {
+          alert('Portrait image should be under 200KB for best performance. This image is ' + Math.round(file.size / 1024) + 'KB.\n\nTip: Use a smaller or more compressed image.');
+          return;
+        }
+
+        var reader = new FileReader();
+        reader.onload = function (re) {
+          var dataUrl = re.target.result;
+
+          // Store data URL in the hidden/text input
+          var pathInput = grid.querySelector('input.portrait-path[data-tier="' + tier + '"]');
+          if (pathInput) pathInput.value = dataUrl;
+
+          // Re-render this tier's row with the embedded image
+          var currentPortraits = collectPortraitData();
+          currentPortraits[tier] = dataUrl;
+          var ck = document.getElementById('char-key').value.trim() || '';
+          renderPortraitGrid(currentPortraits, ck);
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+
+    // Bind path input changes to update preview (for manual file path entry)
+    grid.querySelectorAll('input.portrait-path[type="text"]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var row = input.closest('.portrait-row');
+        var preview = row.querySelector('.portrait-preview, .portrait-preview-empty');
+        if (preview && input.value) {
+          var img = document.createElement('img');
+          img.className = 'portrait-preview';
+          img.src = portraitSrc(input.value);
+          img.alt = input.getAttribute('data-tier');
+          img.onerror = function () { img.className = 'portrait-preview-empty'; img.innerHTML = '?'; img.src = ''; };
+          preview.replaceWith(img);
+        }
+      });
+    });
+
+    // Bind remove buttons for custom tiers
+    grid.querySelectorAll('.portrait-remove-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var row = btn.closest('.portrait-row');
+        if (row) row.remove();
+      });
+    });
+
+    // Bind "Add portrait tier" button
+    var addBtn = document.getElementById('btn-add-portrait-tier');
+    if (addBtn) {
+      // Remove old listeners
+      var newAddBtn = addBtn.cloneNode(true);
+      addBtn.parentNode.replaceChild(newAddBtn, addBtn);
+      newAddBtn.addEventListener('click', function () {
+        var tierName = prompt('Enter tier name (e.g., "scared", "confident", "damage_control"):');
+        if (!tierName) return;
+        tierName = tierName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        if (!tierName) return;
+
+        // Check if already exists
+        if (grid.querySelector('[data-tier="' + tierName + '"]')) {
+          alert('Tier "' + tierName + '" already exists.');
+          return;
+        }
+
+        var currentPortraits = collectPortraitData();
+        currentPortraits[tierName] = '';
+        var charKey = document.getElementById('char-key').value.trim() || '';
+        renderPortraitGrid(currentPortraits, charKey);
+      });
+    }
+  }
+
+  function collectPortraitData() {
+    var grid = document.getElementById('portrait-grid');
+    if (!grid) return {};
+    var portraits = {};
+    grid.querySelectorAll('input.portrait-path').forEach(function (input) {
+      var tier = input.getAttribute('data-tier');
+      var path = input.value.trim();
+      if (tier && path) {
+        portraits[tier] = path;
+      }
+    });
+    return portraits;
+  }
+
+  function getCharacterPortrait(charName) {
+    if (!state.characters) return null;
+    var ch = state.characters.find(function (c) {
+      return c.name === charName || c.name.split(' ')[0] === charName;
+    });
+    if (ch && ch.portraits && ch.portraits['default']) {
+      return ch.portraits['default'];
+    }
+    return null;
+  }
+
+  // Try to load portrait/character data from a project's characters.js
+  function loadPortraitsFromProject() {
+    if (!projectConfig.charactersPath) return;
+    fetch(projectConfig.charactersPath)
+      .then(function (resp) { return resp.ok ? resp.text() : ''; })
+      .then(function (text) {
+        if (!text) return;
+
+        // Parse each character profile block individually
+        // Match top-level keys in CHARACTER_PROFILES: key: { ... }
+        // We need to handle nested braces, so use a manual brace counter
+        var startMatch = text.match(/CHARACTER_PROFILES\s*=\s*\{/);
+        if (!startMatch) return;
+
+        var pos = startMatch.index + startMatch[0].length;
+        var len = text.length;
+
+        while (pos < len) {
+          // Skip whitespace and commas
+          while (pos < len && /[\s,]/.test(text[pos])) pos++;
+          if (pos >= len || text[pos] === '}') break;
+
+          // Match key: {
+          var keyMatch = text.substring(pos).match(/^(\w+)\s*:\s*\{/);
+          if (!keyMatch) break;
+
+          var charKey = keyMatch[1];
+          pos += keyMatch[0].length;
+
+          // Find matching closing brace (handle nesting)
+          var depth = 1;
+          var blockStart = pos;
+          while (pos < len && depth > 0) {
+            if (text[pos] === '{') depth++;
+            else if (text[pos] === '}') depth--;
+            pos++;
+          }
+          var blockContent = text.substring(blockStart, pos - 1);
+
+          // Extract fields from this character block
+          var nameMatch = blockContent.match(/name:\s*'([^']+)'/);
+          var roleMatch = blockContent.match(/role:\s*'([^']+)'/);
+          var colorMatch = blockContent.match(/color:\s*'([^']+)'/);
+          var variableMatch = blockContent.match(/variable:\s*'([^']+)'/);
+          var initialMatch = blockContent.match(/initial:\s*'([^']+)'/);
+          var startValueMatch = blockContent.match(/startValue:\s*(\d+|null)/);
+
+          // Extract portraits
+          var portraits = {};
+          var portraitsMatch = blockContent.match(/portraits:\s*\{([^}]+)\}/);
+          if (portraitsMatch) {
+            var pathRegex = /(\w+):\s*'([^']+)'/g;
+            var pm;
+            while ((pm = pathRegex.exec(portraitsMatch[1])) !== null) {
+              portraits[pm[1]] = pm[2];
+            }
+          }
+
+          var charName = nameMatch ? nameMatch[1] : charKey.charAt(0).toUpperCase() + charKey.slice(1);
+          var charRole = roleMatch ? roleMatch[1] : '';
+          var charColor = colorMatch ? colorMatch[1] : '#4A90D9';
+          var varName = variableMatch ? variableMatch[1] : null;
+          var startVal = startValueMatch ? startValueMatch[1] : '0';
+
+          // Find or create character in state
+          var existing = state.characters.find(function (c) { return c.key === charKey; });
+          if (!existing) {
+            // Check if matched by variable name (e.g., doug uses relationship_editor)
+            if (varName) {
+              existing = state.characters.find(function (c) {
+                return 'relationship_' + c.key === varName;
+              });
+            }
+          }
+
+          if (existing) {
+            // Update existing with game data
+            existing.name = charName;
+            if (charRole) existing.role = charRole;
+            existing.color = charColor;
+            if (Object.keys(portraits).length > 0) existing.portraits = portraits;
+            if (initialMatch) existing.shortName = initialMatch[1];
+          } else {
+            // Add new character (e.g., Marcus who has no relationship variable)
+            state.characters.push({
+              name: charName,
+              key: charKey,
+              shortName: initialMatch ? initialMatch[1] : charKey.charAt(0).toUpperCase(),
+              role: charRole,
+              color: charColor,
+              relationship: (startVal && startVal !== 'null') ? startVal : null,
+              portraits: portraits,
+              knots: []
+            });
+            // Add to known characters list
+            var firstName = charName.split(' ')[0];
+            if (KNOWN_CHARACTERS.indexOf(firstName) === -1) {
+              KNOWN_CHARACTERS.push(firstName);
+            }
+          }
+        }
+
+        // Re-render to show all characters with portraits
+        renderCharacters();
+      })
+      .catch(function (e) { console.warn('Could not load characters.js:', e); });
+  }
+
+  function deleteCharacter(charIdx) {
+    if (charIdx < 0 || !state.characters[charIdx]) return;
+    var ch = state.characters[charIdx];
+
+    var knotList = ch.knots || [];
+    var details = '';
+    if (knotList.length > 0) {
+      details = 'This character appears in these knots:\n' + knotList.join(', ');
+    }
+
+    showConfirmDialog(
+      'Delete Character',
+      'Delete character "' + ch.name + '"? This will remove the relationship variable.',
+      details,
+      function () {
+        pushUndo('delete character "' + ch.name + '"');
+
+        var varName = 'relationship_' + ch.key;
+        if (state.parsedData && state.parsedData.variables) {
+          delete state.parsedData.variables[varName];
+        }
+
+        // Optionally remove mutations from knots
+        if (state.parsedData && state.parsedData.knots) {
+          var knots = state.parsedData.knots;
+          Object.keys(knots).forEach(function (kn) {
+            if (knots[kn].rawSource) {
+              var pattern = new RegExp('^\\s*~\\s+' + escapeRegex(varName) + '\\s*[=+\\-].*$', 'gm');
+              knots[kn].rawSource = knots[kn].rawSource.replace(pattern, '').replace(/\n\n\n+/g, '\n\n');
+            }
+          });
+        }
+
+        state.characters.splice(charIdx, 1);
+        reprocessAfterEdit();
+        showToast('Deleted character "' + ch.name + '"');
+      }
+    );
+  }
+
+  // ============================================================
+  // Enhanced Characters Panel Rendering (overrides original)
+  // ============================================================
+
+  // Save original renderCharacters before overriding
+  var _origRenderCharacters = renderCharacters;
+
+  renderCharacters = function () {
+    if (!state.parsedData || !state.parsedData.knots) {
+      dom.charactersEmpty && (dom.charactersEmpty.style.display = '');
+      dom.charactersList && (dom.charactersList.innerHTML = '');
+      return;
+    }
+
+    var knots = state.parsedData.knots;
+    var variables = state.parsedData.variables || {};
+
+    // Auto-discover characters from the loaded story
+    var characterMap = {};
+    var colorIdx = state.characters.length;
+
+    function ensureCharMap(charKey, charName, relationship) {
+      charKey = charKey.toLowerCase();
+      if (!charName) charName = charKey.charAt(0).toUpperCase() + charKey.slice(1);
+      // Check state.characters first
+      var existing = state.characters.find(function (c) { return c.key === charKey; });
+      if (existing) {
+        if (relationship !== undefined) existing.relationship = relationship;
+        return;
+      }
+      if (!characterMap[charKey]) {
+        characterMap[charKey] = {
+          name: charName,
+          key: charKey,
+          shortName: charName.toUpperCase(),
+          role: '',
+          color: CHARACTER_COLORS[(colorIdx++) % CHARACTER_COLORS.length],
+          relationship: relationship !== undefined ? relationship : null,
+          knots: []
+        };
+      } else if (relationship !== undefined) {
+        characterMap[charKey].relationship = relationship;
+      }
+    }
+
+    // 1. Discover from CHARACTER: tags on knots
+    Object.keys(knots).forEach(function (knotName) {
+      var tags = knots[knotName].tags || [];
+      tags.forEach(function (tag) {
+        var match = tag.match(/^CHARACTER:\s*(.+)$/i);
+        if (match) ensureCharMap(match[1].trim());
+      });
+    });
+
+    // 2. Discover from relationship/trust/loyalty/rep variables
+    Object.keys(variables).forEach(function (varName) {
+      var match = varName.match(/^(?:relationship|trust|loyalty|rep)_(\w+)$/i);
+      if (match) {
+        var val = variables[varName];
+        var initial = (typeof val === 'object' && val !== null) ? val.initial : val;
+        ensureCharMap(match[1], null, initial);
+      }
+    });
+
+    // 3. Include KNOWN_CHARACTERS (only adds if not already found)
+    KNOWN_CHARACTERS.forEach(function (name) {
+      ensureCharMap(name.toLowerCase(), name);
+    });
+
+    // Merge discovered characters into state.characters
+    Object.keys(characterMap).forEach(function (key) {
+      var exists = state.characters.some(function (c) { return c.key === key; });
+      if (!exists) {
+        state.characters.push(characterMap[key]);
+      }
+    });
+
+    // Scan knots for character mentions
+    state.characters.forEach(function (ch) {
+      ch.knots = [];
+      ch.mentionCounts = {};
+      Object.keys(knots).forEach(function (knotName) {
+        var content = (knots[knotName].rawSource || '').toLowerCase();
+        var namePattern = new RegExp(ch.name.toLowerCase().split(' ')[0], 'gi');
+        var matches = content.match(namePattern);
+        if (matches && matches.length > 0) {
+          ch.knots.push(knotName);
+          ch.mentionCounts[knotName] = matches.length;
+        }
+      });
+    });
+
+    // Filter to characters that appear or have relationship
+    var activeCharacters = state.characters.filter(function (c) {
+      return c.knots.length > 0 || c.relationship !== null;
+    });
+
+    if (activeCharacters.length === 0 && state.characters.length === 0) {
+      dom.charactersEmpty && (dom.charactersEmpty.style.display = '');
+      dom.charactersList && (dom.charactersList.innerHTML = '');
+      return;
+    }
+
+    dom.charactersEmpty && (dom.charactersEmpty.style.display = 'none');
+
+    var html = '';
+    activeCharacters.sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+    activeCharacters.forEach(function (ch, displayIdx) {
+      // Find actual index in state.characters
+      var actualIdx = state.characters.indexOf(ch);
+      var isHeatmapTarget = state.heatmapActive && state.heatmapCharacter === actualIdx;
+
+      html += '<div class="character-card' + (isHeatmapTarget ? ' heatmap-active' : '') + '" data-char-idx="' + actualIdx + '">';
+      html += '<div class="character-card-header">';
+      // Portrait thumbnail — supports data URLs and file paths
+      var defaultPortrait = ch.portraits && ch.portraits['default'];
+      if (defaultPortrait) {
+        var thumbSrc = isDataUrl(defaultPortrait) ? defaultPortrait : ('../' + escapeHtml(defaultPortrait));
+        html += '<img class="character-card-portrait" src="' + thumbSrc + '" alt="" onerror="this.style.display=\'none\'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:2px solid ' + (ch.color || '#4A90D9') + ';flex-shrink:0">';
+      } else {
+        html += '<span class="character-color-dot" style="background:' + (ch.color || '#4A90D9') + '"></span>';
+      }
+      html += '<span class="character-name">' + escapeHtml(ch.name) + '</span>';
+      if (ch.relationship !== null && ch.relationship !== undefined) {
+        html += '<span class="character-relationship">rel: ' + ch.relationship + '</span>';
+      }
+      html += '<span class="character-knot-count">' + ch.knots.length + ' knots</span>';
+      html += '<span class="character-card-actions">';
+      html += '<button class="btn btn-link char-edit-btn" data-idx="' + actualIdx + '" title="Edit">Edit</button>';
+      html += '<button class="btn btn-link char-delete-btn" data-idx="' + actualIdx + '" title="Delete" style="color:var(--error)">Del</button>';
+      html += '</span>';
+      html += '</div>';
+
+      if (ch.role) {
+        html += '<div class="character-meta">' + escapeHtml(ch.role) + '</div>';
+      }
+
+      if (ch.knots.length > 0) {
+        html += '<div class="character-knots">';
+        var displayKnots = ch.knots.slice(0, 8);
+        displayKnots.forEach(function (knotName) {
+          html += '<span class="character-knot-link" data-knot="' + escapeHtml(knotName) + '">' + escapeHtml(knotName) + '</span>';
+        });
+        if (ch.knots.length > 8) {
+          html += '<span class="character-knot-link" style="cursor:default;color:var(--text-muted)">+' + (ch.knots.length - 8) + ' more</span>';
+        }
+        html += '</div>';
+      }
+
+      html += '</div>';
+    });
+
+    dom.charactersList.innerHTML = html;
+
+    // Bind clicks
+    dom.charactersList.querySelectorAll('.character-knot-link[data-knot]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var knotName = el.getAttribute('data-knot');
+        if (knotName) selectKnot(knotName);
+      });
+    });
+
+    dom.charactersList.querySelectorAll('.char-edit-btn').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(el.getAttribute('data-idx'), 10);
+        openCharacterForm(idx);
+      });
+    });
+
+    dom.charactersList.querySelectorAll('.char-delete-btn').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(el.getAttribute('data-idx'), 10);
+        deleteCharacter(idx);
+      });
+    });
+
+    // Heatmap click: click on character card to highlight
+    if (state.heatmapActive) {
+      dom.charactersList.querySelectorAll('.character-card').forEach(function (card) {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', function () {
+          var idx = parseInt(card.getAttribute('data-char-idx'), 10);
+          activateHeatmap(idx);
+        });
+      });
+    }
+  };
+
+  function activateHeatmap(charIdx) {
+    if (!state.heatmapActive) return;
+    var ch = state.characters[charIdx];
+    if (!ch) return;
+
+    state.heatmapCharacter = charIdx;
+
+    var graphCy = window.storyGraph && window.storyGraph.getCy();
+    if (!graphCy) return;
+
+    graphCy.elements().addClass('dimmed').removeClass('highlighted');
+
+    // Get max mention count for intensity scaling
+    var maxMentions = 1;
+    Object.keys(ch.mentionCounts || {}).forEach(function (kn) {
+      if (ch.mentionCounts[kn] > maxMentions) maxMentions = ch.mentionCounts[kn];
+    });
+
+    (ch.knots || []).forEach(function (knotName) {
+      var node = graphCy.getElementById(knotName);
+      if (node && !node.empty()) {
+        node.removeClass('dimmed').addClass('highlighted');
+        var count = (ch.mentionCounts && ch.mentionCounts[knotName]) || 1;
+        var intensity = 0.4 + (count / maxMentions) * 0.6;
+        node.style('background-opacity', intensity);
+      }
+    });
+
+    renderCharacters();
+  }
+
+  // ============================================================
+  // Enhanced showKnotInspector (add edit/delete buttons to choices/vars)
+  // ============================================================
+
+  // We need to augment showKnotInspector after it runs, to add action buttons.
+  // Override it by wrapping.
+  var _origShowKnotInspector = showKnotInspector;
+
+  showKnotInspector = function (name) {
+    _origShowKnotInspector(name);
+
+    if (!state.parsedData || !state.parsedData.knots || !state.parsedData.knots[name]) return;
+    var knot = state.parsedData.knots[name];
+
+    // Add edit/delete buttons to each choice item
+    var choiceItems = dom.inspectorChoices.querySelectorAll('.choice-item');
+    choiceItems.forEach(function (item, idx) {
+      var actions = document.createElement('span');
+      actions.className = 'choice-item-actions';
+      actions.innerHTML =
+        '<button class="btn btn-link choice-edit-btn" data-idx="' + idx + '" title="Edit">E</button>' +
+        '<button class="btn btn-link choice-del-btn" data-idx="' + idx + '" title="Delete" style="color:var(--error)">X</button>';
+      item.appendChild(actions);
+    });
+
+    // Bind choice edit/delete
+    dom.inspectorChoices.querySelectorAll('.choice-edit-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        editChoice(name, parseInt(btn.getAttribute('data-idx'), 10));
+      });
+    });
+    dom.inspectorChoices.querySelectorAll('.choice-del-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(btn.getAttribute('data-idx'), 10);
+        var choice = knot.choices[idx];
+        showConfirmDialog('Delete Choice', 'Delete choice "' + (choice ? choice.text : '') + '"?', '', function () {
+          deleteChoice(name, idx);
+        });
+      });
+    });
+
+    // Add edit/delete buttons to variable items
+    var varItems = dom.inspectorVarsSet.querySelectorAll('.var-item');
+    varItems.forEach(function (item) {
+      var varName = item.querySelector('.var-name');
+      if (varName) {
+        var vn = varName.textContent;
+        var actions = document.createElement('span');
+        actions.className = 'var-item-actions';
+        actions.innerHTML =
+          '<button class="btn btn-link var-del-btn" data-var="' + escapeHtml(vn) + '" title="Delete" style="color:var(--error)">X</button>';
+        item.appendChild(actions);
+      }
+    });
+
+    dom.inspectorVarsSet.querySelectorAll('.var-del-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var vn = btn.getAttribute('data-var');
+        showConfirmDialog('Delete Variable Mutation', 'Remove "' + vn + '" mutation from this knot?', '', function () {
+          deleteVarMutation(name, vn);
+        });
+      });
+    });
+  };
+
+  // ============================================================
+  // Expose API
+  // ============================================================
+
+  window.editor = {
+    parsedData: null,
+    validationResults: null,
+
+    loadFile: loadFile,
+    loadFromProject: loadFromProject,
+    newStory: newStory,
+    validate: validate,
+    exportInk: exportInk,
+    selectKnot: selectKnot,
+    getKnotSource: getKnotSource,
+
+    // Called by graph.js
+    showKnotInspector: function (name) { showKnotInspector(name); },
+    showMultiInspector: function (names) { showMultiInspector(names); },
+    showEdgeInspector: showEdgeInspector,
+    clearInspector: clearInspector,
+    onGraphReady: function () { onGraphReady(); },
+
+    // Editing
+    openNodeEditor: openNodeEditor,
+    openAddKnotModal: openAddKnotModal,
+    deleteKnotWithConfirm: deleteKnotWithConfirm,
+    undo: undo,
+    rebuildSource: rebuildSource,
+
+    // Expose state via getters
+    get state() { return state; }
+  };
+
+  // --- Public API for game integration ---
+  window.TellStory = {
+    /**
+     * Configure TellStory to work with a game project.
+     * @param {object} config
+     * @param {string} config.storyPath - Path to the .ink file (e.g. '../story.ink')
+     * @param {string} config.charactersPath - Path to characters.js (e.g. '../characters.js')
+     * @param {object} config.systemPaths - { messages, events, screecher } paths
+     */
+    configure: function (config) {
+      if (config.storyPath) projectConfig.storyPath = config.storyPath;
+      if (config.charactersPath) projectConfig.charactersPath = config.charactersPath;
+      if (config.systemPaths) projectConfig.systemPaths = config.systemPaths;
+    },
+    editor: window.editor
+  };
+
+  // --- Init on DOM ready ---
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();

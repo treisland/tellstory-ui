@@ -1,0 +1,522 @@
+/**
+ * parser.js — Ink story file parser for TellStory UI
+ *
+ * Parses .ink source text into a structured data model with knots,
+ * variables, choices, diverts, conditionals, and metadata.
+ *
+ * Usage:
+ *   const data = parseInk(inkSourceString);
+ */
+
+(function () {
+  'use strict';
+
+  /**
+   * Parse an Ink source string into structured data.
+   * @param {string} inkSource - The raw .ink file content
+   * @returns {object} Parsed story data
+   */
+  function parseInk(inkSource) {
+    var lines = inkSource.split('\n');
+    var knots = {};
+    var variables = {};
+    var startKnot = 'start';
+    var totalWords = 0;
+    var totalChoices = 0;
+
+    // --- Pass 1: Extract top-level variables and find the start divert ---
+    var knotStartLines = []; // Array of { name, lineIndex }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var trimmed = line.trim();
+
+      // Variable declarations: VAR name = value
+      var varMatch = trimmed.match(/^VAR\s+(\w+)\s*=\s*(.+)$/);
+      if (varMatch) {
+        var varName = varMatch[1];
+        var rawVal = varMatch[2].trim();
+        variables[varName] = {
+          initial: rawVal,
+          type: inferVarType(rawVal),
+          line: i + 1
+        };
+        continue;
+      }
+
+      // Top-level start divert: -> knot_name
+      var startMatch = trimmed.match(/^->\s*(\w+)\s*$/);
+      if (startMatch && Object.keys(knots).length === 0 && knotStartLines.length === 0) {
+        startKnot = startMatch[1];
+      }
+
+      // Knot definitions: === name ===
+      var knotMatch = trimmed.match(/^===\s*(\w+)\s*===\s*$/);
+      if (knotMatch) {
+        knotStartLines.push({ name: knotMatch[1], lineIndex: i });
+      }
+    }
+
+    // --- Pass 2: Segment lines into knots and parse each ---
+    for (var k = 0; k < knotStartLines.length; k++) {
+      var knotInfo = knotStartLines[k];
+      var startLine = knotInfo.lineIndex;
+      var endLine = (k + 1 < knotStartLines.length) ? knotStartLines[k + 1].lineIndex : lines.length;
+
+      var knotLines = lines.slice(startLine + 1, endLine); // exclude the === line itself
+      var rawSource = lines.slice(startLine, endLine).join('\n');
+
+      var parsed = parseKnotBody(knotLines, startLine + 1, knotInfo.name);
+      parsed.name = knotInfo.name;
+      parsed.line = startLine + 1; // 1-based
+      parsed.rawSource = rawSource;
+      parsed.type = classifyKnot(knotInfo.name, parsed.tags, parsed);
+
+      knots[knotInfo.name] = parsed;
+      totalChoices += parsed.choices.length;
+      totalWords += countWords(rawSource);
+    }
+
+    return {
+      knots: knots,
+      variables: variables,
+      startKnot: startKnot,
+      metadata: {
+        totalKnots: Object.keys(knots).length,
+        totalChoices: totalChoices,
+        totalVariables: Object.keys(variables).length,
+        totalWords: totalWords
+      }
+    };
+  }
+
+  /**
+   * Parse the body lines of a single knot.
+   */
+  function parseKnotBody(bodyLines, knotStartLine, knotName) {
+    var tags = [];
+    var content = [];
+    var choices = [];
+    var diverts = [];
+    var variablesSet = [];
+    var variablesRead = [];
+    var conditionals = [];
+
+    // Sets to avoid duplicates
+    var divertSet = {};
+    var setVarSet = {};
+    var readVarSet = {};
+
+    function addDivert(target) {
+      if (target && !divertSet[target]) {
+        divertSet[target] = true;
+        diverts.push(target);
+      }
+    }
+
+    function addSetVar(v) {
+      if (v && !setVarSet[v]) {
+        setVarSet[v] = true;
+        variablesSet.push(v);
+      }
+    }
+
+    function addReadVar(v) {
+      if (v && !readVarSet[v]) {
+        readVarSet[v] = true;
+        variablesRead.push(v);
+      }
+    }
+
+    for (var i = 0; i < bodyLines.length; i++) {
+      var raw = bodyLines[i];
+      var trimmed = raw.trim();
+      var lineNum = knotStartLine + i + 1; // 1-based, offset from knot header
+
+      // Skip empty lines and comments
+      if (trimmed === '' || trimmed.match(/^\/\//)) {
+        content.push(raw);
+        continue;
+      }
+
+      // Stop if we hit the next knot (shouldn't happen with our segmenting, but safety)
+      if (trimmed.match(/^===\s*\w+\s*===\s*$/)) {
+        break;
+      }
+
+      content.push(raw);
+
+      // Tags: # TAG_TEXT
+      var tagMatch = trimmed.match(/^#\s+(.+)$/);
+      if (tagMatch) {
+        tags.push(tagMatch[1].trim());
+        continue;
+      }
+
+      // Variable assignment: ~ var = expression
+      var assignMatch = trimmed.match(/^~\s+(\w+)\s*=\s*(.+)$/);
+      if (assignMatch) {
+        addSetVar(assignMatch[1]);
+        // The expression may read other variables
+        extractVarsFromExpression(assignMatch[2]).forEach(addReadVar);
+        continue;
+      }
+
+      // Choices: * or +
+      var choiceMatch = trimmed.match(/^(\*|\+)\s+(.*)$/);
+      if (choiceMatch) {
+        var choiceSticky = choiceMatch[1] === '+';
+        var choiceRest = choiceMatch[2];
+        var choice = parseChoice(choiceRest, lineNum, choiceSticky);
+
+        // Look ahead for inline content and diverts after the choice line
+        // (indented lines following a choice that end with -> target)
+        if (!choice.target) {
+          for (var j = i + 1; j < bodyLines.length; j++) {
+            var nextTrimmed = bodyLines[j].trim();
+            if (nextTrimmed === '' || nextTrimmed.match(/^\/\//)) continue;
+            // If next meaningful line is indented and has a divert
+            if (bodyLines[j].match(/^\s{2,}/) || bodyLines[j].match(/^\t/)) {
+              var inlineDivert = nextTrimmed.match(/->\s*(\w+)\s*$/);
+              if (inlineDivert) {
+                choice.target = inlineDivert[1];
+                break;
+              }
+              // Check for variable assignments inside choice content
+              var inlineAssign = nextTrimmed.match(/^~\s+(\w+)\s*=\s*(.+)$/);
+              if (inlineAssign) {
+                addSetVar(inlineAssign[1]);
+                extractVarsFromExpression(inlineAssign[2]).forEach(addReadVar);
+              }
+            } else {
+              break; // no longer indented
+            }
+          }
+        }
+
+        if (choice.target) {
+          addDivert(choice.target);
+        }
+        if (choice.condition) {
+          extractVarsFromCondition(choice.condition).forEach(addReadVar);
+        }
+
+        choices.push(choice);
+        continue;
+      }
+
+      // Inline diverts (standalone): -> target
+      var inlineDivertMatch = trimmed.match(/^->\s*(\w+)\s*$/);
+      if (inlineDivertMatch) {
+        addDivert(inlineDivertMatch[1]);
+        continue;
+      }
+
+      // Diverts embedded in text: ... -> target
+      var embeddedDiverts = trimmed.match(/->\s*(\w+)/g);
+      if (embeddedDiverts) {
+        embeddedDiverts.forEach(function (d) {
+          var m = d.match(/->\s*(\w+)/);
+          if (m) addDivert(m[1]);
+        });
+      }
+
+      // Conditionals: {var: text}, {not var: text}, {var > val: text}, {var == val: text}
+      extractConditionalsFromLine(trimmed, lineNum, conditionals, addReadVar);
+    }
+
+    return {
+      tags: tags,
+      content: content,
+      choices: choices,
+      diverts: diverts,
+      variablesSet: variablesSet,
+      variablesRead: variablesRead,
+      conditionals: conditionals
+    };
+  }
+
+  /**
+   * Parse a single choice line after the * or + marker.
+   * Patterns:
+   *   [text] -> target
+   *   {condition} [text] -> target
+   *   [text]   (no divert, look ahead)
+   *   {condition} [text]
+   */
+  function parseChoice(rest, lineNum, sticky) {
+    var condition = null;
+    var text = '';
+    var target = null;
+
+    // Strip condition: {condition} before the [text]
+    var condMatch = rest.match(/^\{(.+?)\}\s*(.*)/);
+    if (condMatch) {
+      condition = condMatch[1].trim();
+      rest = condMatch[2];
+    }
+
+    // Extract choice text: [text]
+    var textMatch = rest.match(/\[([^\]]*)\]/);
+    if (textMatch) {
+      text = textMatch[1].trim();
+      rest = rest.substring(rest.indexOf(']') + 1).trim();
+    } else {
+      // No brackets — the whole thing is the text
+      text = rest.trim();
+    }
+
+    // Extract divert target: -> target
+    var divertMatch = rest.match(/->\s*(\w+)/);
+    if (divertMatch) {
+      target = divertMatch[1];
+    }
+
+    return {
+      text: text,
+      target: target,
+      condition: condition || null,
+      line: lineNum,
+      sticky: sticky || false
+    };
+  }
+
+  /**
+   * Extract variable names from an expression (right side of ~).
+   * Looks for word tokens that are not numeric literals or operators.
+   */
+  function extractVarsFromExpression(expr) {
+    var vars = [];
+    // Match word tokens
+    var tokens = expr.match(/\b[a-zA-Z_]\w*\b/g);
+    if (tokens) {
+      var keywords = { 'true': 1, 'false': 1, 'not': 1, 'and': 1, 'or': 1, 'mod': 1 };
+      tokens.forEach(function (t) {
+        if (!keywords[t]) {
+          vars.push(t);
+        }
+      });
+    }
+    return vars;
+  }
+
+  /**
+   * Extract variable names from a choice condition string.
+   */
+  function extractVarsFromCondition(cond) {
+    return extractVarsFromExpression(cond);
+  }
+
+  /**
+   * Extract conditionals from a line of text.
+   * Handles {var: ...}, {not var: ...}, {var > val: ...}, {var >= val: ...},
+   * {var == val: ...}, {var < val: ...}, {var && cond: ...}
+   */
+  function extractConditionalsFromLine(line, lineNum, conditionals, addReadVar) {
+    // Match all { ... } blocks (non-greedy, handles multiple per line)
+    var re = /\{([^}]+)\}/g;
+    var match;
+    while ((match = re.exec(line)) !== null) {
+      var inner = match[1].trim();
+
+      // Skip if it looks like a pure expression (no colon = not a conditional display)
+      // But we still want to capture conditions in choice guards etc.
+      // Conditionals with a colon are display conditionals: {var: text}
+      // Conditionals without a colon can be inline expressions
+
+      var colonIdx = inner.indexOf(':');
+      if (colonIdx === -1) {
+        // No colon — might be standalone variable reference like {credibility}
+        // Not a conditional block, skip
+        continue;
+      }
+
+      var condPart = inner.substring(0, colonIdx).trim();
+
+      // {not var: text}
+      var notMatch = condPart.match(/^not\s+(\w+)$/);
+      if (notMatch) {
+        conditionals.push({
+          variable: notMatch[1],
+          operator: 'not',
+          value: null,
+          line: lineNum
+        });
+        addReadVar(notMatch[1]);
+        continue;
+      }
+
+      // Compound conditions: {var >= val and var2 >= val2: text} or with &&
+      // Must check this BEFORE simple comparisons to avoid partial matches.
+      var compoundMatch = condPart.match(/^(.+?)\s*(?:&&|\band\b)\s*(.+)$/);
+      if (compoundMatch) {
+        // Parse each sub-condition and add them individually
+        var subParts = [compoundMatch[1].trim(), compoundMatch[2].trim()];
+        subParts.forEach(function (sub) {
+          var subComp = sub.match(/^(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+)$/);
+          if (subComp) {
+            conditionals.push({
+              variable: subComp[1],
+              operator: subComp[2],
+              value: subComp[3].trim(),
+              line: lineNum
+            });
+            addReadVar(subComp[1]);
+            extractVarsFromExpression(subComp[3]).forEach(addReadVar);
+          } else {
+            // Simple truthy sub-condition
+            var subTruthy = sub.match(/^(\w+)$/);
+            if (subTruthy) {
+              conditionals.push({
+                variable: subTruthy[1],
+                operator: 'truthy',
+                value: null,
+                line: lineNum
+              });
+              addReadVar(subTruthy[1]);
+            }
+          }
+        });
+        continue;
+      }
+
+      // {var > val: text}, {var >= val: text}, {var < val: text}, {var == val: text}, {var != val: text}
+      var compMatch = condPart.match(/^(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+)$/);
+      if (compMatch) {
+        conditionals.push({
+          variable: compMatch[1],
+          operator: compMatch[2],
+          value: compMatch[3].trim(),
+          line: lineNum
+        });
+        addReadVar(compMatch[1]);
+        // The value side might also contain variables
+        extractVarsFromExpression(compMatch[3]).forEach(addReadVar);
+        continue;
+      }
+
+      // Simple truthy: {var: text}
+      var truthyMatch = condPart.match(/^(\w+)$/);
+      if (truthyMatch) {
+        conditionals.push({
+          variable: truthyMatch[1],
+          operator: 'truthy',
+          value: null,
+          line: lineNum
+        });
+        addReadVar(truthyMatch[1]);
+        continue;
+      }
+    }
+  }
+
+  // Known character name prefixes for auto-detection
+  var CHAR_PREFIXES = ['maya_', 'kyle_', 'doug_', 'fletcher_', 'casey_', 'priya_', 'reggie_', 'lena_'];
+
+  // All valid knot types
+  var ALL_KNOT_TYPES = ['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
+    'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate'];
+
+  /**
+   * Classify a knot by tags, name patterns, and knot data.
+   */
+  function classifyKnot(name, tags, knotData) {
+    // 1. Explicit TYPE override tag: # TYPE: typename
+    for (var i = 0; i < tags.length; i++) {
+      var typeMatch = tags[i].match(/^TYPE:\s*(\w+)$/i);
+      if (typeMatch) {
+        var override = typeMatch[1].toLowerCase();
+        if (ALL_KNOT_TYPES.indexOf(override) !== -1) return override;
+      }
+    }
+
+    // 2. Specific tag-based detection
+    for (var t = 0; t < tags.length; t++) {
+      var tag = tags[t];
+      if (tag.match(/^ENDING:/)) return 'ending';
+      if (tag === 'DECISION') return 'decision';
+      if (tag === 'INVESTIGATION') return 'investigation';
+      if (tag === 'TRANSITION') return 'transition';
+      if (tag === 'TRIGGER') return 'trigger';
+      if (tag === 'MERGE') return 'merge';
+      if (tag === 'GATE') return 'gate';
+      if (tag.match(/^CHARACTER:/)) return 'character';
+      if (tag === 'FACT_CHECK' || tag === 'FACT_CHECK_DONE') return 'utility';
+    }
+
+    // 3. Name-based: ending
+    if (name.match(/^ending_/)) return 'ending';
+
+    // 4. Name-based: utility (specific system knots)
+    if (name === 'fact_check' || name === 'fact_check_done' || name === 'ending_check' || name === 'ending_check_low_doug') {
+      return 'utility';
+    }
+
+    // 5. Name-based: decision
+    if (name.match(/_decision/) || name.match(/_choice/)) return 'decision';
+
+    // 6. Name-based: investigation
+    if (name.match(/_investigation/) || name.match(/_verify/) || name.match(/_evidence/) || name.match(/_money_trail/)) return 'investigation';
+
+    // 7. Name-based: character
+    for (var c = 0; c < CHAR_PREFIXES.length; c++) {
+      if (name.indexOf(CHAR_PREFIXES[c]) === 0) return 'character';
+    }
+
+    // 8. Name-based: transition (must precede merge since _end_continue ends with _continue)
+    if (name.match(/day\d+_end$/) || name.match(/_end_continue/)) return 'transition';
+
+    // 9. Name-based: merge
+    if (name.match(/_continue$/)) return 'merge';
+
+    // 10. Existing time/location types
+    if (name.match(/morning/) && !name.match(/morning_desk/)) return 'morning';
+    if (name.match(/morning_desk/)) return 'hub';
+    if (name.match(/evening/)) return 'evening';
+    if (name.match(/hub/) || (name.match(/_desk/) && !name.match(/morning/))) return 'hub';
+
+    // 11. Data-based: gate (reads variables + has 2+ conditionals)
+    // Placed after all name-pattern rules so character/decision knots with conditions aren't misclassified
+    if (knotData && (knotData.variablesRead || []).length > 0 && (knotData.conditionals || []).length >= 2) {
+      return 'gate';
+    }
+
+    // 12. Default
+    return 'plot';
+  }
+
+  /**
+   * Infer the type of a variable from its initial value string.
+   */
+  function inferVarType(val) {
+    if (val === 'true' || val === 'false') return 'bool';
+    if (val.match(/^-?\d+(\.\d+)?$/)) return 'number';
+    return 'string';
+  }
+
+  /**
+   * Count words in a string (rough estimate).
+   */
+  function countWords(text) {
+    // Strip Ink syntax markers for a cleaner word count
+    var cleaned = text
+      .replace(/^\/\/.*$/gm, '')       // comments
+      .replace(/^#.*$/gm, '')          // tags
+      .replace(/^~.*$/gm, '')          // assignments
+      .replace(/^===.*===$/gm, '')     // knot headers
+      .replace(/->\s*\w+/g, '')        // diverts
+      .replace(/[*+]\s*\{[^}]*\}\s*/g, '') // choice conditions
+      .replace(/[*+]\s*\[/g, '')       // choice markers
+      .replace(/[\[\]{}]/g, '');        // brackets
+    var words = cleaned.match(/\b\w+\b/g);
+    return words ? words.length : 0;
+  }
+
+  // Expose globally
+  if (typeof window !== 'undefined') {
+    window.parseInk = parseInk;
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { parseInk: parseInk };
+  }
+})();

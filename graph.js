@@ -1,0 +1,990 @@
+/* ============================================================
+   graph.js — Cytoscape.js graph renderer for TellStory UI
+   Exposes: window.storyGraph
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  const TYPE_COLORS = {
+    plot: '#4A90D9',
+    morning: '#F5A623',
+    evening: '#7B68EE',
+    hub: '#50C878',
+    ending: '#E74C3C',
+    utility: '#95A5A6',
+    character: '#00BCD4',
+    decision: '#FFD700',
+    investigation: '#26A69A',
+    transition: '#78909C',
+    trigger: '#FFB300',
+    merge: '#FF7043',
+    gate: '#FF5252'
+  };
+
+  const TYPE_SHAPES = {
+    plot: 'roundrectangle',
+    morning: 'roundrectangle',
+    evening: 'roundrectangle',
+    hub: 'octagon',
+    ending: 'hexagon',
+    utility: 'rectangle',
+    character: 'roundrectangle',
+    decision: 'diamond',
+    investigation: 'roundrectangle',
+    transition: 'roundrectangle',
+    trigger: 'tag',
+    merge: 'roundrectangle',
+    gate: 'diamond'
+  };
+
+  // Portrait map — populated dynamically from editor state.characters
+  var CHAR_PORTRAITS = {};
+
+  // Character names for content scanning — populated dynamically
+  var CHAR_NAMES = [];
+
+  // Build a merged portrait map from hardcoded defaults + editor state.characters
+  // Returns { charKey: portraitUrl } where url is a data URL or file path
+  function getPortraitMap() {
+    var map = {};
+    var names = [];
+
+    // Start with hardcoded defaults
+    Object.keys(CHAR_PORTRAITS).forEach(function (key) {
+      if (CHAR_PORTRAITS[key]) map[key] = CHAR_PORTRAITS[key];
+    });
+
+    // Merge from editor's state.characters (overrides defaults, adds new ones)
+    if (typeof window.editor !== 'undefined' && window.editor.state && window.editor.state.characters) {
+      window.editor.state.characters.forEach(function (ch) {
+        var key = (ch.key || ch.name || '').toLowerCase();
+        if (!key) return;
+        if (ch.portraits && ch.portraits['default']) {
+          var val = ch.portraits['default'];
+          // Data URLs used as-is; file paths get ../ prefix if not already
+          if (val.indexOf('data:') === 0) {
+            map[key] = val;
+          } else if (val.indexOf('../') !== 0) {
+            map[key] = '../' + val;
+          } else {
+            map[key] = val;
+          }
+        }
+        // Track all character names for content scanning
+        var name = (ch.name || key).split(' ')[0];
+        if (names.indexOf(name) === -1) names.push(name);
+      });
+    }
+
+    // Merge CHAR_NAMES with any new names from editor
+    for (var i = 0; i < CHAR_NAMES.length; i++) {
+      if (names.indexOf(CHAR_NAMES[i]) === -1) names.push(CHAR_NAMES[i]);
+    }
+
+    map._names = names;
+    return map;
+  }
+
+  // Detect all characters in a knot — checks name prefix first, then scans content
+  function detectCharacters(knotName, knot) {
+    var pmap = getPortraitMap();
+    var charNames = pmap._names || CHAR_NAMES;
+    var found = [];
+    var seen = {};
+    var content = contentStr(knot).toLowerCase();
+    var nameLower = knotName.toLowerCase();
+
+    // Check name prefix first (prioritize the "owning" character)
+    for (var i = 0; i < charNames.length; i++) {
+      var charLower = charNames[i].toLowerCase();
+      if (nameLower.indexOf(charLower + '_') === 0) {
+        if (pmap[charLower]) {
+          found.push(charLower);
+          seen[charLower] = true;
+        }
+        break;
+      }
+    }
+
+    // Scan content for other character mentions
+    for (var j = 0; j < charNames.length; j++) {
+      var cl = charNames[j].toLowerCase();
+      if (!seen[cl] && content.indexOf(cl) !== -1 && pmap[cl]) {
+        found.push(cl);
+        seen[cl] = true;
+      }
+    }
+
+    return found; // max ~5 characters with portraits
+  }
+
+  const EDGE_COLOR = '#4a5568';
+  const EDGE_SELECTED_COLOR = '#4A90D9';
+  const NODE_SELECTED_BORDER = '#ffffff';
+  const NODE_ERROR_BORDER = '#E74C3C';
+
+  let cy = null;
+  let parsedData = null;
+  let validationResults = null;
+  let selectedNode = null;
+  let tooltip = null;
+  let hiddenTypes = new Set();
+  let manualPositions = {};
+
+  // --- Tooltip helper ---
+  function createTooltip() {
+    tooltip = document.createElement('div');
+    tooltip.className = 'cy-tooltip';
+    tooltip.style.display = 'none';
+    document.body.appendChild(tooltip);
+  }
+
+  function showTooltip(text, x, y) {
+    if (!tooltip) createTooltip();
+    tooltip.textContent = text;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (x + 12) + 'px';
+    tooltip.style.top = (y + 12) + 'px';
+  }
+
+  function hideTooltip() {
+    if (tooltip) tooltip.style.display = 'none';
+  }
+
+  // --- Get content as string (parser stores as array) ---
+  function contentStr(knot) {
+    if (!knot || !knot.content) return '';
+    if (Array.isArray(knot.content)) return knot.content.join('\n');
+    return String(knot.content);
+  }
+
+  // --- Size helper: node size proportional to content length ---
+  function nodeSize(knot) {
+    if (!knot || !knot.content) return 40;
+    var len = contentStr(knot).length;
+    return Math.max(40, Math.min(80, 40 + len / 20));
+  }
+
+  // --- Truncate text ---
+  function truncate(str, max) {
+    if (!str) return '';
+    return str.length > max ? str.substring(0, max) + '...' : str;
+  }
+
+  // --- Build Cytoscape elements from parsed data ---
+  function buildElements(data, validation) {
+    var elements = [];
+    var knots = data.knots || {};
+    var knotNames = Object.keys(knots);
+    var errorKnots = new Set();
+
+    // Collect knots with errors
+    if (validation) {
+      (validation.errors || []).forEach(function (e) {
+        if (e.knot) errorKnots.add(e.knot);
+      });
+    }
+
+    // Nodes
+    knotNames.forEach(function (name) {
+      var knot = knots[name];
+      var type = knot.type || 'utility';
+      var hasError = errorKnots.has(name);
+      var size = nodeSize(knot);
+
+      elements.push({
+        group: 'nodes',
+        data: {
+          id: name,
+          label: name,
+          type: type,
+          color: TYPE_COLORS[type] || TYPE_COLORS.utility,
+          shape: TYPE_SHAPES[type] || 'roundrectangle',
+          size: size,
+          hasError: hasError,
+          choiceCount: (knot.choices || []).length,
+          lineNumber: knot.line || knot.lineNumber || 0,
+          contentPreview: truncate(contentStr(knot).trim(), 100),
+          portraits: (function () {
+            var chars = detectCharacters(name, knot);
+            var pmap = getPortraitMap();
+            return chars.map(function (c) { return pmap[c]; }).filter(Boolean);
+          })()
+        },
+        position: manualPositions[name] || undefined
+      });
+    });
+
+    // Edges
+    var edgeId = 0;
+    knotNames.forEach(function (sourceName) {
+      var knot = knots[sourceName];
+
+      // Edges from choices
+      (knot.choices || []).forEach(function (choice, idx) {
+        if (choice.target && knots[choice.target]) {
+          var isConditional = !!(choice.condition);
+          elements.push({
+            group: 'edges',
+            data: {
+              id: 'e' + (edgeId++),
+              source: sourceName,
+              target: choice.target,
+              label: truncate(choice.text || '', 20),
+              choiceText: choice.text || '',
+              condition: choice.condition || '',
+              isConditional: isConditional,
+              edgeType: 'choice'
+            }
+          });
+        }
+      });
+
+      // Edges from diverts (non-choice connections)
+      (knot.diverts || []).forEach(function (divertTarget) {
+        if (divertTarget && knots[divertTarget]) {
+          // avoid duplicating edges already created by choices
+          var alreadyHasEdge = (knot.choices || []).some(function (c) {
+            return c.target === divertTarget;
+          });
+          if (!alreadyHasEdge) {
+            elements.push({
+              group: 'edges',
+              data: {
+                id: 'e' + (edgeId++),
+                source: sourceName,
+                target: divertTarget,
+                label: '',
+                choiceText: '',
+                condition: '',
+                isConditional: false,
+                edgeType: 'divert'
+              }
+            });
+          }
+        }
+      });
+    });
+
+    return elements;
+  }
+
+  // --- Cytoscape stylesheet ---
+  function getStylesheet() {
+    return [
+      {
+        selector: 'node',
+        style: {
+          'label': 'data(label)',
+          'width': 'data(size)',
+          'height': function (ele) {
+            var shape = ele.data('shape');
+            // Equal aspect ratio for symmetric shapes
+            if (shape === 'diamond' || shape === 'hexagon' || shape === 'octagon') {
+              return ele.data('size');
+            }
+            return ele.data('size') * 0.6;
+          },
+          'shape': 'data(shape)',
+          'background-color': 'data(color)',
+          'background-opacity': 0.85,
+          'border-width': function (ele) { return ele.data('hasError') ? 3 : 1; },
+          'border-color': function (ele) { return ele.data('hasError') ? NODE_ERROR_BORDER : 'data(color)'; },
+          'border-opacity': 0.6,
+          'color': '#e0e0e0',
+          'text-valign': 'center',
+          'text-halign': 'center',
+          'font-size': 9,
+          'font-family': "'Source Code Pro', monospace",
+          'font-weight': 600,
+          'text-wrap': 'ellipsis',
+          'text-max-width': function (ele) { return ele.data('size') - 8; },
+          'text-outline-width': 2,
+          'text-outline-color': '#000000',
+          'text-outline-opacity': 0.5,
+          'overlay-padding': 4,
+          'z-index': 10,
+          'background-image': function (ele) {
+            var p = ele.data('portraits');
+            return (p && p.length > 0) ? p : 'none';
+          },
+          'background-image-opacity': 0.9,
+          'background-width': function (ele) {
+            var p = ele.data('portraits');
+            if (!p || p.length === 0) return '0';
+            return p.map(function () { return '16px'; });
+          },
+          'background-height': function (ele) {
+            var p = ele.data('portraits');
+            if (!p || p.length === 0) return '0';
+            return p.map(function () { return '16px'; });
+          },
+          'background-position-x': function (ele) {
+            var p = ele.data('portraits');
+            if (!p || p.length === 0) return '0';
+            return p.map(function (_, i) {
+              return (100 - i * 20) + '%';
+            });
+          },
+          'background-position-y': function (ele) {
+            var p = ele.data('portraits');
+            if (!p || p.length === 0) return '0';
+            return p.map(function () { return '0%'; });
+          },
+          'background-clip': 'none',
+          'background-image-containment': 'over',
+          'bounds-expansion': function (ele) {
+            var p = ele.data('portraits');
+            return (p && p.length > 0) ? 10 : 0;
+          }
+        }
+      },
+      {
+        selector: 'node:selected',
+        style: {
+          'border-width': 3,
+          'border-color': NODE_SELECTED_BORDER,
+          'border-opacity': 1,
+          'z-index': 20
+        }
+      },
+      {
+        selector: 'node.highlighted',
+        style: {
+          'border-width': 3,
+          'border-color': '#FFD700',
+          'border-opacity': 1,
+          'background-opacity': 1
+        }
+      },
+      {
+        selector: 'node.dimmed',
+        style: {
+          'opacity': 0.25
+        }
+      },
+      {
+        selector: 'edge',
+        style: {
+          'width': 1.5,
+          'line-color': EDGE_COLOR,
+          'target-arrow-color': EDGE_COLOR,
+          'target-arrow-shape': 'triangle',
+          'arrow-scale': 0.8,
+          'curve-style': 'bezier',
+          'label': 'data(label)',
+          'font-size': 8,
+          'font-family': "'Source Code Pro', monospace",
+          'color': '#8892a8',
+          'text-rotation': 'autorotate',
+          'text-margin-y': -8,
+          'text-outline-width': 2,
+          'text-outline-color': '#1a1a2e',
+          'text-outline-opacity': 0.8,
+          'opacity': 0.7
+        }
+      },
+      {
+        selector: 'edge[?isConditional]',
+        style: {
+          'line-style': 'dashed',
+          'line-dash-pattern': [6, 3],
+          'line-color': '#7a6a30',
+          'target-arrow-color': '#7a6a30',
+          'opacity': 0.5
+        }
+      },
+      {
+        selector: 'edge:selected',
+        style: {
+          'line-color': EDGE_SELECTED_COLOR,
+          'target-arrow-color': EDGE_SELECTED_COLOR,
+          'width': 2.5,
+          'opacity': 1,
+          'z-index': 20
+        }
+      },
+      {
+        selector: 'edge.highlighted',
+        style: {
+          'line-color': '#FFD700',
+          'target-arrow-color': '#FFD700',
+          'width': 2.5,
+          'opacity': 1
+        }
+      },
+      {
+        selector: 'node.hidden-type',
+        style: {
+          'display': 'none'
+        }
+      },
+      {
+        selector: 'node.ghost-node',
+        style: {
+          'width': 4,
+          'height': 4,
+          'background-opacity': 0,
+          'border-width': 0,
+          'label': '',
+          'events': 'no'
+        }
+      },
+      {
+        selector: 'edge.ghost-edge',
+        style: {
+          'width': 2,
+          'line-color': '#4A90D9',
+          'target-arrow-color': '#4A90D9',
+          'target-arrow-shape': 'triangle',
+          'line-style': 'dashed',
+          'line-dash-pattern': [8, 4],
+          'opacity': 0.6,
+          'curve-style': 'bezier',
+          'label': '',
+          'events': 'no'
+        }
+      }
+    ];
+  }
+
+  // --- Layout config ---
+  var currentLayout = 'dagre';
+
+  function hasDagre() {
+    return typeof window.dagre !== 'undefined';
+  }
+
+  // Infer day number from knot name (day1_, day2_, etc.)
+  function inferDay(name) {
+    var match = name.match(/day(\d+)/);
+    if (match) return parseInt(match[1], 10);
+    if (name === 'start' || name.match(/^morning_desk$/)) return 1;
+    if (name.match(/^ending_/) || name.match(/^ending$/)) return 6; // endings after all days
+    return 0; // unknown
+  }
+
+  // Build character lanes dynamically from the loaded story
+  function buildCharacterLanes() {
+    var pmap = getPortraitMap();
+    var names = pmap._names || CHAR_NAMES;
+    var keys = [];
+    for (var i = 0; i < names.length && keys.length < 8; i++) {
+      var k = names[i].toLowerCase();
+      if (keys.indexOf(k) === -1) keys.push(k);
+    }
+    keys.push(null); // "Other" lane
+    return keys;
+  }
+
+  // Infer character from knot name
+  function inferCharacterForLayout(name) {
+    for (var i = 0; i < CHAR_NAMES.length; i++) {
+      if (name.indexOf(CHAR_NAMES[i].toLowerCase() + '_') === 0) return CHAR_NAMES[i].toLowerCase();
+    }
+    return null;
+  }
+
+  function getLayoutOptions(layoutName) {
+    var name = layoutName || currentLayout;
+
+    // If dagre requested but not available, fall back to breadthfirst
+    if ((name === 'dagre' || name === 'dagre-tb') && !hasDagre()) {
+      name = 'breadthfirst';
+    }
+
+    switch (name) {
+      case 'dagre':
+        return {
+          name: 'dagre', rankDir: 'LR', nodeSep: 40, edgeSep: 15, rankSep: 80,
+          fit: true, padding: 40, animate: false
+        };
+
+      case 'dagre-tb':
+        return {
+          name: 'dagre', rankDir: 'TB', nodeSep: 40, edgeSep: 15, rankSep: 60,
+          fit: true, padding: 40, animate: false
+        };
+
+      case 'breadthfirst':
+        return {
+          name: 'breadthfirst', directed: true, fit: true, padding: 40,
+          spacingFactor: 1.2, animate: false
+        };
+
+      case 'cose':
+        return {
+          name: 'cose', fit: true, padding: 40, animate: false,
+          nodeRepulsion: function () { return 8000; },
+          idealEdgeLength: function () { return 80; },
+          edgeElasticity: function () { return 100; },
+          gravity: 0.25, numIter: 300
+        };
+
+      case 'circle':
+        return {
+          name: 'circle', fit: true, padding: 40, animate: false,
+          avoidOverlap: true, spacingFactor: 1.2
+        };
+
+      case 'concentric':
+        return {
+          name: 'concentric', fit: true, padding: 40, animate: false,
+          avoidOverlap: true, minNodeSpacing: 30,
+          concentric: function (node) {
+            // Center: hubs/start. Middle: plot/character. Outer: endings/utility
+            var type = node.data('type');
+            if (type === 'hub' || node.id() === 'start') return 5;
+            if (type === 'decision' || type === 'gate') return 4;
+            if (type === 'character' || type === 'investigation') return 3;
+            if (type === 'plot' || type === 'morning' || type === 'evening') return 2;
+            if (type === 'ending') return 1;
+            return 1;
+          },
+          levelWidth: function () { return 2; }
+        };
+
+      case 'grid':
+        return {
+          name: 'grid', fit: true, padding: 40, animate: false,
+          avoidOverlap: true, condense: true, rows: undefined
+        };
+
+      case 'timeline':
+        return {
+          name: 'preset', fit: true, padding: 60, animate: false,
+          positions: function (node) {
+            var day = inferDay(node.id());
+            var knots = parsedData ? parsedData.knots : {};
+            // Count knots per day for vertical spacing
+            var dayKnots = Object.keys(knots).filter(function (n) { return inferDay(n) === day; });
+            var idx = dayKnots.indexOf(node.id());
+            if (idx === -1) idx = 0;
+            return {
+              x: day * 200,
+              y: idx * 60
+            };
+          }
+        };
+
+      case 'character-lanes':
+        return {
+          name: 'preset', fit: true, padding: 60, animate: false,
+          positions: function (node) {
+            var char = inferCharacterForLayout(node.id());
+            var knots = parsedData ? parsedData.knots : {};
+
+            // Build lanes dynamically from characters found in the story
+            var lanes = buildCharacterLanes();
+            var laneIdx = lanes.indexOf(char);
+            if (laneIdx === -1) laneIdx = lanes.length - 1;
+
+            // X position: use day for horizontal spread
+            var day = inferDay(node.id());
+
+            // Count knots in same lane+day for sub-positioning
+            var sameLaneDay = Object.keys(knots).filter(function (n) {
+              return inferCharacterForLayout(n) === char && inferDay(n) === day;
+            });
+            var subIdx = sameLaneDay.indexOf(node.id());
+            if (subIdx === -1) subIdx = 0;
+
+            return {
+              x: day * 200 + subIdx * 50,
+              y: laneIdx * 150
+            };
+          }
+        };
+
+      default:
+        return {
+          name: 'breadthfirst', directed: true, fit: true, padding: 40,
+          spacingFactor: 1.2, animate: false
+        };
+    }
+  }
+
+  // --- Main render ---
+  function render(data, validation) {
+    parsedData = data;
+    validationResults = validation;
+    selectedNode = null;
+
+    var container = document.getElementById('cy');
+    if (!container) return;
+
+    var elements = buildElements(data, validation);
+
+    // Show loading
+    var loading = document.getElementById('graph-loading');
+    var empty = document.getElementById('graph-empty');
+    if (loading) loading.hidden = false;
+    if (empty) empty.style.display = 'none';
+
+    // Destroy existing
+    if (cy) {
+      cy.destroy();
+      cy = null;
+    }
+
+    // Register dagre layout plugin
+    if (typeof cytoscape !== 'undefined' && typeof window.cytoscapeDagre !== 'undefined') {
+      try { cytoscape.use(window.cytoscapeDagre); } catch (e) { /* already registered */ }
+    }
+
+    try {
+      // Create Cytoscape instance
+      cy = cytoscape({
+        container: container,
+        elements: elements,
+        style: getStylesheet(),
+        layout: getLayoutOptions(currentLayout),
+        minZoom: 0.1,
+        maxZoom: 4,
+        wheelSensitivity: 0.3,
+        boxSelectionEnabled: true,
+        selectionType: 'additive'
+      });
+
+      // Apply hidden types
+      applyTypeFilter();
+
+      // --- Event handlers ---
+
+      // Node click -> select (shift/ctrl for multi-select)
+      cy.on('tap', 'node', function (evt) {
+        var node = evt.target;
+        var originalEvent = evt.originalEvent;
+        var isMulti = originalEvent && (originalEvent.shiftKey || originalEvent.ctrlKey || originalEvent.metaKey);
+
+        if (isMulti) {
+          // Toggle selection on this node
+          if (node.selected()) {
+            node.unselect();
+          } else {
+            node.select();
+          }
+          notifySelection();
+        } else {
+          selectNode(node.id());
+        }
+      });
+
+      // Box selection complete
+      cy.on('boxend', function () {
+        notifySelection();
+      });
+
+      // Edge click
+      cy.on('tap', 'edge', function (evt) {
+        var edge = evt.target;
+        clearNodeSelection();
+        if (typeof window.editor !== 'undefined' && window.editor.showEdgeInspector) {
+          window.editor.showEdgeInspector(edge.data());
+        }
+      });
+
+      // Background click -> deselect
+      cy.on('tap', function (evt) {
+        if (evt.target === cy) {
+          clearSelection();
+        }
+      });
+
+      // Double-click node
+      cy.on('dbltap', 'node', function (evt) {
+        if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
+          window.editor.openNodeEditor(evt.target.id());
+        }
+      });
+
+      // Hover tooltip
+      cy.on('mouseover', 'node', function (evt) {
+        var node = evt.target;
+        var preview = node.data('contentPreview') || node.id();
+        var renderedPos = node.renderedPosition();
+        var containerRect = container.getBoundingClientRect();
+        showTooltip(preview, containerRect.left + renderedPos.x, containerRect.top + renderedPos.y);
+      });
+
+      cy.on('mouseout', 'node', function () {
+        hideTooltip();
+      });
+
+      // Track manual positions on drag
+      cy.on('dragfree', 'node', function (evt) {
+        var node = evt.target;
+        manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
+      });
+    } catch (err) {
+      console.error('Graph render error:', err);
+    }
+
+    // Hide loading
+    if (loading) loading.hidden = true;
+
+    // Render lane labels for initial layout
+    renderLaneLabels();
+
+    // Update lane labels on viewport changes
+    if (cy) {
+      cy.on('viewport', function () { renderLaneLabels(); });
+    }
+
+    // Notify editor
+    if (typeof window.editor !== 'undefined' && window.editor.onGraphReady) {
+      window.editor.onGraphReady();
+    }
+  }
+
+  // --- Select a node ---
+  function selectNode(knotName) {
+    if (!cy) return;
+    var node = cy.getElementById(knotName);
+    if (!node || node.empty()) return;
+
+    // Clear previous
+    cy.elements().removeClass('highlighted dimmed');
+    cy.elements().unselect();
+
+    // Select and highlight connections
+    node.select();
+    selectedNode = knotName;
+
+    var connected = node.connectedEdges();
+    var neighbors = node.neighborhood();
+
+    connected.addClass('highlighted');
+
+    // Notify editor
+    if (typeof window.editor !== 'undefined' && window.editor.showKnotInspector) {
+      window.editor.showKnotInspector(knotName);
+    }
+  }
+
+  function clearNodeSelection() {
+    selectedNode = null;
+    if (cy) {
+      cy.elements().removeClass('highlighted dimmed');
+      cy.elements().unselect();
+    }
+  }
+
+  // --- Multi-selection ---
+  function notifySelection() {
+    if (!cy) return;
+    var selected = cy.nodes(':selected');
+    if (selected.length > 1) {
+      var names = [];
+      selected.forEach(function (n) { names.push(n.id()); });
+      selectedNode = null;
+      // Highlight all selected edges
+      cy.elements().removeClass('highlighted dimmed');
+      selected.connectedEdges().addClass('highlighted');
+      if (typeof window.editor !== 'undefined' && window.editor.showMultiInspector) {
+        window.editor.showMultiInspector(names);
+      }
+    } else if (selected.length === 1) {
+      selectNode(selected[0].id());
+    }
+  }
+
+  function getSelectedNodes() {
+    if (!cy) return [];
+    var names = [];
+    cy.nodes(':selected').forEach(function (n) { names.push(n.id()); });
+    return names;
+  }
+
+  // --- Center on knot ---
+  function centerOnKnot(knotName, skipAnimate) {
+    if (!cy) return;
+    var node = cy.getElementById(knotName);
+    if (!node || node.empty()) return;
+
+    if (skipAnimate) {
+      cy.center(node);
+    } else {
+      cy.animate({
+        center: { eles: node },
+        zoom: 1.5,
+        duration: 400,
+        easing: 'ease-in-out-cubic'
+      });
+    }
+
+    selectNode(knotName);
+  }
+
+  // --- Highlight path ---
+  function highlightPath(knotNames) {
+    if (!cy || !knotNames || !knotNames.length) return;
+
+    cy.elements().addClass('dimmed').removeClass('highlighted');
+
+    knotNames.forEach(function (name, i) {
+      var node = cy.getElementById(name);
+      if (node && !node.empty()) {
+        node.removeClass('dimmed').addClass('highlighted');
+
+        // Highlight edge to next in path
+        if (i < knotNames.length - 1) {
+          var nextName = knotNames[i + 1];
+          var edges = node.edgesTo(cy.getElementById(nextName));
+          edges.removeClass('dimmed').addClass('highlighted');
+        }
+      }
+    });
+  }
+
+  // --- Highlight character ---
+  function highlightCharacter(characterName) {
+    if (!cy || !parsedData) return;
+    var knots = parsedData.knots || {};
+    var matchingKnots = [];
+
+    Object.keys(knots).forEach(function (name) {
+      var knot = knots[name];
+      var content = (knot.content || '').toLowerCase();
+      if (content.indexOf(characterName.toLowerCase()) !== -1) {
+        matchingKnots.push(name);
+      }
+    });
+
+    if (matchingKnots.length === 0) return;
+
+    cy.elements().addClass('dimmed').removeClass('highlighted');
+
+    matchingKnots.forEach(function (name) {
+      var node = cy.getElementById(name);
+      if (node && !node.empty()) {
+        node.removeClass('dimmed').addClass('highlighted');
+        node.connectedEdges().removeClass('dimmed');
+      }
+    });
+  }
+
+  // --- Get selected ---
+  function getSelectedNode() {
+    return selectedNode;
+  }
+
+  // --- Lane labels for timeline/character-lanes ---
+  function renderLaneLabels() {
+    var container = document.getElementById('lane-labels');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (!cy || (currentLayout !== 'timeline' && currentLayout !== 'character-lanes')) return;
+
+    if (currentLayout === 'timeline') {
+      // Column headers for each day
+      for (var d = 0; d <= 6; d++) {
+        // Check if any node exists for this day
+        var hasNodes = cy.nodes().some(function (n) { return inferDay(n.id()) === d; });
+        if (!hasNodes) continue;
+
+        // Find leftmost node in this day column to position the label
+        var dayNodes = cy.nodes().filter(function (n) { return inferDay(n.id()) === d; });
+        if (dayNodes.length === 0) continue;
+
+        var bbox = dayNodes.boundingBox();
+        var pos = cy.renderer().projectIntoViewport((bbox.x1 + bbox.x2) / 2, bbox.y1 - 20);
+
+        var label = document.createElement('div');
+        label.className = 'lane-label';
+        label.textContent = d === 0 ? 'Shared' : d === 6 ? 'Endings' : 'Day ' + d;
+        label.style.left = pos[0] + 'px';
+        label.style.top = '8px';
+        label.style.transform = 'translateX(-50%)';
+        container.appendChild(label);
+      }
+    }
+
+    if (currentLayout === 'character-lanes') {
+      var laneKeys = buildCharacterLanes();
+      var lanes = laneKeys.map(function (k) { return k ? (k.charAt(0).toUpperCase() + k.slice(1)) : 'Other'; });
+      lanes.forEach(function (charName, idx) {
+        var laneChar = laneKeys[idx];
+        var laneNodes = cy.nodes().filter(function (n) { return inferCharacterForLayout(n.id()) === laneChar; });
+        if (laneNodes.length === 0) return;
+
+        var bbox = laneNodes.boundingBox();
+        var pos = cy.renderer().projectIntoViewport(bbox.x1 - 20, (bbox.y1 + bbox.y2) / 2);
+
+        var label = document.createElement('div');
+        label.className = 'lane-label';
+        label.textContent = charName;
+        label.style.left = '8px';
+        label.style.top = pos[1] + 'px';
+        label.style.transform = 'translateY(-50%)';
+        container.appendChild(label);
+      });
+    }
+  }
+
+  // --- Update layout ---
+  function updateLayout(layoutName) {
+    if (!cy) return;
+    if (layoutName) currentLayout = layoutName;
+    manualPositions = {};
+    cy.layout(getLayoutOptions(currentLayout)).run();
+    renderLaneLabels();
+  }
+
+  function setLayout(layoutName) {
+    currentLayout = layoutName;
+    updateLayout(layoutName);
+  }
+
+  // --- Filter by type ---
+  function filterByType(types) {
+    hiddenTypes = new Set();
+    var allTypes = Object.keys(TYPE_COLORS);
+
+    allTypes.forEach(function (t) {
+      if (types.indexOf(t) === -1) {
+        hiddenTypes.add(t);
+      }
+    });
+
+    applyTypeFilter();
+  }
+
+  function applyTypeFilter() {
+    if (!cy) return;
+    cy.nodes().forEach(function (node) {
+      var type = node.data('type');
+      if (hiddenTypes.has(type)) {
+        node.addClass('hidden-type');
+      } else {
+        node.removeClass('hidden-type');
+      }
+    });
+  }
+
+  // --- Clear selection ---
+  function clearSelection() {
+    clearNodeSelection();
+    if (typeof window.editor !== 'undefined' && window.editor.clearInspector) {
+      window.editor.clearInspector();
+    }
+  }
+
+  // --- Expose API ---
+  window.storyGraph = {
+    render: render,
+    centerOnKnot: centerOnKnot,
+    highlightPath: highlightPath,
+    highlightCharacter: highlightCharacter,
+    getSelectedNode: getSelectedNode,
+    getSelectedNodes: getSelectedNodes,
+    updateLayout: updateLayout,
+    setLayout: setLayout,
+    filterByType: filterByType,
+    clearSelection: clearSelection,
+    getCy: function () { return cy; }
+  };
+
+})();
