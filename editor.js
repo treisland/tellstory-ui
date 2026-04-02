@@ -60,8 +60,78 @@
     editingCharacterIdx: -1
   };
 
+  // --- Auto-save & Recent Files ---
+  var AUTO_SAVE_KEY = 'tellstory_autosave';
+  var RECENT_FILES_KEY = 'tellstory_recent_files';
+  var MAX_RECENT_FILES = 8;
+  var isDirty = false;
+
+  function autoSave() {
+    if (!state.rawSource) return;
+    try {
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({
+        fileName: state.fileName,
+        rawSource: state.rawSource,
+        savedAt: Date.now()
+      }));
+    } catch (e) {
+      // localStorage full or unavailable — silently ignore
+    }
+  }
+
+  function clearAutoSave() {
+    try { localStorage.removeItem(AUTO_SAVE_KEY); } catch (e) { /* ignore */ }
+  }
+
+  function getAutoSave() {
+    try {
+      var data = localStorage.getItem(AUTO_SAVE_KEY);
+      return data ? JSON.parse(data) : null;
+    } catch (e) { return null; }
+  }
+
+  function addRecentFile(fileName, source) {
+    try {
+      var recent = getRecentFiles();
+      // Remove duplicate
+      recent = recent.filter(function (r) { return r.fileName !== fileName; });
+      recent.unshift({ fileName: fileName, savedAt: Date.now(), sourceLength: source.length });
+      if (recent.length > MAX_RECENT_FILES) recent = recent.slice(0, MAX_RECENT_FILES);
+      localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recent));
+    } catch (e) { /* ignore */ }
+  }
+
+  function getRecentFiles() {
+    try {
+      var data = localStorage.getItem(RECENT_FILES_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (e) { return []; }
+  }
+
+  // --- Unsaved changes warning ---
+  window.addEventListener('beforeunload', function (e) {
+    if (isDirty && state.rawSource) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  // --- Font size ---
+  var FONT_SIZE_KEY = 'tellstory_font_size';
+  var fontSize = 13;
+  try {
+    var savedSize = localStorage.getItem(FONT_SIZE_KEY);
+    if (savedSize) fontSize = parseInt(savedSize, 10) || 13;
+  } catch (e) { /* ignore */ }
+
+  function applyFontSize() {
+    document.documentElement.style.setProperty('--editor-font-size', fontSize + 'px');
+    try { localStorage.setItem(FONT_SIZE_KEY, fontSize); } catch (e) { /* ignore */ }
+  }
+
   // --- Undo Stack ---
   var undoStack = [];
+  var redoStack = [];
   var MAX_UNDO = 50;
 
   function pushUndo(description) {
@@ -71,13 +141,45 @@
       timestamp: Date.now()
     });
     if (undoStack.length > MAX_UNDO) undoStack.shift();
+    redoStack = []; // Clear redo on new action
+    updateUndoRedoButtons();
   }
 
   function undo() {
     if (undoStack.length === 0) return;
     var prev = undoStack.pop();
+    redoStack.push({
+      description: prev.description,
+      source: state.rawSource,
+      timestamp: Date.now()
+    });
     loadSource(prev.source);
+    isDirty = true;
+    autoSave();
     showToast('Undo: ' + prev.description);
+    updateUndoRedoButtons();
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return;
+    var next = redoStack.pop();
+    undoStack.push({
+      description: next.description,
+      source: state.rawSource,
+      timestamp: Date.now()
+    });
+    loadSource(next.source);
+    isDirty = true;
+    autoSave();
+    showToast('Redo: ' + next.description);
+    updateUndoRedoButtons();
+  }
+
+  function updateUndoRedoButtons() {
+    var btnUndo = document.getElementById('btn-undo');
+    var btnRedo = document.getElementById('btn-redo');
+    if (btnUndo) btnUndo.disabled = undoStack.length === 0;
+    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
   }
 
   function loadSource(source) {
@@ -411,10 +513,22 @@
     // Hide empty state
     if (dom.graphEmpty) dom.graphEmpty.style.display = 'none';
 
+    // Auto-show validation panel when errors exist (on initial load only)
+    var errors = (state.validationResults && state.validationResults.errors) || [];
+    if (errors.length > 0 && dom.validationPanel) {
+      dom.validationPanel.classList.remove('collapsed');
+      document.body.classList.add('validation-open');
+    }
+
     // Auto-select start knot
     if (state.parsedData.knots && state.parsedData.knots.start) {
       selectKnot('start');
     }
+
+    // Track recent file and mark dirty
+    if (state.fileName) addRecentFile(state.fileName, state.rawSource);
+    isDirty = false; // Fresh load is not dirty
+    autoSave();
 
     // Only load game character portraits when loading the game's own story
     if (isGameStory && projectConfig.charactersPath && typeof loadPortraitsFromProject === 'function') {
@@ -502,6 +616,43 @@
   }
 
   // ============================================================
+  // Recent Files (rendered in empty state)
+  // ============================================================
+
+  function renderRecentFiles() {
+    var container = document.getElementById('recent-files-list');
+    if (!container) return;
+    var recent = getRecentFiles();
+    var saved = getAutoSave();
+    if (recent.length === 0) {
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+    container.innerHTML = '<h4 class="recent-files-title">Recent Files</h4>' +
+      recent.map(function (r) {
+        var canRestore = saved && saved.fileName === r.fileName;
+        if (canRestore) {
+          return '<button class="btn btn-link recent-file-item" data-filename="' + escapeHtml(r.fileName) + '">' +
+            escapeHtml(r.fileName) +
+            '</button>';
+        }
+        return '<span class="recent-file-item recent-file-inactive">' + escapeHtml(r.fileName) + '</span>';
+      }).join('');
+
+    container.querySelectorAll('button.recent-file-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var s = getAutoSave();
+        if (s && s.fileName === btn.getAttribute('data-filename')) {
+          state.fileName = s.fileName;
+          processSource(s.rawSource);
+          showToast('Loaded "' + s.fileName + '" from auto-save');
+        }
+      });
+    });
+  }
+
+  // ============================================================
   // Validation
   // ============================================================
 
@@ -543,6 +694,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    isDirty = false;
   }
 
   // ============================================================
@@ -1506,6 +1658,10 @@
     if (selectedBefore && state.parsedData.knots && state.parsedData.knots[selectedBefore]) {
       selectKnotQuiet(selectedBefore);
     }
+
+    // Mark dirty and auto-save
+    isDirty = true;
+    autoSave();
   }
 
   // ============================================================
@@ -1513,15 +1669,94 @@
   // ============================================================
 
   function bindEditingEvents() {
-    // Ctrl+Z for undo
+    // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo
     document.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        // Don't undo if in a textarea
-        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
         e.preventDefault();
         undo();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        redo();
       }
     });
+
+    // Undo/redo toolbar buttons
+    var btnUndo = document.getElementById('btn-undo');
+    var btnRedo = document.getElementById('btn-redo');
+    if (btnUndo) btnUndo.addEventListener('click', undo);
+    if (btnRedo) btnRedo.addEventListener('click', redo);
+    updateUndoRedoButtons();
+
+    // Font size controls
+    var btnFontUp = document.getElementById('btn-font-up');
+    var btnFontDown = document.getElementById('btn-font-down');
+    if (btnFontUp) {
+      btnFontUp.addEventListener('click', function () {
+        if (fontSize < 24) { fontSize++; applyFontSize(); }
+      });
+    }
+    if (btnFontDown) {
+      btnFontDown.addEventListener('click', function () {
+        if (fontSize > 9) { fontSize--; applyFontSize(); }
+      });
+    }
+    applyFontSize();
+
+    // Drag-and-drop .ink file loading
+    var dropTarget = document.getElementById('graph-container');
+    if (dropTarget) {
+      dropTarget.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        dropTarget.classList.add('drag-over');
+      });
+      dropTarget.addEventListener('dragleave', function (e) {
+        if (!dropTarget.contains(e.relatedTarget)) {
+          dropTarget.classList.remove('drag-over');
+        }
+      });
+      dropTarget.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dropTarget.classList.remove('drag-over');
+        var files = e.dataTransfer.files;
+        if (files.length > 0) {
+          var file = files[0];
+          if (file.name.match(/\.(ink|txt)$/i)) {
+            if (isDirty) {
+              showConfirmDialog('Load New File', 'You have unsaved changes. Load "' + file.name + '" anyway?', '', function () {
+                loadFile(file);
+              });
+            } else {
+              loadFile(file);
+            }
+          } else {
+            showToast('Please drop an .ink or .txt file');
+          }
+        }
+      });
+    }
+
+    // Auto-save recovery check on init
+    var saved = getAutoSave();
+    if (saved && saved.rawSource && !state.rawSource) {
+      var age = Date.now() - saved.savedAt;
+      var ageMin = Math.max(0, Math.round(age / 60000));
+      var ageStr = ageMin === 0 ? 'just now' : ageMin < 60 ? ageMin + ' min ago' : Math.round(ageMin / 60) + 'h ago';
+      showConfirmDialog(
+        'Recover Auto-Save',
+        'Found auto-saved work: "' + (saved.fileName || 'untitled') + '" (' + ageStr + '). Restore it?',
+        '',
+        function () {
+          state.fileName = saved.fileName || 'recovered.ink';
+          processSource(saved.rawSource);
+          showToast('Restored auto-saved work');
+        }
+      );
+    }
+
+    // Render recent files in empty state
+    renderRecentFiles();
 
     // Undo toast dismiss
     var toastDismiss = document.getElementById('undo-toast-dismiss');
@@ -1934,13 +2169,24 @@
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;
 
     var incoming = findIncomingConnections(knotName);
+    var knot = state.parsedData.knots[knotName];
+    var choiceCount = (knot.choices || []).length;
+    var choiceTargets = (knot.choices || []).filter(function (c) { return c.target; }).length;
+    var outgoing = (knot.diverts || []).length + choiceTargets;
     var message = 'Delete knot "' + knotName + '"?';
-    var details = '';
+    var detailParts = [];
 
     if (incoming.length > 0) {
-      details = 'Warning: The following knots have diverts to this knot that will break:\n' +
-        incoming.join(', ');
+      detailParts.push('Will break ' + incoming.length + ' incoming connection' +
+        (incoming.length !== 1 ? 's' : '') + ' from: ' + incoming.join(', '));
     }
+    if (choiceCount > 0) {
+      detailParts.push('Contains ' + choiceCount + ' choice' + (choiceCount !== 1 ? 's' : ''));
+    }
+    if (outgoing > 0) {
+      detailParts.push('Has ' + outgoing + ' outgoing connection' + (outgoing !== 1 ? 's' : ''));
+    }
+    var details = detailParts.length > 0 ? detailParts.join('\n') : '';
 
     showConfirmDialog('Delete Knot', message, details, function () {
       pushUndo('delete knot "' + knotName + '"');
@@ -3400,6 +3646,7 @@
     openAddKnotModal: openAddKnotModal,
     deleteKnotWithConfirm: deleteKnotWithConfirm,
     undo: undo,
+    redo: redo,
     rebuildSource: rebuildSource,
 
     // Expose state via getters

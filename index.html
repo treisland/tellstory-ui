@@ -26,6 +26,17 @@
       <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
       <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
       <div class="toolbar-divider"></div>
+      <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
+        </svg>
+      </button>
+      <div class="toolbar-divider"></div>
       <select id="layout-select" class="layout-select" title="Graph layout">
         <option value="dagre">Dagre (L→R)</option>
         <option value="dagre-tb">Dagre (T→B)</option>
@@ -55,6 +66,16 @@
       <button class="btn btn-icon" id="btn-zoom-fit" title="Fit to view">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-font-down" title="Decrease font size">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 4h6l-3 9H2L5 4zm7 4h5v2H9V8z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-font-up" title="Increase font size">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 4h6l-3 9H2L5 4zm9 3h2v2h2v2h-2v2H11v-2H9V9h2V7z"/>
         </svg>
       </button>
       <div class="toolbar-divider"></div>
@@ -123,6 +144,8 @@
           <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
           <button class="btn btn-secondary" id="btn-empty-game">Load from project</button>
         </div>
+        <div id="recent-files-list" class="recent-files" hidden></div>
+        <p class="empty-hint">You can also drag and drop an .ink file here</p>
       </div>
     </main>
 
