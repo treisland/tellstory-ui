@@ -3686,9 +3686,12 @@
     // Variable mutations
     if (varsList) {
       varsList.querySelectorAll('.se-var-row').forEach(function (row) {
-        var val = row.querySelector('.se-var-input');
-        if (val && val.value.trim()) {
-          lines.push('~ ' + val.value.trim());
+        var varName = row.querySelector('.se-var-name');
+        var op = row.querySelector('.se-var-op');
+        var val = row.querySelector('.se-var-value');
+        if (varName && varName.value && varName.value !== '__new__') {
+          var ink = mutationToInk(varName.value, op ? op.value : 'set', val ? val.value.trim() : '');
+          if (ink) lines.push('~ ' + ink);
         }
       });
     }
@@ -3707,8 +3710,13 @@
       choiceRows.forEach(function (row) {
         var text = row.querySelector('.se-choice-text').value.trim();
         var target = row.querySelector('.se-choice-target').value;
-        var cond = row.querySelector('.se-choice-condition');
-        var condVal = cond ? cond.value.trim() : '';
+        var condVarEl = row.querySelector('.se-cond-var');
+        var condOpEl = row.querySelector('.se-cond-op');
+        var condValEl = row.querySelector('.se-cond-value');
+        var condVal = '';
+        if (condVarEl && condVarEl.value && condVarEl.value !== '__new__' && condOpEl && condOpEl.value) {
+          condVal = conditionToInk(condVarEl.value, condOpEl.value, condValEl ? condValEl.value.trim() : '');
+        }
         var sticky = row.querySelector('.se-choice-sticky');
         var isSticky = sticky && sticky.checked;
         var subContent = row.querySelector('.se-choice-subcontent');
@@ -3759,6 +3767,150 @@
     }
   }
 
+  // --- Variable helpers for structured editor ---
+  function getVariableOptions(selectedVar) {
+    var vars = (state.parsedData && state.parsedData.variables) || {};
+    var names = Object.keys(vars).sort();
+    var html = '<option value="">— choose variable —</option>';
+
+    var bools = [];
+    var nums = [];
+    var strings = [];
+    names.forEach(function (n) {
+      var v = vars[n];
+      if (v.type === 'bool') bools.push(n);
+      else if (v.type === 'number') nums.push(n);
+      else strings.push(n);
+    });
+
+    if (bools.length > 0) {
+      html += '<optgroup label="True/False">';
+      bools.forEach(function (n) {
+        html += '<option value="' + escapeHtml(n) + '"' + (n === selectedVar ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      });
+      html += '</optgroup>';
+    }
+    if (nums.length > 0) {
+      html += '<optgroup label="Numbers">';
+      nums.forEach(function (n) {
+        html += '<option value="' + escapeHtml(n) + '"' + (n === selectedVar ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      });
+      html += '</optgroup>';
+    }
+    if (strings.length > 0) {
+      html += '<optgroup label="Text">';
+      strings.forEach(function (n) {
+        html += '<option value="' + escapeHtml(n) + '"' + (n === selectedVar ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
+      });
+      html += '</optgroup>';
+    }
+    html += '<option value="__new__">+ Create new variable...</option>';
+    return html;
+  }
+
+  function getVarType(varName) {
+    var vars = (state.parsedData && state.parsedData.variables) || {};
+    return vars[varName] ? vars[varName].type : 'number';
+  }
+
+  function handleCreateNewVar(selectEl) {
+    var name = prompt('Variable name (letters, numbers, underscores):');
+    if (!name || !name.match(/^\w+$/)) {
+      selectEl.value = '';
+      if (name !== null) showToast('Invalid variable name');
+      return null;
+    }
+    if (state.parsedData && state.parsedData.variables && state.parsedData.variables[name]) {
+      selectEl.value = name;
+      return name;
+    }
+    var type = prompt('Type: bool, number, or string', 'number');
+    if (!type) { selectEl.value = ''; return null; }
+    var initial = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    state.rawSource = 'VAR ' + name + ' = ' + initial + '\n' + state.rawSource;
+    // Re-parse to register the new variable
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+    showToast('Created variable "' + name + '"');
+    // Rebuild the select options with the new variable
+    selectEl.innerHTML = getVariableOptions(name);
+    selectEl.value = name;
+    return name;
+  }
+
+  function getOperationsForType(type) {
+    if (type === 'bool') {
+      return '<option value="set_true">Set to true</option>' +
+        '<option value="set_false">Set to false</option>' +
+        '<option value="toggle">Toggle</option>';
+    }
+    return '<option value="set">Set to</option>' +
+      '<option value="add">Add</option>' +
+      '<option value="subtract">Subtract</option>';
+  }
+
+  function getConditionOpsForType(type) {
+    if (type === 'bool') {
+      return '<option value="== true">is true</option>' +
+        '<option value="== false">is false</option>';
+    }
+    return '<option value="==">equals</option>' +
+      '<option value="!=">does not equal</option>' +
+      '<option value=">">is greater than</option>' +
+      '<option value="<">is less than</option>' +
+      '<option value=">=">is at least</option>' +
+      '<option value="<=">is at most</option>';
+  }
+
+  function mutationToInk(varName, operation, value) {
+    if (!varName) return '';
+    if (operation === 'set_true') return varName + ' = true';
+    if (operation === 'set_false') return varName + ' = false';
+    if (operation === 'toggle') return varName + ' = !(' + varName + ')';
+    if (operation === 'add') return varName + ' = ' + varName + ' + ' + (value || '1');
+    if (operation === 'subtract') return varName + ' = ' + varName + ' - ' + (value || '1');
+    if (operation === 'set') return varName + ' = ' + (value || '0');
+    return varName + ' = ' + (value || '0');
+  }
+
+  function conditionToInk(varName, operator, value) {
+    if (!varName) return '';
+    if (operator === '== true') return varName;
+    if (operator === '== false') return varName + ' == false';
+    return varName + ' ' + operator + ' ' + (value || '0');
+  }
+
+  function parseMutationFromInk(inkStr) {
+    // Parse "trust = trust + 1" or "has_key = true" etc.
+    var m = inkStr.match(/^(\w+)\s*=\s*(.+)$/);
+    if (!m) return { varName: '', operation: 'set', value: inkStr };
+    var varName = m[1];
+    var expr = m[2].trim();
+    if (expr === 'true') return { varName: varName, operation: 'set_true', value: '' };
+    if (expr === 'false') return { varName: varName, operation: 'set_false', value: '' };
+    if (expr.match(/^!\s*\(?\s*\w+\s*\)?$/)) return { varName: varName, operation: 'toggle', value: '' };
+    var addMatch = expr.match(new RegExp('^' + varName + '\\s*\\+\\s*(.+)$'));
+    if (addMatch) return { varName: varName, operation: 'add', value: addMatch[1].trim() };
+    var subMatch = expr.match(new RegExp('^' + varName + '\\s*-\\s*(.+)$'));
+    if (subMatch) return { varName: varName, operation: 'subtract', value: subMatch[1].trim() };
+    return { varName: varName, operation: 'set', value: expr };
+  }
+
+  function parseConditionFromInk(inkStr) {
+    if (!inkStr) return { varName: '', operator: '', value: '' };
+    // "has_key" (truthy bool)
+    if (inkStr.match(/^\w+$/)) return { varName: inkStr, operator: '== true', value: '' };
+    // "has_key == false"
+    var m = inkStr.match(/^(\w+)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
+    if (m) {
+      if (m[2] === '==' && m[3].trim() === 'true') return { varName: m[1], operator: '== true', value: '' };
+      if (m[2] === '==' && m[3].trim() === 'false') return { varName: m[1], operator: '== false', value: '' };
+      return { varName: m[1], operator: m[2], value: m[3].trim() };
+    }
+    return { varName: '', operator: '', value: inkStr };
+  }
+
   function addChoiceRow(container, choice, knotName) {
     var knots = state.parsedData ? Object.keys(state.parsedData.knots).sort() : [];
     var row = document.createElement('div');
@@ -3770,6 +3922,9 @@
       targetOptions += '<option value="' + escapeHtml(name) + '"' + sel + '>' + escapeHtml(name) + '</option>';
     });
 
+    var condParsed = choice ? parseConditionFromInk(choice.condition) : { varName: '', operator: '', value: '' };
+    var condVarType = condParsed.varName ? getVarType(condParsed.varName) : 'number';
+
     row.innerHTML =
       '<div class="se-choice-main">' +
         '<input type="text" class="form-input se-choice-text" placeholder="Choice text..." value="' + escapeHtml((choice && choice.text) || '') + '">' +
@@ -3777,10 +3932,40 @@
         '<button class="btn btn-icon se-choice-remove" title="Remove choice">&times;</button>' +
       '</div>' +
       '<div class="se-choice-extras">' +
-        '<input type="text" class="form-input form-input-sm se-choice-condition" placeholder="Condition (optional, e.g. trust > 5)" value="' + escapeHtml((choice && choice.condition) || '') + '">' +
+        '<span class="se-cond-label">Only show if:</span>' +
+        '<select class="form-input form-input-sm se-cond-var">' + getVariableOptions(condParsed.varName) + '</select>' +
+        '<select class="form-input form-input-sm se-cond-op">' + (condParsed.varName ? getConditionOpsForType(condVarType) : '<option value="">—</option>') + '</select>' +
+        '<input type="text" class="form-input form-input-sm se-cond-value" placeholder="value" value="' + escapeHtml(condParsed.value) + '"' + (condVarType === 'bool' || !condParsed.varName ? ' hidden' : '') + '>' +
         '<label class="se-choice-sticky-label"><input type="checkbox" class="se-choice-sticky"' + (choice && choice.sticky ? ' checked' : '') + '> Repeatable</label>' +
       '</div>' +
       (choice && choice.subContent ? '<textarea class="form-input form-input-sm se-choice-subcontent" rows="2" placeholder="Text shown after choosing...">' + escapeHtml(choice.subContent) + '</textarea>' : '<textarea class="form-input form-input-sm se-choice-subcontent" rows="2" placeholder="Text shown after choosing..." hidden></textarea>');
+
+    // Set condition operator
+    var condOp = row.querySelector('.se-cond-op');
+    if (condParsed.operator) condOp.value = condParsed.operator;
+
+    // Condition variable change handler
+    var condVar = row.querySelector('.se-cond-var');
+    var condValue = row.querySelector('.se-cond-value');
+    condVar.addEventListener('change', function () {
+      if (condVar.value === '__new__') {
+        handleCreateNewVar(condVar);
+      }
+      if (condVar.value && condVar.value !== '__new__') {
+        var t = getVarType(condVar.value);
+        condOp.innerHTML = getConditionOpsForType(t);
+        condValue.hidden = (t === 'bool');
+        condValue.value = '';
+      } else {
+        condOp.innerHTML = '<option value="">—</option>';
+        condValue.hidden = true;
+      }
+    });
+
+    condOp.addEventListener('change', function () {
+      var op = condOp.value;
+      condValue.hidden = (op === '== true' || op === '== false' || !condVar.value);
+    });
 
     row.querySelector('.se-choice-remove').addEventListener('click', function () {
       row.remove();
@@ -3792,11 +3977,44 @@
   }
 
   function addVarMutationRow(container, value) {
+    var parsed = parseMutationFromInk(value || '');
+    var varType = parsed.varName ? getVarType(parsed.varName) : 'number';
     var row = document.createElement('div');
     row.className = 'se-var-row';
+
     row.innerHTML =
-      '<input type="text" class="form-input form-input-sm se-var-input" placeholder="e.g. trust = trust + 1" value="' + escapeHtml(value || '') + '">' +
+      '<select class="form-input form-input-sm se-var-name">' + getVariableOptions(parsed.varName) + '</select>' +
+      '<select class="form-input form-input-sm se-var-op">' + getOperationsForType(varType) + '</select>' +
+      '<input type="text" class="form-input form-input-sm se-var-value" placeholder="value" value="' + escapeHtml(parsed.value) + '">' +
       '<button class="btn btn-icon se-var-remove" title="Remove">&times;</button>';
+
+    // Set operation
+    var opSelect = row.querySelector('.se-var-op');
+    if (parsed.operation) opSelect.value = parsed.operation;
+
+    // Hide value field for bool operations
+    var valueInput = row.querySelector('.se-var-value');
+    if (varType === 'bool' || parsed.operation === 'toggle' || parsed.operation === 'set_true' || parsed.operation === 'set_false') {
+      valueInput.hidden = true;
+    }
+
+    // Variable change: update operations and value visibility
+    var varSelect = row.querySelector('.se-var-name');
+    varSelect.addEventListener('change', function () {
+      if (varSelect.value === '__new__') {
+        handleCreateNewVar(varSelect);
+      }
+      var t = getVarType(varSelect.value);
+      opSelect.innerHTML = getOperationsForType(t);
+      valueInput.hidden = (t === 'bool');
+      valueInput.value = '';
+    });
+
+    opSelect.addEventListener('change', function () {
+      var op = opSelect.value;
+      valueInput.hidden = (op === 'set_true' || op === 'set_false' || op === 'toggle');
+    });
+
     row.querySelector('.se-var-remove').addEventListener('click', function () { row.remove(); });
     container.appendChild(row);
   }

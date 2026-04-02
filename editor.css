@@ -3151,13 +3151,48 @@ body.validation-open #main-layout {
   align-items: center;
 }
 
-.se-var-input {
+.se-var-name {
+  flex: 2;
+  min-width: 0;
+}
+
+.se-var-op {
+  flex: 1.5;
+  min-width: 0;
+}
+
+.se-var-value {
   flex: 1;
+  min-width: 50px;
   font-family: var(--font-mono);
 }
 
 .se-var-remove {
   color: var(--error);
+}
+
+/* Condition builder on choices */
+.se-cond-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.se-cond-var {
+  flex: 2;
+  min-width: 0;
+}
+
+.se-cond-op {
+  flex: 1.5;
+  min-width: 0;
+}
+
+.se-cond-value {
+  flex: 1;
+  min-width: 40px;
+  font-family: var(--font-mono);
 }
 
 /* --- Form hints --- */
