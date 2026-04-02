@@ -1442,6 +1442,7 @@ body.validation-open #main-layout {
   font-size: 10px;
   color: var(--text-muted);
   flex-shrink: 0;
+  text-transform: capitalize;
 }
 
 /* --- Filter Dropdown --- */
@@ -1622,8 +1623,45 @@ body.validation-open #main-layout {
   outline: none;
 }
 
+.syntax-editor-container {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+  overflow: hidden;
+}
+
+.syntax-editor-container .ink-editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: transparent;
+  caret-color: var(--text);
+  background: transparent;
+  z-index: 2;
+  overflow: auto;
+}
+
+.syntax-editor-container .ink-editor-preview {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  z-index: 1;
+  pointer-events: none;
+  margin: 0;
+  border: none;
+  overflow: hidden;
+  background: var(--bg-input);
+  box-sizing: border-box;
+}
+
 .ink-editor-preview {
-  display: none;
   padding: 14px 16px;
   background: var(--bg-input);
   font-family: var(--font-mono);
@@ -1632,7 +1670,6 @@ body.validation-open #main-layout {
   white-space: pre-wrap;
   word-break: break-word;
   overflow: auto;
-  max-height: 400px;
 }
 
 /* --- Syntax Highlighting Classes (applied in preview) --- */
@@ -1664,6 +1701,11 @@ body.validation-open #main-layout {
 .syntax-knot-header {
   color: var(--accent);
   font-weight: 700;
+}
+
+.syntax-declaration {
+  color: #F5A623;
+  font-weight: 600;
 }
 
 /* --- Choice Edit Row --- */
@@ -1910,6 +1952,37 @@ body.validation-open #main-layout {
 
 .context-menu-item:hover {
   background: var(--bg-hover);
+}
+
+.context-menu-separator {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+.context-menu-item--danger {
+  color: var(--error);
+}
+
+.context-menu-item--danger:hover {
+  background: var(--error);
+  color: #fff;
+}
+
+.context-menu-submenu {
+  padding: 4px 0;
+}
+
+.context-menu-subitem {
+  padding: 6px 20px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.context-menu-subitem:hover {
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 /* --- Drag-to-Connect Popup --- */
@@ -3378,6 +3451,7 @@ body.validation-open #main-layout {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 12px 16px;
+  min-height: 140px;
   cursor: pointer;
   transition: border-color var(--transition), background var(--transition);
 }
@@ -3397,6 +3471,63 @@ body.validation-open #main-layout {
   font-size: 12px;
   color: var(--text-secondary);
   line-height: 1.4;
+}
+
+/* --- Enhanced Template Cards --- */
+.template-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.template-card-difficulty {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.template-card-stats {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.template-card-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.template-card-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.template-feature-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: var(--bg-hover);
+  border-radius: 10px;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+/* --- Structure Guide Cards --- */
+.template-card--structure {
+  border-left: 3px solid var(--accent);
+}
+
+.template-card--structure .template-card-name {
+  display: flex;
+  align-items: center;
 }
 
 /* --- Tutorial overlay --- */
@@ -3503,4 +3634,232 @@ body.validation-open #main-layout {
   opacity: 0.3;
   cursor: default;
   pointer-events: none;
+}
+
+/* --- Node Type Templates --- */
+.add-knot-choice-row .btn-icon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+#add-knot-type-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+/* --- Drag-to-Connect Label --- */
+.drag-connect-label {
+  position: fixed;
+  pointer-events: none;
+  z-index: 10000;
+  padding: 4px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.drag-connect-label--active {
+  background: #50C878;
+  color: #fff;
+  border-color: #50C878;
+}
+
+/* --- Pattern Library --- */
+.pattern-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.pattern-tab {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pattern-tab:hover {
+  background: var(--bg-hover);
+}
+
+.pattern-tab.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.pattern-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.pattern-card {
+  padding: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.pattern-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pattern-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.pattern-card-difficulty {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.pattern-card-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 4px 0 0;
+}
+
+.pattern-card-vars {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin: 6px 0 0;
+}
+
+.pattern-card-vars code {
+  background: var(--bg-hover);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.pattern-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pattern-preview {
+  margin-top: 8px;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+/* --- Contextual Tutorial --- */
+.tutorial-contextual .tutorial-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tutorial-dismiss-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.tutorial-dismiss-check {
+  margin: 0;
+  cursor: pointer;
+}
+
+/* --- Suggestion Engine --- */
+.suggestions-bar {
+  background: var(--bg-panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  margin: 8px;
+  overflow: hidden;
+}
+
+.suggestions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.suggestions-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+}
+
+.suggestions-close {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.suggestions-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  transition: background 0.15s;
+}
+
+.suggestion-item:first-child {
+  border-top: none;
+}
+
+.suggestion-item:hover {
+  background: var(--bg-hover);
+}
+
+.suggestion-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+
+.suggestion-text {
+  flex: 1;
 }

@@ -18,6 +18,9 @@
     blank: {
       name: 'Blank Story',
       description: 'A minimal starting point with one scene and a choice.',
+      difficulty: 'beginner',
+      features: ['variables', 'choices', 'endings'],
+      stats: { scenes: 3, variables: 1, choices: 3, endings: 1 },
       source: [
         'VAR example_var = 0',
         '',
@@ -45,6 +48,9 @@
     mystery: {
       name: 'Mystery Investigation',
       description: 'A short mystery with clues, suspects, and two endings.',
+      difficulty: 'intermediate',
+      features: ['variables', 'conditions', 'multiple endings', 'investigation'],
+      stats: { scenes: 8, variables: 2, choices: 12, endings: 2 },
       source: [
         'VAR found_clue = false',
         'VAR suspect_trust = 0',
@@ -121,6 +127,9 @@
     dialogue: {
       name: 'Character Dialogue',
       description: 'A conversation between two characters with trust and branching.',
+      difficulty: 'intermediate',
+      features: ['variables', 'conditions', 'character interaction', 'trust system'],
+      stats: { scenes: 10, variables: 2, choices: 12, endings: 3 },
       source: [
         'VAR trust = 0',
         'VAR has_apologized = false',
@@ -222,6 +231,9 @@
     branching: {
       name: 'Branching Adventure',
       description: 'An exploration story with multiple paths and a hub structure.',
+      difficulty: 'advanced',
+      features: ['variables', 'conditions', 'hub structure', 'gates', 'multiple paths'],
+      stats: { scenes: 11, variables: 3, choices: 14, endings: 2 },
       source: [
         'VAR has_key = false',
         'VAR has_map = false',
@@ -321,6 +333,9 @@
     supermarket: {
       name: 'Supermarket Showdown',
       description: 'A shopping trip gone wrong — uses gates, conditions, variables, and multiple endings.',
+      difficulty: 'advanced',
+      features: ['variables', 'conditions', 'gates', 'sticky choices', 'hub structure', 'multiple endings'],
+      stats: { scenes: 20, variables: 11, choices: 30, endings: 3 },
       source: [
         'VAR has_shopping_list = false',
         'VAR has_cart = false',
@@ -546,6 +561,277 @@
     }
   };
 
+  var STORY_STRUCTURES = {
+    linear: {
+      name: 'Linear',
+      description: 'A straightforward beginning, middle, and end. Great for first stories.',
+      difficulty: 'beginner',
+      icon: '\u2192',
+      source: [
+        '-> opening',
+        '',
+        '=== opening ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Opening',
+        'Your story begins here. Set the scene and introduce the reader to the world.',
+        '',
+        '* [Continue] -> middle',
+        '',
+        '=== middle ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Middle',
+        'The story develops. Something happens that changes things.',
+        '',
+        '* [Continue] -> climax',
+        '',
+        '=== climax ===',
+        '# TYPE: decision',
+        '# DISPLAY_NAME: Climax',
+        'The pivotal moment. The reader faces the central challenge.',
+        '',
+        '* [Choice A] -> ending',
+        '* [Choice B] -> ending',
+        '',
+        '=== ending ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Ending',
+        'The story wraps up. What changed? What did the reader learn?',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    branching: {
+      name: 'Branching Paths',
+      description: 'The story splits into different paths based on reader choices, leading to different endings.',
+      difficulty: 'intermediate',
+      icon: '\u2442',
+      source: [
+        '-> opening',
+        '',
+        '=== opening ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Opening',
+        'Your story begins. Set up the world and the central question.',
+        '',
+        '* [Take path A] -> path_a',
+        '* [Take path B] -> path_b',
+        '',
+        '=== path_a ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Path A',
+        'This branch follows one direction. What happens here?',
+        '',
+        '* [Continue down this path] -> ending_a',
+        '* [Switch directions] -> path_b',
+        '',
+        '=== path_b ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Path B',
+        'This branch follows another direction. What makes it different?',
+        '',
+        '* [Continue down this path] -> ending_b',
+        '* [Switch directions] -> path_a',
+        '',
+        '=== ending_a ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Ending A',
+        'How does this path resolve?',
+        '',
+        '-> END',
+        '',
+        '=== ending_b ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Ending B',
+        'How does this path resolve differently?',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    hub_spoke: {
+      name: 'Hub & Spoke',
+      description: 'A central location the reader returns to, with explorable branches. Perfect for exploration games.',
+      difficulty: 'intermediate',
+      icon: '\u2609',
+      source: [
+        '-> intro',
+        '',
+        '=== intro ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Introduction',
+        'Welcome the reader and introduce the central location.',
+        '',
+        '* [Enter] -> hub',
+        '',
+        '=== hub ===',
+        '# TYPE: hub',
+        '# DISPLAY_NAME: Central Hub',
+        'The reader is at the heart of the story. Several paths branch out from here.',
+        '',
+        '+ [Explore Location A] -> location_a',
+        '+ [Explore Location B] -> location_b',
+        '+ [Explore Location C] -> location_c',
+        '+ [Ready to finish] -> finale',
+        '',
+        '=== location_a ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Location A',
+        'What does the reader find here?',
+        '',
+        '+ [Return to hub] -> hub',
+        '',
+        '=== location_b ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Location B',
+        'What does the reader discover here?',
+        '',
+        '+ [Return to hub] -> hub',
+        '',
+        '=== location_c ===',
+        '# TYPE: character',
+        '# DISPLAY_NAME: Location C',
+        'Who does the reader meet here?',
+        '',
+        '+ [Return to hub] -> hub',
+        '',
+        '=== finale ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Finale',
+        'The story concludes based on what the reader explored.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    mystery: {
+      name: 'Mystery Investigation',
+      description: 'Gather clues, talk to suspects, then confront the truth. Clue-gated endings.',
+      difficulty: 'advanced',
+      icon: '\uD83D\uDD0D',
+      source: [
+        'VAR clue_count = 0',
+        '',
+        '-> crime_scene',
+        '',
+        '=== crime_scene ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Crime Scene',
+        'The reader arrives at the scene. Set up the mystery.',
+        '',
+        '* [Examine evidence] -> evidence',
+        '* [Talk to witness] -> witness',
+        '* [Look around] -> search_area',
+        '',
+        '=== evidence ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Examine Evidence',
+        '~ clue_count = clue_count + 1',
+        'What does the evidence reveal?',
+        '',
+        '* [Continue investigating] -> crime_scene',
+        '',
+        '=== witness ===',
+        '# TYPE: character',
+        '# DISPLAY_NAME: Talk to Witness',
+        '~ clue_count = clue_count + 1',
+        'What does the witness say?',
+        '',
+        '* [Continue investigating] -> crime_scene',
+        '',
+        '=== search_area ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Search the Area',
+        '~ clue_count = clue_count + 1',
+        'What do you find?',
+        '',
+        '* {clue_count >= 2} [Confront the suspect] -> confrontation',
+        '* [Keep looking] -> crime_scene',
+        '',
+        '=== confrontation ===',
+        '# TYPE: gate',
+        '# DISPLAY_NAME: Confrontation',
+        'The reader faces the suspect with the clues they have gathered.',
+        '',
+        '* {clue_count >= 3} [Present all the evidence] -> ending_solved',
+        '* [Make an accusation] -> ending_partial',
+        '',
+        '=== ending_solved ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Case Solved',
+        'The full truth comes out. Justice is served.',
+        '',
+        '-> END',
+        '',
+        '=== ending_partial ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Partial Resolution',
+        'Some questions remain unanswered...',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    time_loop: {
+      name: 'Time Loop',
+      description: 'The reader relives the same events but can make different choices each time. Knowledge persists.',
+      difficulty: 'advanced',
+      icon: '\u21BB',
+      source: [
+        'VAR loop_count = 0',
+        'VAR discovered_secret = false',
+        'VAR found_exit = false',
+        '',
+        '-> loop_start',
+        '',
+        '=== loop_start ===',
+        '# TYPE: hub',
+        '# DISPLAY_NAME: Loop Begins',
+        '~ loop_count = loop_count + 1',
+        '{loop_count == 1: You wake up. Everything feels normal.}',
+        '{loop_count == 2: You wake up. Wait... didn\'t this already happen?}',
+        '{loop_count >= 3: Again. You know the drill by now.}',
+        '',
+        '+ [Go left] -> path_left',
+        '+ [Go right] -> path_right',
+        '+ {discovered_secret} [Try the hidden door] -> hidden_path',
+        '',
+        '=== path_left ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Left Path',
+        'What happens when the reader goes left?',
+        '',
+        '+ [Continue] -> loop_event',
+        '',
+        '=== path_right ===',
+        '# TYPE: investigation',
+        '# DISPLAY_NAME: Right Path',
+        '~ discovered_secret = true',
+        'What does the reader discover going right?',
+        '',
+        '+ [Continue] -> loop_event',
+        '',
+        '=== loop_event ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Key Event',
+        'Something happens that resets the loop.',
+        '',
+        '+ [The loop resets...] -> loop_start',
+        '',
+        '=== hidden_path ===',
+        '# TYPE: gate',
+        '# DISPLAY_NAME: Hidden Path',
+        '~ found_exit = true',
+        'The reader found the way out!',
+        '',
+        '+ [Break free] -> ending_escape',
+        '',
+        '=== ending_escape ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Escape',
+        'The loop is broken. Freedom at last.',
+        '',
+        '-> END'
+      ].join('\n')
+    }
+  };
+
   var NEW_STORY_TEMPLATE = STORY_TEMPLATES.blank.source;
 
   // --- Character presets ---
@@ -569,6 +855,44 @@
     trigger: 'Event Trigger',
     merge: 'Path Join',
     gate: 'Condition Gate'
+  };
+
+  var NODE_TYPE_TEMPLATES = {
+    decision: {
+      narrative: 'The reader faces a choice here...',
+      choices: ['Option A', 'Option B'],
+      hint: 'Decision scenes give readers 2 or more options to choose from.'
+    },
+    gate: {
+      narrative: 'This scene checks a condition before letting the reader proceed...',
+      choices: ['Continue'],
+      hint: 'Gate scenes use variables to control access. Add a condition to the choice below.'
+    },
+    hub: {
+      narrative: 'From here, several paths are available...',
+      choices: ['Go to location A', 'Go to location B', 'Go to location C'],
+      hint: 'Hub scenes are central locations readers return to. Connect multiple paths.'
+    },
+    ending: {
+      narrative: 'The story concludes here...',
+      choices: [],
+      hint: 'Ending scenes wrap up the story. They don\'t need choices \u2014 they end with -> END.'
+    },
+    character: {
+      narrative: 'You meet someone important here...',
+      choices: ['Talk to them', 'Walk away'],
+      hint: 'Character scenes focus on interaction with a specific character.'
+    },
+    investigation: {
+      narrative: 'You search for clues...',
+      choices: ['Examine the desk', 'Check the window', 'Look under the rug'],
+      hint: 'Investigation scenes let readers explore and discover information.'
+    },
+    plot: {
+      narrative: 'The story continues...',
+      choices: [],
+      hint: 'Plot scenes advance the main narrative.'
+    }
   };
 
   function getTypeDisplayName(type) {
@@ -788,12 +1112,155 @@
     renderStep();
   }
 
+  var CONTEXTUAL_TUTORIALS = {
+    graph: {
+      key: 'tellstory_tutorial_graph',
+      steps: [
+        { target: '#cy', title: 'Your Story Map', text: 'Each box is a scene in your story. Lines show how scenes connect through choices.', position: 'center' },
+        { target: '#cy', title: 'Click to Select', text: 'Click any scene to see its details in the Inspector panel on the right.', position: 'center' },
+        { target: '#cy', title: 'Right-Click for Actions', text: 'Right-click a scene for quick actions: edit, duplicate, delete, or change its type.', position: 'center' },
+        { target: '#cy', title: 'Connect Scenes', text: 'Hold Alt and drag from one scene to another to create a connection between them.', position: 'center' }
+      ]
+    },
+    editor: {
+      key: 'tellstory_tutorial_editor',
+      steps: [
+        { target: null, title: 'Scene Editor', text: 'The Visual tab lets you edit scenes without writing code. Use the fields and dropdowns to build your scene.', position: 'center' },
+        { target: null, title: 'Advanced Mode', text: 'Switch to the Advanced tab to see and edit the raw Ink code with syntax highlighting.', position: 'center' },
+        { target: null, title: 'Adding Choices', text: 'Use the "+ Add Choice" button to give readers options. Each choice can lead to a different scene.', position: 'center' }
+      ]
+    },
+    validation: {
+      key: 'tellstory_tutorial_validation',
+      steps: [
+        { target: '#validation-panel', title: 'Story Health Check', text: 'This panel shows problems in your story. Errors (red) must be fixed. Warnings (yellow) are suggestions.', position: 'above' },
+        { target: '#validation-panel', title: 'Click to Navigate', text: 'Click any issue to jump directly to the scene that needs attention.', position: 'above' }
+      ]
+    },
+    templates: {
+      key: 'tellstory_tutorial_templates',
+      steps: [
+        { target: null, title: 'Choose a Starting Point', text: 'Templates give you a complete example story. Structure guides give you the shape to fill in yourself.', position: 'center' },
+        { target: null, title: 'Difficulty Levels', text: 'Green = beginner-friendly. Yellow = some complexity. Red = advanced features like conditions and gates.', position: 'center' }
+      ]
+    },
+    patterns: {
+      key: 'tellstory_tutorial_patterns',
+      steps: [
+        { target: null, title: 'Pattern Library', text: 'Patterns are reusable scene building blocks. Insert them into your story and customize the text.', position: 'center' },
+        { target: null, title: 'Variables Included', text: 'Some patterns need variables — they\'ll be added automatically if your story doesn\'t have them yet.', position: 'center' }
+      ]
+    }
+  };
+
   function checkFirstRun() {
     try {
       if (!localStorage.getItem(TUTORIAL_KEY)) {
         setTimeout(showTutorial, 500);
       }
     } catch (e) { /* ignore */ }
+  }
+
+  function showContextTutorial(tutorialId) {
+    var tut = CONTEXTUAL_TUTORIALS[tutorialId];
+    if (!tut) return;
+
+    try {
+      if (localStorage.getItem(tut.key)) return;
+    } catch (e) { return; }
+
+    var currentStep = 0;
+    var steps = tut.steps;
+
+    var overlay = document.createElement('div');
+    overlay.className = 'tutorial-overlay tutorial-contextual';
+    overlay.innerHTML = '<div class="tutorial-backdrop"></div>' +
+      '<div class="tutorial-card">' +
+        '<div class="tutorial-step-indicator"></div>' +
+        '<h3 class="tutorial-title"></h3>' +
+        '<p class="tutorial-text"></p>' +
+        '<div class="tutorial-actions">' +
+          '<label class="tutorial-dismiss-label"><input type="checkbox" class="tutorial-dismiss-check"> Don\'t show again</label>' +
+          '<div style="display:flex;gap:6px">' +
+            '<button class="btn btn-secondary tutorial-skip">Dismiss</button>' +
+            '<button class="btn btn-primary tutorial-next">Next</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    var card = overlay.querySelector('.tutorial-card');
+    var titleEl = overlay.querySelector('.tutorial-title');
+    var textEl = overlay.querySelector('.tutorial-text');
+    var stepEl = overlay.querySelector('.tutorial-step-indicator');
+    var nextBtn = overlay.querySelector('.tutorial-next');
+    var skipBtn = overlay.querySelector('.tutorial-skip');
+    var dismissCheck = overlay.querySelector('.tutorial-dismiss-check');
+
+    function renderStep() {
+      var step = steps[currentStep];
+      titleEl.textContent = step.title;
+      textEl.textContent = step.text;
+      stepEl.textContent = (currentStep + 1) + ' of ' + steps.length;
+      nextBtn.textContent = currentStep === steps.length - 1 ? 'Got it' : 'Next';
+
+      var prev = document.querySelector('.tutorial-highlight');
+      if (prev) prev.classList.remove('tutorial-highlight');
+
+      if (step.target) {
+        var el = document.querySelector(step.target);
+        if (el) {
+          el.classList.add('tutorial-highlight');
+          var rect = el.getBoundingClientRect();
+          card.style.position = 'fixed';
+          card.style.transform = '';
+          if (step.position === 'above') {
+            card.style.top = Math.max(10, rect.top - 180) + 'px';
+            card.style.left = Math.max(10, rect.left + rect.width / 2 - 160) + 'px';
+          } else if (step.position === 'below') {
+            card.style.top = (rect.bottom + 12) + 'px';
+            card.style.left = (rect.left + rect.width / 2 - 160) + 'px';
+          } else {
+            card.style.top = '50%';
+            card.style.left = '50%';
+            card.style.transform = 'translate(-50%, -50%)';
+          }
+        } else {
+          card.style.top = '50%';
+          card.style.left = '50%';
+          card.style.transform = 'translate(-50%, -50%)';
+        }
+      } else {
+        card.style.top = '50%';
+        card.style.left = '50%';
+        card.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+
+    function closeTutorial() {
+      var hl = document.querySelector('.tutorial-highlight');
+      if (hl) hl.classList.remove('tutorial-highlight');
+      overlay.remove();
+      if (dismissCheck.checked) {
+        try { localStorage.setItem(tut.key, '1'); } catch (e) { /* ignore */ }
+      }
+    }
+
+    nextBtn.addEventListener('click', function () {
+      currentStep++;
+      if (currentStep >= steps.length) {
+        // Always mark as seen when completing all steps
+        try { localStorage.setItem(tut.key, '1'); } catch (e) { /* ignore */ }
+        closeTutorial();
+      } else {
+        card.style.transform = '';
+        renderStep();
+      }
+    });
+
+    skipBtn.addEventListener('click', closeTutorial);
+
+    renderStep();
   }
 
   // --- Keyboard shortcuts modal ---
@@ -1004,6 +1471,8 @@
     initSearchReplace();
     initReadingView();
     initVersionHistory();
+    bindPatternLibrary();
+    bindSuggestions();
     checkFirstRun();
   }
 
@@ -1097,6 +1566,18 @@
     dom.btnEmptyLoad.addEventListener('click', function () { dom.fileInput.click(); });
     dom.btnEmptyNew.addEventListener('click', newStory);
     dom.btnEmptyGame.addEventListener('click', loadFromProject);
+
+    // Reset tips button
+    var btnResetTips = document.getElementById('btn-reset-tips');
+    if (btnResetTips) {
+      btnResetTips.addEventListener('click', function () {
+        Object.keys(CONTEXTUAL_TUTORIALS).forEach(function (key) {
+          try { localStorage.removeItem(CONTEXTUAL_TUTORIALS[key].key); } catch (e) { /* ignore */ }
+        });
+        try { localStorage.removeItem(TUTORIAL_KEY); } catch (e) { /* ignore */ }
+        showToast('All tips reset — they\'ll appear again as you use each feature');
+      });
+    }
 
     // Layout selector
     var layoutSelect = document.getElementById('layout-select');
@@ -1323,12 +1804,47 @@
     var list = document.getElementById('template-list');
     list.innerHTML = '';
 
+    var difficultyColors = { beginner: '#50C878', intermediate: '#F5A623', advanced: '#E74C3C' };
+    var difficultyLabels = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+
     Object.keys(STORY_TEMPLATES).forEach(function (key) {
       var tmpl = STORY_TEMPLATES[key];
       var card = document.createElement('button');
       card.className = 'template-card';
-      card.innerHTML = '<h4 class="template-card-name">' + escapeHtml(tmpl.name) + '</h4>' +
-        '<p class="template-card-desc">' + escapeHtml(tmpl.description) + '</p>';
+
+      var statsHtml = '';
+      if (tmpl.stats) {
+        statsHtml = '<div class="template-card-stats">' +
+          '<span title="Scenes">' + tmpl.stats.scenes + ' scenes</span>' +
+          '<span title="Choices">' + tmpl.stats.choices + ' choices</span>' +
+          '<span title="Endings">' + tmpl.stats.endings + ' ending' + (tmpl.stats.endings !== 1 ? 's' : '') + '</span>' +
+          '</div>';
+      }
+
+      var featuresHtml = '';
+      if (tmpl.features && tmpl.features.length > 0) {
+        featuresHtml = '<div class="template-card-features">' +
+          tmpl.features.map(function(f) {
+            return '<span class="template-feature-badge">' + escapeHtml(f) + '</span>';
+          }).join('') +
+          '</div>';
+      }
+
+      var difficultyHtml = '';
+      if (tmpl.difficulty) {
+        var dColor = difficultyColors[tmpl.difficulty] || 'var(--text-secondary)';
+        difficultyHtml = '<span class="template-card-difficulty" style="color:' + dColor + '">' +
+          difficultyLabels[tmpl.difficulty] + '</span>';
+      }
+
+      card.innerHTML = '<div class="template-card-header">' +
+        '<h4 class="template-card-name">' + escapeHtml(tmpl.name) + '</h4>' +
+        difficultyHtml +
+        '</div>' +
+        '<p class="template-card-desc">' + escapeHtml(tmpl.description) + '</p>' +
+        statsHtml +
+        featuresHtml;
+
       card.addEventListener('click', function () {
         modal.hidden = true;
         state.fileName = key + '_story.ink';
@@ -1338,7 +1854,40 @@
       list.appendChild(card);
     });
 
+    // Add structure guide section
+    var structureHeader = document.createElement('h4');
+    structureHeader.style.cssText = 'margin:20px 0 8px;font-size:13px;color:var(--text-secondary)';
+    structureHeader.textContent = 'Or start with a story structure:';
+    list.appendChild(structureHeader);
+
+    var structureDesc = document.createElement('p');
+    structureDesc.style.cssText = 'font-size:11px;color:var(--text-secondary);margin-bottom:12px;opacity:0.7';
+    structureDesc.textContent = 'These scaffolds give you the shape of a story with placeholder text you fill in.';
+    list.appendChild(structureDesc);
+
+    Object.keys(STORY_STRUCTURES).forEach(function (key) {
+      var struct = STORY_STRUCTURES[key];
+      var card = document.createElement('button');
+      card.className = 'template-card template-card--structure';
+      card.innerHTML = '<div class="template-card-header">' +
+        '<h4 class="template-card-name">' +
+        '<span style="margin-right:6px">' + struct.icon + '</span>' +
+        escapeHtml(struct.name) + '</h4>' +
+        '<span class="template-card-difficulty" style="color:' + (difficultyColors[struct.difficulty] || 'inherit') + '">' +
+        (struct.difficulty || '') + '</span>' +
+        '</div>' +
+        '<p class="template-card-desc">' + escapeHtml(struct.description) + '</p>';
+      card.addEventListener('click', function () {
+        modal.hidden = true;
+        state.fileName = key + '_structure.ink';
+        processSource(struct.source);
+        showToast('Created story structure: "' + struct.name + '"');
+      });
+      list.appendChild(card);
+    });
+
     modal.hidden = false;
+    setTimeout(function () { showContextTutorial('templates'); }, 500);
 
     var closeBtn = document.getElementById('template-close');
     var backdrop = modal.querySelector('.node-editor-backdrop');
@@ -1385,11 +1934,14 @@
     // Hide empty state
     if (dom.graphEmpty) dom.graphEmpty.style.display = 'none';
 
+    setTimeout(function () { showContextTutorial('graph'); }, 1000);
+
     // Auto-show validation panel when errors exist (on initial load only)
     var errors = (state.validationResults && state.validationResults.errors) || [];
     if (errors.length > 0 && dom.validationPanel) {
       dom.validationPanel.classList.remove('collapsed');
       document.body.classList.add('validation-open');
+      setTimeout(function () { showContextTutorial('validation'); }, 800);
     }
 
     // Auto-select start knot
@@ -3134,7 +3686,7 @@
       return '<li class="validation-item validation-item-error" data-knot="' + escapeHtml(err.knot || '') + '">' +
         '<span class="validation-item-icon">\u2716</span>' +
         '<span class="validation-item-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
-        '<span class="validation-item-message">' + escapeHtml(err.message || err.type || 'Error') + '</span>' +
+        '<span class="validation-item-message">' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(err.type || '') + '</span>' +
         '</li>';
     }).join('');
@@ -3144,7 +3696,7 @@
       return '<li class="validation-item validation-item-warning" data-knot="' + escapeHtml(warn.knot || '') + '">' +
         '<span class="validation-item-icon">\u26A0</span>' +
         '<span class="validation-item-knot">' + escapeHtml(warn.knot || 'global') + '</span>' +
-        '<span class="validation-item-message">' + escapeHtml(warn.message || warn.type || 'Warning') + '</span>' +
+        '<span class="validation-item-message">' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(warn.type || '') + '</span>' +
         '</li>';
     }).join('');
@@ -3152,6 +3704,8 @@
     // Bind click navigation
     dom.validationErrors.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
     dom.validationWarnings.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
+
+    renderSuggestions();
   }
 
   function bindValidationItemClick(item) {
@@ -4269,6 +4823,13 @@
 
     if (!modal) return;
 
+    if (textarea && preview) {
+      textarea.addEventListener('scroll', function () {
+        preview.scrollTop = textarea.scrollTop;
+        preview.scrollLeft = textarea.scrollLeft;
+      });
+    }
+
     var currentMode = 'structured';
 
     // Mode tab switching
@@ -4407,6 +4968,7 @@
     renderStructuredEditor(knotName, parsed);
 
     modal.hidden = false;
+    setTimeout(function () { showContextTutorial('editor'); }, 500);
   }
 
   function updateSyntaxPreview(source, previewEl) {
@@ -4417,6 +4979,14 @@
       // Comments
       if (trimmed.match(/^\/\//)) {
         return '<span class="syntax-comment">' + escapeHtml(line) + '</span>';
+      }
+      // VAR / CONST / LIST declarations
+      if (trimmed.match(/^(VAR|CONST|LIST)\s/)) {
+        return '<span class="syntax-variable">' + escapeHtml(line) + '</span>';
+      }
+      // INCLUDE statements
+      if (trimmed.match(/^INCLUDE\s/)) {
+        return '<span class="syntax-tag">' + escapeHtml(line) + '</span>';
       }
       // Tags
       if (trimmed.match(/^#\s/)) {
@@ -4446,7 +5016,6 @@
       return escaped;
     }).join('\n');
     previewEl.innerHTML = html;
-    previewEl.style.display = 'block';
   }
 
   // ============================================================
@@ -4461,13 +5030,14 @@
     var displayNameInput = document.getElementById('add-knot-display-name');
     var narrativeInput = document.getElementById('add-knot-narrative');
     var typeSelect = document.getElementById('add-knot-type');
-    var choiceText = document.getElementById('add-knot-choice-text');
-    var choiceTarget = document.getElementById('add-knot-choice-target');
     var errorEl = document.getElementById('add-knot-error');
     var btnSave = document.getElementById('add-knot-save');
     var btnCancel = document.getElementById('add-knot-cancel');
     var btnClose = document.getElementById('add-knot-close');
     var backdrop = modal.querySelector('.node-editor-backdrop');
+    var hintEl = document.getElementById('add-knot-type-hint');
+    var choicesList = document.getElementById('add-knot-choices-list');
+    var addChoiceBtn = document.getElementById('add-knot-add-choice');
 
     function closeModal() {
       modal.hidden = true;
@@ -4477,6 +5047,71 @@
     btnCancel && btnCancel.addEventListener('click', closeModal);
     btnClose && btnClose.addEventListener('click', closeModal);
     backdrop && backdrop.addEventListener('click', closeModal);
+
+    function appendChoiceRow(container, text, target) {
+      var row = document.createElement('div');
+      row.className = 'add-knot-choice-row';
+      row.style.cssText = 'display:flex;gap:6px;margin-top:6px;align-items:center';
+
+      var textInput = document.createElement('input');
+      textInput.type = 'text';
+      textInput.className = 'form-input';
+      textInput.placeholder = 'Choice text...';
+      textInput.value = text || '';
+      textInput.style.flex = '1';
+
+      var targetSelect = document.createElement('select');
+      targetSelect.className = 'form-input';
+      targetSelect.style.flex = '1';
+      targetSelect.innerHTML = '<option value="">\u2014 target scene \u2014</option>';
+      if (state.parsedData && state.parsedData.knots) {
+        Object.keys(state.parsedData.knots).sort().forEach(function (kn) {
+          targetSelect.innerHTML += '<option value="' + escapeHtml(kn) + '"' +
+            (target === kn ? ' selected' : '') + '>' + escapeHtml(kn) + '</option>';
+        });
+      }
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn btn-icon btn-sm';
+      removeBtn.textContent = '\u00d7';
+      removeBtn.title = 'Remove choice';
+      removeBtn.addEventListener('click', function () { row.remove(); });
+
+      row.appendChild(textInput);
+      row.appendChild(targetSelect);
+      row.appendChild(removeBtn);
+      container.appendChild(row);
+    }
+
+    addChoiceBtn && addChoiceBtn.addEventListener('click', function () {
+      if (choicesList) appendChoiceRow(choicesList, '', '');
+    });
+
+    typeSelect && typeSelect.addEventListener('change', function () {
+      var tmpl = NODE_TYPE_TEMPLATES[typeSelect.value];
+      if (!tmpl) {
+        if (hintEl) hintEl.hidden = true;
+        return;
+      }
+      // Only auto-fill if the form is still in default state
+      var narrativeVal = (narrativeInput.value || '').trim();
+      if (!narrativeVal || narrativeVal === 'Your story continues here...' ||
+          Object.keys(NODE_TYPE_TEMPLATES).some(function(k) { return NODE_TYPE_TEMPLATES[k].narrative === narrativeVal; })) {
+        narrativeInput.value = tmpl.narrative;
+      }
+      if (hintEl) {
+        hintEl.textContent = tmpl.hint;
+        hintEl.hidden = false;
+      }
+      // Rebuild choices list
+      if (choicesList) {
+        choicesList.innerHTML = '';
+        tmpl.choices.forEach(function (ct) {
+          appendChoiceRow(choicesList, ct, '');
+        });
+      }
+    });
 
     btnSave && btnSave.addEventListener('click', function () {
       var name = (nameInput.value || '').trim();
@@ -4520,11 +5155,26 @@
         contentLines.push('Your story continues here...');
       }
 
-      var ct = choiceText ? choiceText.value.trim() : '';
-      var ctarget = choiceTarget ? choiceTarget.value : '';
-      if (ct) {
+      // Collect choices from dynamic list
+      var choiceRows = choicesList ? choicesList.querySelectorAll('.add-knot-choice-row') : [];
+      var hasChoices = false;
+      if (choiceRows.length > 0) {
         contentLines.push('');
-        contentLines.push('* [' + ct + ']' + (ctarget ? ' -> ' + ctarget : ''));
+        choiceRows.forEach(function (row) {
+          var ct = row.querySelector('input').value.trim();
+          var ctarget = row.querySelector('select').value;
+          if (ct) {
+            hasChoices = true;
+            contentLines.push('* [' + ct + ']' + (ctarget ? ' -> ' + ctarget : ''));
+          }
+        });
+      }
+
+      // For ending type, add -> END if no choices
+      var typeVal2 = typeSelect ? typeSelect.value : '';
+      if (typeVal2 === 'ending' && !hasChoices) {
+        contentLines.push('');
+        contentLines.push('-> END');
       }
 
       var rawSource = '=== ' + name + ' ===\n' + contentLines.join('\n');
@@ -4563,25 +5213,18 @@
     var displayNameInput = document.getElementById('add-knot-display-name');
     var narrativeInput = document.getElementById('add-knot-narrative');
     var typeSelect = document.getElementById('add-knot-type');
-    var choiceText = document.getElementById('add-knot-choice-text');
-    var choiceTarget = document.getElementById('add-knot-choice-target');
     var errorEl = document.getElementById('add-knot-error');
+    var hintEl = document.getElementById('add-knot-type-hint');
+    var choicesList = document.getElementById('add-knot-choices-list');
     if (!modal) return;
 
     nameInput.value = '';
     if (displayNameInput) displayNameInput.value = '';
     if (narrativeInput) narrativeInput.value = '';
     if (typeSelect) typeSelect.value = '';
-    if (choiceText) choiceText.value = '';
     errorEl.hidden = true;
-
-    // Populate target dropdown with existing knots
-    if (choiceTarget && state.parsedData && state.parsedData.knots) {
-      choiceTarget.innerHTML = '<option value="">— target scene —</option>';
-      Object.keys(state.parsedData.knots).sort().forEach(function (kn) {
-        choiceTarget.innerHTML += '<option value="' + escapeHtml(kn) + '">' + escapeHtml(kn) + '</option>';
-      });
-    }
+    if (hintEl) hintEl.hidden = true;
+    if (choicesList) choicesList.innerHTML = '';
 
     modal.hidden = false;
     nameInput.focus();
@@ -5074,29 +5717,137 @@
     var menu = document.getElementById('context-menu');
     if (!container || !menu) return;
 
+    var canvasItems = menu.querySelector('.ctx-canvas-items');
+    var nodeItems = menu.querySelector('.ctx-node-items');
+    var typeSubmenu = document.getElementById('ctx-type-submenu');
+    var contextTarget = null;
+
+    function showMenu(x, y, isNode) {
+      if (canvasItems) canvasItems.hidden = isNode;
+      if (nodeItems) nodeItems.hidden = !isNode;
+      if (typeSubmenu) typeSubmenu.hidden = true;
+      menu.style.left = x + 'px';
+      menu.style.top = y + 'px';
+      menu.hidden = false;
+    }
+
+    function hideMenu() {
+      menu.hidden = true;
+      if (typeSubmenu) typeSubmenu.hidden = true;
+      contextTarget = null;
+    }
+
+    // Canvas right-click — just prevent default (menu shown via Cytoscape events)
     container.addEventListener('contextmenu', function (e) {
       e.preventDefault();
-      menu.style.left = e.clientX + 'px';
-      menu.style.top = e.clientY + 'px';
-      menu.hidden = false;
     });
 
-    document.addEventListener('click', function () {
-      menu.hidden = true;
+    document.addEventListener('click', function (e) {
+      if (!menu.contains(e.target)) hideMenu();
     });
 
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideMenu();
+    });
+
+    // Canvas items
     document.getElementById('ctx-add-knot').addEventListener('click', function () {
+      hideMenu();
       openAddKnotModal();
     });
-
     document.getElementById('ctx-auto-layout').addEventListener('click', function () {
+      hideMenu();
       if (window.storyGraph) window.storyGraph.updateLayout();
     });
-
     document.getElementById('ctx-zoom-fit').addEventListener('click', function () {
+      hideMenu();
       var graphCy = window.storyGraph && window.storyGraph.getCy();
       if (graphCy) graphCy.fit(undefined, 40);
     });
+
+    // Node items
+    document.getElementById('ctx-edit-node').addEventListener('click', function () {
+      if (contextTarget) openNodeEditor(contextTarget);
+      hideMenu();
+    });
+    document.getElementById('ctx-duplicate-node').addEventListener('click', function () {
+      if (contextTarget) duplicateKnot(contextTarget);
+      hideMenu();
+    });
+    document.getElementById('ctx-delete-node').addEventListener('click', function () {
+      if (contextTarget) deleteKnotWithConfirm(contextTarget);
+      hideMenu();
+    });
+    document.getElementById('ctx-connect-from').addEventListener('click', function () {
+      hideMenu();
+      if (contextTarget) {
+        showToast('Alt+drag from "' + contextTarget + '" to another scene to connect them');
+        selectKnot(contextTarget);
+      }
+    });
+
+    // Type submenu toggle
+    document.getElementById('ctx-set-type').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (typeSubmenu) typeSubmenu.hidden = !typeSubmenu.hidden;
+    });
+
+    // Type submenu items
+    if (typeSubmenu) {
+      typeSubmenu.querySelectorAll('.context-menu-subitem').forEach(function (item) {
+        item.addEventListener('click', function () {
+          if (!contextTarget) { hideMenu(); return; }
+          var newType = item.getAttribute('data-type');
+          if (!state.parsedData || !state.parsedData.knots[contextTarget]) { hideMenu(); return; }
+
+          pushUndo('change type of "' + contextTarget + '"');
+          var knot = state.parsedData.knots[contextTarget];
+          // Update type tag in rawSource
+          var rawLines = (knot.rawSource || '').split('\n');
+          rawLines = rawLines.filter(function (line) { return !line.match(/^#\s*TYPE:\s*\w+/i); });
+          if (newType) {
+            var headerIdx = 0;
+            for (var i = 0; i < rawLines.length; i++) {
+              if (rawLines[i].match(/^===\s*\w+\s*===\s*$/)) { headerIdx = i; break; }
+            }
+            rawLines.splice(headerIdx + 1, 0, '# TYPE: ' + newType);
+          }
+          knot.rawSource = rawLines.join('\n');
+          knot._modified = true;
+          reprocessAfterEdit(contextTarget);
+          showToast('Set "' + contextTarget + '" type to ' + getTypeDisplayName(newType));
+          hideMenu();
+        });
+      });
+    }
+
+    // Hook into Cytoscape events for node right-click
+    var origOnGraphReady = onGraphReady;
+    onGraphReady = function () {
+      origOnGraphReady();
+      var graphCy = window.storyGraph && window.storyGraph.getCy();
+      if (!graphCy) return;
+
+      // Right-click on node — use 'cxttap' (quick right-click) to show context menu
+      // This works alongside cxttapstart (drag) for drag-to-connect
+      graphCy.on('cxttap', 'node', function (evt) {
+        var nodeId = evt.target.id();
+        if (nodeId === '__ghost_target__') return;
+        contextTarget = nodeId;
+        var rp = evt.renderedPosition;
+        var rect = container.getBoundingClientRect();
+        showMenu(rect.left + rp.x, rect.top + rp.y, true);
+      });
+
+      // Right-click on canvas (no node)
+      graphCy.on('cxttap', function (evt) {
+        if (evt.target === graphCy) {
+          var rp = evt.renderedPosition;
+          var rect = container.getBoundingClientRect();
+          showMenu(rect.left + rp.x, rect.top + rp.y, false);
+        }
+      });
+    };
   }
 
   // ============================================================
@@ -5159,6 +5910,29 @@
         if (!srcNode || srcNode.empty()) return;
 
         removeGhostEdge(graphCy);
+        // Highlight node being hovered
+        graphCy.nodes('.drop-hover').removeClass('drop-hover');
+        var hoverNode = graphCy.nodes().filter(function(n) {
+          if (n.id() === dragSource || n.hasClass('ghost-node')) return false;
+          var npos = n.renderedPosition();
+          var dist = Math.sqrt(Math.pow(evt.renderedPosition.x - npos.x, 2) + Math.pow(evt.renderedPosition.y - npos.y, 2));
+          return dist < 40;
+        });
+        if (hoverNode.length > 0) {
+          hoverNode.first().addClass('drop-hover');
+        }
+        var dragLabel = document.getElementById('drag-connect-label');
+        if (dragLabel) {
+          dragLabel.style.left = (evt.originalEvent.clientX + 15) + 'px';
+          dragLabel.style.top = (evt.originalEvent.clientY + 15) + 'px';
+          if (hoverNode && hoverNode.length > 0) {
+            dragLabel.textContent = 'Connect to ' + hoverNode.first().id();
+            dragLabel.classList.add('drag-connect-label--active');
+          } else {
+            dragLabel.textContent = 'Drag to a scene to connect';
+            dragLabel.classList.remove('drag-connect-label--active');
+          }
+        }
         var pos = evt.position;
         // Add temporary node and edge for visual feedback
         ghostEdge = {
@@ -5184,9 +5958,25 @@
       // Disable node dragging while connecting
       var srcNode = graphCy.getElementById(nodeId);
       if (srcNode && !srcNode.empty()) srcNode.ungrabify();
+      srcNode.addClass('drag-source');
+      graphCy.nodes().not(srcNode).not('.ghost-node').addClass('drop-target');
+      var dragLabel = document.getElementById('drag-connect-label');
+      if (!dragLabel) {
+        dragLabel = document.createElement('div');
+        dragLabel.id = 'drag-connect-label';
+        dragLabel.className = 'drag-connect-label';
+        document.body.appendChild(dragLabel);
+      }
+      dragLabel.textContent = 'Drag to a scene to connect';
+      dragLabel.hidden = false;
     }
 
     function endDrag(targetId, renderedPos, graphCy) {
+      graphCy.nodes('.drag-source').removeClass('drag-source');
+      graphCy.nodes('.drop-target').removeClass('drop-target');
+      graphCy.nodes('.drop-hover').removeClass('drop-hover');
+      var dragLabel = document.getElementById('drag-connect-label');
+      if (dragLabel) dragLabel.hidden = true;
       if (!dragSource || dragSource === targetId) {
         cancelDrag(graphCy);
         return;
@@ -5197,6 +5987,11 @@
     }
 
     function cancelDrag(graphCy) {
+      graphCy.nodes('.drag-source').removeClass('drag-source');
+      graphCy.nodes('.drop-target').removeClass('drop-target');
+      graphCy.nodes('.drop-hover').removeClass('drop-hover');
+      var dragLabel = document.getElementById('drag-connect-label');
+      if (dragLabel) dragLabel.hidden = true;
       if (dragSource) {
         var srcNode = graphCy.getElementById(dragSource);
         if (srcNode && !srcNode.empty()) srcNode.grabify();
@@ -6100,6 +6895,334 @@
       });
     });
   };
+
+  // ============================================================
+  // Pattern Library
+  // ============================================================
+
+  function bindPatternLibrary() {
+    var btn = document.getElementById('btn-patterns');
+    if (btn) btn.addEventListener('click', openPatternLibrary);
+  }
+
+  function openPatternLibrary() {
+    var modal = document.getElementById('pattern-library-modal');
+    if (!modal || !window.patternLibrary) return;
+
+    var tabs = document.getElementById('pattern-library-tabs');
+    var list = document.getElementById('pattern-library-list');
+    var closeBtn = document.getElementById('pattern-library-close');
+    var backdrop = modal.querySelector('.node-editor-backdrop');
+
+    function close() { modal.hidden = true; }
+    closeBtn.addEventListener('click', close);
+    backdrop.addEventListener('click', close);
+
+    // Build category tabs
+    var categories = window.patternLibrary.getCategories();
+    tabs.innerHTML = '';
+    var activeCategory = categories[0].id;
+
+    categories.forEach(function (cat) {
+      var tab = document.createElement('button');
+      tab.className = 'pattern-tab' + (cat.id === activeCategory ? ' active' : '');
+      tab.textContent = cat.icon + ' ' + cat.name;
+      tab.addEventListener('click', function () {
+        tabs.querySelectorAll('.pattern-tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        activeCategory = cat.id;
+        renderPatterns(cat.id);
+      });
+      tabs.appendChild(tab);
+    });
+
+    function renderPatterns(catId) {
+      var patterns = window.patternLibrary.getPatternsByCategory(catId);
+      list.innerHTML = '';
+
+      patterns.forEach(function (pat) {
+        var card = document.createElement('div');
+        card.className = 'pattern-card';
+
+        var diffColors = { beginner: '#50C878', intermediate: '#F5A623', advanced: '#E74C3C' };
+
+        card.innerHTML = '<div class="pattern-card-header">' +
+          '<h4 class="pattern-card-name">' + escapeHtml(pat.name) + '</h4>' +
+          '<span class="pattern-card-difficulty" style="color:' + (diffColors[pat.difficulty] || 'inherit') + '">' +
+          pat.difficulty + '</span>' +
+          '</div>' +
+          '<p class="pattern-card-desc">' + escapeHtml(pat.description) + '</p>' +
+          (pat.variables.length > 0 ? '<p class="pattern-card-vars">Needs: ' +
+            pat.variables.map(function (v) { return '<code>' + escapeHtml(v.replace(/^VAR\s+/, '').split('=')[0].trim()) + '</code>'; }).join(', ') +
+          '</p>' : '') +
+          '<div class="pattern-card-actions">' +
+          '<button class="btn btn-sm btn-secondary pattern-preview-btn">Preview</button>' +
+          '<button class="btn btn-sm btn-primary pattern-insert-btn">Insert into Story</button>' +
+          '</div>';
+
+        // Preview toggle
+        var previewEl = null;
+        card.querySelector('.pattern-preview-btn').addEventListener('click', function () {
+          if (previewEl) {
+            previewEl.remove();
+            previewEl = null;
+            return;
+          }
+          var existingKnots = (state.parsedData && state.parsedData.knots) ? state.parsedData.knots : {};
+          var prefix = window.patternLibrary.generatePrefix(pat.id.replace(/_/g, ''), existingKnots);
+          var source = pat.source(prefix);
+          previewEl = document.createElement('pre');
+          previewEl.className = 'pattern-preview';
+          previewEl.textContent = source;
+          card.appendChild(previewEl);
+        });
+
+        // Insert
+        card.querySelector('.pattern-insert-btn').addEventListener('click', function () {
+          if (!state.parsedData) return;
+          var existingKnots = state.parsedData.knots || {};
+          var prefix = window.patternLibrary.generatePrefix(pat.id.replace(/_/g, ''), existingKnots);
+          var source = pat.source(prefix);
+
+          pushUndo('insert pattern "' + pat.name + '"');
+
+          // Add variables if needed
+          var varsToAdd = [];
+          pat.variables.forEach(function (varLine) {
+            var varName = varLine.replace(/^VAR\s+/, '').split('=')[0].trim();
+            if (!state.parsedData.variables || !state.parsedData.variables[varName]) {
+              varsToAdd.push(varLine);
+            }
+          });
+
+          if (varsToAdd.length > 0) {
+            // Prepend variables at the top of the source
+            state.rawSource = varsToAdd.join('\n') + '\n' + state.rawSource;
+          }
+
+          var separator = state.rawSource.trimEnd().length > 0 ? '\n\n' : '';
+          state.rawSource = state.rawSource.trimEnd() + separator + source + '\n';
+
+          modal.hidden = true;
+
+          // Get the first knot name from the pattern
+          var firstKnot = null;
+          var headerMatch = source.match(/^===\s*(\w+)\s*===/m);
+          if (headerMatch) firstKnot = headerMatch[1];
+
+          reprocessAfterEdit(firstKnot);
+          if (firstKnot) selectKnot(firstKnot);
+          showToast('Inserted "' + pat.name + '" pattern');
+        });
+
+        list.appendChild(card);
+      });
+    }
+
+    renderPatterns(activeCategory);
+    modal.hidden = false;
+    setTimeout(function () { showContextTutorial('patterns'); }, 500);
+  }
+
+  // ============================================================
+  // "What's Next?" Suggestion Engine
+  // ============================================================
+
+  function computeSuggestions() {
+    var suggestions = [];
+    if (!state.parsedData) return suggestions;
+
+    var knots = state.parsedData.knots || {};
+    var knotNames = Object.keys(knots);
+    var variables = state.parsedData.variables || {};
+    var errors = (state.validationResults && state.validationResults.errors) || [];
+    var warnings = (state.validationResults && state.validationResults.warnings) || [];
+
+    // No story loaded
+    if (knotNames.length === 0) {
+      suggestions.push({
+        icon: '\u2795',
+        text: 'Start by creating a new story or loading an existing .ink file.',
+        action: 'new',
+        priority: 10
+      });
+      return suggestions;
+    }
+
+    // Has errors — fix them first
+    if (errors.length > 0) {
+      suggestions.push({
+        icon: '\u274C',
+        text: 'Fix ' + errors.length + ' error' + (errors.length !== 1 ? 's' : '') + ' to make your story playable. Click an error in the validation panel to jump to it.',
+        action: 'validate',
+        priority: 9
+      });
+    }
+
+    // Story has no endings
+    var hasEnding = knotNames.some(function (n) {
+      return knots[n].type === 'ending' || (knots[n].diverts || []).indexOf('END') !== -1;
+    });
+    if (!hasEnding && knotNames.length > 1) {
+      suggestions.push({
+        icon: '\uD83C\uDFC1',
+        text: 'Your story has no ending yet. Add a scene with type "Ending" or include "-> END" in a scene.',
+        action: 'add_ending',
+        priority: 8
+      });
+    }
+
+    // Has orphan scenes
+    var orphans = warnings.filter(function (w) { return w.type === 'orphan'; });
+    if (orphans.length > 0) {
+      suggestions.push({
+        icon: '\uD83D\uDD17',
+        text: orphans.length + ' scene' + (orphans.length !== 1 ? 's are' : ' is') + ' not connected to any other scene. Connect them with choices or diverts.',
+        action: 'fix_orphans',
+        priority: 7
+      });
+    }
+
+    // Dead ends
+    var deadEnds = errors.filter(function (e) { return e.type === 'dead_end'; });
+    if (deadEnds.length > 0) {
+      suggestions.push({
+        icon: '\u26D4',
+        text: deadEnds.length + ' scene' + (deadEnds.length !== 1 ? 's are' : ' is') + ' a dead end. Add choices or connect them to other scenes.',
+        action: 'fix_dead_ends',
+        priority: 7
+      });
+    }
+
+    // No variables yet — suggest adding some for interactivity
+    if (Object.keys(variables).length === 0 && knotNames.length >= 3) {
+      suggestions.push({
+        icon: '\uD83D\uDCCA',
+        text: 'Add variables to track reader choices and create branching paths. Use the Variables tab in the inspector.',
+        action: 'add_variable',
+        priority: 5
+      });
+    }
+
+    // Few scenes — encourage growth
+    if (knotNames.length >= 1 && knotNames.length <= 3 && errors.length === 0) {
+      suggestions.push({
+        icon: '\u2728',
+        text: 'Your story is off to a great start! Add more scenes to flesh it out. Try the "Add Scene" button or right-click the graph.',
+        action: 'add_scene',
+        priority: 4
+      });
+    }
+
+    // Story looks healthy — suggest preview
+    if (errors.length === 0 && knotNames.length >= 3 && hasEnding) {
+      suggestions.push({
+        icon: '\u25B6',
+        text: 'Your story looks ready to test! Click "Preview" to play through it and check the experience.',
+        action: 'preview',
+        priority: 3
+      });
+    }
+
+    // Has many scenes but no hub
+    var hasHub = knotNames.some(function (n) { return knots[n].type === 'hub'; });
+    if (!hasHub && knotNames.length >= 6) {
+      suggestions.push({
+        icon: '\uD83D\uDDFA',
+        text: 'Consider adding a Hub scene \u2014 a central location readers return to. This helps organize larger stories.',
+        action: 'suggest_hub',
+        priority: 3
+      });
+    }
+
+    // No decision nodes
+    var hasDecision = knotNames.some(function (n) { return knots[n].type === 'decision'; });
+    if (!hasDecision && knotNames.length >= 4) {
+      suggestions.push({
+        icon: '\u2696',
+        text: 'Add a Decision scene where readers make a meaningful choice that affects the story.',
+        action: 'suggest_decision',
+        priority: 2
+      });
+    }
+
+    // Sort by priority (highest first)
+    suggestions.sort(function (a, b) { return b.priority - a.priority; });
+
+    // Return top 3
+    return suggestions.slice(0, 3);
+  }
+
+  function renderSuggestions() {
+    var bar = document.getElementById('suggestions-bar');
+    var list = document.getElementById('suggestions-list');
+    if (!bar || !list) return;
+
+    var suggestions = computeSuggestions();
+
+    if (suggestions.length === 0) {
+      bar.hidden = true;
+      return;
+    }
+
+    list.innerHTML = suggestions.map(function (s) {
+      return '<li class="suggestion-item" data-action="' + s.action + '">' +
+        '<span class="suggestion-icon">' + s.icon + '</span>' +
+        '<span class="suggestion-text">' + s.text + '</span>' +
+        '</li>';
+    }).join('');
+
+    // Bind click actions
+    list.querySelectorAll('.suggestion-item').forEach(function (item) {
+      item.addEventListener('click', function () {
+        var action = item.getAttribute('data-action');
+        handleSuggestionAction(action);
+      });
+    });
+
+    bar.hidden = false;
+  }
+
+  function handleSuggestionAction(action) {
+    switch (action) {
+      case 'new':
+        if (dom.btnNew) dom.btnNew.click();
+        break;
+      case 'validate':
+        if (dom.validationPanel) dom.validationPanel.classList.remove('collapsed');
+        document.body.classList.add('validation-open');
+        break;
+      case 'add_ending':
+      case 'add_scene':
+      case 'suggest_hub':
+      case 'suggest_decision':
+        openAddKnotModal();
+        break;
+      case 'add_variable':
+        var varsTab = document.querySelector('.inspector-tab[data-tab="variables"]');
+        if (varsTab) varsTab.click();
+        break;
+      case 'preview':
+        var btnPreview = document.getElementById('btn-preview');
+        if (btnPreview) btnPreview.click();
+        break;
+      case 'fix_orphans':
+      case 'fix_dead_ends':
+        if (dom.validationPanel) dom.validationPanel.classList.remove('collapsed');
+        document.body.classList.add('validation-open');
+        break;
+    }
+  }
+
+  function bindSuggestions() {
+    var closeBtn = document.getElementById('suggestions-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        var bar = document.getElementById('suggestions-bar');
+        if (bar) bar.hidden = true;
+      });
+    }
+  }
 
   // ============================================================
   // Expose API

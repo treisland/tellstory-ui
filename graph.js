@@ -445,6 +445,31 @@
           'label': '',
           'events': 'no'
         }
+      },
+      {
+        selector: 'node.drag-source',
+        style: {
+          'border-width': 4,
+          'border-color': '#4A90D9',
+          'border-opacity': 0.8
+        }
+      },
+      {
+        selector: 'node.drop-target',
+        style: {
+          'border-width': 3,
+          'border-color': '#50C878',
+          'border-opacity': 0.6,
+          'border-style': 'dashed'
+        }
+      },
+      {
+        selector: 'node.drop-hover',
+        style: {
+          'border-width': 4,
+          'border-color': '#50C878',
+          'border-opacity': 1.0
+        }
       }
     ];
   }

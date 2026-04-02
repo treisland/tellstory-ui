@@ -23,6 +23,7 @@
       <button class="btn btn-secondary" id="btn-new">New Story</button>
       <button class="btn btn-secondary" id="btn-export">Export .ink</button>
       <button class="btn btn-secondary" id="btn-version-history" title="Version history">History</button>
+      <button id="btn-patterns" class="btn btn-secondary" title="Pattern Library" data-glossary="pattern">Patterns</button>
       <button class="btn btn-accent" id="btn-validate">Validate</button>
       <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
       <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
@@ -106,6 +107,7 @@
           <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
         </svg>
       </button>
+      <button id="btn-reset-tips" class="btn btn-secondary" title="Reset all tutorial tips">Reset Tips</button>
       <div class="filter-dropdown" id="filter-dropdown">
         <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
         <div class="filter-menu" id="filter-menu">
@@ -391,6 +393,15 @@
     </aside>
   </div>
 
+  <!-- SUGGESTION BAR -->
+  <div id="suggestions-bar" class="suggestions-bar" hidden>
+    <div class="suggestions-header">
+      <span class="suggestions-title">Suggestions</span>
+      <button class="btn btn-icon suggestions-close" id="suggestions-close" title="Hide suggestions">&times;</button>
+    </div>
+    <ul id="suggestions-list" class="suggestions-list"></ul>
+  </div>
+
   <!-- VALIDATION PANEL (Bottom, collapsible) -->
   <div id="validation-panel" class="panel validation-panel collapsed">
     <div class="validation-header" id="validation-toggle">
@@ -449,9 +460,11 @@
       </div>
       <!-- Raw Editor (hidden by default) -->
       <div id="raw-editor" class="node-editor-body" hidden>
-        <textarea id="node-editor-textarea" class="ink-editor" spellcheck="false" placeholder="Enter Ink source..."></textarea>
+        <div class="syntax-editor-container">
+          <pre id="node-editor-preview" class="ink-editor-preview"></pre>
+          <textarea id="node-editor-textarea" class="ink-editor" spellcheck="false" placeholder="Enter Ink source..."></textarea>
+        </div>
       </div>
-      <div id="node-editor-preview" class="ink-editor-preview" hidden></div>
       <div class="node-editor-footer">
         <button class="btn btn-secondary" id="node-editor-cancel">Cancel</button>
         <button class="btn btn-primary" id="node-editor-save">Save</button>
@@ -486,13 +499,10 @@
           <option value="ending">Ending</option>
           <option value="utility">System</option>
         </select>
-        <label class="form-label" style="margin-top:12px">First Choice <span class="form-hint">(optional)</span></label>
-        <div style="display:flex;gap:6px">
-          <input type="text" id="add-knot-choice-text" class="form-input" placeholder="Choice text..." style="flex:1">
-          <select id="add-knot-choice-target" class="form-input" style="flex:1">
-            <option value="">— target scene —</option>
-          </select>
-        </div>
+        <p id="add-knot-type-hint" class="form-hint" style="margin-top:4px;font-style:italic" hidden></p>
+        <label class="form-label" style="margin-top:12px">Choices <span class="form-hint">(auto-filled based on type)</span></label>
+        <div id="add-knot-choices-list"></div>
+        <button type="button" class="btn btn-secondary btn-sm" id="add-knot-add-choice" style="margin-top:6px">+ Add Choice</button>
       </div>
       <div class="node-editor-footer">
         <button class="btn btn-secondary" id="add-knot-cancel">Cancel</button>
@@ -570,9 +580,34 @@
 
   <!-- Context Menu -->
   <div id="context-menu" class="context-menu" hidden>
-    <div class="context-menu-item" id="ctx-add-knot">Add Knot Here</div>
-    <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
-    <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+    <!-- Canvas items (shown when right-clicking empty space) -->
+    <div class="ctx-canvas-items">
+      <div class="context-menu-item" id="ctx-add-knot">Add Scene</div>
+      <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
+      <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+    </div>
+    <!-- Node items (shown when right-clicking a node) -->
+    <div class="ctx-node-items" hidden>
+      <div class="context-menu-item" id="ctx-edit-node">Edit Scene</div>
+      <div class="context-menu-item" id="ctx-duplicate-node">Duplicate</div>
+      <div class="context-menu-item" id="ctx-connect-from">Connect From Here...</div>
+      <div class="context-menu-separator"></div>
+      <div class="context-menu-item" id="ctx-set-type">Set Type</div>
+      <div id="ctx-type-submenu" class="context-menu-submenu" hidden>
+        <div class="context-menu-subitem" data-type="plot">Plot</div>
+        <div class="context-menu-subitem" data-type="character">Character</div>
+        <div class="context-menu-subitem" data-type="decision">Decision</div>
+        <div class="context-menu-subitem" data-type="investigation">Investigation</div>
+        <div class="context-menu-subitem" data-type="hub">Hub</div>
+        <div class="context-menu-subitem" data-type="gate">Condition Gate</div>
+        <div class="context-menu-subitem" data-type="ending">Ending</div>
+        <div class="context-menu-subitem" data-type="transition">Transition</div>
+        <div class="context-menu-subitem" data-type="trigger">Event Trigger</div>
+        <div class="context-menu-subitem" data-type="merge">Path Join</div>
+      </div>
+      <div class="context-menu-separator"></div>
+      <div class="context-menu-item context-menu-item--danger" id="ctx-delete-node">Delete Scene</div>
+    </div>
   </div>
 
   <!-- Version History Modal -->
@@ -746,10 +781,27 @@
   <script src="parser.js"></script>
   <script src="validator.js"></script>
   <script src="graph.js"></script>
+  <script src="patterns.js"></script>
   <script src="editor.js"></script>
   <script src="conditions.js"></script>
   <script src="systems.js"></script>
   <script src="export.js"></script>
+
+  <!-- Pattern Library Modal -->
+  <div id="pattern-library-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:640px">
+      <div class="node-editor-header">
+        <h3>Pattern Library</h3>
+        <button class="btn btn-icon node-editor-close" id="pattern-library-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">Insert reusable scene patterns into your story. Each pattern generates named scenes you can customize.</p>
+        <div id="pattern-library-tabs" class="pattern-tabs"></div>
+        <div id="pattern-library-list" class="pattern-list"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Diff/Export Modal -->
   <div id="diff-modal" class="diff-modal hidden">
