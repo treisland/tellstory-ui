@@ -7,7 +7,8 @@ console.log('[TellStory] graph.js v3 loaded');
 (function () {
   'use strict';
 
-  const TYPE_COLORS = {
+  // Default colors (used as fallbacks and for type enumeration)
+  var TYPE_COLORS_DEFAULT = {
     plot: '#4A90D9',
     morning: '#F5A623',
     evening: '#7B68EE',
@@ -22,6 +23,19 @@ console.log('[TellStory] graph.js v3 loaded');
     merge: '#FF7043',
     gate: '#FF5252'
   };
+
+  // Read type colors from CSS variables (theme-aware)
+  function getTypeColors() {
+    var style = getComputedStyle(document.documentElement);
+    var colors = {};
+    Object.keys(TYPE_COLORS_DEFAULT).forEach(function (t) {
+      var val = style.getPropertyValue('--type-' + t).trim();
+      colors[t] = val || TYPE_COLORS_DEFAULT[t];
+    });
+    return colors;
+  }
+
+  var TYPE_COLORS = getTypeColors();
 
   const TYPE_SHAPES = {
     plot: 'roundrectangle',
@@ -120,10 +134,23 @@ console.log('[TellStory] graph.js v3 loaded');
     return found; // max ~5 characters with portraits
   }
 
-  const EDGE_COLOR = '#4a5568';
-  const EDGE_SELECTED_COLOR = '#4A90D9';
-  const NODE_SELECTED_BORDER = '#ffffff';
-  const NODE_ERROR_BORDER = '#E74C3C';
+  // Theme-aware color helpers
+  function getThemeColor(varName, fallback) {
+    return getComputedStyle(document.documentElement).getPropertyValue(varName).trim() || fallback;
+  }
+
+  var EDGE_COLOR = '#4a5568';
+  var EDGE_SELECTED_COLOR = '#4A90D9';
+  var NODE_SELECTED_BORDER = '#ffffff';
+  var NODE_ERROR_BORDER = '#E74C3C';
+
+  function refreshThemeColors() {
+    EDGE_COLOR = getThemeColor('--text-muted', '#4a5568');
+    EDGE_SELECTED_COLOR = getThemeColor('--accent', '#4A90D9');
+    NODE_SELECTED_BORDER = getThemeColor('--text', '#ffffff');
+    NODE_ERROR_BORDER = getThemeColor('--error', '#E74C3C');
+    TYPE_COLORS = getTypeColors();
+  }
 
   let cy = null;
   let parsedData = null;
@@ -293,7 +320,7 @@ console.log('[TellStory] graph.js v3 loaded');
           'border-width': function (ele) { return ele.data('hasError') ? 3 : 1; },
           'border-color': function (ele) { return ele.data('hasError') ? NODE_ERROR_BORDER : 'data(color)'; },
           'border-opacity': 0.6,
-          'color': '#e0e0e0',
+          'color': getThemeColor('--text', '#e0e0e0'),
           'text-valign': 'center',
           'text-halign': 'center',
           'font-size': 9,
@@ -302,7 +329,7 @@ console.log('[TellStory] graph.js v3 loaded');
           'text-wrap': 'ellipsis',
           'text-max-width': function (ele) { return ele.data('size') - 8; },
           'text-outline-width': 2,
-          'text-outline-color': '#000000',
+          'text-outline-color': getThemeColor('--bg-body', '#000000'),
           'text-outline-opacity': 0.5,
           'overlay-padding': 4,
           'z-index': 10,
@@ -377,11 +404,11 @@ console.log('[TellStory] graph.js v3 loaded');
           'label': 'data(label)',
           'font-size': 8,
           'font-family': "'Source Code Pro', monospace",
-          'color': '#8892a8',
+          'color': getThemeColor('--text-secondary', '#8892a8'),
           'text-rotation': 'autorotate',
           'text-margin-y': -8,
           'text-outline-width': 2,
-          'text-outline-color': '#1a1a2e',
+          'text-outline-color': getThemeColor('--bg-body', '#1a1a2e'),
           'text-outline-opacity': 0.8,
           'opacity': 0.7
         }
@@ -1092,18 +1119,41 @@ console.log('[TellStory] graph.js v3 loaded');
     minimapCtx = minimapCanvas.getContext('2d');
 
     minimapCanvas.addEventListener('click', function (e) {
+      e.stopPropagation();
+      e.preventDefault();
       if (!cy) return;
       var rect = minimapCanvas.getBoundingClientRect();
-      var mx = (e.clientX - rect.left) / rect.width;
-      var my = (e.clientY - rect.top) / rect.height;
+      var w = minimapCanvas.width;
+      var h = minimapCanvas.height;
+      // Click position in canvas pixel coordinates
+      var canvasX = (e.clientX - rect.left) / rect.width * w;
+      var canvasY = (e.clientY - rect.top) / rect.height * h;
       var bb = cy.elements().boundingBox();
-      var x = bb.x1 + mx * bb.w;
-      var y = bb.y1 + my * bb.h;
-      cy.center({ eles: cy.nodes().filter(function (n) {
-        var pos = n.position();
-        return Math.abs(pos.x - x) < bb.w * 0.1 && Math.abs(pos.y - y) < bb.h * 0.1;
-      })});
+      if (bb.w === 0 || bb.h === 0) return;
+      // Use the same scale/offset as updateMinimap rendering
+      var mmScale = Math.min(w / bb.w, h / bb.h) * 0.9;
+      var ox = (w - bb.w * mmScale) / 2 - bb.x1 * mmScale;
+      var oy = (h - bb.h * mmScale) / 2 - bb.y1 * mmScale;
+      // Inverse transform: canvas coords -> world coords
+      var worldX = (canvasX - ox) / mmScale;
+      var worldY = (canvasY - oy) / mmScale;
+      // Compute the pan offset to center worldX,worldY on screen
+      var zoom = cy.zoom();
+      var container = cy.container();
+      var panX = container.clientWidth / 2 - worldX * zoom;
+      var panY = container.clientHeight / 2 - worldY * zoom;
+      cy.animate({ pan: { x: panX, y: panY }, duration: 200, easing: 'ease-in-out-cubic' });
     });
+  }
+
+  // Helper: convert hex color to rgba string
+  function hexToRgba(hex, alpha) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+    var r = parseInt(hex.substring(0, 2), 16);
+    var g = parseInt(hex.substring(2, 4), 16);
+    var b = parseInt(hex.substring(4, 6), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
   }
 
   function updateMinimap() {
@@ -1122,7 +1172,11 @@ console.log('[TellStory] graph.js v3 loaded');
     var w = minimapCanvas.width;
     var h = minimapCanvas.height;
     minimapCtx.clearRect(0, 0, w, h);
-    minimapCtx.fillStyle = 'rgba(22, 33, 62, 0.85)';
+
+    // Theme-aware minimap colors
+    var panelColor = getThemeColor('--bg-panel', '#16213e');
+    var textColor = getThemeColor('--text', '#e0e0e0');
+    minimapCtx.fillStyle = hexToRgba(panelColor, 0.85);
     minimapCtx.fillRect(0, 0, w, h);
 
     var bb = cy.elements().boundingBox();
@@ -1133,7 +1187,7 @@ console.log('[TellStory] graph.js v3 loaded');
     var oy = (h - bb.h * scale) / 2 - bb.y1 * scale;
 
     // Draw edges
-    minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    minimapCtx.strokeStyle = hexToRgba(textColor, 0.15);
     minimapCtx.lineWidth = 0.5;
     cy.edges().forEach(function (edge) {
       var sp = edge.source().position();
@@ -1150,13 +1204,13 @@ console.log('[TellStory] graph.js v3 loaded');
       var x = pos.x * scale + ox;
       var y = pos.y * scale + oy;
       var color = TYPE_COLORS[node.data('type')] || '#95A5A6';
-      minimapCtx.fillStyle = node.hasClass('highlighted') ? '#fff' : color;
+      minimapCtx.fillStyle = node.hasClass('highlighted') ? textColor : color;
       minimapCtx.fillRect(x - 2, y - 2, 4, 4);
     });
 
     // Draw viewport rectangle
     var ext = cy.extent();
-    minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    minimapCtx.strokeStyle = hexToRgba(textColor, 0.5);
     minimapCtx.lineWidth = 1;
     minimapCtx.strokeRect(
       ext.x1 * scale + ox, ext.y1 * scale + oy,
@@ -1204,7 +1258,28 @@ console.log('[TellStory] graph.js v3 loaded');
     };
   }
 
+  // --- Apply theme to graph ---
+  function applyTheme() {
+    refreshThemeColors();
+    if (cy) {
+      cy.batch(function () {
+        // Update node data colors to match new theme
+        cy.nodes().forEach(function (node) {
+          node.data('color', TYPE_COLORS[node.data('type')] || TYPE_COLORS.utility);
+        });
+      });
+      // Refresh stylesheet with new theme colors
+      cy.style(getStylesheet());
+    }
+    updateMinimap();
+  }
+
   // --- Expose API ---
+  // Pre-set a node's position for the next render (used when creating knots at specific canvas locations)
+  function setNodePosition(nodeId, pos) {
+    manualPositions[nodeId] = pos;
+  }
+
   window.storyGraph = {
     render: render,
     centerOnKnot: centerOnKnot,
@@ -1222,7 +1297,9 @@ console.log('[TellStory] graph.js v3 loaded');
     exportPng: exportPng,
     initMinimap: initMinimap,
     updateMinimap: updateMinimap,
-    getStoryStats: getStoryStats
+    getStoryStats: getStoryStats,
+    applyTheme: applyTheme,
+    setNodePosition: setNodePosition
   };
 
 })();

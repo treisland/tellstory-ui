@@ -102,11 +102,20 @@
         <option value="fullscreen">Fullscreen</option>
         <option value="reading">Reading</option>
       </select>
-      <button class="btn btn-icon" id="btn-theme" title="Toggle light/dark theme">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
-        </svg>
-      </button>
+      <div class="theme-picker-wrapper">
+        <button class="btn btn-icon" id="btn-theme" title="Choose theme">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
+          </svg>
+        </button>
+        <div class="theme-picker" id="theme-picker" hidden>
+          <button class="theme-picker-item active" data-theme="dark"><span class="theme-picker-swatch"></span>Dark</button>
+          <button class="theme-picker-item" data-theme="light"><span class="theme-picker-swatch"></span>Light</button>
+          <button class="theme-picker-item" data-theme="midnight"><span class="theme-picker-swatch"></span>Midnight</button>
+          <button class="theme-picker-item" data-theme="solarized"><span class="theme-picker-swatch"></span>Solarized</button>
+          <button class="theme-picker-item" data-theme="high-contrast"><span class="theme-picker-swatch"></span>Hi-Contrast</button>
+        </div>
+      </div>
       <button id="btn-reset-tips" class="btn btn-secondary" title="Reset all tutorial tips">Reset Tips</button>
       <div class="filter-dropdown" id="filter-dropdown">
         <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
@@ -115,19 +124,19 @@
             <button class="btn btn-link btn-small" id="filter-select-all">All</button>
             <button class="btn btn-link btn-small" id="filter-select-none">None</button>
           </div>
-          <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:#4A90D9"></span>Plot</label>
-          <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:#F5A623"></span>Morning</label>
-          <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:#7B68EE"></span>Evening</label>
-          <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:#50C878"></span>Hub</label>
-          <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:#E74C3C"></span>Ending</label>
-          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:#95A5A6"></span>System</label>
-          <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:#00BCD4"></span>Character</label>
-          <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:#FFD700"></span>Decision</label>
-          <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:#26A69A"></span>Investigation</label>
-          <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:#78909C"></span>Transition</label>
-          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:#FFB300"></span>Event Trigger</label>
-          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:#FF7043"></span>Path Join</label>
-          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:#FF5252"></span>Condition Gate</label>
+          <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:var(--type-plot)"></span>Plot</label>
+          <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:var(--type-morning)"></span>Morning</label>
+          <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:var(--type-evening)"></span>Evening</label>
+          <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:var(--type-hub)"></span>Hub</label>
+          <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:var(--type-ending)"></span>Ending</label>
+          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:var(--type-utility)"></span>System</label>
+          <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:var(--type-character)"></span>Character</label>
+          <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:var(--type-decision)"></span>Decision</label>
+          <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:var(--type-investigation)"></span>Investigation</label>
+          <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:var(--type-transition)"></span>Transition</label>
+          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:var(--type-trigger)"></span>Event Trigger</label>
+          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:var(--type-merge)"></span>Path Join</label>
+          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:var(--type-gate)"></span>Condition Gate</label>
         </div>
       </div>
     </div>
@@ -151,6 +160,15 @@
       </div>
       <div class="panel-filter-types" id="knot-type-filters" hidden></div>
       <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
+      <div id="stencil-tray" class="stencil-tray">
+        <div class="stencil-header">
+          <span class="stencil-title">Stencil</span>
+          <button class="btn btn-icon panel-collapse-btn" id="btn-stencil-toggle" title="Toggle stencil">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 3l3 4 3-4H2z"/></svg>
+          </button>
+        </div>
+        <div id="stencil-grid" class="stencil-grid"></div>
+      </div>
     </aside>
 
     <!-- CENTER: Graph Canvas -->
@@ -595,6 +613,12 @@
       <div class="context-menu-item" id="ctx-add-knot">Add Scene</div>
       <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
       <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+    </div>
+    <!-- Edge items (shown when right-clicking an edge/line) -->
+    <div class="ctx-edge-items" hidden>
+      <div class="context-menu-item" id="ctx-edge-info">Inspect Connection</div>
+      <div class="context-menu-separator"></div>
+      <div class="context-menu-item context-menu-item--danger" id="ctx-delete-edge">Delete Connection</div>
     </div>
     <!-- Node items (shown when right-clicking a node) -->
     <div class="ctx-node-items" hidden>
