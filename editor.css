@@ -274,7 +274,7 @@ body {
   z-index: 100;
   flex-shrink: 0;
   flex-wrap: wrap;
-  overflow-x: auto;
+  overflow: visible;
 }
 
 .toolbar-left {
