@@ -9,7 +9,7 @@
 </head>
 <body>
   <!-- TOOLBAR -->
-  <header id="toolbar">
+  <header id="toolbar" role="toolbar" aria-label="Story editor toolbar">
     <div class="toolbar-left">
       <span class="toolbar-brand">TELLSTORY</span>
       <span class="toolbar-subtitle">Visual Ink Editor</span>
@@ -22,6 +22,7 @@
       <button class="btn btn-secondary" id="btn-load-game">Load from project</button>
       <button class="btn btn-secondary" id="btn-new">New Story</button>
       <button class="btn btn-secondary" id="btn-export">Export .ink</button>
+      <button class="btn btn-secondary" id="btn-version-history" title="Version history">History</button>
       <button class="btn btn-accent" id="btn-validate">Validate</button>
       <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
       <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
@@ -94,6 +95,11 @@
         </svg>
       </button>
       <div class="toolbar-divider"></div>
+      <button class="btn btn-icon" id="btn-theme" title="Toggle light/dark theme">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
+        </svg>
+      </button>
       <div class="filter-dropdown" id="filter-dropdown">
         <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
         <div class="filter-menu" id="filter-menu">
@@ -118,7 +124,7 @@
   <!-- MAIN LAYOUT -->
   <div id="main-layout">
     <!-- LEFT SIDEBAR: Knot List -->
-    <aside id="knot-panel" class="panel">
+    <aside id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
       <div class="panel-header">
         <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
       </div>
@@ -140,11 +146,11 @@
         <label class="type-chip" data-type="merge"><span class="chip-dot" style="background:#FF7043"></span>Path Join</label>
         <label class="type-chip" data-type="gate"><span class="chip-dot" style="background:#FF5252"></span>Condition Gate</label>
       </div>
-      <ul id="knot-list" class="knot-list"></ul>
+      <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
     </aside>
 
     <!-- CENTER: Graph Canvas -->
-    <main id="graph-container">
+    <main id="graph-container" role="main" aria-label="Story graph">
       <div id="cy"></div>
       <div id="lane-labels"></div>
       <div id="graph-loading" class="loading-overlay" hidden>
@@ -165,7 +171,7 @@
     </main>
 
     <!-- RIGHT SIDEBAR: Inspector + Characters -->
-    <aside id="right-panel" class="panel">
+    <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
         <button class="panel-tab active" data-tab="inspector">Inspector</button>
         <button class="panel-tab" data-tab="characters">Characters</button>
@@ -210,6 +216,18 @@
                 </select>
                 <button class="btn btn-primary btn-small" id="multi-type-apply">Apply</button>
               </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <label style="font-size:11px;flex:0 0 70px">Set status:</label>
+                <select id="multi-status-select" class="form-input form-input-sm" style="flex:1">
+                  <option value="">—</option>
+                  <option value="draft">Draft</option>
+                  <option value="in-progress">In Progress</option>
+                  <option value="needs-review">Needs Review</option>
+                  <option value="complete">Complete</option>
+                </select>
+                <button class="btn btn-primary btn-small" id="multi-status-apply">Apply</button>
+              </div>
+              <button class="btn btn-small" id="multi-export" style="border-color:var(--accent);color:var(--accent)">Export selected knots</button>
               <button class="btn btn-small" id="multi-delete" style="color:var(--error);border-color:var(--error)">Delete selected knots</button>
             </div>
           </div>
@@ -263,6 +281,10 @@
           <div class="inspector-section inspector-compact">
             <label class="form-label-inline">Mood</label>
             <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
+          </div>
+          <div class="inspector-section inspector-compact">
+            <label class="form-label-inline">Media</label>
+            <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
           </div>
           <div class="inspector-section inspector-compact">
             <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
@@ -551,6 +573,23 @@
     <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
   </div>
 
+  <!-- Version History Modal -->
+  <div id="version-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:440px">
+      <div class="node-editor-header">
+        <h3>Version History</h3>
+        <button class="btn btn-icon node-editor-close" id="version-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn btn-small btn-primary" id="btn-save-snapshot">Save Snapshot</button>
+        </div>
+        <div id="version-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Linear Reading View Modal -->
   <div id="reading-modal" class="reading-modal" hidden>
     <div class="reading-header">
@@ -648,6 +687,8 @@
     <div class="preview-header">
       <span class="preview-title">&#9654; PLAY PREVIEW</span>
       <div class="preview-actions">
+        <input type="text" id="preview-search" class="form-input form-input-sm" placeholder="Search text..." style="width:160px" autocomplete="off">
+        <button class="btn btn-secondary btn-small" id="preview-search-btn">Find</button>
         <button class="btn btn-secondary btn-small" id="preview-restart">Restart</button>
         <button class="btn btn-icon" id="preview-close">&times;</button>
       </div>

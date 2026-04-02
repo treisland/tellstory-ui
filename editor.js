@@ -668,6 +668,19 @@
     }
   });
 
+  // --- Theme toggle ---
+  var THEME_KEY = 'tellstory_theme';
+  try {
+    if (localStorage.getItem(THEME_KEY) === 'light') {
+      document.documentElement.classList.add('light-theme');
+    }
+  } catch (e) { /* ignore */ }
+
+  function toggleTheme() {
+    var isLight = document.documentElement.classList.toggle('light-theme');
+    try { localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark'); } catch (e) { /* ignore */ }
+  }
+
   // --- Font size ---
   var FONT_SIZE_KEY = 'tellstory_font_size';
   var fontSize = 13;
@@ -764,6 +777,7 @@
     initAddVariable();
     initSearchReplace();
     initReadingView();
+    initVersionHistory();
     checkFirstRun();
   }
 
@@ -976,6 +990,30 @@
         openPreview(); // reload the iframe
       });
     }
+    // Preview text search
+    var previewSearchBtn = document.getElementById('preview-search-btn');
+    var previewSearchInput = document.getElementById('preview-search');
+    if (previewSearchBtn && previewSearchInput) {
+      previewSearchBtn.addEventListener('click', function () {
+        var query = previewSearchInput.value.trim();
+        if (!query) return;
+        var frame = document.getElementById('preview-frame');
+        if (frame && frame.contentWindow) {
+          try {
+            frame.contentWindow.find(query);
+          } catch (e) {
+            showToast('Cannot search in preview frame');
+          }
+        }
+      });
+      previewSearchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          previewSearchBtn.click();
+        }
+      });
+    }
+
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         var modal = document.getElementById('preview-modal');
@@ -1355,6 +1393,107 @@
   }
 
   // ============================================================
+  // Version History (named snapshots)
+  // ============================================================
+
+  var SNAPSHOTS_KEY = 'tellstory_snapshots';
+  var MAX_SNAPSHOTS = 20;
+
+  function getSnapshots() {
+    try {
+      var data = localStorage.getItem(SNAPSHOTS_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (e) { return []; }
+  }
+
+  function saveSnapshot(name) {
+    if (!state.rawSource) return;
+    try {
+      var snapshots = getSnapshots();
+      snapshots.unshift({
+        name: name || 'Snapshot ' + (snapshots.length + 1),
+        fileName: state.fileName,
+        source: state.rawSource,
+        savedAt: Date.now()
+      });
+      if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
+      showToast('Snapshot saved: "' + (name || 'Snapshot') + '"');
+    } catch (e) {
+      showToast('Could not save snapshot (storage full?)');
+    }
+  }
+
+  function showVersionHistory() {
+    var modal = document.getElementById('version-modal');
+    var list = document.getElementById('version-list');
+    if (!modal || !list) return;
+
+    var snapshots = getSnapshots();
+    if (snapshots.length === 0) {
+      list.innerHTML = '<p style="color:var(--text-muted);font-size:12px">No snapshots yet. Click "Save Snapshot" to create one.</p>';
+    } else {
+      list.innerHTML = snapshots.map(function (s, idx) {
+        var date = new Date(s.savedAt);
+        var dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return '<div class="version-item" data-idx="' + idx + '">' +
+          '<div class="version-item-name">' + escapeHtml(s.name) + '</div>' +
+          '<div class="version-item-meta">' + escapeHtml(s.fileName || '') + ' &middot; ' + dateStr + '</div>' +
+          '<button class="btn btn-small btn-secondary version-restore">Restore</button>' +
+          '<button class="btn btn-small version-delete" style="color:var(--error)">Delete</button>' +
+          '</div>';
+      }).join('');
+
+      list.querySelectorAll('.version-restore').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.parentElement.getAttribute('data-idx'), 10);
+          var snap = snapshots[idx];
+          if (snap) {
+            pushUndo('restore snapshot "' + snap.name + '"');
+            state.fileName = snap.fileName || 'restored.ink';
+            processSource(snap.source);
+            modal.hidden = true;
+            showToast('Restored snapshot "' + snap.name + '"');
+          }
+        });
+      });
+
+      list.querySelectorAll('.version-delete').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.parentElement.getAttribute('data-idx'), 10);
+          snapshots.splice(idx, 1);
+          try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
+          showVersionHistory(); // re-render
+        });
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  function initVersionHistory() {
+    var btnSaveSnap = document.getElementById('btn-save-snapshot');
+    if (btnSaveSnap) {
+      btnSaveSnap.addEventListener('click', function () {
+        var name = prompt('Snapshot name:', 'Snapshot ' + new Date().toLocaleDateString());
+        if (name !== null) saveSnapshot(name);
+      });
+    }
+    var btnHistory = document.getElementById('btn-version-history');
+    if (btnHistory) btnHistory.addEventListener('click', showVersionHistory);
+    var closeBtn = document.getElementById('version-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        document.getElementById('version-modal').hidden = true;
+      });
+      var backdrop = document.getElementById('version-modal').querySelector('.node-editor-backdrop');
+      if (backdrop) backdrop.addEventListener('click', function () {
+        document.getElementById('version-modal').hidden = true;
+      });
+    }
+  }
+
+  // ============================================================
   // Linear Reading View
   // ============================================================
 
@@ -1591,6 +1730,48 @@
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     isDirty = false;
+  }
+
+  function exportSelectedKnots(knotNames) {
+    if (!state.parsedData || !state.parsedData.knots) return;
+    var knots = state.parsedData.knots;
+    var parts = [];
+
+    // Include relevant variables
+    var vars = state.parsedData.variables || {};
+    var usedVars = {};
+    knotNames.forEach(function (name) {
+      var k = knots[name];
+      if (!k) return;
+      (k.variablesSet || []).forEach(function (v) { usedVars[v] = true; });
+      (k.variablesRead || []).forEach(function (v) { usedVars[v] = true; });
+    });
+    Object.keys(vars).forEach(function (v) {
+      if (usedVars[v]) {
+        parts.push('VAR ' + v + ' = ' + vars[v].initial);
+      }
+    });
+    if (parts.length > 0) parts.push('');
+
+    knotNames.forEach(function (name) {
+      var k = knots[name];
+      if (k && k.rawSource) {
+        parts.push(k.rawSource);
+        parts.push('');
+      }
+    });
+
+    var source = parts.join('\n');
+    var blob = new Blob([source], { type: 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'selection_' + (state.fileName || 'story.ink');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Exported ' + knotNames.length + ' knots');
   }
 
   // ============================================================
@@ -1904,7 +2085,7 @@
       var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
       var knotStatus = getKnotMeta(knot, 'STATUS');
 
-      html += '<li class="knot-item' + selected + '" data-knot="' + name + '">';
+      html += '<li class="knot-item' + selected + '" data-knot="' + name + '" tabindex="0" role="option">';
       html += '<span class="knot-item-name">' + escapeHtml(displayName || name) + '</span>';
       if (knotStatus) {
         html += '<span class="knot-status-badge status-' + knotStatus.toLowerCase().replace(/\s+/g, '-') + '">' + escapeHtml(knotStatus) + '</span>';
@@ -1918,11 +2099,25 @@
 
     dom.knotList.innerHTML = html;
 
-    // Bind click handlers
+    // Bind click and keyboard handlers
     dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
       item.addEventListener('click', function () {
         var knotName = item.getAttribute('data-knot');
         selectKnot(knotName);
+      });
+      item.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectKnot(item.getAttribute('data-knot'));
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          var next = item.nextElementSibling;
+          if (next) next.focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          var prev = item.previousElementSibling;
+          if (prev) prev.focus();
+        }
       });
     });
   }
@@ -2084,6 +2279,11 @@
     var mood = getKnotMeta(knot, 'MOOD') || '';
     var moodEl = document.getElementById('inspector-mood');
     if (moodEl) moodEl.value = mood;
+
+    // Media tag
+    var media = getKnotMeta(knot, 'MEDIA') || '';
+    var mediaEl = document.getElementById('inspector-media');
+    if (mediaEl) mediaEl.value = media;
 
     // Tags
     var tags = knot.tags || [];
@@ -2637,6 +2837,10 @@
     }
     applyFontSize();
 
+    // Theme toggle
+    var btnTheme = document.getElementById('btn-theme');
+    if (btnTheme) btnTheme.addEventListener('click', toggleTheme);
+
     // Graph export PNG
     var btnExportPng = document.getElementById('btn-export-png');
     if (btnExportPng) {
@@ -2778,6 +2982,17 @@
         if (!state.selectedKnot) return;
         pushUndo('change mood on "' + state.selectedKnot + '"');
         setKnotMeta(state.selectedKnot, 'MOOD', inspMood.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Media field ---
+    var inspMedia = document.getElementById('inspector-media');
+    if (inspMedia) {
+      inspMedia.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change media on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'MEDIA', inspMedia.value.trim());
         reprocessAfterEdit(state.selectedKnot);
       });
     }
@@ -2954,6 +3169,36 @@
             renderValidation();
             showToast('Deleted ' + names.length + ' knots');
           });
+      });
+    }
+
+    // --- Bulk status apply ---
+    var multiStatusApply = document.getElementById('multi-status-apply');
+    if (multiStatusApply) {
+      multiStatusApply.addEventListener('click', function () {
+        var statusVal = document.getElementById('multi-status-select').value;
+        if (!statusVal) return;
+        var selected = window.storyGraph ? window.storyGraph.getSelectedNodes() : [];
+        if (!selected || selected.length === 0) return;
+        pushUndo('bulk set status on ' + selected.length + ' knots');
+        selected.forEach(function (name) {
+          setKnotMeta(name, 'STATUS', statusVal);
+        });
+        reprocessAfterEdit();
+        showToast('Set status "' + statusVal + '" on ' + selected.length + ' knots');
+      });
+    }
+
+    // --- Partial export (selected knots) ---
+    var multiExport = document.getElementById('multi-export');
+    if (multiExport) {
+      multiExport.addEventListener('click', function () {
+        var selected = window.storyGraph ? window.storyGraph.getSelectedNodes() : [];
+        if (!selected || selected.length === 0) {
+          showToast('Select knots first');
+          return;
+        }
+        exportSelectedKnots(selected);
       });
     }
 

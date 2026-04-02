@@ -55,6 +55,85 @@
   --transition: 0.2s ease;
 }
 
+/* ============================================================
+   Phase 6: Polish & Advanced
+   ============================================================ */
+
+/* --- Print stylesheet --- */
+@media print {
+  #toolbar, #knot-panel, #right-panel, #validation-panel,
+  .graph-minimap, .undo-toast, .node-editor-modal, .confirm-dialog,
+  .preview-modal, .diff-modal, .reading-modal, #graph-loading {
+    display: none !important;
+  }
+
+  body, html {
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  #main-layout {
+    display: block !important;
+  }
+
+  #graph-container {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 400px;
+  }
+
+  #cy {
+    height: 400px !important;
+  }
+
+  * {
+    color: #000 !important;
+    background: #fff !important;
+    border-color: #ccc !important;
+  }
+}
+
+/* --- Version history --- */
+.version-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.version-item-name {
+  font-size: 13px;
+  color: var(--text);
+  flex: 1;
+}
+
+.version-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+/* --- Light theme --- */
+html.light-theme {
+  --bg-body: #f0f2f5;
+  --bg-panel: #ffffff;
+  --bg-surface: #f7f8fa;
+  --bg-input: #ffffff;
+  --bg-hover: #e8ecf1;
+  --bg-selected: #d0dff0;
+  --border: #d0d5dd;
+  --border-light: #e0e4ea;
+  --text: #1a1a2e;
+  --text-secondary: #4a5568;
+  --text-muted: #8892a8;
+  --accent: #2b6cb0;
+  --accent-hover: #3b7dd8;
+  --error: #c53030;
+  --warning: #c05621;
+  --success: #2f855a;
+}
+
 html, body {
   height: 100%;
   overflow: hidden;
