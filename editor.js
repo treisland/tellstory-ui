@@ -3534,87 +3534,24 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     }
 
-    // Tags — filter out metadata tags that have dedicated form fields, sort alphabetically
+    // Tags — filter out metadata tags, show as interactive chips
     var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); }).sort();
     if (tags.length > 0) {
       dom.inspectorTagsSection.style.display = '';
       dom.inspectorTags.innerHTML = tags.map(function (t) {
         return '<span class="tag-chip">' + escapeHtml(t) +
           '<button class="tag-remove" data-tag="' + escapeHtml(t) + '" title="Remove tag">&times;</button></span>';
-      }).join('') +
-        '<div class="tag-add-row">' +
-          '<input type="text" id="inspector-tag-input" class="form-input form-input-sm" placeholder="Add tag..." autocomplete="off" list="tag-suggestions">' +
-          '<datalist id="tag-suggestions"></datalist>' +
-        '</div>';
-      // Bind remove buttons
+      }).join('');
       dom.inspectorTags.querySelectorAll('.tag-remove').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
-          var tag = btn.getAttribute('data-tag');
-          pushUndo('remove tag "' + tag + '"');
-          removeTagFromKnot(state.selectedKnot, tag);
+          pushUndo('remove tag "' + btn.getAttribute('data-tag') + '"');
+          removeTagFromKnot(state.selectedKnot, btn.getAttribute('data-tag'));
           reprocessAfterEdit(state.selectedKnot);
         });
       });
-      // Bind add tag input
-      var tagInput = document.getElementById('inspector-tag-input');
-      if (tagInput) {
-        tagInput.addEventListener('focus', function () {
-          var dl = document.getElementById('tag-suggestions');
-          if (!dl) return;
-          var existing = new Set(knot.tags || []);
-          dl.innerHTML = collectAllTags(state.parsedData)
-            .filter(function (t) { return !existing.has(t); })
-            .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
-            .join('');
-        });
-        function commitTag(input) {
-          if (!input.value.trim()) return;
-          var newTag = input.value.trim();
-          pushUndo('add tag "' + newTag + '"');
-          addTagToKnot(state.selectedKnot, newTag);
-          input.value = '';
-          reprocessAfterEdit(state.selectedKnot);
-        }
-        tagInput.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            commitTag(tagInput);
-          }
-        });
-        tagInput.addEventListener('change', function () { commitTag(tagInput); });
-      }
     } else {
-      dom.inspectorTagsSection.style.display = '';
-      dom.inspectorTags.innerHTML = '<div class="tag-add-row">' +
-        '<input type="text" id="inspector-tag-input" class="form-input form-input-sm" placeholder="Add tag..." autocomplete="off" list="tag-suggestions">' +
-        '<datalist id="tag-suggestions"></datalist>' +
-        '</div>';
-      var tagInput2 = document.getElementById('inspector-tag-input');
-      if (tagInput2) {
-        tagInput2.addEventListener('focus', function () {
-          var dl = document.getElementById('tag-suggestions');
-          if (!dl) return;
-          dl.innerHTML = collectAllTags(state.parsedData)
-            .map(function (t) { return '<option value="' + escapeHtml(t) + '">'; })
-            .join('');
-        });
-        function commitTag2(input) {
-          if (!input.value.trim()) return;
-          var newTag = input.value.trim();
-          pushUndo('add tag "' + newTag + '"');
-          addTagToKnot(state.selectedKnot, newTag);
-          input.value = '';
-          reprocessAfterEdit(state.selectedKnot);
-        }
-        tagInput2.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            commitTag2(tagInput2);
-          }
-        });
-        tagInput2.addEventListener('change', function () { commitTag2(tagInput2); });
-      }
+      dom.inspectorTagsSection.style.display = 'none';
     }
 
     // Content preview
@@ -5876,7 +5813,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     item.innerHTML =
       '<input type="text" class="form-input" value="' + escapeHtml(choice.text || '') + '" style="flex:1;font-size:11px;padding:3px 6px">' +
-      '<select style="flex:0 0 100px;font-size:11px;padding:3px 6px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--font-mono)">' +
+      '<select style="flex:1;min-width:0;font-size:11px;padding:3px 6px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--font-mono)">' +
       knotNames.map(function (n) {
         return '<option value="' + escapeHtml(n) + '"' + (n === choice.target ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
       }).join('') +
@@ -7067,17 +7004,7 @@ console.log('[TellStory] editor.js v4 loaded');
         html += '<div class="character-meta">' + escapeHtml(ch.role) + '</div>';
       }
 
-      if (ch.knots.length > 0) {
-        html += '<div class="character-knots">';
-        var displayKnots = ch.knots.slice(0, 8);
-        displayKnots.forEach(function (knotName) {
-          html += '<span class="character-knot-link" data-knot="' + escapeHtml(knotName) + '">' + escapeHtml(knotName) + '</span>';
-        });
-        if (ch.knots.length > 8) {
-          html += '<span class="character-knot-link" style="cursor:default;color:var(--text-muted)">+' + (ch.knots.length - 8) + ' more</span>';
-        }
-        html += '</div>';
-      }
+      // Knot links hidden — character knot count shown in header
 
       html += '</div>';
     });
