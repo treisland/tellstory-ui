@@ -3,6 +3,7 @@
    Visual editor for Ink interactive fiction
    Exposes: window.editor
    ============================================================ */
+console.log('[TellStory] editor.js v3 loaded');
 
 (function () {
   'use strict';

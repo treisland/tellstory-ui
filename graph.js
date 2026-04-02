@@ -2,6 +2,7 @@
    graph.js — Cytoscape.js graph renderer for TellStory UI
    Exposes: window.storyGraph
    ============================================================ */
+console.log('[TellStory] graph.js v3 loaded');
 
 (function () {
   'use strict';
@@ -677,7 +678,9 @@
 
       // --- Event handlers ---
 
-      // Node click -> select (shift/ctrl for multi-select)
+      // Node click -> select (with manual double-click detection)
+      var lastTapNode = null;
+      var lastTapTime = 0;
       cy.on('tap', 'node', function (evt) {
         var node = evt.target;
         var originalEvent = evt.originalEvent;
@@ -691,9 +694,23 @@
             node.select();
           }
           notifySelection();
-        } else {
-          selectNode(node.id());
+          lastTapNode = null;
+          return;
         }
+
+        var now = Date.now();
+        if (lastTapNode === node.id() && (now - lastTapTime) < 400) {
+          // Double tap detected
+          lastTapNode = null;
+          lastTapTime = 0;
+          if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
+            window.editor.openNodeEditor(node.id());
+          }
+          return;
+        }
+        lastTapNode = node.id();
+        lastTapTime = now;
+        selectNode(node.id());
       });
 
       // Box selection complete
@@ -716,15 +733,6 @@
           clearSelection();
         }
       });
-
-      // Double-click node (dbltap for touch, dblclick for mouse)
-      function handleDoubleClick(evt) {
-        if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
-          window.editor.openNodeEditor(evt.target.id());
-        }
-      }
-      cy.on('dbltap', 'node', handleDoubleClick);
-      cy.on('dblclick', 'node', handleDoubleClick);
 
       // Hover tooltip
       cy.on('mouseover', 'node', function (evt) {
