@@ -1302,6 +1302,14 @@ body.validation-open #main-layout {
   accent-color: var(--accent);
 }
 
+.filter-actions {
+  display: flex;
+  gap: 4px;
+  padding: 4px 10px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
 /* --- Cytoscape tooltip --- */
 .cy-tooltip {
   position: absolute;

@@ -915,11 +915,30 @@
     });
 
     // Filter checkboxes (toolbar)
-    dom.filterMenu.querySelectorAll('input[data-type]').forEach(function (cb) {
+    var filterCheckboxes = dom.filterMenu.querySelectorAll('input[data-type]');
+    filterCheckboxes.forEach(function (cb) {
       cb.addEventListener('change', function () {
         updateTypeFilter();
       });
     });
+
+    // Filter Select All / None
+    var filterSelectAll = document.getElementById('filter-select-all');
+    var filterSelectNone = document.getElementById('filter-select-none');
+    if (filterSelectAll) {
+      filterSelectAll.addEventListener('click', function (e) {
+        e.stopPropagation();
+        filterCheckboxes.forEach(function (cb) { cb.checked = true; });
+        updateTypeFilter();
+      });
+    }
+    if (filterSelectNone) {
+      filterSelectNone.addEventListener('click', function (e) {
+        e.stopPropagation();
+        filterCheckboxes.forEach(function (cb) { cb.checked = false; });
+        updateTypeFilter();
+      });
+    }
 
     // Knot list search
     dom.knotSearch.addEventListener('input', function () {
@@ -928,10 +947,28 @@
     });
 
     // Knot type filter chips (sidebar)
-    dom.knotTypeFilters.querySelectorAll('.type-chip').forEach(function (chip) {
+    // Click = solo-select (show only this type), Shift+click = toggle
+    var sidebarChips = dom.knotTypeFilters.querySelectorAll('.type-chip');
+    sidebarChips.forEach(function (chip) {
       chip.classList.add('active');
-      chip.addEventListener('click', function () {
-        chip.classList.toggle('active');
+      chip.addEventListener('click', function (e) {
+        if (e.shiftKey) {
+          // Shift+click: toggle this one
+          chip.classList.toggle('active');
+        } else {
+          // Check if this is already the only active one
+          var activeChips = dom.knotTypeFilters.querySelectorAll('.type-chip.active');
+          var isOnlySolo = activeChips.length === 1 && activeChips[0] === chip;
+
+          if (isOnlySolo) {
+            // Clicking the solo chip again: re-select all
+            sidebarChips.forEach(function (c) { c.classList.add('active'); });
+          } else {
+            // Solo-select: deactivate all, activate only this one
+            sidebarChips.forEach(function (c) { c.classList.remove('active'); });
+            chip.classList.add('active');
+          }
+        }
         updateSidebarTypeFilter();
       });
     });
