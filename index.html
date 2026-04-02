@@ -87,14 +87,14 @@
           <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:#7B68EE"></span>Evening</label>
           <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:#50C878"></span>Hub</label>
           <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:#E74C3C"></span>Ending</label>
-          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:#95A5A6"></span>Utility</label>
+          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:#95A5A6"></span>System</label>
           <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:#00BCD4"></span>Character</label>
           <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:#FFD700"></span>Decision</label>
           <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:#26A69A"></span>Investigation</label>
           <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:#78909C"></span>Transition</label>
-          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:#FFB300"></span>Trigger</label>
-          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:#FF7043"></span>Merge</label>
-          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:#FF5252"></span>Gate</label>
+          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:#FFB300"></span>Event Trigger</label>
+          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:#FF7043"></span>Path Join</label>
+          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:#FF5252"></span>Condition Gate</label>
         </div>
       </div>
     </div>
@@ -105,7 +105,7 @@
     <!-- LEFT SIDEBAR: Knot List -->
     <aside id="knot-panel" class="panel">
       <div class="panel-header">
-        <h3>Knots <span id="knot-count" class="badge">0</span></h3>
+        <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
       </div>
       <div class="panel-search">
         <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
@@ -116,14 +116,14 @@
         <label class="type-chip" data-type="evening"><span class="chip-dot" style="background:#7B68EE"></span>Evening</label>
         <label class="type-chip" data-type="hub"><span class="chip-dot" style="background:#50C878"></span>Hub</label>
         <label class="type-chip" data-type="ending"><span class="chip-dot" style="background:#E74C3C"></span>Ending</label>
-        <label class="type-chip" data-type="utility"><span class="chip-dot" style="background:#95A5A6"></span>Utility</label>
+        <label class="type-chip" data-type="utility"><span class="chip-dot" style="background:#95A5A6"></span>System</label>
         <label class="type-chip" data-type="character"><span class="chip-dot" style="background:#00BCD4"></span>Character</label>
         <label class="type-chip" data-type="decision"><span class="chip-dot" style="background:#FFD700"></span>Decision</label>
         <label class="type-chip" data-type="investigation"><span class="chip-dot" style="background:#26A69A"></span>Investigation</label>
         <label class="type-chip" data-type="transition"><span class="chip-dot" style="background:#78909C"></span>Transition</label>
-        <label class="type-chip" data-type="trigger"><span class="chip-dot" style="background:#FFB300"></span>Trigger</label>
-        <label class="type-chip" data-type="merge"><span class="chip-dot" style="background:#FF7043"></span>Merge</label>
-        <label class="type-chip" data-type="gate"><span class="chip-dot" style="background:#FF5252"></span>Gate</label>
+        <label class="type-chip" data-type="trigger"><span class="chip-dot" style="background:#FFB300"></span>Event Trigger</label>
+        <label class="type-chip" data-type="merge"><span class="chip-dot" style="background:#FF7043"></span>Path Join</label>
+        <label class="type-chip" data-type="gate"><span class="chip-dot" style="background:#FF5252"></span>Condition Gate</label>
       </div>
       <ul id="knot-list" class="knot-list"></ul>
     </aside>
@@ -178,19 +178,19 @@
                 <label style="font-size:11px;flex:0 0 70px">Set type:</label>
                 <select id="multi-type-select" class="type-override-select" style="flex:1">
                   <option value="">—</option>
-                  <option value="plot">plot</option>
-                  <option value="character">character</option>
-                  <option value="decision">decision</option>
-                  <option value="investigation">investigation</option>
-                  <option value="merge">merge</option>
-                  <option value="gate">gate</option>
-                  <option value="transition">transition</option>
-                  <option value="trigger">trigger</option>
-                  <option value="morning">morning</option>
-                  <option value="evening">evening</option>
-                  <option value="hub">hub</option>
-                  <option value="ending">ending</option>
-                  <option value="utility">utility</option>
+                  <option value="plot">Plot</option>
+                  <option value="character">Character</option>
+                  <option value="decision">Decision</option>
+                  <option value="investigation">Investigation</option>
+                  <option value="merge">Path Join</option>
+                  <option value="gate">Condition Gate</option>
+                  <option value="transition">Transition</option>
+                  <option value="trigger">Event Trigger</option>
+                  <option value="morning">Morning</option>
+                  <option value="evening">Evening</option>
+                  <option value="hub">Hub</option>
+                  <option value="ending">Ending</option>
+                  <option value="utility">System</option>
                 </select>
                 <button class="btn btn-primary btn-small" id="multi-type-apply">Apply</button>
               </div>
@@ -204,19 +204,19 @@
             <span id="inspector-type" class="type-badge"></span>
             <select id="inspector-type-override" class="type-override-select" title="Override knot type">
               <option value="">(auto)</option>
-              <option value="plot">plot</option>
-              <option value="character">character</option>
-              <option value="decision">decision</option>
-              <option value="investigation">investigation</option>
-              <option value="merge">merge</option>
-              <option value="gate">gate</option>
-              <option value="transition">transition</option>
-              <option value="trigger">trigger</option>
-              <option value="morning">morning</option>
-              <option value="evening">evening</option>
-              <option value="hub">hub</option>
-              <option value="ending">ending</option>
-              <option value="utility">utility</option>
+              <option value="plot">Plot</option>
+              <option value="character">Character</option>
+              <option value="decision">Decision</option>
+              <option value="investigation">Investigation</option>
+              <option value="merge">Path Join</option>
+              <option value="gate">Condition Gate</option>
+              <option value="transition">Transition</option>
+              <option value="trigger">Event Trigger</option>
+              <option value="morning">Morning</option>
+              <option value="evening">Evening</option>
+              <option value="hub">Hub</option>
+              <option value="ending">Ending</option>
+              <option value="utility">System</option>
             </select>
             <button class="btn btn-small btn-accent" id="btn-edit-knot" title="Edit knot source">Edit</button>
             <button class="btn btn-small" id="btn-delete-knot" title="Delete knot" style="color:var(--error);border-color:var(--error)">Del</button>
@@ -226,7 +226,7 @@
             <span id="inspector-line" class="inspector-line"></span>
           </div>
           <div class="inspector-section" id="inspector-tags-section">
-            <h4>Tags</h4>
+            <h4><span data-glossary="tag">Tags</span></h4>
             <div id="inspector-tags" class="tag-list"></div>
           </div>
           <div class="inspector-section">
@@ -235,21 +235,21 @@
             <button id="inspector-expand" class="btn btn-link" hidden>Show more</button>
           </div>
           <div class="inspector-section" id="inspector-choices-section">
-            <h4>Choices <span id="inspector-choice-count" class="badge"></span></h4>
+            <h4><span data-glossary="choice">Choices</span> <span id="inspector-choice-count" class="badge"></span></h4>
             <ul id="inspector-choices" class="choice-list"></ul>
             <button class="btn btn-link" id="btn-add-choice" style="margin-top:6px">+ Add Choice</button>
           </div>
           <div class="inspector-section" id="inspector-vars-set-section">
-            <h4>Variables Set</h4>
+            <h4><span data-glossary="variable">Variables Set</span></h4>
             <ul id="inspector-vars-set" class="var-list"></ul>
             <button class="btn btn-link" id="btn-add-var-mutation" style="margin-top:6px">+ Add Variable Mutation</button>
           </div>
           <div class="inspector-section" id="inspector-vars-read-section">
-            <h4>Variables Read (Conditions)</h4>
+            <h4><span data-glossary="condition">Variables Read (Conditions)</span></h4>
             <ul id="inspector-vars-read" class="var-list"></ul>
           </div>
           <div class="inspector-section" id="inspector-incoming-section">
-            <h4>Incoming Connections <span id="inspector-incoming-count" class="badge"></span></h4>
+            <h4><span data-glossary="divert">Incoming Connections</span> <span id="inspector-incoming-count" class="badge"></span></h4>
             <ul id="inspector-incoming" class="connection-list"></ul>
           </div>
           <div class="inspector-section" id="inspector-issues-section">
@@ -316,7 +316,7 @@
   <!-- VALIDATION PANEL (Bottom, collapsible) -->
   <div id="validation-panel" class="panel validation-panel collapsed">
     <div class="validation-header" id="validation-toggle">
-      <h3>Validation</h3>
+      <h3><span data-glossary="validation">Validation</span></h3>
       <span id="validation-summary" class="validation-summary">No story loaded</span>
       <span class="validation-chevron">&#9660;</span>
     </div>
@@ -449,6 +449,49 @@
     <div class="context-menu-item" id="ctx-add-knot">Add Knot Here</div>
     <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
     <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
+  </div>
+
+  <!-- Template Selector Modal -->
+  <div id="template-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:520px">
+      <div class="node-editor-header">
+        <h3>Choose a Story Template</h3>
+        <button class="btn btn-icon node-editor-close" id="template-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">Pick a template to get started. Each one includes example scenes, choices, and variables you can customize.</p>
+        <div id="template-list" class="template-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:440px">
+      <div class="node-editor-header">
+        <h3>Keyboard Shortcuts</h3>
+        <button class="btn btn-icon node-editor-close" id="shortcuts-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <table class="shortcuts-table">
+          <tr><td class="shortcut-key">Ctrl/Cmd + Z</td><td>Undo</td></tr>
+          <tr><td class="shortcut-key">Ctrl/Cmd + Y</td><td>Redo</td></tr>
+          <tr><td class="shortcut-key">Ctrl/Cmd + Shift + Z</td><td>Redo (alternate)</td></tr>
+          <tr><td class="shortcut-key">Escape</td><td>Close modal / preview</td></tr>
+          <tr><td class="shortcut-key">?</td><td>Show this help</td></tr>
+          <tr><td colspan="2" style="padding-top:12px;color:var(--text-muted);font-size:11px">GRAPH INTERACTIONS</td></tr>
+          <tr><td class="shortcut-key">Click node</td><td>Select and inspect</td></tr>
+          <tr><td class="shortcut-key">Shift + Click</td><td>Multi-select nodes</td></tr>
+          <tr><td class="shortcut-key">Drag select</td><td>Box-select multiple nodes</td></tr>
+          <tr><td class="shortcut-key">Alt + Drag</td><td>Connect two nodes</td></tr>
+          <tr><td class="shortcut-key">Right-drag</td><td>Connect two nodes (alternate)</td></tr>
+          <tr><td class="shortcut-key">Double-click node</td><td>Open editor</td></tr>
+          <tr><td class="shortcut-key">Scroll wheel</td><td>Zoom in/out</td></tr>
+        </table>
+      </div>
+    </div>
   </div>
 
   <!-- Undo Toast -->

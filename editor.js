@@ -13,36 +13,519 @@
   // --- No default portrait tiers — loaded from characters.js per character ---
   var PORTRAIT_TIERS = [];
 
-  // --- New story template ---
-  var NEW_STORY_TEMPLATE = [
-    'VAR example_var = 0',
-    '',
-    '-> start',
-    '',
-    '=== start ===',
-    'Your story begins here.',
-    '',
-    '* [First choice] -> next_scene',
-    '* [Second choice] -> next_scene',
-    '',
-    '=== next_scene ===',
-    'Continue your story...',
-    '',
-    '* [Continue] -> ending',
-    '',
-    '=== ending ===',
-    '# ENDING: MY_ENDING',
-    '',
-    'The end.',
-    '',
-    '-> END'
-  ].join('\n');
+  // --- Story templates ---
+  var STORY_TEMPLATES = {
+    blank: {
+      name: 'Blank Story',
+      description: 'A minimal starting point with one scene and a choice.',
+      source: [
+        'VAR example_var = 0',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        'Your story begins here.',
+        '',
+        '* [First choice] -> next_scene',
+        '* [Second choice] -> next_scene',
+        '',
+        '=== next_scene ===',
+        'Continue your story...',
+        '',
+        '* [Continue] -> ending',
+        '',
+        '=== ending ===',
+        '# ENDING: MY_ENDING',
+        '',
+        'The end.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    mystery: {
+      name: 'Mystery Investigation',
+      description: 'A short mystery with clues, suspects, and two endings.',
+      source: [
+        'VAR found_clue = false',
+        'VAR suspect_trust = 0',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: plot',
+        'You arrive at the old library. The lights flicker overhead. A book lies open on the desk, and a strange noise echoes from the basement.',
+        '',
+        '* [Examine the open book] -> examine_book',
+        '* [Investigate the basement noise] -> basement',
+        '* [Look around the room] -> look_around',
+        '',
+        '=== examine_book ===',
+        '# TYPE: investigation',
+        'The book is a journal. The last entry reads: "They will come for me tonight. The proof is hidden where the light doesn\'t reach."',
+        '~ found_clue = true',
+        '',
+        '* [Go to the basement] -> basement',
+        '* [Search for more journals] -> look_around',
+        '',
+        '=== look_around ===',
+        '# TYPE: investigation',
+        'The room is dusty but orderly. A photograph on the wall shows two people — one face has been scratched out.',
+        '',
+        '* [Examine the open book] -> examine_book',
+        '* [Head to the basement] -> basement',
+        '',
+        '=== basement ===',
+        '# TYPE: decision',
+        'The basement is dark. You hear breathing. Someone is here.',
+        '',
+        '* {found_clue} ["I know about the journal."] -> confront_truth',
+        '* [Call out cautiously] -> cautious_approach',
+        '* [Turn on your flashlight] -> flashlight',
+        '',
+        '=== cautious_approach ===',
+        '# TYPE: character',
+        '"Don\'t be afraid," a voice whispers. "I\'ve been waiting for someone to find this place."',
+        '~ suspect_trust = suspect_trust + 1',
+        '',
+        '* [Ask who they are] -> confront_truth',
+        '* [Back away slowly] -> ending_leave',
+        '',
+        '=== flashlight ===',
+        '# TYPE: plot',
+        'The light reveals an elderly woman clutching a stack of papers. She shields her eyes.',
+        '"Please," she says. "I can explain everything."',
+        '',
+        '* [Listen to her story] -> confront_truth',
+        '* [Take the papers and leave] -> ending_leave',
+        '',
+        '=== confront_truth ===',
+        '# TYPE: plot',
+        'The truth unfolds: the library holds secrets that someone powerful wants buried. She\'s been guarding them alone for years.',
+        '',
+        '* [Help her protect the secret] -> ending_help',
+        '* [This is too dangerous — leave] -> ending_leave',
+        '',
+        '=== ending_help ===',
+        '# ENDING: GOOD_ENDING',
+        'Together, you find a way to share the truth with the world. The library\'s secret is finally safe — not because it\'s hidden, but because everyone knows.',
+        '',
+        '-> END',
+        '',
+        '=== ending_leave ===',
+        '# ENDING: NEUTRAL_ENDING',
+        'You walk away from the library into the cold night air. Some mysteries are better left unsolved. But the question lingers: what was in those papers?',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    dialogue: {
+      name: 'Character Dialogue',
+      description: 'A conversation between two characters with trust and branching.',
+      source: [
+        'VAR trust = 0',
+        'VAR has_apologized = false',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'You find Alex sitting alone at the cafe. They look up as you approach, their expression guarded.',
+        '',
+        '"Hey," Alex says. "I wasn\'t sure you\'d come."',
+        '',
+        '* ["Of course I came."] -> reassure',
+        '* ["We need to talk about what happened."] -> direct',
+        '* ["I almost didn\'t."] -> honest',
+        '',
+        '=== reassure ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        '~ trust = trust + 1',
+        'Alex\'s shoulders relax slightly. "That means a lot. Really."',
+        '',
+        '* ["What\'s been going on with you?"] -> deeper_talk',
+        '* ["I\'m sorry about last week."] -> apologize',
+        '',
+        '=== direct ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'Alex nods slowly. "Yeah. I figured. Go ahead."',
+        '',
+        '* ["I\'m sorry about last week."] -> apologize',
+        '* ["Why did you leave like that?"] -> confrontation',
+        '',
+        '=== honest ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        '~ trust = trust - 1',
+        'Alex winces. "At least you\'re honest." They stir their coffee. "That\'s more than most people give me."',
+        '',
+        '* ["I\'m here now. That\'s what matters."] -> reassure',
+        '* ["We need to sort this out."] -> direct',
+        '',
+        '=== apologize ===',
+        '# TYPE: decision',
+        '~ has_apologized = true',
+        '~ trust = trust + 2',
+        '"I\'m sorry," you say. "I should have handled it better."',
+        '',
+        'Alex is quiet for a moment, then smiles softly. "Thank you. That actually helps."',
+        '',
+        '* [Continue the conversation] -> deeper_talk',
+        '',
+        '=== confrontation ===',
+        '# TYPE: decision',
+        '~ trust = trust - 1',
+        '"Because I was scared," Alex admits. "I didn\'t know how to face you after what I said."',
+        '',
+        '* ["I understand."] -> deeper_talk',
+        '* ["That hurt me."] -> hurt',
+        '',
+        '=== hurt ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'Alex looks down. "I know. I\'m sorry." Their voice is barely a whisper.',
+        '',
+        '* ["Apology accepted."] -> deeper_talk',
+        '* [Say nothing — just sit together] -> ending_quiet',
+        '',
+        '=== deeper_talk ===',
+        '# TYPE: plot',
+        '{trust >= 2: Alex reaches across the table and squeezes your hand. "I\'m glad we talked."}',
+        '{trust < 2 && trust >= 0: "Well," Alex says, "at least we\'re talking."}',
+        '{trust < 0: The silence between you feels heavy. Alex stares out the window.}',
+        '',
+        '* {trust >= 1} ["Let\'s get out of here. Walk with me?"] -> ending_good',
+        '* ["I should go."] -> ending_leave',
+        '* [Sit together in comfortable silence] -> ending_quiet',
+        '',
+        '=== ending_good ===',
+        '# ENDING: GOOD',
+        'You walk together through the park as the sun sets. Not everything is fixed — but something important has been repaired. You both know it.',
+        '',
+        '-> END',
+        '',
+        '=== ending_quiet ===',
+        '# ENDING: BITTERSWEET',
+        'You sit together without speaking. Sometimes words aren\'t needed. The silence says enough.',
+        '',
+        '-> END',
+        '',
+        '=== ending_leave ===',
+        '# ENDING: DISTANT',
+        'You say goodbye and walk away. Alex watches you go. Maybe next time will be easier.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    branching: {
+      name: 'Branching Adventure',
+      description: 'An exploration story with multiple paths and a hub structure.',
+      source: [
+        'VAR has_key = false',
+        'VAR has_map = false',
+        'VAR explored_cave = false',
+        '',
+        '-> start',
+        '',
+        '=== start ===',
+        '# TYPE: hub',
+        'You stand at a crossroads in the forest. Three paths stretch before you. A wooden signpost has been knocked over, its arrows pointing uselessly at the sky.',
+        '',
+        '* [Take the path to the left — toward the river] -> river',
+        '* [Take the path straight ahead — into the dark woods] -> dark_woods',
+        '* [Take the path to the right — uphill toward the cave] -> cave_entrance',
+        '* {has_key && has_map} [Use the map and key to find the hidden path] -> hidden_path',
+        '',
+        '=== river ===',
+        '# TYPE: investigation',
+        'The river rushes past, cold and clear. An old boat is tied to the bank with a rusted padlock. Something glints beneath the water.',
+        '',
+        '* [Reach into the water] -> find_key',
+        '* [Follow the river downstream] -> downstream',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== find_key ===',
+        '# TYPE: plot',
+        '~ has_key = true',
+        'Your fingers close around a small brass key. It\'s old but solid.',
+        '',
+        '* [Go back to the crossroads] -> start',
+        '* [Try the key on the boat\'s padlock] -> downstream',
+        '',
+        '=== downstream ===',
+        '# TYPE: plot',
+        'The river leads to a waterfall. Behind the curtain of water, you glimpse something — a carved stone face set into the cliff. It looks like a door.',
+        '',
+        '* {has_key} [Use the key on the stone door] -> ending_waterfall',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== dark_woods ===',
+        '# TYPE: investigation',
+        'The trees grow thick and the light fades. You hear rustling. An old traveler sits by a small fire.',
+        '',
+        '"Lost?" they ask. "I have a map, but I need something in return."',
+        '',
+        '* {has_key} ["I have a brass key."] -> trade_key',
+        '* ["What do you need?"] -> traveler_quest',
+        '* [Leave them alone] -> start',
+        '',
+        '=== traveler_quest ===',
+        '# TYPE: character',
+        '"There\'s something shiny by the river," the traveler says. "Bring it to me and the map is yours."',
+        '',
+        '* [Go to the river] -> river',
+        '',
+        '=== trade_key ===',
+        '# TYPE: decision',
+        '~ has_key = false',
+        '~ has_map = true',
+        'The traveler takes the key and hands you a weathered map. "The hidden path," they say. "It leads somewhere special."',
+        '',
+        '* [Study the map] -> start',
+        '',
+        '=== cave_entrance ===',
+        '# TYPE: gate',
+        'The cave mouth yawns before you. Cold air flows from within. Scratch marks line the entrance.',
+        '',
+        '* [Enter the cave] -> cave_inside',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== cave_inside ===',
+        '# TYPE: investigation',
+        '~ explored_cave = true',
+        'The cave is deep and winding. On the wall, ancient paintings depict a hidden path through the forest. This must be what the map shows!',
+        '',
+        '* [Go back to the crossroads] -> start',
+        '',
+        '=== hidden_path ===',
+        '# TYPE: plot',
+        'Following the map, you find a narrow trail between two ancient oaks. It leads to a clearing bathed in golden light.',
+        '',
+        '* [Step into the clearing] -> ending_clearing',
+        '',
+        '=== ending_waterfall ===',
+        '# ENDING: WATERFALL_SECRET',
+        'The stone door creaks open. Behind the waterfall is a chamber filled with crystals that catch the light like captured stars. You\'ve found the river\'s secret.',
+        '',
+        '-> END',
+        '',
+        '=== ending_clearing ===',
+        '# ENDING: HIDDEN_PATH',
+        'The clearing is alive with wildflowers and butterflies. In the center stands an ancient tree with a door in its trunk. Whatever lies beyond, your journey has only just begun.',
+        '',
+        '-> END'
+      ].join('\n')
+    }
+  };
+
+  var NEW_STORY_TEMPLATE = STORY_TEMPLATES.blank.source;
 
   // --- Character presets ---
   var CHARACTER_COLORS = [
     '#4A90D9', '#E74C3C', '#50C878', '#F5A623', '#7B68EE',
     '#FF6B6B', '#48C9B0', '#F39C12', '#8E44AD', '#1ABC9C'
   ];
+
+  // --- Type display names (writer-friendly labels) ---
+  var TYPE_DISPLAY_NAMES = {
+    plot: 'Plot',
+    morning: 'Morning',
+    evening: 'Evening',
+    hub: 'Hub',
+    ending: 'Ending',
+    utility: 'System',
+    character: 'Character',
+    decision: 'Decision',
+    investigation: 'Investigation',
+    transition: 'Transition',
+    trigger: 'Event Trigger',
+    merge: 'Path Join',
+    gate: 'Condition Gate'
+  };
+
+  function getTypeDisplayName(type) {
+    return TYPE_DISPLAY_NAMES[type] || type;
+  }
+
+  // --- Glossary (writer-friendly term explanations) ---
+  var GLOSSARY = {
+    knot: 'A scene or passage in your story. Each knot contains narrative text and choices.',
+    choice: 'An option the reader can pick. Choices link to other scenes (knots).',
+    divert: 'A connection from one scene to another — the path a reader follows.',
+    variable: 'A piece of information the story remembers, like a character\'s trust level or whether a door is locked.',
+    condition: 'A rule that checks a variable to decide what happens — e.g., "if trust > 5, show this option."',
+    validation: 'An automatic check for story problems like broken links, dead ends, or unreachable scenes.',
+    'condition gate': 'A scene that checks conditions before the reader can proceed — like a locked door.',
+    'path join': 'Where multiple story paths come back together into one scene.',
+    'event trigger': 'A scene that causes something to happen in the game — like sending a message or starting an event.',
+    tag: 'A label attached to a scene that describes its purpose, like # ENDING or # CHARACTER: Maya.'
+  };
+
+  // --- First-run tutorial ---
+  var TUTORIAL_KEY = 'tellstory_tutorial_done';
+  var TUTORIAL_STEPS = [
+    {
+      target: '#toolbar',
+      title: 'Welcome to TellStory',
+      text: 'This is your story editor toolbar. Load an existing .ink file, create a new story, export your work, and preview your story here.',
+      position: 'below'
+    },
+    {
+      target: '#knot-panel',
+      title: 'Scene List',
+      text: 'Your story is made up of scenes (called "knots"). This panel lists all scenes. Use the search bar and type filters to find specific ones.',
+      position: 'right'
+    },
+    {
+      target: '#graph-container',
+      title: 'Story Graph',
+      text: 'The main canvas shows your story as a visual map. Each box is a scene, and lines show how they connect. Click a scene to inspect it, double-click to edit.',
+      position: 'center'
+    },
+    {
+      target: '#right-panel',
+      title: 'Inspector',
+      text: 'When you select a scene, its details appear here — including its type, tags, choices, and connections. You can also manage characters and game systems.',
+      position: 'left'
+    },
+    {
+      target: '#validation-panel',
+      title: 'Story Health Check',
+      text: 'The validation panel checks for problems like broken links, dead ends, and unreachable scenes. It opens automatically when issues are found.',
+      position: 'above'
+    },
+    {
+      target: null,
+      title: 'Get Started!',
+      text: 'Click "New Story" to create from a template, or drag an .ink file onto the canvas. Press ? anytime to see keyboard shortcuts.',
+      position: 'center'
+    }
+  ];
+
+  function showTutorial() {
+    var currentStep = 0;
+
+    var overlay = document.createElement('div');
+    overlay.className = 'tutorial-overlay';
+    overlay.innerHTML = '<div class="tutorial-backdrop"></div>' +
+      '<div class="tutorial-card">' +
+        '<div class="tutorial-step-indicator"></div>' +
+        '<h3 class="tutorial-title"></h3>' +
+        '<p class="tutorial-text"></p>' +
+        '<div class="tutorial-actions">' +
+          '<button class="btn btn-secondary tutorial-skip">Skip tutorial</button>' +
+          '<button class="btn btn-primary tutorial-next">Next</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    var card = overlay.querySelector('.tutorial-card');
+    var titleEl = overlay.querySelector('.tutorial-title');
+    var textEl = overlay.querySelector('.tutorial-text');
+    var stepEl = overlay.querySelector('.tutorial-step-indicator');
+    var nextBtn = overlay.querySelector('.tutorial-next');
+    var skipBtn = overlay.querySelector('.tutorial-skip');
+
+    function renderStep() {
+      var step = TUTORIAL_STEPS[currentStep];
+      titleEl.textContent = step.title;
+      textEl.textContent = step.text;
+      stepEl.textContent = (currentStep + 1) + ' of ' + TUTORIAL_STEPS.length;
+      nextBtn.textContent = currentStep === TUTORIAL_STEPS.length - 1 ? 'Get Started' : 'Next';
+
+      // Remove previous highlight
+      var prev = document.querySelector('.tutorial-highlight');
+      if (prev) prev.classList.remove('tutorial-highlight');
+
+      // Position card near target
+      if (step.target) {
+        var el = document.querySelector(step.target);
+        if (el) {
+          el.classList.add('tutorial-highlight');
+          var rect = el.getBoundingClientRect();
+          card.style.position = 'fixed';
+          if (step.position === 'below') {
+            card.style.top = (rect.bottom + 12) + 'px';
+            card.style.left = (rect.left + rect.width / 2 - 160) + 'px';
+          } else if (step.position === 'right') {
+            card.style.top = (rect.top + 40) + 'px';
+            card.style.left = (rect.right + 12) + 'px';
+          } else if (step.position === 'left') {
+            card.style.top = (rect.top + 40) + 'px';
+            card.style.left = (rect.left - 332) + 'px';
+          } else if (step.position === 'above') {
+            card.style.top = (rect.top - 180) + 'px';
+            card.style.left = (rect.left + rect.width / 2 - 160) + 'px';
+          } else {
+            card.style.top = '50%';
+            card.style.left = '50%';
+            card.style.transform = 'translate(-50%, -50%)';
+          }
+        }
+      } else {
+        card.style.top = '50%';
+        card.style.left = '50%';
+        card.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+
+    function closeTutorial() {
+      var hl = document.querySelector('.tutorial-highlight');
+      if (hl) hl.classList.remove('tutorial-highlight');
+      overlay.remove();
+      try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) { /* ignore */ }
+    }
+
+    nextBtn.addEventListener('click', function () {
+      currentStep++;
+      if (currentStep >= TUTORIAL_STEPS.length) {
+        closeTutorial();
+      } else {
+        card.style.transform = '';
+        renderStep();
+      }
+    });
+
+    skipBtn.addEventListener('click', closeTutorial);
+
+    renderStep();
+  }
+
+  function checkFirstRun() {
+    try {
+      if (!localStorage.getItem(TUTORIAL_KEY)) {
+        setTimeout(showTutorial, 500);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // --- Keyboard shortcuts modal ---
+  function toggleShortcutsModal() {
+    var modal = document.getElementById('shortcuts-modal');
+    if (!modal) return;
+    modal.hidden = !modal.hidden;
+  }
+
+  function initShortcutsModal() {
+    var closeBtn = document.getElementById('shortcuts-close');
+    var modal = document.getElementById('shortcuts-modal');
+    if (closeBtn && modal) {
+      closeBtn.addEventListener('click', function () { modal.hidden = true; });
+      modal.querySelector('.node-editor-backdrop').addEventListener('click', function () { modal.hidden = true; });
+    }
+  }
+
+  function initGlossaryTooltips() {
+    document.querySelectorAll('[data-glossary]').forEach(function (el) {
+      var term = el.getAttribute('data-glossary');
+      var definition = GLOSSARY[term];
+      if (!definition) return;
+      el.classList.add('has-glossary');
+      el.setAttribute('title', definition);
+    });
+  }
 
   // --- State ---
   var state = {
@@ -207,6 +690,9 @@
     cacheDom();
     bindEvents();
     bindEditingEvents();
+    initGlossaryTooltips();
+    initShortcutsModal();
+    checkFirstRun();
   }
 
   function cacheDom() {
@@ -471,8 +957,43 @@
   }
 
   function newStory() {
-    state.fileName = 'new_story.ink';
-    processSource(NEW_STORY_TEMPLATE);
+    showTemplateSelector();
+  }
+
+  function showTemplateSelector() {
+    var modal = document.getElementById('template-modal');
+    if (!modal) {
+      // Fallback if modal HTML not loaded
+      state.fileName = 'new_story.ink';
+      processSource(NEW_STORY_TEMPLATE);
+      return;
+    }
+
+    var list = document.getElementById('template-list');
+    list.innerHTML = '';
+
+    Object.keys(STORY_TEMPLATES).forEach(function (key) {
+      var tmpl = STORY_TEMPLATES[key];
+      var card = document.createElement('button');
+      card.className = 'template-card';
+      card.innerHTML = '<h4 class="template-card-name">' + escapeHtml(tmpl.name) + '</h4>' +
+        '<p class="template-card-desc">' + escapeHtml(tmpl.description) + '</p>';
+      card.addEventListener('click', function () {
+        modal.hidden = true;
+        state.fileName = key + '_story.ink';
+        processSource(tmpl.source);
+        showToast('Created new story from "' + tmpl.name + '" template');
+      });
+      list.appendChild(card);
+    });
+
+    modal.hidden = false;
+
+    var closeBtn = document.getElementById('template-close');
+    var backdrop = modal.querySelector('.node-editor-backdrop');
+    function close() { modal.hidden = true; }
+    closeBtn.addEventListener('click', close);
+    backdrop.addEventListener('click', close);
   }
 
   function processSource(source, isGameStory) {
@@ -1007,7 +1528,7 @@
 
       html += '<li class="knot-item' + selected + '" data-knot="' + name + '">';
       html += '<span class="knot-item-name">' + escapeHtml(name) + '</span>';
-      html += '<span class="knot-item-type type-' + type + '">' + type + '</span>';
+      html += '<span class="knot-item-type type-' + type + '">' + getTypeDisplayName(type) + '</span>';
       if (choiceCount > 0) {
         html += '<span class="knot-item-choices">' + choiceCount + '</span>';
       }
@@ -1138,7 +1659,7 @@
     // Name and type
     dom.inspectorName.textContent = name;
     var type = knot.type || 'utility';
-    dom.inspectorType.textContent = type;
+    dom.inspectorType.textContent = getTypeDisplayName(type);
     dom.inspectorType.className = 'type-badge type-' + type;
 
     // Type override dropdown
@@ -1669,7 +2190,7 @@
   // ============================================================
 
   function bindEditingEvents() {
-    // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo
+    // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo, ? for shortcuts
     document.addEventListener('keydown', function (e) {
       if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
@@ -1678,6 +2199,9 @@
       } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
         e.preventDefault();
         redo();
+      } else if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        toggleShortcutsModal();
       }
     });
 
@@ -3648,6 +4172,7 @@
     undo: undo,
     redo: redo,
     rebuildSource: rebuildSource,
+    getTypeDisplayName: getTypeDisplayName,
 
     // Expose state via getters
     get state() { return state; }
