@@ -250,7 +250,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
       },
       onError: function (err) {
@@ -322,7 +322,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
         // After continuity check, store result and show fix button
         if (actionId === 'check_continuity') {
@@ -350,11 +350,21 @@
 
   // ── Chat Messages ────────────────────────────────────────
 
+  // Streaming markdown state
+  var streamingText = {};   // streamId -> accumulated raw text
+  var streamingTimer = {};  // streamId -> setTimeout handle
+  var streamIdCounter = 0;
+
   function appendMessage(role, content, isStream) {
     if (!dom.chatMessages) return null;
     var div = document.createElement('div');
     div.className = 'ai-msg ai-msg-' + role;
-    if (isStream) div.classList.add('ai-msg-streaming');
+    if (isStream) {
+      div.classList.add('ai-msg-streaming');
+      var sid = ++streamIdCounter;
+      div.setAttribute('data-stream-id', sid);
+      streamingText[sid] = '';
+    }
 
     var avatar = document.createElement('div');
     avatar.className = 'ai-msg-avatar';
@@ -365,7 +375,14 @@
 
     var contentEl = document.createElement('div');
     contentEl.className = 'ai-msg-content';
-    if (content) contentEl.textContent = content;
+    if (content) {
+      // Render markdown for restored assistant messages, plain text for user
+      if (role === 'assistant' && window.aiMarkdown) {
+        contentEl.innerHTML = window.aiMarkdown.render(content);
+      } else {
+        contentEl.textContent = content;
+      }
+    }
 
     body.appendChild(contentEl);
     div.appendChild(avatar);
@@ -386,9 +403,26 @@
 
   function updateStreamingMessage(el, textDelta) {
     if (!el) return;
-    var contentEl = el.querySelector('.ai-msg-content');
-    if (contentEl) contentEl.textContent += textDelta;
-    scrollChatToBottom();
+    var sid = el.getAttribute('data-stream-id');
+    if (sid) {
+      streamingText[sid] = (streamingText[sid] || '') + textDelta;
+      // Throttled markdown render (every 80ms)
+      if (!streamingTimer[sid]) {
+        streamingTimer[sid] = setTimeout(function () {
+          streamingTimer[sid] = null;
+          var contentEl = el.querySelector('.ai-msg-content');
+          if (contentEl && window.aiMarkdown) {
+            contentEl.innerHTML = window.aiMarkdown.render(streamingText[sid]);
+          }
+          scrollChatToBottom();
+        }, 80);
+      }
+    } else {
+      // Fallback: plain text append
+      var contentEl = el.querySelector('.ai-msg-content');
+      if (contentEl) contentEl.textContent += textDelta;
+      scrollChatToBottom();
+    }
   }
 
   // Mark an action button as applied and show an undo button alongside it
@@ -416,10 +450,38 @@
     }
   }
 
-  function finalizeStreamingMessage(el, fullText) {
+  function finalizeStreamingMessage(el, fullText, usage) {
     if (!el) return;
     el.classList.remove('ai-msg-streaming');
+
+    // Clean up streaming state
+    var sid = el.getAttribute('data-stream-id');
+    if (sid) {
+      if (streamingTimer[sid]) {
+        clearTimeout(streamingTimer[sid]);
+        delete streamingTimer[sid];
+      }
+      // Use accumulated text if fullText is empty
+      if (!fullText) fullText = streamingText[sid] || '';
+      delete streamingText[sid];
+    }
+
     if (!fullText) return;
+
+    // Store raw text for code extraction (data attribute)
+    el.setAttribute('data-raw-text', fullText);
+
+    // Final markdown render
+    var contentEl = el.querySelector('.ai-msg-content');
+    if (contentEl && window.aiMarkdown) {
+      contentEl.innerHTML = window.aiMarkdown.render(fullText);
+    }
+
+    // Store usage for token badge
+    if (usage) {
+      el.setAttribute('data-usage-in', usage.input || 0);
+      el.setAttribute('data-usage-out', usage.output || 0);
+    }
 
     // Extract ink code from the response
     var inkCode = extractInkCode(fullText);
@@ -598,7 +660,7 @@
               if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
             },
             onDone: function (result) {
-              finalizeStreamingMessage(newMsgEl, result.text);
+              finalizeStreamingMessage(newMsgEl, result.text, result.usage);
               setStreaming(false);
             },
             onError: function (err) {
@@ -641,6 +703,17 @@
     if (hasButtons) {
       var body = el.querySelector('.ai-msg-body');
       if (body) body.appendChild(actionsDiv);
+    }
+
+    // Token usage badge
+    var usageIn = parseInt(el.getAttribute('data-usage-in'), 10) || 0;
+    var usageOut = parseInt(el.getAttribute('data-usage-out'), 10) || 0;
+    if (usageIn > 0 || usageOut > 0) {
+      var tokenBadge = document.createElement('div');
+      tokenBadge.className = 'ai-msg-tokens';
+      tokenBadge.textContent = usageIn.toLocaleString() + ' in \u00b7 ' + usageOut.toLocaleString() + ' out';
+      var msgBody = el.querySelector('.ai-msg-body');
+      if (msgBody) msgBody.appendChild(tokenBadge);
     }
   }
 
@@ -1578,7 +1651,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
       },
       onError: function (err) {
@@ -2136,7 +2209,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
       },
       onError: function (err) {

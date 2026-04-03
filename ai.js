@@ -986,6 +986,30 @@
     );
   }
 
+  // ── Token Estimation ──────────────────────────────────────
+
+  function estimateTokens(text) {
+    if (!text) return 0;
+    return Math.ceil(text.length / 3.5);
+  }
+
+  var MODEL_CONTEXT_LIMITS = {
+    'claude-sonnet-4-6': 200000,
+    'claude-opus-4-6': 200000,
+    'claude-haiku-4-5-20251001': 200000,
+    'gpt-4o': 128000,
+    'gpt-4o-mini': 128000,
+    'gpt-4.1': 1000000,
+    'gpt-4.1-mini': 1000000,
+    'gpt-4.1-nano': 1000000,
+    'gemini-2.5-flash': 1000000,
+    'gemini-2.5-pro': 1000000
+  };
+
+  function getContextLimit(model) {
+    return MODEL_CONTEXT_LIMITS[model] || 32000;
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.ai = {
@@ -1014,6 +1038,9 @@
     executeAction: executeAction,
     sendChat: sendChat,
 
+    estimateTokens: estimateTokens,
+    getContextLimit: getContextLimit,
+    MODEL_CONTEXT_LIMITS: MODEL_CONTEXT_LIMITS,
     INK_REFERENCE: INK_REFERENCE
   };
 
