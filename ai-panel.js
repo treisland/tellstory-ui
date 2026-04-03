@@ -737,9 +737,13 @@
     parts.push('Description: Brief description of what happens in this scene.');
     parts.push('Connects to: other_knot_1, other_knot_2');
     parts.push('');
-    parts.push('Include a "start" knot as the entry point. Use snake_case for knot names.');
-    parts.push('Make sure all connections reference knots defined in the outline.');
-    parts.push('Include exactly ' + wizardState.endings + ' ending knots (connecting to -> END).');
+    parts.push('Rules:');
+    parts.push('- The first knot MUST be named "start".');
+    parts.push('- Use snake_case for all knot names (e.g., dark_alley, meet_stranger).');
+    parts.push('- Every "Connects to:" must list knots that are defined elsewhere in the outline.');
+    parts.push('- Include exactly ' + wizardState.endings + ' ending knot(s) with Type: ending.');
+    parts.push('- Every non-ending knot must connect to at least one other knot.');
+    parts.push('- Do NOT include Ink code, just the outline format above.');
 
     return parts.join('\n');
   }
@@ -825,18 +829,37 @@
       'Outline:',
       outline,
       '',
-      'Requirements:',
-      '- Write the FULL Ink source code, not just an outline.',
-      '- Each knot must start with === knot_name ===',
-      '- Add a # TYPE: tag on the line after each knot header matching the type from the outline.',
-      '- Include narrative prose, dialogue, and atmosphere.',
-      '- Add meaningful choices with * [Choice text] -> target_knot syntax.',
-      '- Ending scenes should end with -> END.',
-      '- Declare any needed variables with VAR at the top.',
-      '- Add # CHARACTER: tags when characters speak.',
-      '- Make sure all diverts (-> knot_name) reference knots that exist.',
+      'Here is an example of CORRECT Ink syntax for a scene with choices:',
       '',
-      'Output ONLY the Ink source code, no explanations or markdown fences.'
+      '=== tavern ===',
+      '# TYPE: decision',
+      'The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.',
+      '# CHARACTER: Bard',
+      '"Care for a song, traveler?" the bard asks with a grin.',
+      '',
+      '* [Approach the bard] -> talk_to_bard',
+      '* [Investigate the hooded figure] -> hooded_figure',
+      '* [Order a drink and observe] -> observe_tavern',
+      '',
+      '=== ending_victory ===',
+      '# TYPE: ending',
+      'The crowd erupts in cheers. You have won.',
+      '-> END',
+      '',
+      'CRITICAL RULES — your output MUST follow these exactly:',
+      '1. Every knot starts with === knot_name === on its own line.',
+      '2. The very next line after the header MUST be a # TYPE: tag.',
+      '3. Choices use this EXACT syntax: * [Choice text] -> target_knot',
+      '   The * is at the start of the line, text is in square brackets, then -> and the target.',
+      '4. Every scene with choices MUST have at least 2 choices using the * [...] -> syntax.',
+      '5. Every choice MUST divert to a knot that exists in the outline with -> knot_name.',
+      '6. Ending scenes MUST end with -> END (not a choice).',
+      '7. Scenes without choices MUST end with a divert: -> next_knot_name',
+      '8. NEVER leave a scene without either choices or a divert — this causes "ran out of content" errors.',
+      '9. Do NOT use -> knot_name inside prose paragraphs. Diverts go on their own line or after choices.',
+      '10. Declare any tracking variables at the very top with VAR name = value.',
+      '',
+      'Output ONLY the raw Ink source code. No markdown fences, no explanations, no commentary.'
     ];
     return parts.join('\n');
   }
