@@ -2800,11 +2800,32 @@ console.log('[TellStory] editor.js v4 loaded');
         // Remove VAR line from source
         var re = new RegExp('^VAR\\s+' + varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=.*$', 'm');
         state.rawSource = state.rawSource.replace(re, '').replace(/^\n/, '');
-        reprocessAfterEdit();
+        reprocessKeepTab();
         renderVariablesPanel();
         showToast('Deleted variable "' + varName + '"');
       });
     });
+  }
+
+  // Lightweight reprocess that doesn't switch the active panel tab.
+  // Used when editing variables so the Variables tab stays visible.
+  function reprocessKeepTab() {
+    rebuildSource();
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    }
+    if (window.refreshOutputProblems) window.refreshOutputProblems();
+    if (window.storyGraph) {
+      window.storyGraph.render(state.parsedData, state.validationResults);
+    }
+    renderKnotList();
+    renderValidation();
+    isDirty = true;
+    autoSave();
+    if (window.TSCore) window.TSCore.emit('story:edited', state.selectedKnot);
   }
 
   // --- Variable form (replaces prompt() dialogs) ---
@@ -2864,7 +2885,7 @@ console.log('[TellStory] editor.js v4 loaded');
       if (state.rawSource.match(re)) {
         pushUndo('edit variable "' + editingVarName + '"');
         state.rawSource = state.rawSource.replace(re, '$1' + value);
-        reprocessAfterEdit();
+        reprocessKeepTab();
         renderVariablesPanel();
         showToast('Updated variable "' + editingVarName + '"');
       }
@@ -2877,7 +2898,7 @@ console.log('[TellStory] editor.js v4 loaded');
       }
       pushUndo('add variable "' + name + '"');
       state.rawSource = 'VAR ' + name + ' = ' + value + '\n' + state.rawSource;
-      reprocessAfterEdit();
+      reprocessKeepTab();
       renderVariablesPanel();
       showToast('Added variable "' + name + '"');
     }
