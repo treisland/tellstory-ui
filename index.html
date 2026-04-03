@@ -5,156 +5,159 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=7">
+  <link rel="stylesheet" href="editor.css?v=8">
 </head>
 <body>
+  <div id="app-layout">
   <!-- TOOLBAR -->
   <header id="toolbar" role="toolbar" aria-label="Story editor toolbar">
     <div class="toolbar-left">
       <span class="toolbar-brand">TELLSTORY</span>
-      <span class="toolbar-subtitle">Visual Ink Editor</span>
     </div>
-    <div class="toolbar-actions">
-      <div class="toolbar-group" data-group="file">
-        <label class="btn btn-primary" id="btn-load">
+    <nav class="menu-bar">
+      <!-- FILE MENU -->
+      <div class="menu-item" data-menu="file">
+        <button class="menu-trigger">File</button>
+        <div class="menu-dropdown">
+          <button class="menu-action" id="btn-load">Load .ink</button>
           <input type="file" id="file-input" accept=".ink,.txt" hidden>
-          Load .ink
-        </label>
-        <button class="btn btn-secondary" id="btn-load-game">Load from project</button>
-        <button class="btn btn-secondary" id="btn-new">New Story</button>
-        <button class="btn btn-secondary" id="btn-export">Export .ink</button>
-        <button class="btn btn-secondary" id="btn-version-history" title="Version history">History</button>
-      </div>
-      <div class="toolbar-group" data-group="story">
-        <button id="btn-patterns" class="btn btn-secondary" title="Pattern Library" data-glossary="pattern">Patterns</button>
-        <button class="btn btn-accent" id="btn-validate">Validate</button>
-        <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
-        <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
-      </div>
-      <div class="toolbar-group" data-group="edit">
-        <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
-          </svg>
-        </button>
-      </div>
-      <div class="toolbar-group" data-group="layout">
-        <select id="layout-select" class="layout-select" title="Graph layout">
-          <option value="dagre">Dagre (L→R)</option>
-          <option value="dagre-tb">Dagre (T→B)</option>
-          <option value="breadthfirst">Breadthfirst</option>
-          <option value="cose">Force-directed</option>
-          <option value="circle">Circle</option>
-          <option value="concentric">Concentric</option>
-          <option value="grid">Grid</option>
-          <option value="timeline">Timeline (by day)</option>
-          <option value="character-lanes">Character lanes</option>
-        </select>
-        <button class="btn btn-icon" id="btn-auto-layout" title="Re-run layout">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 2h4v4H2V2zm8 0h4v4h-4V2zM2 10h4v4H2v-4zm8 0h4v4h-4v-4zM7 4h2v1H7V4zm0 7h2v1H7v-1zM4 7v2H3V7h1zm9 0v2h-1V7h1z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-zoom-in" title="Zoom in">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M7 3v4H3v2h4v4h2V9h4V7H9V3H7z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-zoom-out" title="Zoom out">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M3 7h10v2H3V7z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-zoom-fit" title="Fit to view">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
-          </svg>
-        </button>
-      </div>
-      <div class="toolbar-group" data-group="view">
-        <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M8 1l1.5 3L13 4.5l-2 2.5.5 3L8 8.5 4.5 10l.5-3-2-2.5L6.5 4 8 1z"/>
-          </svg>
-          AI
-        </button>
-        <button class="btn btn-icon" id="btn-reading-view" title="Linear reading view">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 2h12v1H2V2zm0 3h10v1H2V5zm0 3h12v1H2V8zm0 3h8v1H2v-1zm0 3h10v1H2v-1z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-export-png" title="Export graph as image">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-stats" title="Story statistics">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 14V8h3v6H2zm4.5 0V4h3v10h-3zM11 14V2h3v12h-3z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-font-down" title="Decrease font size">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 4h6l-3 9H2L5 4zm7 4h5v2H9V8z"/>
-          </svg>
-        </button>
-        <button class="btn btn-icon" id="btn-font-up" title="Increase font size">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M2 4h6l-3 9H2L5 4zm9 3h2v2h2v2h-2v2H11v-2H9V9h2V7z"/>
-          </svg>
-        </button>
-        <select id="view-mode-select" class="layout-select" title="View mode">
-          <option value="standard">Standard</option>
-          <option value="zen">Zen</option>
-          <option value="fullscreen">Fullscreen</option>
-          <option value="reading">Reading</option>
-        </select>
-        <div class="theme-picker-wrapper">
-          <button class="btn btn-icon" id="btn-theme" title="Choose theme">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
-            </svg>
-          </button>
-          <div class="theme-picker" id="theme-picker" hidden>
-            <button class="theme-picker-item active" data-theme="dark"><span class="theme-picker-swatch"></span>Dark</button>
-            <button class="theme-picker-item" data-theme="light"><span class="theme-picker-swatch"></span>Light</button>
-            <button class="theme-picker-item" data-theme="midnight"><span class="theme-picker-swatch"></span>Midnight</button>
-            <button class="theme-picker-item" data-theme="solarized"><span class="theme-picker-swatch"></span>Solarized</button>
-            <button class="theme-picker-item" data-theme="high-contrast"><span class="theme-picker-swatch"></span>Hi-Contrast</button>
-          </div>
+          <button class="menu-action" id="btn-load-game">Load from project</button>
+          <button class="menu-action" id="btn-new">New Story</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-export">Export .ink</button>
+          <button class="menu-action" id="btn-export-png">Export as Image</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-version-history">Version History</button>
         </div>
-        <button id="btn-reset-tips" class="btn btn-secondary" title="Reset all tutorial tips">Reset Tips</button>
       </div>
-      <div class="toolbar-group" data-group="filter">
-        <div class="filter-dropdown" id="filter-dropdown">
-          <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
-          <div class="filter-menu" id="filter-menu">
-            <div class="filter-actions">
-              <button class="btn btn-link btn-small" id="filter-select-all">All</button>
-              <button class="btn btn-link btn-small" id="filter-select-none">None</button>
+      <!-- EDIT MENU -->
+      <div class="menu-item" data-menu="edit">
+        <button class="menu-trigger">Edit</button>
+        <div class="menu-dropdown">
+          <button class="menu-action" id="btn-add-knot">Add Knot</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-patterns" data-glossary="pattern">Patterns Library</button>
+        </div>
+      </div>
+      <!-- VIEW MENU -->
+      <div class="menu-item" data-menu="view">
+        <button class="menu-trigger">View</button>
+        <div class="menu-dropdown">
+          <button class="menu-action" data-view-mode="standard"><span class="menu-check" data-active-mode="standard">&#10003;</span> Standard</button>
+          <button class="menu-action" data-view-mode="zen">Zen</button>
+          <button class="menu-action" data-view-mode="fullscreen">Fullscreen</button>
+          <button class="menu-action" id="btn-reading-view">Reading View</button>
+          <div class="menu-separator"></div>
+          <div class="menu-action menu-has-sub">
+            Layout <span class="menu-arrow">&#9656;</span>
+            <div class="menu-submenu">
+              <button class="menu-action" data-layout="dagre">Dagre (L&#8594;R)</button>
+              <button class="menu-action" data-layout="dagre-tb">Dagre (T&#8594;B)</button>
+              <button class="menu-action" data-layout="breadthfirst">Breadthfirst</button>
+              <button class="menu-action" data-layout="cose">Force-directed</button>
+              <button class="menu-action" data-layout="circle">Circle</button>
+              <button class="menu-action" data-layout="concentric">Concentric</button>
+              <button class="menu-action" data-layout="grid">Grid</button>
+              <button class="menu-action" data-layout="timeline">Timeline (by day)</button>
+              <button class="menu-action" data-layout="character-lanes">Character lanes</button>
             </div>
-            <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:var(--type-plot)"></span>Plot</label>
-            <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:var(--type-morning)"></span>Morning</label>
-            <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:var(--type-evening)"></span>Evening</label>
-            <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:var(--type-hub)"></span>Hub</label>
-            <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:var(--type-ending)"></span>Ending</label>
-            <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:var(--type-utility)"></span>System</label>
-            <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:var(--type-character)"></span>Character</label>
-            <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:var(--type-decision)"></span>Decision</label>
-            <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:var(--type-investigation)"></span>Investigation</label>
-            <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:var(--type-transition)"></span>Transition</label>
-            <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:var(--type-trigger)"></span>Event Trigger</label>
-            <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:var(--type-merge)"></span>Path Join</label>
-            <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:var(--type-gate)"></span>Condition Gate</label>
           </div>
+          <button class="menu-action" id="btn-auto-layout">Re-run Layout</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-zoom-in">Zoom In</button>
+          <button class="menu-action" id="btn-zoom-out">Zoom Out</button>
+          <button class="menu-action" id="btn-zoom-fit">Fit to View</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-font-up">Increase Font Size</button>
+          <button class="menu-action" id="btn-font-down">Decrease Font Size</button>
+          <div class="menu-separator"></div>
+          <div class="menu-action menu-has-sub">
+            Filter Types <span class="menu-arrow">&#9656;</span>
+            <div class="menu-submenu" id="filter-menu">
+              <div class="filter-actions">
+                <button class="btn btn-link btn-small" id="filter-select-all">All</button>
+                <button class="btn btn-link btn-small" id="filter-select-none">None</button>
+              </div>
+              <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:var(--type-plot)"></span>Plot</label>
+              <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:var(--type-morning)"></span>Morning</label>
+              <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:var(--type-evening)"></span>Evening</label>
+              <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:var(--type-hub)"></span>Hub</label>
+              <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:var(--type-ending)"></span>Ending</label>
+              <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:var(--type-utility)"></span>System</label>
+              <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:var(--type-character)"></span>Character</label>
+              <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:var(--type-decision)"></span>Decision</label>
+              <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:var(--type-investigation)"></span>Investigation</label>
+              <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:var(--type-transition)"></span>Transition</label>
+              <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:var(--type-trigger)"></span>Event Trigger</label>
+              <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:var(--type-merge)"></span>Path Join</label>
+              <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:var(--type-gate)"></span>Condition Gate</label>
+            </div>
+          </div>
+          <div class="menu-separator"></div>
+          <div class="menu-action menu-has-sub">
+            Theme <span class="menu-arrow">&#9656;</span>
+            <div class="menu-submenu" id="theme-menu">
+              <button class="menu-action theme-picker-item active" data-theme="dark">Dark</button>
+              <button class="menu-action theme-picker-item" data-theme="light">Light</button>
+              <button class="menu-action theme-picker-item" data-theme="midnight">Midnight</button>
+              <button class="menu-action theme-picker-item" data-theme="solarized">Solarized</button>
+              <button class="menu-action theme-picker-item" data-theme="high-contrast">Hi-Contrast</button>
+            </div>
+          </div>
+          <button class="menu-action" id="btn-stats">Story Statistics</button>
+          <button class="menu-action" id="btn-reset-tips">Reset Tips</button>
         </div>
       </div>
+      <!-- STORY MENU -->
+      <div class="menu-item" data-menu="story">
+        <button class="menu-trigger">Story</button>
+        <div class="menu-dropdown">
+          <button class="menu-action" id="btn-validate">Validate</button>
+          <button class="menu-action" id="btn-preview">&#9654; Preview</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="ai-bible-btn-menu" onclick="document.getElementById('ai-bible-btn').click()">Story Bible</button>
+        </div>
+      </div>
+    </nav>
+    <div class="toolbar-spacer"></div>
+    <div class="toolbar-actions">
+      <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
+        </svg>
+      </button>
+      <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
+        </svg>
+      </button>
     </div>
+    <div class="toolbar-right">
+      <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 1l1.5 3L13 4.5l-2 2.5.5 3L8 8.5 4.5 10l.5-3-2-2.5L6.5 4 8 1z"/>
+        </svg>
+        AI
+      </button>
+    </div>
+    <!-- Hidden elements preserved for JS compatibility -->
+    <select id="layout-select" class="layout-select" hidden>
+      <option value="dagre">Dagre (L→R)</option>
+      <option value="dagre-tb">Dagre (T→B)</option>
+      <option value="breadthfirst">Breadthfirst</option>
+      <option value="cose">Force-directed</option>
+      <option value="circle">Circle</option>
+      <option value="concentric">Concentric</option>
+      <option value="grid">Grid</option>
+      <option value="timeline">Timeline (by day)</option>
+      <option value="character-lanes">Character lanes</option>
+    </select>
+    <select id="view-mode-select" class="layout-select" hidden>
+      <option value="standard">Standard</option>
+      <option value="zen">Zen</option>
+      <option value="fullscreen">Fullscreen</option>
+      <option value="reading">Reading</option>
+    </select>
   </header>
 
   <!-- MAIN LAYOUT -->
@@ -206,9 +209,10 @@
         <p class="empty-hint">You can also drag and drop an .ink file here</p>
       </div>
     </main>
+  </div>
 
-    <!-- RIGHT SIDEBAR: Inspector + Characters -->
-    <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
+  <!-- RIGHT SIDEBAR: Inspector + Characters (full-height, grid column 2) -->
+  <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
         <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
@@ -437,7 +441,7 @@
       </div>
 
     </aside>
-  </div>
+  </div><!-- /app-layout -->
 
   <!-- AI Assistant Panel (VS Code-style slide-out overlay) -->
   <aside id="ai-panel" class="ai-panel" hidden>
@@ -1074,26 +1078,26 @@
   </div>
 
   <!-- Scripts -->
-  <script src="core.js?v=7"></script>
+  <script src="core.js?v=8"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=7"></script>
-  <script src="validator.js?v=7"></script>
-  <script src="graph.js?v=7"></script>
-  <script src="patterns.js?v=7"></script>
-  <script src="editor.js?v=7"></script>
-  <script src="inspector.js?v=7"></script>
-  <script src="preview.js?v=7"></script>
-  <script src="viewmodes.js?v=7"></script>
-  <script src="characters.js?v=7"></script>
-  <script src="conditions.js?v=7"></script>
-  <script src="systems.js?v=7"></script>
-  <script src="export.js?v=7"></script>
-  <script src="ai-store.js?v=7"></script>
-  <script src="ai-providers.js?v=7"></script>
-  <script src="ai.js?v=7"></script>
-  <script src="ai-panel.js?v=7"></script>
+  <script src="parser.js?v=8"></script>
+  <script src="validator.js?v=8"></script>
+  <script src="graph.js?v=8"></script>
+  <script src="patterns.js?v=8"></script>
+  <script src="editor.js?v=8"></script>
+  <script src="inspector.js?v=8"></script>
+  <script src="preview.js?v=8"></script>
+  <script src="viewmodes.js?v=8"></script>
+  <script src="characters.js?v=8"></script>
+  <script src="conditions.js?v=8"></script>
+  <script src="systems.js?v=8"></script>
+  <script src="export.js?v=8"></script>
+  <script src="ai-store.js?v=8"></script>
+  <script src="ai-providers.js?v=8"></script>
+  <script src="ai.js?v=8"></script>
+  <script src="ai-panel.js?v=8"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

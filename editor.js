@@ -1559,6 +1559,7 @@ console.log('[TellStory] editor.js v4 loaded');
     cacheDom();
     bindEvents();
     bindEditingEvents();
+    bindMenuEvents();
     initGlossaryTooltips();
     initShortcutsModal();
     initAddVariable();
@@ -3212,6 +3213,125 @@ console.log('[TellStory] editor.js v4 loaded');
   // ============================================================
   // Editing Events Binding
   // ============================================================
+
+  // ── Menu Bar Behavior ─────────────────────────────────
+  function bindMenuEvents() {
+    var menuBar = document.querySelector('.menu-bar');
+    if (!menuBar) return;
+
+    var anyOpen = false;
+
+    // Click on menu trigger: toggle dropdown
+    menuBar.addEventListener('click', function (e) {
+      var trigger = e.target.closest('.menu-trigger');
+      if (!trigger) return;
+
+      var item = trigger.closest('.menu-item');
+      var wasOpen = item.classList.contains('open');
+
+      // Close all menus
+      menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+
+      if (!wasOpen) {
+        item.classList.add('open');
+        anyOpen = true;
+      } else {
+        anyOpen = false;
+      }
+    });
+
+    // Hover to switch menus when one is already open
+    menuBar.addEventListener('mouseover', function (e) {
+      if (!anyOpen) return;
+      var trigger = e.target.closest('.menu-trigger');
+      if (!trigger) return;
+
+      var item = trigger.closest('.menu-item');
+      if (item.classList.contains('open')) return;
+
+      menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+      item.classList.add('open');
+    });
+
+    // Click outside closes all menus
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.menu-bar')) {
+        menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+          m.classList.remove('open');
+        });
+        anyOpen = false;
+      }
+    });
+
+    // Menu actions: dispatch to existing handlers and close menu
+    menuBar.addEventListener('click', function (e) {
+      var action = e.target.closest('.menu-action');
+      if (!action) return;
+
+      // Don't close menu for submenu parents or filter checkboxes
+      if (action.classList.contains('menu-has-sub')) return;
+      if (action.closest('.filter-item')) return;
+
+      // Layout submenu
+      var layoutVal = action.getAttribute('data-layout');
+      if (layoutVal) {
+        var layoutSelect = document.getElementById('layout-select');
+        if (layoutSelect) {
+          layoutSelect.value = layoutVal;
+          layoutSelect.dispatchEvent(new Event('change'));
+        }
+        closeAllMenus();
+        return;
+      }
+
+      // View mode submenu
+      var viewMode = action.getAttribute('data-view-mode');
+      if (viewMode) {
+        var viewSelect = document.getElementById('view-mode-select');
+        if (viewSelect) {
+          viewSelect.value = viewMode;
+          viewSelect.dispatchEvent(new Event('change'));
+        }
+        closeAllMenus();
+        return;
+      }
+
+      // Theme submenu
+      var theme = action.getAttribute('data-theme');
+      if (theme) {
+        setTheme(theme);
+        // Update active state in menu
+        document.querySelectorAll('#theme-menu .theme-picker-item').forEach(function (t) {
+          t.classList.toggle('active', t.getAttribute('data-theme') === theme);
+        });
+        closeAllMenus();
+        return;
+      }
+
+      // For button-ID actions, the existing event listeners on those IDs handle it
+      // Just close the menu
+      closeAllMenus();
+    });
+
+    function closeAllMenus() {
+      menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+      anyOpen = false;
+    }
+
+    // btn-load triggers file input
+    var btnLoad = document.getElementById('btn-load');
+    if (btnLoad) {
+      btnLoad.addEventListener('click', function () {
+        document.getElementById('file-input').click();
+      });
+    }
+  }
 
   function bindEditingEvents() {
     // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo, ? for shortcuts
