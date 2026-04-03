@@ -795,7 +795,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '',
         '{ health > 0:',
         '  The troll staggers and collapses with a ground-shaking thud. Victory!',
-        '  * [Continue deeper] -> first_chamber',
+        '  * [Continue deeper into the passage] -> deep_vault',
         '- else:',
         '  The blow was too much. Your vision fades...',
         '  -> ending_fallen',
