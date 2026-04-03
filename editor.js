@@ -1360,21 +1360,13 @@ console.log('[TellStory] editor.js v4 loaded');
     });
   }
 
-  // --- State ---
-  var state = {
-    parsedData: null,
-    validationResults: null,
-    rawSource: '',
-    fileName: '',
-    selectedKnot: null,
-    knotListFilter: '',
-    tagFilter: '',
+  // --- State (aliased from TSCore for backward compatibility) ---
+  var state = window.TSCore ? window.TSCore.state : {
+    parsedData: null, validationResults: null, rawSource: '', fileName: '',
+    selectedKnot: null, knotListFilter: '', tagFilter: '',
     activeTypes: new Set(['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
       'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate']),
-    characters: [],
-    heatmapActive: false,
-    heatmapCharacter: null,
-    editingCharacterIdx: -1
+    characters: [], heatmapActive: false, heatmapCharacter: null, editingCharacterIdx: -1
   };
 
   // --- Auto-save & Recent Files ---
@@ -1557,7 +1549,7 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   // --- DOM refs (populated on init) ---
-  var dom = {};
+  var dom = window.TSCore ? window.TSCore.dom : {};
 
   // ============================================================
   // Initialization
@@ -2114,7 +2106,8 @@ console.log('[TellStory] editor.js v4 loaded');
       loadPortraitsFromProject();
     }
 
-    // Notify AI panel
+    // Notify modules
+    if (window.TSCore) window.TSCore.emit('story:loaded');
     if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
   }
 
@@ -4202,11 +4195,11 @@ console.log('[TellStory] editor.js v4 loaded');
     return Array.isArray(knot.content) ? knot.content.join('\n') : (knot.content || '');
   }
 
-  function escapeHtml(str) {
+  var escapeHtml = window.TSCore ? window.TSCore.escapeHtml : function (str) {
     var div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
-  }
+  };
 
   // ============================================================
   // Graph ready callback
@@ -4316,6 +4309,9 @@ console.log('[TellStory] editor.js v4 loaded');
     // Mark dirty and auto-save
     isDirty = true;
     autoSave();
+
+    // Notify modules
+    if (window.TSCore) window.TSCore.emit('story:edited', selectedBefore);
   }
 
   // ============================================================
