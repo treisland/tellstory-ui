@@ -331,9 +331,13 @@
 
   function buildContextMessages(storyName, userMessage, storyBible, settings) {
     var conv = getConversationCache(storyName);
-    var contextParts = [];
+    var model = (settings && settings.model) || '';
+    var contextLimit = getContextLimit(model);
+    // Reserve 20% for the response
+    var tokenBudget = Math.floor(contextLimit * 0.8);
 
-    // Story bible
+    // Gather context parts with priorities (higher = trimmed first)
+    var biblePart = '';
     if (storyBible) {
       var bibleParts = [];
       if (storyBible.characters) bibleParts.push('Characters: ' + storyBible.characters);
@@ -342,57 +346,105 @@
       if (storyBible.plotPoints) bibleParts.push('Plot: ' + storyBible.plotPoints);
       if (storyBible.conventions) bibleParts.push('Conventions: ' + storyBible.conventions);
       if (storyBible.custom) bibleParts.push('Notes: ' + storyBible.custom);
-      if (bibleParts.length > 0) {
-        contextParts.push('--- Story Bible ---\n' + bibleParts.join('\n'));
+      if (bibleParts.length > 0) biblePart = '--- Story Bible ---\n' + bibleParts.join('\n');
+    }
+
+    var overview = getStoryOverview() || '';
+    var varCtx = getVariableContext() || '';
+    var valCtx = getValidationContext() || '';
+
+    var contextDepth = (settings && settings.contextDepth) || 2;
+    var knotCtx = getSelectedKnotContext(contextDepth);
+
+    var knotPart = '';
+    var neighborParts = []; // array of { text, depth }
+    if (knotCtx) {
+      knotPart = '--- Selected Scene: ' + knotCtx.knotName + ' ---\n' + knotCtx.knotSource;
+      for (var ni = 0; ni < knotCtx.neighbors.length; ni++) {
+        var n = knotCtx.neighbors[ni];
+        var label = n.depth === 1 ? 'Connected' : 'Nearby (' + n.depth + ' hops)';
+        neighborParts.push({ text: '--- ' + label + ': ' + n.name + ' ---\n' + n.source, depth: n.depth });
       }
     }
 
-    // Story overview
-    var overview = getStoryOverview();
+    // Conversation history
+    var summaryText = conv.summary || '';
+    var recentMessages = conv.messages.slice(-10);
+
+    // Estimate total tokens
+    function totalTokens() {
+      var total = estimateTokens(userMessage) + estimateTokens(biblePart) +
+        estimateTokens(overview ? '--- Story Overview ---\n' + overview : '') +
+        estimateTokens(varCtx ? '--- Story Variables ---\n' + varCtx : '') +
+        estimateTokens(valCtx ? '--- Validation Issues ---\n' + valCtx : '') +
+        estimateTokens(knotPart) + estimateTokens(summaryText);
+      for (var i = 0; i < neighborParts.length; i++) total += estimateTokens(neighborParts[i].text);
+      for (var j = 0; j < recentMessages.length; j++) total += estimateTokens(recentMessages[j].content);
+      return total;
+    }
+
+    // Trim if over budget (lowest-priority first)
+    // 1. Drop depth-2+ neighbors
+    if (totalTokens() > tokenBudget) {
+      neighborParts = neighborParts.filter(function (p) { return p.depth <= 1; });
+    }
+    // 2. Drop depth-1 neighbors
+    if (totalTokens() > tokenBudget) {
+      neighborParts = [];
+    }
+    // 3. Truncate overview
+    if (totalTokens() > tokenBudget && overview.length > 500) {
+      overview = overview.substring(0, 500) + '...(truncated)';
+    }
+    // 4. Drop conversation summary
+    if (totalTokens() > tokenBudget) {
+      summaryText = '';
+    }
+    // 5. Reduce recent history
+    if (totalTokens() > tokenBudget && recentMessages.length > 5) {
+      recentMessages = recentMessages.slice(-5);
+    }
+    if (totalTokens() > tokenBudget && recentMessages.length > 2) {
+      recentMessages = recentMessages.slice(-2);
+    }
+    // 6. Drop variable context
+    if (totalTokens() > tokenBudget) {
+      varCtx = '';
+    }
+
+    // Assemble context parts
+    var contextParts = [];
+    if (biblePart) contextParts.push(biblePart);
     if (overview) contextParts.push('--- Story Overview ---\n' + overview);
-
-    // Variable context
-    var varCtx = getVariableContext();
     if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);
-
-    // Validation issues
-    var valCtx = getValidationContext();
     if (valCtx) contextParts.push('--- Validation Issues ---\n' + valCtx);
-
-    // Selected knot context (multi-hop BFS)
-    var contextDepth = (settings && settings.contextDepth) || 2;
-    var knotCtx = getSelectedKnotContext(contextDepth);
-    if (knotCtx) {
-      contextParts.push('--- Selected Scene: ' + knotCtx.knotName + ' ---\n' + knotCtx.knotSource);
-      if (knotCtx.neighbors.length > 0) {
-        var neighborText = knotCtx.neighbors.map(function (n) {
-          var label = n.depth === 1 ? 'Connected' : 'Nearby (' + n.depth + ' hops)';
-          return '--- ' + label + ': ' + n.name + ' ---\n' + n.source;
-        }).join('\n');
-        contextParts.push(neighborText);
-      }
+    if (knotPart) contextParts.push(knotPart);
+    if (neighborParts.length > 0) {
+      contextParts.push(neighborParts.map(function (p) { return p.text; }).join('\n'));
     }
 
     // Build messages array
     var messages = [];
 
-    // Context as first user message + summary
-    if (contextParts.length > 0 || conv.summary) {
+    if (contextParts.length > 0 || summaryText) {
       var contextMsg = '';
-      if (conv.summary) contextMsg += 'Previous conversation summary: ' + conv.summary + '\n\n';
+      if (summaryText) contextMsg += 'Previous conversation summary: ' + summaryText + '\n\n';
       if (contextParts.length > 0) contextMsg += contextParts.join('\n\n');
       messages.push({ role: 'user', content: contextMsg });
       messages.push({ role: 'assistant', content: 'I have the story context. How can I help?' });
     }
 
-    // Recent conversation messages (last 10)
-    var recent = conv.messages.slice(-10);
-    for (var i = 0; i < recent.length; i++) {
-      messages.push({ role: recent[i].role, content: recent[i].content });
+    for (var i = 0; i < recentMessages.length; i++) {
+      messages.push({ role: recentMessages[i].role, content: recentMessages[i].content });
     }
 
-    // Current user message
     messages.push({ role: 'user', content: userMessage });
+
+    // Attach token estimate as a property on the messages array
+    var estimate = totalTokens();
+    messages.tokenEstimate = estimate;
+    messages.contextLimit = contextLimit;
+    messages.trimmed = estimate !== totalTokens(); // flag if trimming occurred
 
     return messages;
   }
@@ -925,13 +977,12 @@
       return;
     }
 
-    // Add to conversation
     addMessage(storyName, 'user', prompt);
 
     var systemPrompt = buildSystemPrompt(settings);
     var messages = buildContextMessages(storyName, prompt, storyBible, settings);
+    var tokenEstimate = messages.tokenEstimate || 0;
 
-    // Get provider config
     var providerName = settings.provider || 'anthropic';
     var providerSettings = settings.providers && settings.providers[providerName] || {};
 
@@ -948,6 +999,7 @@
       },
       callbacks.onChunk,
       function (result) {
+        result.tokenEstimate = tokenEstimate;
         addMessage(storyName, 'assistant', result.text);
         if (callbacks.onDone) callbacks.onDone(result);
       },
@@ -962,6 +1014,7 @@
 
     var systemPrompt = buildSystemPrompt(settings);
     var messages = buildContextMessages(storyName, userMessage, storyBible, settings);
+    var tokenEstimate = messages.tokenEstimate || 0;
 
     var providerName = settings.provider || 'anthropic';
     var providerSettings = settings.providers && settings.providers[providerName] || {};
@@ -979,11 +1032,57 @@
       },
       callbacks.onChunk,
       function (result) {
+        result.tokenEstimate = tokenEstimate;
         addMessage(storyName, 'assistant', result.text);
         if (callbacks.onDone) callbacks.onDone(result);
       },
       callbacks.onError
     );
+  }
+
+  // ── Action Suggestions ────────────────────────────────────
+
+  function suggestActions() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return ['generate_story'];
+
+    var st = editor.state;
+    var knots = st.parsedData.knots || {};
+    var knotCount = Object.keys(knots).length;
+
+    // No story loaded
+    if (knotCount === 0) return ['generate_story'];
+
+    var knot = st.selectedKnot ? knots[st.selectedKnot] : null;
+
+    // No knot selected — suggest story-level actions
+    if (!knot) return ['generate_story', 'check_continuity'];
+
+    var scores = {};
+    var content = Array.isArray(knot.content) ? knot.content.join('\n') : (knot.content || '');
+    var wordCount = content.replace(/#[^\n]*/g, '').replace(/[~*+\->={}\[\]]/g, ' ').trim().split(/\s+/).filter(function (w) { return w.length > 0; }).length;
+    var choices = knot.choices || [];
+    var diverts = knot.diverts || [];
+    var hasExit = choices.length > 0 || diverts.length > 0;
+
+    // Check for validation errors on this knot
+    var valResults = st.validationResults || { errors: [], warnings: [] };
+    var knotErrors = (valResults.errors || []).filter(function (e) { return e.knot === st.selectedKnot; });
+
+    // Score actions
+    if (knotErrors.length > 0) scores.fix_issues = 10;
+    if (!hasExit) scores.add_choices = 9;
+    else if (choices.length < 2) scores.add_choices = 5;
+    if (wordCount < 20) scores.expand_scene = 8;
+    else if (wordCount < 50) scores.expand_scene = 4;
+    if (wordCount > 30) scores.improve = 3;
+    if (hasExit) scores.continue_story = 4;
+    if (choices.length > 0) scores.write_dialogue = 3;
+    scores.summarize = 1;
+
+    // Sort by score descending, take top 3
+    var sorted = Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a]; });
+    return sorted.slice(0, 3);
   }
 
   // ── Token Estimation ──────────────────────────────────────
@@ -1033,6 +1132,7 @@
     TONE_PRESETS: TONE_PRESETS,
     setContinuityResult: function (storyName, result) { lastContinuityResult[storyName] = result; },
     clearContinuityResult: function (storyName) { delete lastContinuityResult[storyName]; },
+    suggestActions: suggestActions,
     getDynamicActions: getDynamicActions,
     resolveActionPrompt: resolveActionPrompt,
     executeAction: executeAction,

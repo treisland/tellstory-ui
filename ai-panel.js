@@ -25,6 +25,15 @@
     }
   }
 
+  function updateContextIndicator(tokenEstimate) {
+    if (!dom.contextIndicator) return;
+    if (!tokenEstimate) { dom.contextIndicator.textContent = ''; return; }
+    var label = tokenEstimate >= 1000
+      ? (tokenEstimate / 1000).toFixed(1) + 'K'
+      : String(tokenEstimate);
+    dom.contextIndicator.textContent = '~' + label + ' ctx';
+  }
+
   // ── Init ─────────────────────────────────────────────────
 
   function init() {
@@ -69,6 +78,7 @@
     dom.sendBtn = document.getElementById('ai-send-btn');
     dom.quickProvider = document.getElementById('ai-quick-provider');
     dom.quickModel = document.getElementById('ai-quick-model');
+    dom.contextIndicator = document.getElementById('ai-context-indicator');
     dom.stopBtn = document.getElementById('ai-stop-btn');
     dom.actionsGrid = document.getElementById('ai-actions');
     dom.emptyState = document.getElementById('ai-empty-state');
@@ -182,12 +192,16 @@
   function renderActions() {
     if (!dom.actionsGrid) return;
     var actionIds = window.ai.getDynamicActions();
+    var suggested = window.ai.suggestActions ? window.ai.suggestActions() : [];
     var html = '';
     for (var i = 0; i < actionIds.length; i++) {
       var id = actionIds[i];
       var action = window.ai.PREDEFINED_ACTIONS[id];
       if (!action) continue;
-      var cls = action.primary ? 'ai-action-btn ai-action-primary' : 'ai-action-btn';
+      var isSuggested = suggested.indexOf(id) !== -1;
+      var cls = action.primary ? 'ai-action-btn ai-action-primary'
+        : isSuggested ? 'ai-action-btn ai-action-suggested'
+        : 'ai-action-btn';
       html += '<button class="' + cls + '" data-action="' + id + '" title="' + escapeHtml(action.label) + '">' +
         '<span class="ai-action-icon">' + action.icon + '</span>' +
         '<span class="ai-action-label">' + escapeHtml(action.label) + '</span>' +
@@ -481,6 +495,8 @@
     if (usage) {
       el.setAttribute('data-usage-in', usage.input || 0);
       el.setAttribute('data-usage-out', usage.output || 0);
+      // Update context indicator with input tokens as proxy for context size
+      updateContextIndicator(usage.input || 0);
     }
 
     // Extract ink code from the response
@@ -703,6 +719,61 @@
     if (hasButtons) {
       var body = el.querySelector('.ai-msg-body');
       if (body) body.appendChild(actionsDiv);
+    }
+
+    // Refine bar — shown when ink code is detected
+    if (inkCode) {
+      var refineDiv = document.createElement('div');
+      refineDiv.className = 'ai-refine-bar';
+      var refineInput = document.createElement('input');
+      refineInput.type = 'text';
+      refineInput.className = 'ai-refine-input';
+      refineInput.placeholder = 'Refine: "make it darker", "add a choice", "shorter"...';
+      var refineBtn = document.createElement('button');
+      refineBtn.className = 'ai-msg-action-btn';
+      refineBtn.textContent = 'Refine';
+
+      var capturedInk = inkCode; // closure capture
+      function doRefine() {
+        var refinement = refineInput.value.trim();
+        if (!refinement || isStreaming) return;
+        refineInput.value = '';
+        refineDiv.hidden = true;
+
+        var refinePrompt = 'I previously generated this Ink code:\n```ink\n' + capturedInk +
+          '\n```\n\nPlease refine it: ' + refinement +
+          '\n\nReturn the complete updated version as a single ```ink code block.';
+
+        appendMessage('user', 'Refine: ' + refinement);
+        setStreaming(true);
+        var refineMsgEl = appendMessage('assistant', '', true);
+        refineMsgEl.setAttribute('data-prompt', refinePrompt);
+
+        window.ai.sendChat(currentStoryName, refinePrompt, cachedSettings, cachedBible, {
+          onChunk: function (chunk) {
+            if (chunk.type === 'text') updateStreamingMessage(refineMsgEl, chunk.content);
+          },
+          onDone: function (result) {
+            finalizeStreamingMessage(refineMsgEl, result.text, result.usage);
+            setStreaming(false);
+          },
+          onError: function (err) {
+            finalizeStreamingMessage(refineMsgEl, '');
+            appendSystemMessage('Error: ' + err.message);
+            setStreaming(false);
+          }
+        });
+      }
+
+      refineBtn.addEventListener('click', doRefine);
+      refineInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); doRefine(); }
+      });
+
+      refineDiv.appendChild(refineInput);
+      refineDiv.appendChild(refineBtn);
+      var refineBody = el.querySelector('.ai-msg-body');
+      if (refineBody) refineBody.appendChild(refineDiv);
     }
 
     // Token usage badge
