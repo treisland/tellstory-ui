@@ -66,6 +66,45 @@
     return d.innerHTML;
   }
 
+  // ── Shared Constants ──────────────────────────────────────
+
+  var TYPE_DISPLAY_NAMES = {
+    plot: 'Plot', morning: 'Morning', evening: 'Evening', hub: 'Hub',
+    ending: 'Ending', utility: 'System', character: 'Character',
+    decision: 'Decision', investigation: 'Investigation', transition: 'Transition',
+    trigger: 'Event Trigger', merge: 'Path Join', gate: 'Condition Gate'
+  };
+
+  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
+
+  // ── Shared Helpers ───────────────────────────────────────
+
+  function getTypeDisplayName(type) {
+    return TYPE_DISPLAY_NAMES[type] || type;
+  }
+
+  function getKnotMeta(knot, prefix) {
+    var tags = knot.tags || [];
+    for (var i = 0; i < tags.length; i++) {
+      if (tags[i].toUpperCase().indexOf(prefix.toUpperCase() + ':') === 0) {
+        return tags[i].substring(prefix.length + 1).trim();
+      }
+    }
+    return null;
+  }
+
+  function isMetadataTag(tagStr) {
+    var idx = tagStr.indexOf(':');
+    var prefix = idx > 0 ? tagStr.substring(0, idx).trim().toUpperCase() : tagStr.trim().toUpperCase();
+    return METADATA_PREFIXES.indexOf(prefix) !== -1;
+  }
+
+  function countKnotWords(knot) {
+    var content = Array.isArray(knot.content) ? knot.content.join(' ') : (knot.content || '');
+    var words = content.replace(/#[^\n]*/g, '').replace(/[~*+\->={}\[\]]/g, ' ').trim().split(/\s+/).filter(function (w) { return w.length > 0; });
+    return words.length;
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.TSCore = {
@@ -74,7 +113,13 @@
     on: on,
     off: off,
     emit: emit,
-    escapeHtml: escapeHtml
+    escapeHtml: escapeHtml,
+    getTypeDisplayName: getTypeDisplayName,
+    getKnotMeta: getKnotMeta,
+    isMetadataTag: isMetadataTag,
+    countKnotWords: countKnotWords,
+    TYPE_DISPLAY_NAMES: TYPE_DISPLAY_NAMES,
+    METADATA_PREFIXES: METADATA_PREFIXES
   };
 
   console.log('[TellStory] core.js loaded');
