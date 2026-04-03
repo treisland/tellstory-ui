@@ -1722,22 +1722,28 @@ console.log('[TellStory] editor.js v4 loaded');
       if (graphCy) graphCy.fit(undefined, 40);
     });
 
-    // Filter dropdown
-    dom.btnFilter.addEventListener('click', function (e) {
-      e.stopPropagation();
-      dom.filterDropdown.classList.toggle('open');
-    });
+    // Filter dropdown (legacy — now in View menu submenu)
+    if (dom.btnFilter) {
+      dom.btnFilter.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (dom.filterDropdown) dom.filterDropdown.classList.toggle('open');
+      });
+    }
 
-    document.addEventListener('click', function () {
-      dom.filterDropdown.classList.remove('open');
-    });
+    if (dom.filterDropdown) {
+      document.addEventListener('click', function () {
+        dom.filterDropdown.classList.remove('open');
+      });
+    }
 
-    dom.filterMenu.addEventListener('click', function (e) {
-      e.stopPropagation();
-    });
+    if (dom.filterMenu) {
+      dom.filterMenu.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+    }
 
-    // Filter checkboxes (toolbar)
-    var filterCheckboxes = dom.filterMenu.querySelectorAll('input[data-type]');
+    // Filter checkboxes (now in View menu submenu)
+    var filterCheckboxes = dom.filterMenu ? dom.filterMenu.querySelectorAll('input[data-type]') : [];
     filterCheckboxes.forEach(function (cb) {
       cb.addEventListener('change', function () {
         updateTypeFilter();
