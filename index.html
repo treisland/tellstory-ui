@@ -848,6 +848,95 @@
     <iframe id="preview-frame" class="preview-frame" sandbox="allow-scripts"></iframe>
   </div>
 
+  <!-- Story Generation Wizard -->
+  <div id="ai-wizard-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:640px">
+      <div class="node-editor-header">
+        <h3>Generate Story</h3>
+        <div class="ai-wizard-steps">
+          <span class="ai-wizard-step active" data-step="1">Premise</span>
+          <span class="ai-wizard-step" data-step="2">Genre</span>
+          <span class="ai-wizard-step" data-step="3">Structure</span>
+          <span class="ai-wizard-step" data-step="4">Characters</span>
+          <span class="ai-wizard-step" data-step="5">Outline</span>
+        </div>
+        <button class="btn btn-icon node-editor-close" id="ai-wizard-close">&times;</button>
+      </div>
+      <div class="node-editor-body ai-wizard-body" style="padding:16px">
+        <!-- Step 1: Premise -->
+        <div class="ai-wizard-page" data-step="1">
+          <label class="form-label">What is your story about?</label>
+          <textarea id="ai-wiz-premise" class="form-input" rows="5" placeholder="A detective investigates a haunting in an abandoned lighthouse on a remote island..."></textarea>
+          <p class="form-hint">Describe the central premise, conflict, or hook of your interactive fiction.</p>
+        </div>
+        <!-- Step 2: Genre/Tone -->
+        <div class="ai-wizard-page" data-step="2" hidden>
+          <label class="form-label">Genre</label>
+          <div class="ai-wiz-chips" id="ai-wiz-genre">
+            <button class="ai-wiz-chip" data-value="fantasy">Fantasy</button>
+            <button class="ai-wiz-chip" data-value="sci-fi">Sci-Fi</button>
+            <button class="ai-wiz-chip" data-value="mystery">Mystery</button>
+            <button class="ai-wiz-chip" data-value="horror">Horror</button>
+            <button class="ai-wiz-chip" data-value="romance">Romance</button>
+            <button class="ai-wiz-chip" data-value="thriller">Thriller</button>
+            <button class="ai-wiz-chip" data-value="literary">Literary</button>
+            <button class="ai-wiz-chip" data-value="comedy">Comedy</button>
+          </div>
+          <label class="form-label" style="margin-top:14px">Tone</label>
+          <div class="ai-wiz-chips" id="ai-wiz-tone">
+            <button class="ai-wiz-chip" data-value="dark">Dark</button>
+            <button class="ai-wiz-chip" data-value="light">Light</button>
+            <button class="ai-wiz-chip" data-value="serious">Serious</button>
+            <button class="ai-wiz-chip" data-value="humorous">Humorous</button>
+            <button class="ai-wiz-chip" data-value="tense">Tense</button>
+            <button class="ai-wiz-chip" data-value="whimsical">Whimsical</button>
+            <button class="ai-wiz-chip" data-value="melancholic">Melancholic</button>
+            <button class="ai-wiz-chip" data-value="hopeful">Hopeful</button>
+          </div>
+        </div>
+        <!-- Step 3: Structure -->
+        <div class="ai-wizard-page" data-step="3" hidden>
+          <label class="form-label">Story Length</label>
+          <select id="ai-wiz-length" class="form-input">
+            <option value="short">Short (5-8 scenes)</option>
+            <option value="medium" selected>Medium (10-15 scenes)</option>
+            <option value="long">Long (20-30 scenes)</option>
+          </select>
+          <label class="form-label" style="margin-top:14px">Branching Style</label>
+          <select id="ai-wiz-branching" class="form-input">
+            <option value="linear">Mostly Linear (few branches)</option>
+            <option value="moderate" selected>Moderate Branching</option>
+            <option value="heavy">Heavy Branching (many paths)</option>
+          </select>
+          <label class="form-label" style="margin-top:14px">Number of Endings</label>
+          <input type="number" id="ai-wiz-endings" class="form-input" value="3" min="1" max="10">
+        </div>
+        <!-- Step 4: Characters -->
+        <div class="ai-wizard-page" data-step="4" hidden>
+          <label class="form-label">Main Characters <span style="color:var(--text-muted);font-weight:400">(optional)</span></label>
+          <textarea id="ai-wiz-characters" class="form-input" rows="5" placeholder="Describe your main characters, or leave blank for the AI to create them...&#10;&#10;Example:&#10;Maya — a skeptical journalist with a sharp wit&#10;Old Tom — the lighthouse keeper who knows more than he lets on"></textarea>
+          <p class="form-hint">The AI will create characters if you leave this blank.</p>
+        </div>
+        <!-- Step 5: Outline -->
+        <div class="ai-wizard-page" data-step="5" hidden>
+          <label class="form-label">Story Outline</label>
+          <p class="form-hint" style="margin-bottom:8px">Review and edit the outline before generating the full story.</p>
+          <div id="ai-wiz-outline-status" class="ai-wiz-status" hidden>
+            <span class="ai-wiz-spinner"></span>
+            <span id="ai-wiz-status-text">Generating outline...</span>
+          </div>
+          <textarea id="ai-wiz-outline-text" class="form-input" rows="14" placeholder="Outline will appear here..." style="font-family:var(--font-mono);font-size:12px"></textarea>
+        </div>
+      </div>
+      <div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">
+        <button class="btn btn-secondary" id="ai-wiz-back" hidden>Back</button>
+        <button class="btn btn-primary" id="ai-wiz-next">Next</button>
+        <button class="btn btn-accent" id="ai-wiz-generate" hidden>Generate Story</button>
+      </div>
+    </div>
+  </div>
+
   <!-- AI Settings Modal -->
   <div id="ai-settings-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>

@@ -70,6 +70,15 @@
 
     // Bible modal
     dom.bibleModal = document.getElementById('ai-bible-modal');
+
+    // Wizard modal
+    dom.wizardModal = document.getElementById('ai-wizard-modal');
+    dom.wizBack = document.getElementById('ai-wiz-back');
+    dom.wizNext = document.getElementById('ai-wiz-next');
+    dom.wizGenerate = document.getElementById('ai-wiz-generate');
+    dom.wizOutlineText = document.getElementById('ai-wiz-outline-text');
+    dom.wizOutlineStatus = document.getElementById('ai-wiz-outline-status');
+    dom.wizStatusText = document.getElementById('ai-wiz-status-text');
   }
 
   function bindEvents() {
@@ -118,6 +127,13 @@
     if (bibleSave) bibleSave.addEventListener('click', saveBible);
     var bibleAuto = document.getElementById('ai-bible-auto');
     if (bibleAuto) bibleAuto.addEventListener('click', autoExtractBible);
+
+    // Wizard modal
+    bindModalClose('ai-wizard-modal', 'ai-wizard-close', null);
+    if (dom.wizBack) dom.wizBack.addEventListener('click', wizardBack);
+    if (dom.wizNext) dom.wizNext.addEventListener('click', wizardNext);
+    if (dom.wizGenerate) dom.wizGenerate.addEventListener('click', wizardGenerate);
+    bindWizardChips();
   }
 
   function bindModalClose(modalId, closeId, cancelId) {
@@ -180,6 +196,12 @@
       cachedSettings.providers[cachedSettings.provider].apiKey;
     if (!providerKey && cachedSettings.provider !== 'ollama') {
       openSettingsModal();
+      return;
+    }
+
+    // Story generation opens the wizard instead of chat
+    if (actionId === 'generate_story') {
+      openWizard();
       return;
     }
 
@@ -261,18 +283,16 @@
   function finalizeStreamingMessage(el, fullText) {
     if (!el) return;
     el.classList.remove('ai-msg-streaming');
+    if (!fullText) return;
 
-    // Detect Ink code blocks in the response
-    var hasInk = /```ink[\s\S]*?```/.test(fullText) || /^===\s*\w+\s*===/.test(fullText);
-    if (!hasInk) return;
+    // Extract ink code from the response
+    var inkCode = extractInkCode(fullText);
 
     var actionsDiv = document.createElement('div');
     actionsDiv.className = 'ai-msg-actions';
+    var hasButtons = false;
 
-    // Extract ink code
-    var inkCode = extractInkCode(fullText);
-
-    // Apply to selected knot
+    // Apply to selected knot (single knot responses)
     var selectedKnot = window.editor && window.editor.state && window.editor.state.selectedKnot;
     if (selectedKnot && inkCode) {
       var applyBtn = document.createElement('button');
@@ -284,10 +304,11 @@
         applyBtn.disabled = true;
       });
       actionsDiv.appendChild(applyBtn);
+      hasButtons = true;
     }
 
-    // Insert as new knots
-    if (inkCode && /^===\s*\w+\s*===/m.test(inkCode)) {
+    // Insert as new knots (multi-knot responses)
+    if (inkCode && /===\s*\w+\s*===/m.test(inkCode)) {
       var insertBtn = document.createElement('button');
       insertBtn.className = 'ai-msg-action-btn';
       insertBtn.textContent = 'Insert as new knots';
@@ -297,37 +318,239 @@
         insertBtn.disabled = true;
       });
       actionsDiv.appendChild(insertBtn);
+      hasButtons = true;
     }
 
-    // Copy
-    var copyBtn = document.createElement('button');
-    copyBtn.className = 'ai-msg-action-btn';
-    copyBtn.textContent = 'Copy';
-    copyBtn.addEventListener('click', function () {
-      navigator.clipboard.writeText(inkCode || fullText).then(function () {
-        copyBtn.textContent = 'Copied!';
-        setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+    // Replace entire story (when response has many knots including start)
+    if (inkCode && /===\s*start\s*===/m.test(inkCode)) {
+      var cleanedSource = postProcessInk(inkCode);
+      var replaceBtn = document.createElement('button');
+      replaceBtn.className = 'ai-msg-action-btn';
+      replaceBtn.textContent = 'Load as new story';
+      replaceBtn.addEventListener('click', function () {
+        if (window.editor) {
+          if (window.editor.pushUndo) window.editor.pushUndo('AI: load generated story');
+          window.editor.state.fileName = 'ai-story.ink';
+          window.editor.processSource(cleanedSource);
+          if (window.editor.showToast) window.editor.showToast('Story loaded from AI response');
+        }
+        replaceBtn.textContent = 'Loaded!';
+        replaceBtn.disabled = true;
       });
-    });
-    actionsDiv.appendChild(copyBtn);
+      actionsDiv.appendChild(replaceBtn);
+      hasButtons = true;
+    }
 
-    var body = el.querySelector('.ai-msg-body');
-    if (body) body.appendChild(actionsDiv);
+    // View source button — opens editable modal for debugging
+    if (inkCode) {
+      var viewBtn = document.createElement('button');
+      viewBtn.className = 'ai-msg-action-btn';
+      viewBtn.textContent = 'View Source';
+      viewBtn.addEventListener('click', function () {
+        openSourceViewer(inkCode);
+      });
+      actionsDiv.appendChild(viewBtn);
+      hasButtons = true;
+    }
+
+    // Copy button (always shown when there's ink code or substantial text)
+    if (inkCode || fullText.length > 100) {
+      var copyBtn = document.createElement('button');
+      copyBtn.className = 'ai-msg-action-btn';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', function () {
+        navigator.clipboard.writeText(inkCode || fullText).then(function () {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+        });
+      });
+      actionsDiv.appendChild(copyBtn);
+      hasButtons = true;
+    }
+
+    if (hasButtons) {
+      var body = el.querySelector('.ai-msg-body');
+      if (body) body.appendChild(actionsDiv);
+    }
   }
 
   function extractInkCode(text) {
-    // Try fenced code block first
-    var match = text.match(/```(?:ink)?\s*\n([\s\S]*?)```/);
-    if (match) return match[1].trim();
-    // Fallback: look for === headers
+    if (!text) return null;
+    // Try fenced code block (with or without "ink" language tag)
+    var fenceMatch = text.match(/```(?:ink|INK)?\s*\n?([\s\S]*?)```/);
+    if (fenceMatch && fenceMatch[1].trim()) return fenceMatch[1].trim();
+
+    // Fallback: extract everything from first === header onward
+    // Include any VAR declarations that appear before the first header
     var lines = text.split('\n');
     var inkLines = [];
     var inInk = false;
+    var varLines = [];
     for (var i = 0; i < lines.length; i++) {
-      if (/^===\s*\w+\s*===/.test(lines[i])) inInk = true;
-      if (inInk) inkLines.push(lines[i]);
+      var line = lines[i];
+      if (!inInk && /^\s*VAR\s+/.test(line)) {
+        varLines.push(line);
+      }
+      if (/===\s*\w+\s*===/.test(line)) inInk = true;
+      if (inInk) inkLines.push(line);
     }
-    return inkLines.length > 0 ? inkLines.join('\n').trim() : null;
+    if (inkLines.length > 0) {
+      var result = varLines.length > 0 ? varLines.join('\n') + '\n\n' + inkLines.join('\n') : inkLines.join('\n');
+      return result.trim();
+    }
+
+    // Last resort: check for choice syntax (* [...] ->)
+    if (/\*\s*\[.*\]\s*->/.test(text)) return text.trim();
+
+    return null;
+  }
+
+  // ── Post-process AI-generated Ink ────────────────────────
+
+  function postProcessInk(source) {
+    // Normalize smart/curly quotes to straight quotes
+    source = source.replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '"');
+    source = source.replace(/[\u2018\u2019\u201A\u201B\u2032\u2035]/g, "'");
+    // Normalize em/en dashes to regular dashes
+    source = source.replace(/[\u2013\u2014]/g, '--');
+
+    // Remove any BOM or zero-width characters
+    source = source.replace(/[\uFEFF\u200B\u200C\u200D]/g, '');
+
+    // Ensure -> start divert at top of file if story starts with === start ===
+    // inkjs requires an explicit divert to enter the first knot; without it
+    // the root content is empty and the story ends immediately
+    var trimmed = source.replace(/^\s+/, '');
+    if (/^===\s*start\s*===/.test(trimmed) && !/^->/.test(trimmed)) {
+      source = '-> start\n\n' + source;
+    }
+
+    // Ensure blank line before each === header (except the first)
+    source = source.replace(/([^\n])\n(===\s*\w+\s*===)/g, '$1\n\n$2');
+
+    // Ensure blank line before first choice in a block
+    // (prose immediately followed by * choice can confuse inkjs)
+    source = source.replace(/([^\n\*\+])\n(\*\s*\[)/g, '$1\n\n$2');
+    source = source.replace(/([^\n\*\+])\n(\+\s*\[)/g, '$1\n\n$2');
+
+    var lines = source.split('\n');
+    var result = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+
+      // Fix: missing spaces in === header=== or ===header ===
+      // Normalize to === knot_name ===
+      var badHeader = line.match(/^(===)\s*(\w+)\s*(===)\s*$/);
+      if (badHeader) {
+        line = '=== ' + badHeader[2] + ' ===';
+      }
+
+      // Fix: === header === concatenated with content on same line
+      // e.g., "=== knot ===# TYPE: plot" or "=== knot ===The story begins"
+      var headerMatch = line.match(/^(===\s*\w+\s*===)\s*(.+)$/);
+      if (headerMatch) {
+        result.push(headerMatch[1]);
+        result.push(headerMatch[2]);
+        continue;
+      }
+
+      // Fix: # TYPE: tag concatenated with prose
+      // e.g., "# TYPE: plotKael equips the weapon"
+      var typeMatch = line.match(/^(#\s*TYPE:\s*\w+)\s*([A-Z].+)$/);
+      if (typeMatch) {
+        result.push(typeMatch[1]);
+        result.push('');
+        result.push(typeMatch[2]);
+        continue;
+      }
+
+      // Fix: # CHARACTER: tag concatenated with prose
+      var charMatch = line.match(/^(#\s*CHARACTER:\s*[^\n]+?)\s{2,}(.+)$/);
+      if (charMatch) {
+        result.push(charMatch[1]);
+        result.push(charMatch[2]);
+        continue;
+      }
+
+      // Remove: hallucinated { echo: "..." } blocks (not valid Ink)
+      if (/^\s*\{\s*echo\s*:/.test(line)) continue;
+
+      // Remove: hallucinated { narrator: "..." } blocks
+      if (/^\s*\{\s*narrator\s*:/.test(line)) continue;
+
+      // Remove: hallucinated { sfx: "..." } or { sound: "..." } blocks
+      if (/^\s*\{\s*(?:sfx|sound|music|ambient)\s*:/.test(line)) continue;
+
+      result.push(line);
+    }
+    return result.join('\n');
+  }
+
+  // ── Source Viewer Modal ──────────────────────────────────
+
+  function openSourceViewer(inkCode) {
+    // Create or reuse the source viewer modal
+    var modal = document.getElementById('ai-source-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-source-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:700px">' +
+          '<div class="node-editor-header">' +
+            '<h3>Ink Source</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-source-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" style="padding:12px">' +
+            '<textarea id="ai-source-textarea" class="form-input" style="width:100%;min-height:400px;font-family:var(--font-mono);font-size:12px;line-height:1.5;resize:vertical"></textarea>' +
+          '</div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-source-copy">Copy</button>' +
+            '<button class="btn btn-accent" id="ai-source-load">Load as Story</button>' +
+            '<button class="btn btn-secondary" id="ai-source-close2">Close</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      // Bind close
+      var close1 = document.getElementById('ai-source-close');
+      var close2 = document.getElementById('ai-source-close2');
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      function hide() { modal.hidden = true; }
+      if (close1) close1.addEventListener('click', hide);
+      if (close2) close2.addEventListener('click', hide);
+      if (backdrop) backdrop.addEventListener('click', hide);
+
+      // Copy
+      var copyBtn = document.getElementById('ai-source-copy');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        var ta = document.getElementById('ai-source-textarea');
+        if (ta) navigator.clipboard.writeText(ta.value).then(function () {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+        });
+      });
+
+      // Load
+      var loadBtn = document.getElementById('ai-source-load');
+      if (loadBtn) loadBtn.addEventListener('click', function () {
+        var ta = document.getElementById('ai-source-textarea');
+        if (ta && window.editor) {
+          var src = postProcessInk(ta.value);
+          if (window.editor.pushUndo) window.editor.pushUndo('AI: load from source viewer');
+          window.editor.state.fileName = 'ai-story.ink';
+          window.editor.processSource(src);
+          if (window.editor.showToast) window.editor.showToast('Story loaded from source viewer');
+          modal.hidden = true;
+        }
+      });
+    }
+
+    // Show with content
+    var textarea = document.getElementById('ai-source-textarea');
+    if (textarea) textarea.value = postProcessInk(inkCode);
+    modal.hidden = false;
   }
 
   // ── Apply / Insert ───────────────────────────────────────
@@ -366,8 +589,8 @@
 
     if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
 
-    // Append to raw source
-    editor.state.rawSource += '\n\n' + inkSource;
+    // Append to raw source (post-process first)
+    editor.state.rawSource += '\n\n' + postProcessInk(inkSource);
 
     if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
     if (editor.showToast) editor.showToast('Inserted new knots from AI');
@@ -422,9 +645,15 @@
     if (!dom.settingsModal || !cachedSettings) return;
     dom.settingsModal.hidden = false;
 
-    // Populate fields
-    if (dom.settingsProvider) dom.settingsProvider.value = cachedSettings.provider || 'anthropic';
-    onProviderChange(); // updates key, model list, base url visibility
+    // Populate fields — set provider and load its key directly (skip onProviderChange
+    // which would save the empty input field over the stored key)
+    var provider = cachedSettings.provider || 'anthropic';
+    if (dom.settingsProvider) dom.settingsProvider.value = provider;
+    var providerConfig = cachedSettings.providers[provider] || {};
+    if (dom.settingsApiKey) dom.settingsApiKey.value = providerConfig.apiKey || '';
+    if (dom.settingsBaseUrlGroup) dom.settingsBaseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
+    if (dom.settingsBaseUrl) dom.settingsBaseUrl.value = (providerConfig.baseUrl || 'http://localhost:11434');
+    populateModelList(provider);
 
     if (dom.settingsTemperature) {
       dom.settingsTemperature.value = cachedSettings.temperature;
@@ -522,6 +751,353 @@
     }).catch(function (err) {
       alert('Failed to save: ' + err.message);
     });
+  }
+
+  // ── Story Generation Wizard ───────────────────────────────
+
+  var wizardState = {
+    step: 1,
+    premise: '',
+    genres: [],
+    tones: [],
+    length: 'medium',
+    branching: 'moderate',
+    endings: 3,
+    characters: '',
+    outline: ''
+  };
+
+  function bindWizardChips() {
+    var chipGroups = document.querySelectorAll('.ai-wiz-chips');
+    chipGroups.forEach(function (group) {
+      group.querySelectorAll('.ai-wiz-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          chip.classList.toggle('selected');
+        });
+      });
+    });
+  }
+
+  function openWizard() {
+    if (!dom.wizardModal) return;
+    // Reset state
+    wizardState = { step: 1, premise: '', genres: [], tones: [], length: 'medium', branching: 'moderate', endings: 3, characters: '', outline: '' };
+
+    // Reset UI
+    var premise = document.getElementById('ai-wiz-premise');
+    if (premise) premise.value = '';
+    var chars = document.getElementById('ai-wiz-characters');
+    if (chars) chars.value = '';
+    if (dom.wizOutlineText) dom.wizOutlineText.value = '';
+    if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+
+    // Reset chips
+    document.querySelectorAll('.ai-wiz-chip.selected').forEach(function (c) { c.classList.remove('selected'); });
+
+    // Reset dropdowns
+    var len = document.getElementById('ai-wiz-length');
+    if (len) len.value = 'medium';
+    var branch = document.getElementById('ai-wiz-branching');
+    if (branch) branch.value = 'moderate';
+    var endings = document.getElementById('ai-wiz-endings');
+    if (endings) endings.value = '3';
+
+    setWizardStep(1);
+    dom.wizardModal.hidden = false;
+  }
+
+  function setWizardStep(step) {
+    wizardState.step = step;
+
+    // Show/hide pages
+    var pages = dom.wizardModal.querySelectorAll('.ai-wizard-page');
+    pages.forEach(function (p) {
+      p.hidden = parseInt(p.getAttribute('data-step'), 10) !== step;
+    });
+
+    // Update step indicators
+    var steps = dom.wizardModal.querySelectorAll('.ai-wizard-step');
+    steps.forEach(function (s) {
+      var sNum = parseInt(s.getAttribute('data-step'), 10);
+      s.classList.toggle('active', sNum === step);
+      s.classList.toggle('completed', sNum < step);
+    });
+
+    // Show/hide buttons
+    if (dom.wizBack) dom.wizBack.hidden = (step === 1);
+    if (dom.wizNext) dom.wizNext.hidden = (step === 5);
+    if (dom.wizGenerate) dom.wizGenerate.hidden = (step !== 5);
+  }
+
+  function saveWizardStep() {
+    var step = wizardState.step;
+    if (step === 1) {
+      var premise = document.getElementById('ai-wiz-premise');
+      wizardState.premise = premise ? premise.value.trim() : '';
+    } else if (step === 2) {
+      wizardState.genres = getSelectedChips('ai-wiz-genre');
+      wizardState.tones = getSelectedChips('ai-wiz-tone');
+    } else if (step === 3) {
+      var len = document.getElementById('ai-wiz-length');
+      wizardState.length = len ? len.value : 'medium';
+      var branch = document.getElementById('ai-wiz-branching');
+      wizardState.branching = branch ? branch.value : 'moderate';
+      var endings = document.getElementById('ai-wiz-endings');
+      wizardState.endings = endings ? parseInt(endings.value, 10) : 3;
+    } else if (step === 4) {
+      var chars = document.getElementById('ai-wiz-characters');
+      wizardState.characters = chars ? chars.value.trim() : '';
+    }
+  }
+
+  function getSelectedChips(groupId) {
+    var group = document.getElementById(groupId);
+    if (!group) return [];
+    var chips = group.querySelectorAll('.ai-wiz-chip.selected');
+    var values = [];
+    chips.forEach(function (c) { values.push(c.getAttribute('data-value')); });
+    return values;
+  }
+
+  function wizardNext() {
+    saveWizardStep();
+
+    // Validate
+    if (wizardState.step === 1 && !wizardState.premise) {
+      alert('Please describe your story premise.');
+      return;
+    }
+
+    var nextStep = wizardState.step + 1;
+    setWizardStep(nextStep);
+
+    // When reaching step 5, generate the outline
+    if (nextStep === 5) {
+      generateOutline();
+    }
+  }
+
+  function wizardBack() {
+    saveWizardStep();
+    if (wizardState.step > 1) setWizardStep(wizardState.step - 1);
+  }
+
+  function generateOutline() {
+    if (!cachedSettings || !dom.wizOutlineText) return;
+
+    if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
+    if (dom.wizStatusText) dom.wizStatusText.textContent = 'Generating outline...';
+    if (dom.wizGenerate) dom.wizGenerate.disabled = true;
+    dom.wizOutlineText.value = '';
+
+    var prompt = buildOutlinePrompt();
+    var systemPrompt = window.ai.buildSystemPrompt(cachedSettings);
+
+    var providerName = cachedSettings.provider || 'anthropic';
+    var providerConfig = cachedSettings.providers[providerName] || {};
+
+    window.aiProviders.stream(
+      {
+        provider: providerName,
+        apiKey: providerConfig.apiKey,
+        baseUrl: providerConfig.baseUrl,
+        model: cachedSettings.model,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: cachedSettings.temperature,
+        maxTokens: cachedSettings.maxTokens
+      },
+      function onChunk(chunk) {
+        if (chunk.type === 'text') dom.wizOutlineText.value += chunk.content;
+      },
+      function onDone(result) {
+        wizardState.outline = dom.wizOutlineText.value;
+        if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+        if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+      },
+      function onError(err) {
+        if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+        if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        alert('Failed to generate outline: ' + err.message);
+      }
+    );
+  }
+
+  function buildOutlinePrompt() {
+    var parts = [
+      'Generate a story outline for an interactive fiction (Ink format) story.',
+      '',
+      'Premise: ' + wizardState.premise
+    ];
+    if (wizardState.genres.length > 0) parts.push('Genre: ' + wizardState.genres.join(', '));
+    if (wizardState.tones.length > 0) parts.push('Tone: ' + wizardState.tones.join(', '));
+    parts.push('Length: ' + wizardState.length + ' (' + getLengthRange() + ' scenes)');
+    parts.push('Branching: ' + wizardState.branching);
+    parts.push('Endings: ' + wizardState.endings);
+    if (wizardState.characters) parts.push('Characters:\n' + wizardState.characters);
+
+    parts.push('');
+    parts.push('Output the outline in this format, one knot per block:');
+    parts.push('');
+    parts.push('=== knot_name ===');
+    parts.push('Type: plot/decision/character/investigation/hub/ending/transition');
+    parts.push('Description: Brief description of what happens in this scene.');
+    parts.push('Connects to: other_knot_1, other_knot_2');
+    parts.push('');
+    parts.push('Rules:');
+    parts.push('- The first knot MUST be named "start".');
+    parts.push('- Use snake_case for all knot names (e.g., dark_alley, meet_stranger).');
+    parts.push('- Every "Connects to:" must list knots that are defined elsewhere in the outline.');
+    parts.push('- Include exactly ' + wizardState.endings + ' ending knot(s) with Type: ending.');
+    parts.push('- Every non-ending knot must connect to at least one other knot.');
+    parts.push('- Do NOT include Ink code, just the outline format above.');
+
+    return parts.join('\n');
+  }
+
+  function getLengthRange() {
+    if (wizardState.length === 'short') return '5-8';
+    if (wizardState.length === 'long') return '20-30';
+    return '10-15';
+  }
+
+  function wizardGenerate() {
+    saveWizardStep();
+    var outline = dom.wizOutlineText ? dom.wizOutlineText.value.trim() : '';
+    if (!outline) {
+      alert('No outline to generate from. Go back and try again.');
+      return;
+    }
+
+    if (dom.wizGenerate) dom.wizGenerate.disabled = true;
+    if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
+    if (dom.wizStatusText) dom.wizStatusText.textContent = 'Generating full story...';
+
+    var prompt = buildGenerationPrompt(outline);
+    var systemPrompt = window.ai.buildSystemPrompt(cachedSettings);
+
+    var providerName = cachedSettings.provider || 'anthropic';
+    var providerConfig = cachedSettings.providers[providerName] || {};
+    var fullSource = '';
+
+    window.aiProviders.stream(
+      {
+        provider: providerName,
+        apiKey: providerConfig.apiKey,
+        baseUrl: providerConfig.baseUrl,
+        model: cachedSettings.model,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: cachedSettings.temperature,
+        maxTokens: Math.max(cachedSettings.maxTokens, 8192) // stories need more tokens
+      },
+      function onChunk(chunk) {
+        if (chunk.type === 'text') {
+          fullSource += chunk.content;
+          if (dom.wizStatusText) {
+            var knotCount = (fullSource.match(/^===\s*\w+\s*===/gm) || []).length;
+            dom.wizStatusText.textContent = 'Generating... (' + knotCount + ' scenes written)';
+          }
+        }
+      },
+      function onDone(result) {
+        // Extract just the Ink code from the response
+        var inkSource = extractInkFromResponse(result.text);
+        if (!inkSource) {
+          if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+          if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+          alert('Failed to extract valid Ink source from the response.');
+          return;
+        }
+
+        // Post-process to fix common AI formatting issues
+        inkSource = postProcessInk(inkSource);
+
+        // Load into editor
+        dom.wizardModal.hidden = true;
+        if (window.editor && window.editor.state) {
+          window.editor.state.fileName = 'generated-story.ink';
+          window.editor.processSource(inkSource);
+          if (window.editor.showToast) window.editor.showToast('Story generated! ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes created.');
+        }
+
+        // Auto-extract story bible for the new story
+        if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
+      },
+      function onError(err) {
+        if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+        if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        alert('Story generation failed: ' + err.message);
+      }
+    );
+  }
+
+  function buildGenerationPrompt(outline) {
+    var parts = [
+      'Generate a complete interactive fiction story in Ink format based on this outline.',
+      '',
+      'Outline:',
+      outline,
+      '',
+      'Here is an example of CORRECT Ink syntax. Study the formatting carefully:',
+      '',
+      '=== tavern ===',
+      '# TYPE: decision',
+      '',
+      'The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.',
+      '',
+      '# CHARACTER: Bard',
+      '"Care for a song, traveler?" the bard asks with a grin.',
+      '',
+      '* [Approach the bard] -> talk_to_bard',
+      '* [Investigate the hooded figure] -> hooded_figure',
+      '* [Order a drink and observe] -> observe_tavern',
+      '',
+      '=== ending_victory ===',
+      '# TYPE: ending',
+      '',
+      'The crowd erupts in cheers. You have won.',
+      '',
+      '-> END',
+      '',
+      'CRITICAL FORMATTING RULES — violating ANY of these will break the story:',
+      '',
+      '1. Each === knot_name === MUST be on its own line with NOTHING else on that line.',
+      '2. The line after the header MUST be: # TYPE: typename (and nothing else on that line).',
+      '3. Always put a BLANK LINE after the # TYPE: tag before starting prose.',
+      '4. NEVER concatenate text onto the same line as a # TYPE: tag or === header.',
+      '5. Each # tag (TYPE, CHARACTER) must be on its OWN line — never combined with prose.',
+      '6. Choices use EXACTLY this syntax: * [Choice text] -> target_knot',
+      '7. Every scene with choices MUST have at least 2 choices using * [...] -> syntax.',
+      '8. Every choice MUST divert to a knot that exists in the outline.',
+      '9. Ending scenes MUST end with -> END on its own line (not a choice).',
+      '10. Scenes without choices MUST end with -> next_knot on its own line.',
+      '11. NEVER leave a scene without either choices or a divert at the end.',
+      '12. Do NOT embed -> knot_name inside prose. Diverts go on their own line.',
+      '13. Declare tracking variables at the very top with VAR name = value.',
+      '',
+      'Output ONLY the raw Ink source code. No markdown fences, no explanations, no commentary.'
+    ];
+    return parts.join('\n');
+  }
+
+  function extractInkFromResponse(text) {
+    // Try to extract from code fences first
+    var match = text.match(/```(?:ink)?\s*\n([\s\S]*?)```/);
+    if (match) return match[1].trim();
+
+    // Look for content starting from first === header
+    var headerIdx = text.indexOf('===');
+    if (headerIdx > -1) {
+      // Include any VAR declarations before the first header
+      var before = text.substring(0, headerIdx);
+      var varLines = before.split('\n').filter(function (l) {
+        return /^\s*VAR\s+/.test(l) || /^\s*\/\//.test(l) || l.trim() === '';
+      });
+      return (varLines.join('\n') + '\n' + text.substring(headerIdx)).trim();
+    }
+
+    return null;
   }
 
   // ── Story Bible Modal ────────────────────────────────────

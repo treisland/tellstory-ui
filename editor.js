@@ -3188,6 +3188,7 @@ console.log('[TellStory] editor.js v4 loaded');
       source = state.rawSource;
     }
 
+
     modal.hidden = false;
 
     // Pass source to iframe via postMessage after it loads

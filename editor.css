@@ -4632,3 +4632,96 @@ body.validation-open #main-layout {
   width: 100%;
   accent-color: var(--accent);
 }
+
+/* ============================================================
+   Story Generation Wizard
+   ============================================================ */
+
+.ai-wizard-steps {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  margin-right: 12px;
+}
+
+.ai-wizard-step {
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  background: transparent;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+}
+
+.ai-wizard-step.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  font-weight: 600;
+}
+
+.ai-wizard-step.completed {
+  color: var(--success, #50C878);
+}
+
+.ai-wizard-body {
+  min-height: 280px;
+}
+
+/* Chip selectors */
+.ai-wiz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-wiz-chip {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ai-wiz-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ai-wiz-chip.selected {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Outline status spinner */
+.ai-wiz-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.ai-wiz-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+}
+
+@keyframes ai-spin {
+  to { transform: rotate(360deg); }
+}
