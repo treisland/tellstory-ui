@@ -1,5 +1,6 @@
 /* ============================================================
-   TellStory AI — Chat Panel UI, Settings & Story Bible Modals
+   TellStory AI — Chat Panel UI
+   Settings & Story Bible managed by settings.js
    ============================================================ */
 (function () {
   'use strict';
@@ -34,13 +35,30 @@
       return window.aiStore.getSettings();
     }).then(function (settings) {
       cachedSettings = settings;
+      // Push to settingsManager so the unified modal can read them
+      if (window.settingsManager) window.settingsManager.setAISettings(settings);
       updateEmptyState();
       renderActions();
+      syncQuickSwitcher();
     }).catch(function (err) {
       console.warn('[AI Panel] Init error:', err);
     });
 
+    // Listen for saves from the unified settings modal
+    if (window.TSCore) {
+      window.TSCore.on('settings:ai-saved', function (settings) {
+        cachedSettings = settings;
+        updateEmptyState();
+        renderActions();
+        syncQuickSwitcher();
+      });
+      window.TSCore.on('settings:bible-saved', function (bible) {
+        cachedBible = bible;
+      });
+    }
+
     bindEvents();
+    initQuickSwitcher();
     initDeadEndBanner();
   }
 
@@ -49,6 +67,8 @@
     dom.chatMessages = document.getElementById('ai-chat-messages');
     dom.aiInput = document.getElementById('ai-input');
     dom.sendBtn = document.getElementById('ai-send-btn');
+    dom.quickProvider = document.getElementById('ai-quick-provider');
+    dom.quickModel = document.getElementById('ai-quick-model');
     dom.stopBtn = document.getElementById('ai-stop-btn');
     dom.actionsGrid = document.getElementById('ai-actions');
     dom.emptyState = document.getElementById('ai-empty-state');
@@ -56,24 +76,7 @@
     dom.bibleBtn = document.getElementById('ai-bible-btn');
     dom.clearBtn = document.getElementById('ai-clear-btn');
 
-    // Settings modal
-    dom.settingsModal = document.getElementById('ai-settings-modal');
-    dom.settingsProvider = document.getElementById('ai-provider');
-    dom.settingsApiKey = document.getElementById('ai-api-key');
-    dom.settingsBaseUrl = document.getElementById('ai-base-url');
-    dom.settingsBaseUrlGroup = document.getElementById('ai-base-url-group');
-    dom.settingsFetchModels = document.getElementById('ai-fetch-models');
-    dom.settingsModel = document.getElementById('ai-model');
-    dom.settingsTemperature = document.getElementById('ai-temperature');
-    dom.settingsTempValue = document.getElementById('ai-temperature-value');
-    dom.settingsCustomPrompt = document.getElementById('ai-custom-prompt');
-    dom.settingsMaxTokens = document.getElementById('ai-max-tokens');
-    dom.settingsTone = document.getElementById('ai-tone-preset');
-    dom.settingsContextDepth = document.getElementById('ai-context-depth');
-    dom.settingsContextDepthValue = document.getElementById('ai-context-depth-value');
-
-    // Bible modal
-    dom.bibleModal = document.getElementById('ai-bible-modal');
+    // Settings and Bible modals are now managed by settings.js
 
     // Wizard modal
     dom.wizardModal = document.getElementById('ai-wizard-modal');
@@ -124,42 +127,19 @@
       if (dom.chatMessages) dom.chatMessages.innerHTML = '';
     });
 
-    // Settings modal
-    if (dom.settingsBtn) dom.settingsBtn.addEventListener('click', openSettingsModal);
-    bindModalClose('ai-settings-modal', 'ai-settings-close', 'ai-settings-cancel');
-    var saveBtn = document.getElementById('ai-settings-save');
-    if (saveBtn) saveBtn.addEventListener('click', saveSettings);
-
-    // Provider switch in settings
-    if (dom.settingsProvider) dom.settingsProvider.addEventListener('change', onProviderChange);
-
-    // Temperature slider
-    if (dom.settingsTemperature) dom.settingsTemperature.addEventListener('input', function () {
-      if (dom.settingsTempValue) dom.settingsTempValue.textContent = dom.settingsTemperature.value;
+    // Settings → unified settings modal (AI section)
+    if (dom.settingsBtn) dom.settingsBtn.addEventListener('click', function () {
+      if (window.settingsManager) window.settingsManager.openModal('ai');
     });
 
-    // Context depth slider
-    if (dom.settingsContextDepth) dom.settingsContextDepth.addEventListener('input', function () {
-      if (dom.settingsContextDepthValue) dom.settingsContextDepthValue.textContent = dom.settingsContextDepth.value;
+    // Bible → unified settings modal (Story section)
+    if (dom.bibleBtn) dom.bibleBtn.addEventListener('click', function () {
+      if (window.settingsManager) window.settingsManager.openModal('story');
     });
-
-    // Fetch Ollama models
-    if (dom.settingsFetchModels) dom.settingsFetchModels.addEventListener('click', fetchOllamaModels);
-
-    // Bible modal
-    if (dom.bibleBtn) dom.bibleBtn.addEventListener('click', openBibleModal);
-    bindModalClose('ai-bible-modal', 'ai-bible-close', 'ai-bible-cancel');
-    var bibleSave = document.getElementById('ai-bible-save');
-    if (bibleSave) bibleSave.addEventListener('click', saveBible);
-    var bibleAuto = document.getElementById('ai-bible-auto');
-    if (bibleAuto) bibleAuto.addEventListener('click', autoExtractBible);
 
     // History viewer
     var historyBtn = document.getElementById('ai-history-btn');
     if (historyBtn) historyBtn.addEventListener('click', openHistoryViewer);
-
-    // Custom actions editor
-    bindCustomActionAdd();
 
     // Wizard modal
     bindModalClose('ai-wizard-modal', 'ai-wizard-close', null);
@@ -175,7 +155,11 @@
     var close = document.getElementById(closeId);
     var cancel = document.getElementById(cancelId);
     var backdrop = modal.querySelector('.node-editor-backdrop');
-    function hide() { modal.hidden = true; }
+    function hide() {
+      modal.hidden = true;
+      var dialog = modal.querySelector('.node-editor-dialog');
+      if (dialog) dialog.classList.remove('node-editor-fullscreen');
+    }
     if (close) close.addEventListener('click', hide);
     if (cancel) cancel.addEventListener('click', hide);
     if (backdrop) backdrop.addEventListener('click', hide);
@@ -245,7 +229,7 @@
       cachedSettings.providers[cachedSettings.provider] &&
       cachedSettings.providers[cachedSettings.provider].apiKey;
     if (!providerKey && cachedSettings.provider !== 'ollama') {
-      openSettingsModal();
+      if (window.settingsManager) window.settingsManager.openModal('ai');
       return;
     }
 
@@ -285,7 +269,7 @@
       cachedSettings.providers[cachedSettings.provider] &&
       cachedSettings.providers[cachedSettings.provider].apiKey;
     if (!providerKey && cachedSettings.provider !== 'ollama') {
-      openSettingsModal();
+      if (window.settingsManager) window.settingsManager.openModal('ai');
       return;
     }
 
@@ -1578,7 +1562,7 @@
       cachedSettings.providers[cachedSettings.provider] &&
       cachedSettings.providers[cachedSettings.provider].apiKey;
     if (!providerKey && cachedSettings.provider !== 'ollama') {
-      openSettingsModal();
+      if (window.settingsManager) window.settingsManager.openModal('ai');
       return;
     }
 
@@ -1611,180 +1595,9 @@
     if (dom.stopBtn) dom.stopBtn.hidden = !val;
   }
 
-  // ── Settings Modal ───────────────────────────────────────
-
-  function openSettingsModal() {
-    if (!dom.settingsModal || !cachedSettings) return;
-    dom.settingsModal.hidden = false;
-
-    // Populate fields — set provider and load its key directly (skip onProviderChange
-    // which would save the empty input field over the stored key)
-    var provider = cachedSettings.provider || 'anthropic';
-    if (dom.settingsProvider) dom.settingsProvider.value = provider;
-    var providerConfig = cachedSettings.providers[provider] || {};
-    if (dom.settingsApiKey) dom.settingsApiKey.value = providerConfig.apiKey || '';
-    if (dom.settingsBaseUrlGroup) dom.settingsBaseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
-    if (dom.settingsBaseUrl) dom.settingsBaseUrl.value = (providerConfig.baseUrl || 'http://localhost:11434');
-    populateModelList(provider);
-
-    if (dom.settingsTemperature) {
-      dom.settingsTemperature.value = cachedSettings.temperature;
-      if (dom.settingsTempValue) dom.settingsTempValue.textContent = cachedSettings.temperature;
-    }
-    if (dom.settingsCustomPrompt) dom.settingsCustomPrompt.value = cachedSettings.customSystemPrompt || '';
-    if (dom.settingsMaxTokens) dom.settingsMaxTokens.value = cachedSettings.maxTokens || 4096;
-    if (dom.settingsTone) dom.settingsTone.value = cachedSettings.tonePreset || '';
-    if (dom.settingsContextDepth) {
-      dom.settingsContextDepth.value = cachedSettings.contextDepth || 2;
-      if (dom.settingsContextDepthValue) dom.settingsContextDepthValue.textContent = cachedSettings.contextDepth || 2;
-    }
-
-    // Render custom actions
-    renderCustomActionsEditor();
-  }
-
-  function onProviderChange() {
-    if (!dom.settingsProvider || !cachedSettings) return;
-
-    // Save the current provider's key before switching
-    var prevProvider = cachedSettings.provider || 'anthropic';
-    if (dom.settingsApiKey && cachedSettings.providers[prevProvider]) {
-      cachedSettings.providers[prevProvider].apiKey = dom.settingsApiKey.value.trim();
-    }
-    if (prevProvider === 'ollama' && dom.settingsBaseUrl && cachedSettings.providers[prevProvider]) {
-      cachedSettings.providers[prevProvider].baseUrl = dom.settingsBaseUrl.value.trim();
-    }
-
-    var provider = dom.settingsProvider.value;
-    cachedSettings.provider = provider;
-    var providerConfig = cachedSettings.providers[provider] || {};
-
-    // Update API key field
-    if (dom.settingsApiKey) dom.settingsApiKey.value = providerConfig.apiKey || '';
-
-    // Show/hide base URL (Ollama only)
-    if (dom.settingsBaseUrlGroup) {
-      dom.settingsBaseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
-    }
-    if (dom.settingsBaseUrl) dom.settingsBaseUrl.value = providerConfig.baseUrl || 'http://localhost:11434';
-
-    // Update model list
-    populateModelList(provider);
-  }
-
-  function populateModelList(provider) {
-    if (!dom.settingsModel) return;
-    var models = window.aiProviders.PROVIDER_MODELS[provider] || [];
-    var currentModel = cachedSettings ? cachedSettings.model : '';
-    dom.settingsModel.innerHTML = '';
-    for (var i = 0; i < models.length; i++) {
-      var opt = document.createElement('option');
-      opt.value = models[i];
-      opt.textContent = models[i];
-      if (models[i] === currentModel) opt.selected = true;
-      dom.settingsModel.appendChild(opt);
-    }
-    // If current model not in list, add it
-    if (currentModel && models.indexOf(currentModel) === -1) {
-      var opt = document.createElement('option');
-      opt.value = currentModel;
-      opt.textContent = currentModel + ' (current)';
-      opt.selected = true;
-      dom.settingsModel.insertBefore(opt, dom.settingsModel.firstChild);
-    }
-  }
-
-  function fetchOllamaModels() {
-    var baseUrl = dom.settingsBaseUrl ? dom.settingsBaseUrl.value : 'http://localhost:11434';
-    if (dom.settingsFetchModels) dom.settingsFetchModels.textContent = 'Fetching...';
-    window.aiProviders.listOllamaModels(baseUrl).then(function (models) {
-      window.aiProviders.PROVIDER_MODELS.ollama = models;
-      populateModelList('ollama');
-      if (dom.settingsFetchModels) dom.settingsFetchModels.textContent = 'Fetch Models';
-    }).catch(function (err) {
-      if (dom.settingsFetchModels) dom.settingsFetchModels.textContent = 'Fetch Models';
-      alert('Could not reach Ollama at ' + baseUrl + ': ' + err.message);
-    });
-  }
-
-  // ── Custom Actions Editor ─────────────────────────────────
-
-  function renderCustomActionsEditor() {
-    var list = document.getElementById('ai-custom-actions-list');
-    if (!list) return;
-    list.innerHTML = '';
-    var actions = (cachedSettings && cachedSettings.customActions) || [];
-    for (var i = 0; i < actions.length; i++) {
-      list.appendChild(createCustomActionRow(actions[i], i));
-    }
-  }
-
-  function createCustomActionRow(action, idx) {
-    var row = document.createElement('div');
-    row.className = 'ai-custom-action-row';
-    row.setAttribute('data-idx', idx);
-    row.innerHTML =
-      '<input type="text" class="form-input form-input-sm ai-ca-name" placeholder="Action name" value="' + escapeHtml(action.name || '') + '">' +
-      '<textarea class="form-input form-input-sm ai-ca-prompt" rows="2" placeholder="Prompt template... use {knotName} and {knotSource}">' + escapeHtml(action.prompt || '') + '</textarea>' +
-      '<button class="btn btn-icon ai-ca-remove" title="Remove">&times;</button>';
-    row.querySelector('.ai-ca-remove').addEventListener('click', function () {
-      row.remove();
-    });
-    return row;
-  }
-
-  function readCustomActionsFromEditor() {
-    var list = document.getElementById('ai-custom-actions-list');
-    if (!list) return [];
-    var rows = list.querySelectorAll('.ai-custom-action-row');
-    var actions = [];
-    rows.forEach(function (row) {
-      var name = row.querySelector('.ai-ca-name').value.trim();
-      var prompt = row.querySelector('.ai-ca-prompt').value.trim();
-      if (name && prompt) actions.push({ name: name, prompt: prompt });
-    });
-    return actions;
-  }
-
-  function bindCustomActionAdd() {
-    var btn = document.getElementById('ai-add-custom-action');
-    if (btn) btn.addEventListener('click', function () {
-      var list = document.getElementById('ai-custom-actions-list');
-      if (list) {
-        var idx = list.children.length;
-        list.appendChild(createCustomActionRow({ name: '', prompt: '' }, idx));
-      }
-    });
-  }
-
-  function saveSettings() {
-    if (!cachedSettings) return;
-    var provider = dom.settingsProvider ? dom.settingsProvider.value : cachedSettings.provider;
-
-    // Save API key for current provider
-    if (!cachedSettings.providers[provider]) cachedSettings.providers[provider] = {};
-    if (dom.settingsApiKey) cachedSettings.providers[provider].apiKey = dom.settingsApiKey.value.trim();
-    if (provider === 'ollama' && dom.settingsBaseUrl) {
-      cachedSettings.providers[provider].baseUrl = dom.settingsBaseUrl.value.trim();
-    }
-
-    cachedSettings.provider = provider;
-    cachedSettings.model = dom.settingsModel ? dom.settingsModel.value : cachedSettings.model;
-    cachedSettings.temperature = dom.settingsTemperature ? parseFloat(dom.settingsTemperature.value) : 0.7;
-    cachedSettings.customSystemPrompt = dom.settingsCustomPrompt ? dom.settingsCustomPrompt.value : '';
-    cachedSettings.maxTokens = dom.settingsMaxTokens ? parseInt(dom.settingsMaxTokens.value, 10) : 4096;
-    cachedSettings.customActions = readCustomActionsFromEditor();
-    cachedSettings.tonePreset = dom.settingsTone ? dom.settingsTone.value : '';
-    cachedSettings.contextDepth = dom.settingsContextDepth ? parseInt(dom.settingsContextDepth.value, 10) : 2;
-
-    window.aiStore.saveSettings(cachedSettings).then(function () {
-      dom.settingsModal.hidden = true;
-      updateEmptyState();
-      if (window.editor && window.editor.showToast) window.editor.showToast('AI settings saved');
-    }).catch(function (err) {
-      alert('Failed to save: ' + err.message);
-    });
-  }
+  // Settings modal functions moved to settings.js
+  // openSettingsModal → settingsManager.openModal('ai')
+  // saveSettings → settingsManager saves AI section to aiStore
 
   // ── Story Generation Wizard ───────────────────────────────
 
@@ -2143,50 +1956,93 @@
     return null;
   }
 
-  // ── Story Bible Modal ────────────────────────────────────
+  // ── Quick Provider/Model Switcher ──────────────────────────
 
-  function openBibleModal() {
-    if (!dom.bibleModal) return;
-    dom.bibleModal.hidden = false;
+  function initQuickSwitcher() {
+    if (!dom.quickProvider || !dom.quickModel) return;
 
-    // Populate fields
-    var bible = cachedBible || {};
-    var fields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
-    for (var i = 0; i < fields.length; i++) {
-      var el = document.getElementById('ai-bible-' + fields[i].toLowerCase().replace('p', 'p'));
-      // Map camelCase to element IDs
-      var elId = 'ai-bible-' + fields[i].replace(/([A-Z])/g, '-$1').toLowerCase();
-      el = document.getElementById(elId);
-      if (el) el.value = bible[fields[i]] || '';
+    // Populate provider dropdown
+    var providers = window.aiProviders ? window.aiProviders.PROVIDERS || {} : {};
+    var providerNames = {
+      anthropic: 'Anthropic', openai: 'OpenAI', gemini: 'Gemini',
+      ollama: 'Ollama', openrouter: 'OpenRouter'
+    };
+    var providerKeys = Object.keys(window.aiProviders ? window.aiProviders.PROVIDER_MODELS : {});
+    dom.quickProvider.innerHTML = '';
+    for (var i = 0; i < providerKeys.length; i++) {
+      var opt = document.createElement('option');
+      opt.value = providerKeys[i];
+      opt.textContent = providerNames[providerKeys[i]] || providerKeys[i];
+      dom.quickProvider.appendChild(opt);
     }
-  }
 
-  function autoExtractBible() {
-    var bible = window.ai.autoExtractStoryBible(currentStoryName);
-    var fields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
-    for (var i = 0; i < fields.length; i++) {
-      var elId = 'ai-bible-' + fields[i].replace(/([A-Z])/g, '-$1').toLowerCase();
-      var el = document.getElementById(elId);
-      if (el && bible[fields[i]]) el.value = bible[fields[i]];
-    }
-  }
+    // Set initial values
+    syncQuickSwitcher();
 
-  function saveBible() {
-    var bible = { storyName: currentStoryName };
-    var fields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
-    for (var i = 0; i < fields.length; i++) {
-      var elId = 'ai-bible-' + fields[i].replace(/([A-Z])/g, '-$1').toLowerCase();
-      var el = document.getElementById(elId);
-      bible[fields[i]] = el ? el.value : '';
-    }
-    cachedBible = bible;
-    window.aiStore.saveStoryBible(currentStoryName, bible).then(function () {
-      dom.bibleModal.hidden = true;
-      if (window.editor && window.editor.showToast) window.editor.showToast('Story bible saved');
-    }).catch(function (err) {
-      alert('Failed to save: ' + err.message);
+    // Provider change → update model list + save
+    dom.quickProvider.addEventListener('change', function () {
+      if (!cachedSettings) return;
+      cachedSettings.provider = dom.quickProvider.value;
+      var defaults = window.aiProviders.PROVIDER_DEFAULTS || {};
+      cachedSettings.model = defaults[cachedSettings.provider] || '';
+      populateQuickModels();
+      persistQuickChange();
+    });
+
+    // Model change → save
+    dom.quickModel.addEventListener('change', function () {
+      if (!cachedSettings) return;
+      cachedSettings.model = dom.quickModel.value;
+      persistQuickChange();
     });
   }
+
+  function syncQuickSwitcher() {
+    if (!dom.quickProvider || !dom.quickModel || !cachedSettings) return;
+    dom.quickProvider.value = cachedSettings.provider || 'anthropic';
+    populateQuickModels();
+  }
+
+  function populateQuickModels() {
+    if (!dom.quickModel || !cachedSettings) return;
+    var provider = cachedSettings.provider || 'anthropic';
+    var models = (window.aiProviders && window.aiProviders.PROVIDER_MODELS)
+      ? window.aiProviders.PROVIDER_MODELS[provider] || []
+      : [];
+    var current = cachedSettings.model || '';
+
+    dom.quickModel.innerHTML = '';
+    var found = false;
+    for (var i = 0; i < models.length; i++) {
+      var opt = document.createElement('option');
+      opt.value = models[i];
+      opt.textContent = models[i];
+      if (models[i] === current) { opt.selected = true; found = true; }
+      dom.quickModel.appendChild(opt);
+    }
+    if (current && !found) {
+      var opt = document.createElement('option');
+      opt.value = current;
+      opt.textContent = current;
+      opt.selected = true;
+      dom.quickModel.insertBefore(opt, dom.quickModel.firstChild);
+    }
+  }
+
+  function persistQuickChange() {
+    if (!cachedSettings) return;
+    // Push to settingsManager
+    if (window.settingsManager) window.settingsManager.setAISettings(cachedSettings);
+    // Persist to IndexedDB
+    if (window.aiStore) {
+      window.aiStore.saveSettings(cachedSettings).catch(function (err) {
+        console.warn('[AI Panel] Quick save error:', err);
+      });
+    }
+    updateEmptyState();
+  }
+
+  // Story Bible modal functions moved to settings.js
 
   // ── Story Load Handler ───────────────────────────────────
 
@@ -2194,6 +2050,9 @@
     var editor = window.editor;
     if (!editor || !editor.state) return;
     currentStoryName = editor.state.fileName || 'untitled';
+
+    // Push story name to settingsManager
+    if (window.settingsManager) window.settingsManager.setCurrentStoryName(currentStoryName);
 
     // Load conversation
     window.ai.loadConversation(currentStoryName).then(function () {
@@ -2208,6 +2067,8 @@
         cachedBible = window.ai.autoExtractStoryBible(currentStoryName);
         window.aiStore.saveStoryBible(currentStoryName, cachedBible).catch(function () {});
       }
+      // Push to settingsManager
+      if (window.settingsManager) window.settingsManager.setStoryBible(cachedBible);
     });
 
     renderActions();
@@ -2225,7 +2086,7 @@
   // ── Fix Issue from Inspector ──────────────────────────────
 
   function fixIssue(knotName, issueMessage) {
-    if (!cachedSettings) { openSettingsModal(); return; }
+    if (!cachedSettings) { if (window.settingsManager) window.settingsManager.openModal('ai'); return; }
     if (isStreaming) return;
 
     // Ensure panel is visible
@@ -2290,7 +2151,7 @@
 
   function triggerAction(actionId, knotName) {
     if (isStreaming) return;
-    if (!cachedSettings) { openSettingsModal(); return; }
+    if (!cachedSettings) { if (window.settingsManager) window.settingsManager.openModal('ai'); return; }
 
     // Ensure panel is visible
     if (dom.aiPanel) {

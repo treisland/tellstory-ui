@@ -100,12 +100,14 @@
   // ── Context Builder ──────────────────────────────────────
 
   function buildSystemPrompt(settings) {
-    var prompt = INK_REFERENCE;
+    // Use custom system prompt if set, otherwise fall back to built-in default
+    var base = (settings && settings.systemPrompt) ? settings.systemPrompt : INK_REFERENCE;
+    var prompt = base;
     if (settings && settings.tonePreset && TONE_PRESETS[settings.tonePreset]) {
       prompt += '\n\n--- Writing Style ---\n' + TONE_PRESETS[settings.tonePreset];
     }
     if (settings && settings.customSystemPrompt) {
-      prompt += '\n\n--- Custom Instructions ---\n' + settings.customSystemPrompt;
+      prompt += '\n\n--- Additional Instructions ---\n' + settings.customSystemPrompt;
     }
     return prompt;
   }
@@ -1002,6 +1004,7 @@
 
     autoExtractStoryBible: autoExtractStoryBible,
 
+    DEFAULT_SYSTEM_PROMPT: INK_REFERENCE,
     PREDEFINED_ACTIONS: PREDEFINED_ACTIONS,
     TONE_PRESETS: TONE_PRESETS,
     setContinuityResult: function (storyName, result) { lastContinuityResult[storyName] = result; },

@@ -3672,8 +3672,8 @@ textarea:focus-visible {
 .node-editor-fullscreen {
   width: 100% !important;
   max-width: 100% !important;
-  max-height: 100vh !important;
-  height: 100vh;
+  max-height: 100% !important;
+  height: 100% !important;
   border-radius: 0;
 }
 
@@ -3694,6 +3694,10 @@ textarea:focus-visible {
 
 .node-editor-fullscreen .se-textarea {
   min-height: 200px;
+}
+
+.node-editor-fullscreen .settings-layout {
+  flex: 1;
 }
 
 .node-editor-mode-tabs {
@@ -4961,6 +4965,36 @@ body.mode-fullscreen .ai-panel {
 }
 
 /* Input bar */
+.ai-model-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.ai-quick-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: var(--font-sans);
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.ai-quick-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ai-quick-model {
+  flex: 1;
+  min-width: 0;
+}
+
 .ai-input-bar {
   display: flex;
   gap: 6px;
@@ -5011,6 +5045,123 @@ body.mode-fullscreen .ai-panel {
 .form-range {
   width: 100%;
   accent-color: var(--accent);
+}
+
+/* ============================================================
+   Unified Settings Modal
+   ============================================================ */
+
+.settings-dialog {
+  max-width: 720px;
+  height: 70vh;
+}
+
+.settings-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.settings-nav {
+  width: 160px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-surface);
+}
+
+.settings-nav-item {
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 0;
+  font-family: var(--font-sans);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.settings-nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.settings-nav-item.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.settings-nav-icon {
+  font-size: 14px;
+  width: 20px;
+  text-align: center;
+}
+
+.settings-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+.settings-section h4 {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin: 0 0 10px 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-section h4:not(:first-child) {
+  margin-top: 20px;
+}
+
+.form-label-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+.form-label-check input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 560px) {
+  .settings-layout {
+    flex-direction: column;
+  }
+  .settings-nav {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 0;
+  }
+  .settings-nav-item {
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+  .settings-dialog {
+    height: 80vh;
+  }
 }
 
 /* Custom action editor rows */
