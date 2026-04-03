@@ -44,14 +44,14 @@
   function getSlashCommands() {
     var commands = [];
     var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
-    var dynamicIds = window.ai ? window.ai.getDynamicActions() : [];
     var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
 
-    for (var i = 0; i < dynamicIds.length; i++) {
-      var id = dynamicIds[i];
+    // Show ALL predefined actions as slash commands
+    var actionIds = Object.keys(actions);
+    for (var i = 0; i < actionIds.length; i++) {
+      var id = actionIds[i];
       var action = actions[id];
       if (!action) continue;
-      // Convert action ID to slash command name
       var cmd = '/' + id.replace(/_/g, '-');
       commands.push({
         command: cmd,
