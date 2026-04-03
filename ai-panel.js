@@ -28,7 +28,7 @@
 
   function init() {
     cacheDom();
-    if (!dom.tabAi) return;
+    if (!dom.aiPanel) return;
 
     window.aiStore.open().then(function () {
       return window.aiStore.getSettings();
@@ -44,7 +44,7 @@
   }
 
   function cacheDom() {
-    dom.tabAi = document.getElementById('tab-ai');
+    dom.aiPanel = document.getElementById('ai-panel');
     dom.chatMessages = document.getElementById('ai-chat-messages');
     dom.aiInput = document.getElementById('ai-input');
     dom.sendBtn = document.getElementById('ai-send-btn');
@@ -82,6 +82,15 @@
   }
 
   function bindEvents() {
+    // Close panel button
+    var closeBtn = document.getElementById('ai-panel-close');
+    if (closeBtn) closeBtn.addEventListener('click', function () {
+      if (dom.aiPanel) dom.aiPanel.hidden = true;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.remove('active');
+      localStorage.setItem('tellstory_ai_panel_open', '0');
+    });
+
     // Send
     if (dom.sendBtn) dom.sendBtn.addEventListener('click', sendUserMessage);
     if (dom.aiInput) dom.aiInput.addEventListener('keydown', function (e) {
@@ -127,6 +136,13 @@
     if (bibleSave) bibleSave.addEventListener('click', saveBible);
     var bibleAuto = document.getElementById('ai-bible-auto');
     if (bibleAuto) bibleAuto.addEventListener('click', autoExtractBible);
+
+    // History viewer
+    var historyBtn = document.getElementById('ai-history-btn');
+    if (historyBtn) historyBtn.addEventListener('click', openHistoryViewer);
+
+    // Custom actions editor
+    bindCustomActionAdd();
 
     // Wizard modal
     bindModalClose('ai-wizard-modal', 'ai-wizard-close', null);
@@ -176,14 +192,71 @@
         '<span class="ai-action-label">' + escapeHtml(action.label) + '</span>' +
         '</button>';
     }
+
+    // Custom actions
+    var customs = (cachedSettings && cachedSettings.customActions) || [];
+    for (var j = 0; j < customs.length; j++) {
+      html += '<button class="ai-action-btn" data-custom="' + j + '" title="' + escapeHtml(customs[j].name) + '">' +
+        '<span class="ai-action-icon">\u2726</span>' +
+        '<span class="ai-action-label">' + escapeHtml(customs[j].name) + '</span>' +
+        '</button>';
+    }
+
     dom.actionsGrid.innerHTML = html;
 
     // Bind clicks
     dom.actionsGrid.querySelectorAll('.ai-action-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var actionId = btn.getAttribute('data-action');
-        handleAction(actionId);
+        var customIdx = btn.getAttribute('data-custom');
+        if (actionId) {
+          handleAction(actionId);
+        } else if (customIdx !== null) {
+          handleCustomAction(parseInt(customIdx, 10));
+        }
       });
+    });
+  }
+
+  function handleCustomAction(idx) {
+    if (isStreaming || !cachedSettings) return;
+    var customs = cachedSettings.customActions || [];
+    var action = customs[idx];
+    if (!action) return;
+
+    var providerKey = cachedSettings.providers &&
+      cachedSettings.providers[cachedSettings.provider] &&
+      cachedSettings.providers[cachedSettings.provider].apiKey;
+    if (!providerKey && cachedSettings.provider !== 'ollama') {
+      openSettingsModal();
+      return;
+    }
+
+    // Resolve template
+    var prompt = action.prompt;
+    var knotCtx = window.ai.getSelectedKnotContext();
+    if (knotCtx) {
+      prompt = prompt.replace(/\{knotName\}/g, knotCtx.knotName);
+      prompt = prompt.replace(/\{knotSource\}/g, knotCtx.knotSource);
+    }
+
+    appendMessage('user', '\u2726 ' + action.name);
+    setStreaming(true);
+    var msgEl = appendMessage('assistant', '', true);
+
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+      onChunk: function (chunk) {
+        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+      },
+      onDone: function (result) {
+        finalizeStreamingMessage(msgEl, result.text);
+        setStreaming(false);
+      },
+      onError: function (err) {
+        finalizeStreamingMessage(msgEl, '');
+        appendSystemMessage('Error: ' + err.message);
+        setStreaming(false);
+      }
     });
   }
 
@@ -553,6 +626,67 @@
     modal.hidden = false;
   }
 
+  // ── Decision Log / History Viewer ─────────────────────────
+
+  function openHistoryViewer() {
+    var modal = document.getElementById('ai-history-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-history-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:500px">' +
+          '<div class="node-editor-header">' +
+            '<h3>AI History</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-history-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" id="ai-history-body" style="padding:0;max-height:400px;overflow-y:auto">' +
+            '<p style="padding:16px;color:var(--text-muted);font-size:12px">Loading...</p>' +
+          '</div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-history-close2">Close</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      var close1 = document.getElementById('ai-history-close');
+      var close2 = document.getElementById('ai-history-close2');
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      function hide() { modal.hidden = true; }
+      if (close1) close1.addEventListener('click', hide);
+      if (close2) close2.addEventListener('click', hide);
+      if (backdrop) backdrop.addEventListener('click', hide);
+    }
+
+    modal.hidden = false;
+    var body = document.getElementById('ai-history-body');
+    if (!body) return;
+    body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px">Loading...</p>';
+
+    window.aiStore.getDecisionLog(currentStoryName).then(function (entries) {
+      if (entries.length === 0) {
+        body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px;text-align:center">No AI actions logged yet for this story.</p>';
+        return;
+      }
+      // Show newest first
+      entries.sort(function (a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+      var html = '';
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        var date = new Date(e.timestamp || 0);
+        var timeStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        html += '<div class="ai-log-item">' +
+          '<div class="ai-log-time">' + escapeHtml(timeStr) + '</div>' +
+          '<div class="ai-log-summary">' + escapeHtml(e.summary || e.action || 'Unknown action') + '</div>' +
+          '</div>';
+      }
+      body.innerHTML = html;
+    }).catch(function () {
+      body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px">Failed to load history.</p>';
+    });
+  }
+
   // ── Apply / Insert ───────────────────────────────────────
 
   function applyToKnot(knotName, inkSource) {
@@ -580,6 +714,11 @@
         knotName: knotName,
         afterSource: knot.rawSource
       }).catch(function () {});
+      window.aiStore.addDecisionLog({
+        storyName: currentStoryName,
+        type: 'apply',
+        summary: 'Applied AI changes to scene "' + knotName + '"'
+      }).catch(function () {});
     }
   }
 
@@ -590,10 +729,21 @@
     if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
 
     // Append to raw source (post-process first)
-    editor.state.rawSource += '\n\n' + postProcessInk(inkSource);
+    var processed = postProcessInk(inkSource);
+    editor.state.rawSource += '\n\n' + processed;
 
     if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
     if (editor.showToast) editor.showToast('Inserted new knots from AI');
+
+    // Log
+    var knotCount = (processed.match(/^===\s*\w+\s*===/gm) || []).length;
+    if (window.aiStore) {
+      window.aiStore.addDecisionLog({
+        storyName: currentStoryName,
+        type: 'insert',
+        summary: 'Inserted ' + knotCount + ' new knot(s) from AI'
+      }).catch(function () {});
+    }
   }
 
   // ── Send User Message ────────────────────────────────────
@@ -661,6 +811,9 @@
     }
     if (dom.settingsCustomPrompt) dom.settingsCustomPrompt.value = cachedSettings.customSystemPrompt || '';
     if (dom.settingsMaxTokens) dom.settingsMaxTokens.value = cachedSettings.maxTokens || 4096;
+
+    // Render custom actions
+    renderCustomActionsEditor();
   }
 
   function onProviderChange() {
@@ -727,6 +880,56 @@
     });
   }
 
+  // ── Custom Actions Editor ─────────────────────────────────
+
+  function renderCustomActionsEditor() {
+    var list = document.getElementById('ai-custom-actions-list');
+    if (!list) return;
+    list.innerHTML = '';
+    var actions = (cachedSettings && cachedSettings.customActions) || [];
+    for (var i = 0; i < actions.length; i++) {
+      list.appendChild(createCustomActionRow(actions[i], i));
+    }
+  }
+
+  function createCustomActionRow(action, idx) {
+    var row = document.createElement('div');
+    row.className = 'ai-custom-action-row';
+    row.setAttribute('data-idx', idx);
+    row.innerHTML =
+      '<input type="text" class="form-input form-input-sm ai-ca-name" placeholder="Action name" value="' + escapeHtml(action.name || '') + '">' +
+      '<textarea class="form-input form-input-sm ai-ca-prompt" rows="2" placeholder="Prompt template... use {knotName} and {knotSource}">' + escapeHtml(action.prompt || '') + '</textarea>' +
+      '<button class="btn btn-icon ai-ca-remove" title="Remove">&times;</button>';
+    row.querySelector('.ai-ca-remove').addEventListener('click', function () {
+      row.remove();
+    });
+    return row;
+  }
+
+  function readCustomActionsFromEditor() {
+    var list = document.getElementById('ai-custom-actions-list');
+    if (!list) return [];
+    var rows = list.querySelectorAll('.ai-custom-action-row');
+    var actions = [];
+    rows.forEach(function (row) {
+      var name = row.querySelector('.ai-ca-name').value.trim();
+      var prompt = row.querySelector('.ai-ca-prompt').value.trim();
+      if (name && prompt) actions.push({ name: name, prompt: prompt });
+    });
+    return actions;
+  }
+
+  function bindCustomActionAdd() {
+    var btn = document.getElementById('ai-add-custom-action');
+    if (btn) btn.addEventListener('click', function () {
+      var list = document.getElementById('ai-custom-actions-list');
+      if (list) {
+        var idx = list.children.length;
+        list.appendChild(createCustomActionRow({ name: '', prompt: '' }, idx));
+      }
+    });
+  }
+
   function saveSettings() {
     if (!cachedSettings) return;
     var provider = dom.settingsProvider ? dom.settingsProvider.value : cachedSettings.provider;
@@ -743,6 +946,7 @@
     cachedSettings.temperature = dom.settingsTemperature ? parseFloat(dom.settingsTemperature.value) : 0.7;
     cachedSettings.customSystemPrompt = dom.settingsCustomPrompt ? dom.settingsCustomPrompt.value : '';
     cachedSettings.maxTokens = dom.settingsMaxTokens ? parseInt(dom.settingsMaxTokens.value, 10) : 4096;
+    cachedSettings.customActions = readCustomActionsFromEditor();
 
     window.aiStore.saveSettings(cachedSettings).then(function () {
       dom.settingsModal.hidden = true;
@@ -1019,6 +1223,16 @@
           window.editor.state.fileName = 'generated-story.ink';
           window.editor.processSource(inkSource);
           if (window.editor.showToast) window.editor.showToast('Story generated! ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes created.');
+        }
+
+        // Log generation
+        var sceneCount = (inkSource.match(/^===\s*\w+\s*===/gm) || []).length;
+        if (window.aiStore) {
+          window.aiStore.addDecisionLog({
+            storyName: 'generated-story.ink',
+            type: 'generate',
+            summary: 'Generated full story with ' + sceneCount + ' scenes via wizard'
+          }).catch(function () {});
         }
 
         // Auto-extract story bible for the new story

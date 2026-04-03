@@ -197,6 +197,81 @@
         summary: conv.summary
       }).catch(function () {});
     }
+
+    // Auto-summarize when conversation gets long
+    if (conv.messages.length > 20) {
+      summarizeConversation(storyName);
+    }
+  }
+
+  var isSummarizing = false;
+
+  function summarizeConversation(storyName) {
+    if (isSummarizing) return;
+    var conv = getConversationCache(storyName);
+    if (conv.messages.length <= 12) return;
+
+    // Take the oldest 10 messages to summarize
+    var toSummarize = conv.messages.slice(0, 10);
+    var summaryText = toSummarize.map(function (m) {
+      return m.role + ': ' + m.content.substring(0, 200);
+    }).join('\n');
+
+    var prompt = 'Summarize this conversation about editing an interactive fiction story. ' +
+      'Focus on: decisions made, content generated, user preferences expressed, and key context. ' +
+      'Be concise (2-4 sentences).\n\n' + summaryText;
+
+    // Check if we have settings to make an API call
+    if (!window.aiProviders || !window.aiStore) {
+      // Fallback: just trim without AI summarization
+      conv.messages = conv.messages.slice(10);
+      conv.summary = (conv.summary ? conv.summary + ' ' : '') +
+        'Earlier: discussed ' + toSummarize.length + ' messages about story editing.';
+      window.aiStore.saveConversation(storyName, { messages: conv.messages, summary: conv.summary }).catch(function () {});
+      return;
+    }
+
+    isSummarizing = true;
+    window.aiStore.getSettings().then(function (settings) {
+      var providerName = settings.provider || 'anthropic';
+      var providerConfig = settings.providers[providerName] || {};
+      if (!providerConfig.apiKey && providerName !== 'ollama') {
+        // No key — fallback to simple trim
+        conv.messages = conv.messages.slice(10);
+        conv.summary = (conv.summary ? conv.summary + ' ' : '') +
+          'Earlier: discussed ' + toSummarize.length + ' messages.';
+        isSummarizing = false;
+        window.aiStore.saveConversation(storyName, { messages: conv.messages, summary: conv.summary }).catch(function () {});
+        return;
+      }
+
+      var fullText = '';
+      window.aiProviders.stream(
+        {
+          provider: providerName,
+          apiKey: providerConfig.apiKey,
+          baseUrl: providerConfig.baseUrl,
+          model: settings.model,
+          system: 'You are a conversation summarizer. Be concise.',
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.3,
+          maxTokens: 300
+        },
+        function (chunk) { if (chunk.type === 'text') fullText += chunk.content; },
+        function () {
+          conv.messages = conv.messages.slice(10);
+          conv.summary = (conv.summary ? conv.summary + ' | ' : '') + fullText.trim();
+          isSummarizing = false;
+          window.aiStore.saveConversation(storyName, { messages: conv.messages, summary: conv.summary }).catch(function () {});
+        },
+        function () {
+          // On error, just trim without summary
+          conv.messages = conv.messages.slice(10);
+          isSummarizing = false;
+          window.aiStore.saveConversation(storyName, { messages: conv.messages, summary: conv.summary }).catch(function () {});
+        }
+      );
+    });
   }
 
   function loadConversation(storyName) {
