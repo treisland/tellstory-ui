@@ -9,32 +9,80 @@
   // ── Ink Syntax Reference (included in every system prompt) ─
 
   var INK_REFERENCE = [
-    'You are an AI assistant for an interactive fiction editor using the Ink scripting language.',
+    'You are an expert AI assistant for TellStory, an interactive fiction editor using the Ink scripting language by Inkle.',
     '',
-    'Ink syntax reference:',
-    '=== knot_name === marks a scene (knot). This is the fundamental unit of an Ink story.',
+    '## Ink Syntax Reference',
+    '',
+    '=== knot_name === marks a scene (knot). The fundamental unit of an Ink story.',
     '* [Choice text] is a one-time choice. + [Choice text] is sticky (repeatable).',
     '* [Choice text] -> knot_name   directs the player to another scene after choosing.',
     '-> knot_name   is a divert — an unconditional jump to another scene.',
     '-> END   ends the story.',
-    'VAR name = value   declares a global variable. ~ name = value   sets it.',
-    '{ condition: text }   is conditional text (only shown if condition is true).',
-    '{ variable > 5: high text | low text }   is an inline conditional with alternatives.',
-    '# tag   adds a metadata tag to a line or knot header.',
-    '// comment   is a code comment (not shown to player).',
-    '- (label)   is a gather point that collects flow after choices.',
-    '<>   is glue — joins text across lines without a line break.',
+    'VAR name = value   declares a global variable at the top of the file.',
+    '~ name = value   sets a variable inside a knot.',
+    '{ condition: text }   conditional text (only shown if condition is true).',
+    '{ variable > 5: high text | low text }   inline conditional with alternatives.',
+    '# tag   metadata tag on a line or knot header.',
+    '// comment   code comment (not shown to player).',
+    '- (label)   gather point that collects flow after choices.',
+    '<>   glue — joins text across lines without a line break.',
     '',
-    'TellStory uses tags for knot types: # TYPE: plot, # TYPE: decision, # TYPE: character, etc.',
-    'Characters are tagged with # CHARACTER: Name.',
+    '## TellStory Conventions',
     '',
-    'When generating Ink code:',
-    '- Always include === knot_name === headers.',
-    '- End scenes with choices (-> targets) or -> END.',
-    '- Use descriptive knot names in snake_case.',
+    'Knot types: # TYPE: plot, # TYPE: decision, # TYPE: character, # TYPE: hub, # TYPE: ending, etc.',
+    'Characters: # CHARACTER: Name',
+    'Every knot header is on its own line: === knot_name ===',
+    'Every non-ending knot must have at least one exit (choice or divert).',
+    'Ending knots end with -> END on its own line.',
+    'Knot names use snake_case.',
+    '',
+    '## Example: Well-formed Ink Scene',
+    '',
+    '```ink',
+    '=== tavern ===',
+    '# TYPE: decision',
+    '# CHARACTER: Bard',
+    '',
+    'The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.',
+    '',
+    '"Care for a song, traveler?" the bard asks with a grin.',
+    '',
+    '* [Approach the bard] -> talk_to_bard',
+    '* [Investigate the hooded figure] -> hooded_figure',
+    '* [Order a drink and observe] -> observe_tavern',
+    '```',
+    '',
+    '## Example: Ending Scene',
+    '',
+    '```ink',
+    '=== ending_victory ===',
+    '# TYPE: ending',
+    '',
+    'The crowd erupts in cheers. You have won.',
+    '',
+    '-> END',
+    '```',
+    '',
+    '## Example: Conditional Scene',
+    '',
+    '```ink',
+    '=== finale ===',
+    '# TYPE: plot',
+    '',
+    '{ trust >= 3: "I knew I could count on you," she says warmly. }',
+    '{ trust < 3: She eyes you warily. "We\'ll see if you mean it." }',
+    '',
+    '* { has_key } [Unlock the door] -> victory',
+    '* [Try to force it open] -> struggle',
+    '```',
+    '',
+    '## Output Rules',
+    '',
+    '- Always wrap Ink code in ```ink code blocks.',
+    '- Each === header on its own line, # TYPE: tag on the next line.',
+    '- Blank line between the # TYPE: tag and prose.',
     '- Keep scenes focused — one location/event per knot.',
-    '- Add # TYPE: tags to classify scenes.',
-    '- Wrap generated Ink code in ```ink code blocks.'
+    '- Never concatenate tags or headers with prose on the same line.'
   ].join('\n');
 
   // ── In-memory conversation cache ─────────────────────────
@@ -574,31 +622,63 @@
     expand_scene: {
       label: 'Expand Scene',
       icon: '\uD83D\uDD0D',
-      prompt: 'Expand the scene "{knotName}" with more detail, descriptions, and atmosphere. Keep the existing choices and diverts intact.\n\nCurrent content:\n```ink\n{knotSource}\n```',
+      prompt: 'Expand the scene "{knotName}" with richer detail, sensory descriptions, and atmosphere.\n\n' +
+        'Current content:\n```ink\n{knotSource}\n```\n\n' +
+        'Rules:\n' +
+        '- Keep ALL existing choices, diverts, tags, and variables exactly as they are.\n' +
+        '- Add prose BEFORE the choices — do not change the choices themselves.\n' +
+        '- Maintain the same === header and # TYPE tag.\n' +
+        '- Return the complete expanded knot in a ```ink code block.',
       requiresKnot: true
     },
     add_choices: {
       label: 'Add Choices',
       icon: '\u2194\uFE0F',
-      prompt: 'Add 2-3 meaningful choices to the scene "{knotName}". Each choice should lead to a new knot — include those knot definitions too.\n\nCurrent content:\n```ink\n{knotSource}\n```',
+      prompt: 'Add 2-3 meaningful choices to scene "{knotName}". Each new choice must lead to a new knot.\n\n' +
+        'Current content:\n```ink\n{knotSource}\n```\n\n' +
+        'Example output format:\n```ink\n=== {knotName} ===\n# TYPE: decision\n[existing prose preserved]\n* [Existing choice] -> existing_target\n* [New choice one] -> new_scene_a\n* [New choice two] -> new_scene_b\n\n=== new_scene_a ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n\n=== new_scene_b ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n```\n\n' +
+        'Rules:\n' +
+        '- Preserve ALL existing prose, choices, and tags in "{knotName}".\n' +
+        '- Add new choices AFTER existing ones.\n' +
+        '- Each new target knot must have a # TYPE tag, prose, and at least one exit.\n' +
+        '- Use snake_case for new knot names.',
       requiresKnot: true
     },
     write_dialogue: {
       label: 'Write Dialogue',
       icon: '\uD83D\uDCAC',
-      prompt: 'Write a dialogue scene for "{knotName}" between the characters present. Use Ink choice syntax for dialogue branches.\n\nCurrent content:\n```ink\n{knotSource}\n```',
+      prompt: 'Write a dialogue scene for "{knotName}" between the characters present.\n\n' +
+        'Current content:\n```ink\n{knotSource}\n```\n\n' +
+        'Example dialogue in Ink:\n```ink\n=== talk_to_guard ===\n# TYPE: character\n# CHARACTER: Guard\n\n"Halt! State your business," the guard demands.\n\n* ["I\'m here to see the mayor."] -> mayor_visit\n* ["Just passing through."] -> pass_through\n* { has_letter } ["I have a letter for the captain."] -> deliver_letter\n```\n\n' +
+        'Rules:\n' +
+        '- Use quoted text for spoken dialogue.\n' +
+        '- Choices should represent different dialogue responses.\n' +
+        '- Include # CHARACTER tags for speakers.\n' +
+        '- Each choice should lead to a meaningful different outcome.',
       requiresKnot: true
     },
     improve: {
       label: 'Improve',
       icon: '\u2B06\uFE0F',
-      prompt: 'Improve the writing quality of scene "{knotName}". Enhance descriptions, tighten prose, and fix any issues while preserving structure.\n\nCurrent content:\n```ink\n{knotSource}\n```',
+      prompt: 'Improve the writing quality of scene "{knotName}". Enhance descriptions and tighten prose.\n\n' +
+        'Current content:\n```ink\n{knotSource}\n```\n\n' +
+        'Rules:\n' +
+        '- Keep the SAME structure: same choices, same diverts, same variables, same tags.\n' +
+        '- Only improve the PROSE — better word choices, clearer imagery, tighter sentences.\n' +
+        '- Do NOT add or remove choices, diverts, or knots.\n' +
+        '- Return the complete improved knot in a ```ink code block.',
       requiresKnot: true
     },
     continue_story: {
       label: 'Continue',
       icon: '\u27A1\uFE0F',
-      prompt: 'Continue the story from scene "{knotName}". Write the next logical scene(s) that follow from the choices/diverts here.\n\nCurrent content:\n```ink\n{knotSource}\n```',
+      prompt: 'Continue the story from scene "{knotName}". Write the next 1-3 scenes that follow.\n\n' +
+        'Current content:\n```ink\n{knotSource}\n```\n\n' +
+        'Rules:\n' +
+        '- Each new knot needs === header, # TYPE tag, prose, and choices or a divert.\n' +
+        '- New knots should connect logically from the current scene\'s choices/diverts.\n' +
+        '- Use snake_case names that describe the scene.\n' +
+        '- At least one new knot should offer meaningful player choices.',
       requiresKnot: true
     },
     summarize: {
@@ -614,11 +694,29 @@
         var knotCtx = getSelectedKnotContext();
         if (!knotCtx) return null;
         var valCtx = getValidationContext();
-        var issues = valCtx || 'No specific issues detected, but review for potential problems.';
-        return 'Fix the following validation issues in scene "' + knotCtx.knotName + '". ' +
-          'Return the corrected complete Ink source for this knot.\n\n' +
+        var issues = valCtx || 'No specific issues detected.';
+
+        // Get all knot names for reference
+        var allKnots = [];
+        var ed = window.editor;
+        if (ed && ed.state && ed.state.parsedData) {
+          allKnots = Object.keys(ed.state.parsedData.knots);
+        }
+
+        return 'Fix the validation issues in scene "' + knotCtx.knotName + '".\n\n' +
           'Issues:\n' + issues + '\n\n' +
-          'Current content:\n```ink\n' + knotCtx.knotSource + '\n```';
+          'Current source:\n```ink\n' + knotCtx.knotSource + '\n```\n\n' +
+          (allKnots.length > 0 ? 'Existing knots in story: ' + allKnots.join(', ') + '\n\n' : '') +
+          'Example fix for "broken divert to nonexistent knot":\n' +
+          'Before: * [Go to market] -> market_square  (market_square doesn\'t exist)\n' +
+          'Fix A: Change to existing knot: * [Go to market] -> town_center\n' +
+          'Fix B: Create it:\n```ink\n=== market_square ===\n# TYPE: hub\nThe market is bustling.\n* [Return] -> town_center\n```\n\n' +
+          'Rules:\n' +
+          '1. Return ONLY ```ink code — no explanation.\n' +
+          '2. Make MINIMUM changes to fix the listed issues.\n' +
+          '3. Preserve all existing prose, choices, tags, and variables.\n' +
+          '4. For missing targets, prefer redirecting to an existing knot.\n' +
+          '5. If creating a new knot, keep it minimal.';
       },
       requiresKnot: true
     },

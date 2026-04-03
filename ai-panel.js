@@ -1850,18 +1850,31 @@
     // Select the knot
     if (window.editor && window.editor.selectKnot) window.editor.selectKnot(knotName);
 
-    // Build a tightly scoped fix prompt
+    // Build a tightly scoped fix prompt with example
     var knotSource = window.editor && window.editor.getKnotSource ? window.editor.getKnotSource(knotName) : '';
-    var prompt = 'Fix ONLY this one issue in scene "' + knotName + '":\n' +
-      'Issue: ' + issueMessage + '\n\n' +
-      'Current source:\n```ink\n' + knotSource + '\n```\n\n' +
+
+    // Get all knot names for context (so AI knows valid targets)
+    var allKnotNames = [];
+    if (window.editor && window.editor.state && window.editor.state.parsedData) {
+      allKnotNames = Object.keys(window.editor.state.parsedData.knots);
+    }
+
+    var prompt = 'Fix ONLY this one issue in scene "' + knotName + '".\n\n' +
+      'ISSUE: ' + issueMessage + '\n\n' +
+      'CURRENT SOURCE:\n```ink\n' + knotSource + '\n```\n\n' +
+      (allKnotNames.length > 0 ? 'EXISTING KNOTS IN STORY: ' + allKnotNames.join(', ') + '\n\n' : '') +
+      'EXAMPLE — Fixing a broken divert:\n' +
+      'Issue: Choice points to "tavern" but that scene doesn\'t exist.\n' +
+      'Before:\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> tavern\n* [Go home] -> home\n```\n' +
+      'After (option A — fix the divert to an existing knot):\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> town_square\n* [Go home] -> home\n```\n' +
+      'After (option B — create the missing knot):\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> tavern\n* [Go home] -> home\n\n=== tavern ===\n# TYPE: hub\nThe tavern is warm and inviting.\n* [Return to market] -> market\n```\n\n' +
       'RULES:\n' +
-      '- Return ONLY the corrected source for "' + knotName + '" — no other knots.\n' +
-      '- Make the MINIMUM change to fix this specific issue.\n' +
-      '- Do NOT rewrite, rearrange, or remove existing choices, prose, or tags.\n' +
-      '- Do NOT add new choices or content beyond what the fix requires.\n' +
-      '- If the issue is a missing target knot, you may include that new knot definition after the fix.\n' +
-      '- Preserve all existing content exactly as-is except the specific line(s) causing the issue.';
+      '1. Return ONLY the corrected ```ink code block — no explanations before or after.\n' +
+      '2. Include ONLY "' + knotName + '" unless you must create a missing target knot.\n' +
+      '3. Make the MINIMUM change. Keep all existing prose, choices, tags, and variables.\n' +
+      '4. Do NOT rewrite, rearrange, add, or remove content beyond the fix.\n' +
+      '5. If the issue is a missing target, prefer using an existing knot from the list above.\n' +
+      '6. If you must create a new knot, make it minimal (TYPE tag + 1-2 lines + choices back).';
 
     appendMessage('user', '\uD83D\uDD27 Fix: ' + issueMessage);
     setStreaming(true);
