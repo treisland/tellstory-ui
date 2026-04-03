@@ -28,7 +28,7 @@
 
   function init() {
     cacheDom();
-    if (!dom.tabAi) return;
+    if (!dom.aiPanel) return;
 
     window.aiStore.open().then(function () {
       return window.aiStore.getSettings();
@@ -44,7 +44,7 @@
   }
 
   function cacheDom() {
-    dom.tabAi = document.getElementById('tab-ai');
+    dom.aiPanel = document.getElementById('ai-panel');
     dom.chatMessages = document.getElementById('ai-chat-messages');
     dom.aiInput = document.getElementById('ai-input');
     dom.sendBtn = document.getElementById('ai-send-btn');
@@ -82,6 +82,15 @@
   }
 
   function bindEvents() {
+    // Close panel button
+    var closeBtn = document.getElementById('ai-panel-close');
+    if (closeBtn) closeBtn.addEventListener('click', function () {
+      if (dom.aiPanel) dom.aiPanel.hidden = true;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.remove('active');
+      localStorage.setItem('tellstory_ai_panel_open', '0');
+    });
+
     // Send
     if (dom.sendBtn) dom.sendBtn.addEventListener('click', sendUserMessage);
     if (dom.aiInput) dom.aiInput.addEventListener('keydown', function (e) {

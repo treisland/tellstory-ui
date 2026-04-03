@@ -1794,12 +1794,28 @@ console.log('[TellStory] editor.js v4 loaded');
         if (tabVariables) tabVariables.hidden = (tabName !== 'variables');
         var tabSystems = document.getElementById('tab-systems');
         if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
-        var tabAi = document.getElementById('tab-ai');
-        if (tabAi) tabAi.hidden = (tabName !== 'ai');
         if (tabName === 'variables') renderVariablesPanel();
-        if (tabName === 'ai' && window.aiPanel && window.aiPanel.renderActions) window.aiPanel.renderActions();
       });
     });
+
+    // AI panel toggle
+    var aiToggleBtn = document.getElementById('btn-ai-toggle');
+    var aiPanel = document.getElementById('ai-panel');
+    if (aiToggleBtn && aiPanel) {
+      // Restore saved state
+      if (localStorage.getItem('tellstory_ai_panel_open') === '1') {
+        aiPanel.hidden = false;
+        aiToggleBtn.classList.add('active');
+      }
+      aiToggleBtn.addEventListener('click', function () {
+        aiPanel.hidden = !aiPanel.hidden;
+        aiToggleBtn.classList.toggle('active', !aiPanel.hidden);
+        localStorage.setItem('tellstory_ai_panel_open', aiPanel.hidden ? '0' : '1');
+        if (!aiPanel.hidden && window.aiPanel && window.aiPanel.renderActions) {
+          window.aiPanel.renderActions();
+        }
+      });
+    }
 
     // Validation toggle
     dom.validationToggle.addEventListener('click', function () {
