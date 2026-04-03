@@ -3850,7 +3850,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '<span class="validation-item-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
         '<span class="validation-item-message">' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(err.type || '') + '</span>' +
-        (err.knot ? '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(err.knot) + '" data-fix-issue="' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '">AI Fix</button>' : '') +
+        '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(err.knot || '') + '" data-fix-issue="' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '">AI Fix</button>' +
         '</li>';
     }).join('');
 
@@ -3861,7 +3861,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '<span class="validation-item-knot">' + escapeHtml(warn.knot || 'global') + '</span>' +
         '<span class="validation-item-message">' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(warn.type || '') + '</span>' +
-        (warn.knot ? '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(warn.knot) + '" data-fix-issue="' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '">AI Fix</button>' : '') +
+        '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(warn.knot || '') + '" data-fix-issue="' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '">AI Fix</button>' +
         '</li>';
     }).join('');
 
@@ -3894,8 +3894,12 @@ console.log('[TellStory] editor.js v4 loaded');
       e.stopPropagation();
       var knotName = btn.getAttribute('data-fix-knot');
       var issue = btn.getAttribute('data-fix-issue');
-      if (knotName && issue && window.aiPanel && window.aiPanel.fixIssue) {
+      if (!issue) return;
+      if (knotName && window.aiPanel && window.aiPanel.fixIssue) {
         window.aiPanel.fixIssue(knotName, issue);
+      } else if (window.aiPanel && window.aiPanel.fixCompileError) {
+        // Global/compilation error — no specific knot
+        window.aiPanel.fixCompileError(issue);
       }
     });
   }

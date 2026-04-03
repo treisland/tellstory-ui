@@ -2691,6 +2691,72 @@
     });
   }
 
+  function fixCompileError(issueMessage) {
+    if (!cachedSettings) { if (window.settingsManager) window.settingsManager.openModal('ai'); return; }
+    if (isStreaming) return;
+
+    // Ensure panel is visible
+    if (dom.aiPanel) {
+      dom.aiPanel.hidden = false;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.add('active');
+    }
+
+    // Gather story context: all VAR declarations and first few lines of each knot
+    var varDecls = '';
+    var knotSummary = '';
+    if (window.editor && window.editor.state && window.editor.state.parsedData) {
+      var pd = window.editor.state.parsedData;
+      // Collect VAR declarations
+      var vars = pd.variables || {};
+      for (var v in vars) {
+        if (vars.hasOwnProperty(v)) {
+          varDecls += 'VAR ' + v + ' = ' + (vars[v].initial || '0') + '\n';
+        }
+      }
+      // Summarize knots (name + first 3 content lines)
+      var knots = pd.knots || {};
+      var knotNames = Object.keys(knots);
+      for (var ki = 0; ki < knotNames.length; ki++) {
+        var k = knots[knotNames[ki]];
+        var lines = (k.rawSource || '').split('\n').slice(0, 5);
+        knotSummary += lines.join('\n') + '\n...\n\n';
+        if (knotSummary.length > 3000) { knotSummary += '(' + (knotNames.length - ki - 1) + ' more knots)\n'; break; }
+      }
+    }
+
+    var prompt = 'Fix this Ink compilation error in my story.\n\n' +
+      'ERROR: ' + issueMessage + '\n\n' +
+      (varDecls ? 'DECLARED VARIABLES:\n```\n' + varDecls + '```\n\n' : '') +
+      'STORY KNOTS (summarized):\n```ink\n' + knotSummary + '```\n\n' +
+      'RULES:\n' +
+      '1. Identify what causes the compilation error and provide the fix.\n' +
+      '2. If a variable is used but never declared, provide the VAR declaration.\n' +
+      '3. If a syntax error, show the corrected line(s).\n' +
+      '4. Return the fix as ```ink code blocks I can apply.\n' +
+      '5. Explain briefly what was wrong and what the fix does.';
+
+    appendMessage('user', '\uD83D\uDD27 Fix compile error: ' + issueMessage);
+    setStreaming(true);
+    var msgEl = appendMessage('assistant', '', true);
+    msgEl.setAttribute('data-prompt', prompt);
+
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+      onChunk: function (chunk) {
+        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+      },
+      onDone: function (result) {
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
+        setStreaming(false);
+      },
+      onError: function (err) {
+        finalizeStreamingMessage(msgEl, '');
+        appendSystemMessage('Error: ' + err.message);
+        setStreaming(false);
+      }
+    });
+  }
+
   // ── Trigger AI Action from External (context menu, etc.) ──
 
   function triggerAction(actionId, knotName) {
@@ -2722,6 +2788,7 @@
     onStoryLoaded: onStoryLoaded,
     showWelcomeMessage: showWelcomeMessage,
     fixIssue: fixIssue,
+    fixCompileError: fixCompileError,
     triggerAction: triggerAction
   };
 
