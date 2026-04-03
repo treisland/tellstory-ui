@@ -589,22 +589,44 @@
     btn.textContent = 'Applied!';
     btn.disabled = true;
 
-    // Add undo button if not already present
-    if (actionsDiv && !actionsDiv.querySelector('.ai-undo-btn')) {
-      var undoBtn = document.createElement('button');
-      undoBtn.className = 'ai-msg-action-btn ai-undo-btn';
-      undoBtn.textContent = 'Undo';
-      undoBtn.addEventListener('click', function () {
-        if (window.editor && window.editor.undo) {
-          window.editor.undo();
-          undoBtn.textContent = 'Undone!';
-          undoBtn.disabled = true;
-          // Re-enable the apply button so they can re-apply if needed
-          btn.textContent = originalLabel;
-          btn.disabled = false;
+    if (actionsDiv) {
+      // Hide all other action buttons except the applied one and undo
+      var allBtns = actionsDiv.querySelectorAll('.ai-msg-action-btn');
+      for (var i = 0; i < allBtns.length; i++) {
+        if (allBtns[i] !== btn && !allBtns[i].classList.contains('ai-undo-btn')) {
+          allBtns[i].hidden = true;
         }
-      });
-      actionsDiv.appendChild(undoBtn);
+      }
+
+      // Hide the refine bar if present (sibling of actionsDiv)
+      var msgBody = actionsDiv.parentNode;
+      if (msgBody) {
+        var refineBar = msgBody.querySelector('.ai-refine-bar');
+        if (refineBar) refineBar.hidden = true;
+      }
+
+      // Add undo button if not already present
+      if (!actionsDiv.querySelector('.ai-undo-btn')) {
+        var undoBtn = document.createElement('button');
+        undoBtn.className = 'ai-msg-action-btn ai-undo-btn';
+        undoBtn.textContent = 'Undo';
+        undoBtn.addEventListener('click', function () {
+          if (window.editor && window.editor.undo) {
+            window.editor.undo();
+            undoBtn.textContent = 'Undone!';
+            undoBtn.disabled = true;
+            // Re-enable the apply button and show others so they can re-apply
+            btn.textContent = originalLabel;
+            btn.disabled = false;
+            for (var j = 0; j < allBtns.length; j++) {
+              allBtns[j].hidden = false;
+            }
+            var refBar = msgBody ? msgBody.querySelector('.ai-refine-bar') : null;
+            if (refBar) refBar.hidden = false;
+          }
+        });
+        actionsDiv.appendChild(undoBtn);
+      }
     }
   }
 
@@ -654,7 +676,7 @@
     var hasButtons = false;
     var hasBlockingErrors = validation && validation.errors.length > 0;
 
-    // Show validation banner if issues found
+    // Show validation banner if issues found + log to output panel
     if (validation && (validation.errors.length > 0 || validation.warnings.length > 0)) {
       var bannerDiv = document.createElement('div');
       bannerDiv.className = 'ai-validation-banner';
@@ -673,6 +695,17 @@
       }
       bannerDiv.innerHTML = bannerHtml;
       actionsDiv.appendChild(bannerDiv);
+
+      // Log to output panel
+      if (window.outputLog) {
+        for (var ei = 0; ei < validation.errors.length; ei++) {
+          window.outputLog('AI output: ' + validation.errors[ei], 'error');
+        }
+        for (var wi = 0; wi < validation.warnings.length; wi++) {
+          window.outputLog('AI output: ' + validation.warnings[wi], 'warning');
+        }
+      }
+      if (window.refreshOutputProblems) window.refreshOutputProblems();
     }
 
     // Apply to selected knot (single knot responses) — with diff preview
