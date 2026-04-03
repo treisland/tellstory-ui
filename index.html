@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=10">
+  <link rel="stylesheet" href="editor.css?v=11">
 </head>
 <body>
   <div id="app-layout">
@@ -105,6 +105,8 @@
           </div>
           <button class="menu-action" id="btn-stats">Story Statistics</button>
           <button class="menu-action" id="btn-reset-tips">Reset Tips</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-output-menu">Output Panel</button>
         </div>
       </div>
       <!-- STORY MENU -->
@@ -132,12 +134,6 @@
       </button>
     </div>
     <div class="toolbar-right">
-      <button class="btn btn-secondary btn-small" id="btn-output-toggle" title="Toggle Output Panel" style="gap:4px">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 3h12v1H2V3zm0 3h8v1H2V6zm0 3h10v1H2V9zm0 3h6v1H2v-1z"/>
-        </svg>
-        Output
-      </button>
       <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 1l1.5 3L13 4.5l-2 2.5.5 3L8 8.5 4.5 10l.5-3-2-2.5L6.5 4 8 1z"/>
@@ -239,9 +235,8 @@
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- RIGHT SIDEBAR: Inspector + Characters (full-height, grid column 2) -->
+  <!-- RIGHT SIDEBAR: Inspector + Characters -->
   <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
         <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
@@ -471,9 +466,8 @@
       </div>
 
     </aside>
-  </div><!-- /app-layout -->
 
-  <!-- AI Assistant Panel (VS Code-style slide-out overlay) -->
+  <!-- AI Assistant Panel (full-height flex panel) -->
   <aside id="ai-panel" class="ai-panel" hidden>
     <div class="ai-panel-header">
       <span class="ai-panel-title">AI Assistant</span>
@@ -505,6 +499,9 @@
       <button class="btn btn-secondary btn-small" id="ai-stop-btn" hidden>Stop</button>
     </div>
   </aside>
+
+  </div><!-- /main-layout -->
+  </div><!-- /app-layout -->
 
   <!-- SUGGESTION BAR -->
   <div id="suggestions-bar" class="suggestions-bar" hidden>
@@ -1115,27 +1112,27 @@
   </div>
 
   <!-- Scripts -->
-  <script src="core.js?v=10"></script>
+  <script src="core.js?v=11"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=10"></script>
-  <script src="validator.js?v=10"></script>
-  <script src="graph.js?v=10"></script>
-  <script src="patterns.js?v=10"></script>
-  <script src="editor.js?v=10"></script>
-  <script src="inspector.js?v=10"></script>
-  <script src="preview.js?v=10"></script>
-  <script src="viewmodes.js?v=10"></script>
-  <script src="characters.js?v=10"></script>
-  <script src="conditions.js?v=10"></script>
-  <script src="systems.js?v=10"></script>
-  <script src="export.js?v=10"></script>
-  <script src="ink-full.js?v=10"></script>
-  <script src="ai-store.js?v=10"></script>
-  <script src="ai-providers.js?v=10"></script>
-  <script src="ai.js?v=10"></script>
-  <script src="ai-panel.js?v=10"></script>
+  <script src="parser.js?v=11"></script>
+  <script src="validator.js?v=11"></script>
+  <script src="graph.js?v=11"></script>
+  <script src="patterns.js?v=11"></script>
+  <script src="editor.js?v=11"></script>
+  <script src="inspector.js?v=11"></script>
+  <script src="preview.js?v=11"></script>
+  <script src="viewmodes.js?v=11"></script>
+  <script src="characters.js?v=11"></script>
+  <script src="conditions.js?v=11"></script>
+  <script src="systems.js?v=11"></script>
+  <script src="export.js?v=11"></script>
+  <script src="ink-full.js?v=11"></script>
+  <script src="ai-store.js?v=11"></script>
+  <script src="ai-providers.js?v=11"></script>
+  <script src="ai.js?v=11"></script>
+  <script src="ai-panel.js?v=11"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

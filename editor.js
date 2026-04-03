@@ -1798,19 +1798,17 @@ console.log('[TellStory] editor.js v4 loaded');
     }
 
     // Output panel toggle + logic
-    var outputToggleBtn = document.getElementById('btn-output-toggle');
+    var outputToggleBtn = document.getElementById('btn-output-menu');
     var outputPanel = document.getElementById('output-panel');
     var outputCloseBtn = document.getElementById('output-close');
     var outputClearBtn = document.getElementById('output-clear');
-    if (outputToggleBtn && outputPanel) {
-      outputToggleBtn.addEventListener('click', function () {
+    if (outputPanel) {
+      if (outputToggleBtn) outputToggleBtn.addEventListener('click', function () {
         outputPanel.hidden = !outputPanel.hidden;
-        outputToggleBtn.classList.toggle('active', !outputPanel.hidden);
         if (!outputPanel.hidden) refreshOutputProblems();
       });
       if (outputCloseBtn) outputCloseBtn.addEventListener('click', function () {
         outputPanel.hidden = true;
-        outputToggleBtn.classList.remove('active');
       });
       if (outputClearBtn) outputClearBtn.addEventListener('click', function () {
         var activeTab = outputPanel.querySelector('.output-tab-content.active');
