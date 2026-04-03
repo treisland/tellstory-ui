@@ -898,44 +898,53 @@
       }
     }
 
-    // 4. Try inkjs Compiler if available (full syntax check)
+    // 4. Try inkjs Compiler if available (soft warning only — fragments may not compile cleanly)
     if (window.inkjs && window.inkjs.Compiler) {
       try {
         // Build a compilable source: prepend existing VARs, then AI ink, then knot stubs
         var varStubs = '';
         var knotStubs = '';
+        var compileErrors = [];
         // Add existing VAR declarations (before any knots, as Ink requires)
         if (window.editor && window.editor.state && window.editor.state.parsedData) {
           var storyVars = window.editor.state.parsedData.variables || {};
-          for (var varName in storyVars) {
-            if (storyVars.hasOwnProperty(varName) && !aiDeclaredVars[varName]) {
-              var val = storyVars[varName].value;
-              // Handle string values properly
-              if (typeof val === 'string') {
-                varStubs += 'VAR ' + varName + ' = "' + val.replace(/"/g, '\\"') + '"\n';
-              } else if (typeof val === 'boolean') {
-                varStubs += 'VAR ' + varName + ' = ' + val + '\n';
-              } else {
-                varStubs += 'VAR ' + varName + ' = ' + (val || 0) + '\n';
-              }
+          for (var sv in storyVars) {
+            if (storyVars.hasOwnProperty(sv) && !aiDeclaredVars[sv]) {
+              // Use the raw initial value from the parser (preserves strings, bools, numbers)
+              var rawVal = storyVars[sv].initial || '0';
+              varStubs += 'VAR ' + sv + ' = ' + rawVal + '\n';
             }
           }
         }
         // Add stub knots for existing divert targets (so compiler doesn't complain about external refs)
-        for (var knotName in existingKnots) {
-          if (existingKnots.hasOwnProperty(knotName) && !aiKnotNames[knotName]) {
-            knotStubs += '=== ' + knotName + ' ===\n-> END\n';
+        for (var sk in existingKnots) {
+          if (existingKnots.hasOwnProperty(sk) && !aiKnotNames[sk]) {
+            knotStubs += '=== ' + sk + ' ===\n-> END\n';
           }
         }
-        // VARs first, then entry point + AI code, then knot stubs
-        var fullSource = varStubs + '-> _ai_validate_entry_\n=== _ai_validate_entry_ ===\n' + inkSource + '\n' + knotStubs;
-        var compiler = new window.inkjs.Compiler(fullSource);
+        // Find the first knot name in AI source for the entry divert
+        var firstKnotMatch = inkSource.match(/^===\s*(\w+)\s*===/m);
+        var entryDivert = firstKnotMatch ? '-> ' + firstKnotMatch[1] + '\n' : '';
+        // VARs first, then entry divert + AI code, then knot stubs
+        var fullSource = varStubs + entryDivert + inkSource + '\n' + knotStubs;
+        var opts = new window.inkjs.CompilerOptions(null, [], false, function (msg, type) {
+          // Capture error messages from the compiler's error handler (type 2 = error)
+          if (type === 2) {
+            var clean = (msg || '').replace(/^ERROR:\s*/i, '').trim();
+            if (clean.length > 5) compileErrors.push(clean);
+          }
+        });
+        var compiler = new window.inkjs.Compiler(fullSource, opts);
         compiler.Compile();
+        // Report as warnings, not errors — fragment compilation is inherently incomplete
+        compileErrors.forEach(function (ce) {
+          warnings.push('Ink compile: ' + ce.substring(0, 200));
+        });
       } catch (e) {
-        var errMsg = (e.message || e.toString()).replace(/_ai_validate_entry_/g, '').trim();
-        // Only add if it's a meaningful error (not from our stubs)
-        if (errMsg && errMsg.length > 5) {
-          errors.push('Ink compile error: ' + errMsg.substring(0, 200));
+        // Compiler threw — report as warning since fragments often fail
+        var errMsg = (e.message || e.toString()).trim();
+        if (errMsg && errMsg.length > 5 && errMsg !== 'Compilation failed') {
+          warnings.push('Ink compile: ' + errMsg.substring(0, 200));
         }
       }
     }
