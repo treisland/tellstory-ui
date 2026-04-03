@@ -4667,6 +4667,57 @@ body.mode-fullscreen .ai-panel {
   accent-color: var(--accent);
 }
 
+/* Custom action editor rows */
+.ai-custom-action-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.ai-custom-action-row .ai-ca-name {
+  grid-column: 1;
+  font-weight: 600;
+}
+
+.ai-custom-action-row .ai-ca-prompt {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.ai-custom-action-row .ai-ca-remove {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--error);
+  font-size: 16px;
+}
+
+/* Decision log */
+.ai-log-item {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.ai-log-item:last-child {
+  border-bottom: none;
+}
+
+.ai-log-time {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.ai-log-summary {
+  color: var(--text);
+}
+
 /* ============================================================
    Story Generation Wizard
    ============================================================ */
