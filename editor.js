@@ -5583,28 +5583,29 @@ console.log('[TellStory] editor.js v4 loaded');
     // AI context menu actions
     function triggerAiAction(actionId) {
       if (!contextTarget) return;
+      var target = contextTarget;
       hideMenu();
-      selectKnot(contextTarget);
+      selectKnot(target);
       // Open AI panel and trigger the action
       if (window.aiPanel && window.aiPanel.fixIssue && actionId === 'fix_issues') {
         // Collect all issues for this knot
         var issues = [];
         if (state.validationResults) {
           (state.validationResults.errors || []).forEach(function (e) {
-            if (e.knot === contextTarget) issues.push(e.friendlyMessage || e.message || e.type);
+            if (e.knot === target) issues.push(e.friendlyMessage || e.message || e.type);
           });
           (state.validationResults.warnings || []).forEach(function (w) {
-            if (w.knot === contextTarget) issues.push(w.friendlyMessage || w.message || w.type);
+            if (w.knot === target) issues.push(w.friendlyMessage || w.message || w.type);
           });
         }
         if (issues.length > 0) {
-          window.aiPanel.fixIssue(contextTarget, issues.join('; '));
+          window.aiPanel.fixIssue(target, issues.join('; '));
         }
         return;
       }
       // For other AI actions, trigger via the panel
       if (window.aiPanel && window.aiPanel.triggerAction) {
-        window.aiPanel.triggerAction(actionId, contextTarget);
+        window.aiPanel.triggerAction(actionId, target);
       }
     }
 
