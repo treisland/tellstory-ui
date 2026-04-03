@@ -1650,7 +1650,7 @@ console.log('[TellStory] editor.js v4 loaded');
       if (e.target.files.length > 0) loadFile(e.target.files[0]);
     });
 
-    dom.btnLoadGame.addEventListener('click', loadFromProject);
+    if (dom.btnLoadGame) dom.btnLoadGame.addEventListener('click', loadFromProject);
     dom.btnNew.addEventListener('click', newStory);
     dom.btnExport.addEventListener('click', exportInk);
     dom.btnValidate.addEventListener('click', validate);
