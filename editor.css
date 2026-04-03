@@ -1989,14 +1989,10 @@ textarea:focus-visible {
 
 /* --- Validation Panel --- */
 .validation-panel {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
   height: var(--validation-height);
-  border-top: none;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.2);
-  z-index: 50;
   transition: height var(--transition);
 }
 
