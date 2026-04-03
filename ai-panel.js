@@ -32,6 +32,145 @@
       ? (tokenEstimate / 1000).toFixed(1) + 'K'
       : String(tokenEstimate);
     dom.contextIndicator.textContent = '~' + label + ' ctx';
+
+  // ── Slash Commands ──────────────────────────────────────
+
+  var slashMenuEl = null;
+  var slashMenuVisible = false;
+  var slashMenuItems = [];
+  var slashMenuIndex = -1;
+
+  function getSlashCommands() {
+    var commands = [];
+    var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
+    var dynamicIds = window.ai ? window.ai.getDynamicActions() : [];
+    var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
+
+    for (var i = 0; i < dynamicIds.length; i++) {
+      var id = dynamicIds[i];
+      var action = actions[id];
+      if (!action) continue;
+      // Convert action ID to slash command name
+      var cmd = '/' + id.replace(/_/g, '-');
+      commands.push({
+        command: cmd,
+        label: action.label,
+        icon: action.icon,
+        actionId: id,
+        suggested: suggested.indexOf(id) !== -1
+      });
+    }
+
+    // Custom actions
+    var customs = (cachedSettings && cachedSettings.customActions) || [];
+    for (var j = 0; j < customs.length; j++) {
+      var name = customs[j].name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      commands.push({
+        command: '/' + name,
+        label: customs[j].name,
+        icon: '\u2726',
+        customIdx: j,
+        suggested: false
+      });
+    }
+
+    return commands;
+  }
+
+  function onInputChange() {
+    if (!dom.aiInput) return;
+    var val = dom.aiInput.value;
+
+    // Check if input starts with /
+    if (val.indexOf('/') === 0) {
+      var query = val.substring(1).toLowerCase();
+      var all = getSlashCommands();
+      var filtered = query ? all.filter(function (c) {
+        return c.command.substring(1).indexOf(query) !== -1 || c.label.toLowerCase().indexOf(query) !== -1;
+      }) : all;
+
+      if (filtered.length > 0) {
+        showSlashMenu(filtered);
+        return;
+      }
+    }
+
+    hideSlashMenu();
+  }
+
+  function ensureSlashMenu() {
+    if (slashMenuEl) return slashMenuEl;
+    slashMenuEl = document.createElement('div');
+    slashMenuEl.className = 'ai-slash-menu';
+    slashMenuEl.hidden = true;
+    // Insert before the input bar
+    var inputBar = dom.aiInput ? dom.aiInput.closest('.ai-input-bar') : null;
+    if (inputBar && inputBar.parentNode) {
+      inputBar.parentNode.insertBefore(slashMenuEl, inputBar);
+    }
+    return slashMenuEl;
+  }
+
+  function showSlashMenu(items) {
+    var menu = ensureSlashMenu();
+    slashMenuItems = items;
+    slashMenuIndex = 0;
+    slashMenuVisible = true;
+
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var cls = 'ai-slash-item' + (i === 0 ? ' active' : '') + (items[i].suggested ? ' suggested' : '');
+      html += '<div class="' + cls + '" data-idx="' + i + '">' +
+        '<span class="ai-slash-icon">' + items[i].icon + '</span>' +
+        '<span class="ai-slash-cmd">' + escapeHtml(items[i].command) + '</span>' +
+        '<span class="ai-slash-label">' + escapeHtml(items[i].label) + '</span>' +
+        '</div>';
+    }
+    menu.innerHTML = html;
+    menu.hidden = false;
+
+    // Click handler
+    menu.querySelectorAll('.ai-slash-item').forEach(function (el) {
+      el.addEventListener('mousedown', function (e) {
+        e.preventDefault(); // prevent input blur
+        slashMenuIndex = parseInt(el.getAttribute('data-idx'), 10);
+        slashMenuSelect();
+      });
+    });
+  }
+
+  function hideSlashMenu() {
+    slashMenuVisible = false;
+    slashMenuIndex = -1;
+    if (slashMenuEl) slashMenuEl.hidden = true;
+  }
+
+  function slashMenuMove(delta) {
+    if (!slashMenuItems.length) return;
+    slashMenuIndex = (slashMenuIndex + delta + slashMenuItems.length) % slashMenuItems.length;
+    // Update active class
+    if (slashMenuEl) {
+      var items = slashMenuEl.querySelectorAll('.ai-slash-item');
+      for (var i = 0; i < items.length; i++) {
+        items[i].classList.toggle('active', i === slashMenuIndex);
+      }
+      // Scroll into view
+      if (items[slashMenuIndex]) items[slashMenuIndex].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function slashMenuSelect() {
+    if (slashMenuIndex < 0 || slashMenuIndex >= slashMenuItems.length) return;
+    var item = slashMenuItems[slashMenuIndex];
+    hideSlashMenu();
+    if (dom.aiInput) dom.aiInput.value = '';
+
+    if (item.actionId) {
+      handleAction(item.actionId);
+    } else if (item.customIdx !== undefined) {
+      handleCustomAction(item.customIdx);
+    }
+  }
   }
 
   // ── Init ─────────────────────────────────────────────────
@@ -110,12 +249,26 @@
 
     // Send
     if (dom.sendBtn) dom.sendBtn.addEventListener('click', sendUserMessage);
-    if (dom.aiInput) dom.aiInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendUserMessage();
-      }
-    });
+    if (dom.aiInput) {
+      dom.aiInput.addEventListener('keydown', function (e) {
+        // Slash command menu navigation
+        if (slashMenuVisible) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); slashMenuMove(1); return; }
+          if (e.key === 'ArrowUp') { e.preventDefault(); slashMenuMove(-1); return; }
+          if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            slashMenuSelect();
+            return;
+          }
+          if (e.key === 'Escape') { e.preventDefault(); hideSlashMenu(); return; }
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendUserMessage();
+        }
+      });
+      dom.aiInput.addEventListener('input', onInputChange);
+    }
 
     // Stop
     if (dom.stopBtn) dom.stopBtn.addEventListener('click', function () {
@@ -1699,6 +1852,31 @@
     if (isStreaming || !dom.aiInput) return;
     var text = dom.aiInput.value.trim();
     if (!text) return;
+
+    // Check if input is a slash command
+    if (text.indexOf('/') === 0) {
+      var cmdText = text.substring(1).toLowerCase().replace(/-/g, '_');
+      var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
+      if (actions[cmdText]) {
+        dom.aiInput.value = '';
+        hideSlashMenu();
+        handleAction(cmdText);
+        return;
+      }
+      // Check custom actions
+      var customs = (cachedSettings && cachedSettings.customActions) || [];
+      for (var ci = 0; ci < customs.length; ci++) {
+        var customCmd = customs[ci].name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+        if (customCmd === cmdText) {
+          dom.aiInput.value = '';
+          hideSlashMenu();
+          handleCustomAction(ci);
+          return;
+        }
+      }
+    }
+
+    hideSlashMenu();
     dom.aiInput.value = '';
 
     if (!cachedSettings) return;
