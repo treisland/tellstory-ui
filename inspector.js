@@ -111,8 +111,9 @@
     dom.inspectorEdge.hidden = true;
     dom.inspectorKnot.hidden = false;
 
-    // Name and type
-    dom.inspectorName.textContent = name;
+    // Name (editable input for rename)
+    dom.inspectorName.value = name;
+    dom.inspectorName.setAttribute('data-original', name);
     var type = knot.type || 'utility';
     dom.inspectorType.textContent = getTypeDisplayName(type);
     dom.inspectorType.className = 'type-badge type-' + type;
@@ -309,8 +310,19 @@
         return '<li class="issue-item ' + cls + '">' +
           '<span class="issue-icon">' + icon + '</span>' +
           '<span class="issue-message">' + escapeHtml(issue.message) + '</span>' +
+          '<button class="btn btn-xs ai-fix-btn" data-issue="' + escapeHtml(issue.message) + '" title="Send to AI to fix">AI Fix</button>' +
           '</li>';
       }).join('');
+      // Bind fix buttons
+      dom.inspectorIssues.querySelectorAll('.ai-fix-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var issueMsg = btn.getAttribute('data-issue');
+          if (window.aiPanel && window.aiPanel.fixIssue) {
+            window.aiPanel.fixIssue(name, issueMsg);
+          }
+        });
+      });
     } else {
       if (issuesDetails) issuesDetails.style.display = 'none';
       dom.inspectorIssuesSection.style.display = 'none';

@@ -18,33 +18,11 @@ console.log('[TellStory] editor.js v4 loaded');
   var STORY_TEMPLATES = {
     blank: {
       name: 'Blank Story',
-      description: 'A minimal starting point with one scene and a choice.',
+      description: 'An empty canvas — start from scratch.',
       difficulty: 'beginner',
-      features: ['variables', 'choices', 'endings'],
-      stats: { scenes: 3, variables: 1, choices: 3, endings: 1 },
-      source: [
-        'VAR example_var = 0',
-        '',
-        '-> start',
-        '',
-        '=== start ===',
-        'Your story begins here.',
-        '',
-        '* [First choice] -> next_scene',
-        '* [Second choice] -> next_scene',
-        '',
-        '=== next_scene ===',
-        'Continue your story...',
-        '',
-        '* [Continue] -> ending',
-        '',
-        '=== ending ===',
-        '# ENDING: MY_ENDING',
-        '',
-        'The end.',
-        '',
-        '-> END'
-      ].join('\n')
+      features: [],
+      stats: { scenes: 0, variables: 0, choices: 0, endings: 0 },
+      source: ''
     },
     mystery: {
       name: 'Mystery Investigation',
@@ -1559,6 +1537,7 @@ console.log('[TellStory] editor.js v4 loaded');
     cacheDom();
     bindEvents();
     bindEditingEvents();
+    bindMenuEvents();
     initGlossaryTooltips();
     initShortcutsModal();
     initAddVariable();
@@ -1671,7 +1650,7 @@ console.log('[TellStory] editor.js v4 loaded');
       if (e.target.files.length > 0) loadFile(e.target.files[0]);
     });
 
-    dom.btnLoadGame.addEventListener('click', loadFromProject);
+    if (dom.btnLoadGame) dom.btnLoadGame.addEventListener('click', loadFromProject);
     dom.btnNew.addEventListener('click', newStory);
     dom.btnExport.addEventListener('click', exportInk);
     dom.btnValidate.addEventListener('click', validate);
@@ -1679,7 +1658,7 @@ console.log('[TellStory] editor.js v4 loaded');
     // Empty state buttons
     dom.btnEmptyLoad.addEventListener('click', function () { dom.fileInput.click(); });
     dom.btnEmptyNew.addEventListener('click', newStory);
-    dom.btnEmptyGame.addEventListener('click', loadFromProject);
+    if (dom.btnEmptyGame) dom.btnEmptyGame.addEventListener('click', loadFromProject);
 
     // Reset tips button
     var btnResetTips = document.getElementById('btn-reset-tips');
@@ -1721,22 +1700,28 @@ console.log('[TellStory] editor.js v4 loaded');
       if (graphCy) graphCy.fit(undefined, 40);
     });
 
-    // Filter dropdown
-    dom.btnFilter.addEventListener('click', function (e) {
-      e.stopPropagation();
-      dom.filterDropdown.classList.toggle('open');
-    });
+    // Filter dropdown (legacy — now in View menu submenu)
+    if (dom.btnFilter) {
+      dom.btnFilter.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (dom.filterDropdown) dom.filterDropdown.classList.toggle('open');
+      });
+    }
 
-    document.addEventListener('click', function () {
-      dom.filterDropdown.classList.remove('open');
-    });
+    if (dom.filterDropdown) {
+      document.addEventListener('click', function () {
+        dom.filterDropdown.classList.remove('open');
+      });
+    }
 
-    dom.filterMenu.addEventListener('click', function (e) {
-      e.stopPropagation();
-    });
+    if (dom.filterMenu) {
+      dom.filterMenu.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+    }
 
-    // Filter checkboxes (toolbar)
-    var filterCheckboxes = dom.filterMenu.querySelectorAll('input[data-type]');
+    // Filter checkboxes (now in View menu submenu)
+    var filterCheckboxes = dom.filterMenu ? dom.filterMenu.querySelectorAll('input[data-type]') : [];
     filterCheckboxes.forEach(function (cb) {
       cb.addEventListener('change', function () {
         updateTypeFilter();
@@ -1812,11 +1797,137 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // Output panel toggle + logic
+    var outputToggleBtn = document.getElementById('btn-output-menu');
+    var outputPanel = document.getElementById('output-panel');
+    var outputCloseBtn = document.getElementById('output-close');
+    var outputClearBtn = document.getElementById('output-clear');
+    if (outputPanel) {
+      if (outputToggleBtn) outputToggleBtn.addEventListener('click', function () {
+        outputPanel.hidden = !outputPanel.hidden;
+        if (!outputPanel.hidden) refreshOutputProblems();
+      });
+      if (outputCloseBtn) outputCloseBtn.addEventListener('click', function () {
+        outputPanel.hidden = true;
+      });
+      if (outputClearBtn) outputClearBtn.addEventListener('click', function () {
+        var activeTab = outputPanel.querySelector('.output-tab-content.active');
+        if (activeTab) {
+          var log = activeTab.querySelector('.output-log');
+          if (log) log.innerHTML = '';
+        }
+      });
+      // Tab switching
+      outputPanel.querySelectorAll('.output-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          outputPanel.querySelectorAll('.output-tab').forEach(function (t) { t.classList.remove('active'); });
+          outputPanel.querySelectorAll('.output-tab-content').forEach(function (c) { c.classList.remove('active'); });
+          tab.classList.add('active');
+          var target = document.getElementById('output-tab-' + tab.getAttribute('data-output-tab'));
+          if (target) target.classList.add('active');
+        });
+      });
+    }
+
+    // Output panel: refresh problems tab from validation results
+    function refreshOutputProblems() {
+      var list = document.getElementById('output-problems-list');
+      var countBadge = document.getElementById('output-problem-count');
+      if (!list) return;
+      var errors = (state.validationResults && state.validationResults.errors) || [];
+      var warnings = (state.validationResults && state.validationResults.warnings) || [];
+      var total = errors.length + warnings.length;
+      if (countBadge) countBadge.textContent = total;
+
+      var html = '';
+      errors.forEach(function (err) {
+        html += '<div class="output-problem-item log-error" data-knot="' + escapeHtml(err.knot || '') + '">' +
+          '<span class="output-log-icon">\u2716</span>' +
+          '<span class="output-problem-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
+          '<span class="output-problem-msg">' + escapeHtml(err.friendlyMessage || err.message || err.type) + '</span>' +
+          '</div>';
+      });
+      warnings.forEach(function (w) {
+        html += '<div class="output-problem-item log-warning" data-knot="' + escapeHtml(w.knot || '') + '">' +
+          '<span class="output-log-icon">\u26A0</span>' +
+          '<span class="output-problem-knot">' + escapeHtml(w.knot || 'global') + '</span>' +
+          '<span class="output-problem-msg">' + escapeHtml(w.friendlyMessage || w.message || w.type) + '</span>' +
+          '</div>';
+      });
+      if (total === 0) {
+        html = '<div class="output-log-entry log-success"><span class="output-log-icon">\u2713</span><span class="output-log-msg">No problems found</span></div>';
+      }
+      list.innerHTML = html;
+
+      // Click to navigate
+      list.querySelectorAll('.output-problem-item[data-knot]').forEach(function (item) {
+        item.addEventListener('click', function () {
+          var knot = item.getAttribute('data-knot');
+          if (knot) selectKnot(knot);
+        });
+      });
+    }
+
+    // Output log helper: append a timestamped entry to the output/debug tab
+    function outputLog(message, level, tab) {
+      var targetId = tab === 'debug' ? 'output-debug-log' : 'output-log';
+      var log = document.getElementById(targetId);
+      if (!log) return;
+      var now = new Date();
+      var time = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+      var cls = 'output-log-entry' + (level ? ' log-' + level : '');
+      var icons = { error: '\u2716', warning: '\u26A0', info: '\u2139', success: '\u2713' };
+      var icon = icons[level] || '\u2022';
+      var entry = document.createElement('div');
+      entry.className = cls;
+      entry.innerHTML = '<span class="output-log-time">' + time + '</span>' +
+        '<span class="output-log-icon">' + icon + '</span>' +
+        '<span class="output-log-msg">' + escapeHtml(message) + '</span>';
+      log.appendChild(entry);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // Expose output functions globally
+    window.outputLog = outputLog;
+    window.refreshOutputProblems = refreshOutputProblems;
+
     // Validation toggle
     dom.validationToggle.addEventListener('click', function () {
       dom.validationPanel.classList.toggle('collapsed');
       document.body.classList.toggle('validation-open', !dom.validationPanel.classList.contains('collapsed'));
     });
+
+    // AI Fix All button in validation header
+    var fixAllBtn = document.getElementById('btn-ai-fix-all');
+    if (fixAllBtn) {
+      fixAllBtn.addEventListener('click', function (e) {
+        e.stopPropagation(); // Don't toggle the validation panel
+        if (!window.aiPanel || !window.aiPanel.fixIssue) return;
+        if (!state.validationResults) return;
+
+        // Collect all errors grouped by knot
+        var errors = state.validationResults.errors || [];
+        if (errors.length === 0) return;
+
+        // If a knot is selected and has errors, fix just that knot
+        // Otherwise fix the first knot with errors
+        var targetKnot = state.selectedKnot;
+        var knotErrors = errors.filter(function (e) { return e.knot === targetKnot; });
+
+        if (knotErrors.length === 0) {
+          // No errors for selected knot — pick the first knot with errors
+          targetKnot = errors[0].knot;
+          knotErrors = errors.filter(function (e) { return e.knot === targetKnot; });
+        }
+
+        if (targetKnot && knotErrors.length > 0) {
+          var issueList = knotErrors.map(function (e) {
+            return e.friendlyMessage || e.message || e.type;
+          }).join('; ');
+          window.aiPanel.fixIssue(targetKnot, issueList);
+        }
+      });
+    }
 
     // Validation tabs
     dom.validationTabs.forEach(function (tab) {
@@ -2061,6 +2172,20 @@ console.log('[TellStory] editor.js v4 loaded');
     } else {
       state.validationResults = { errors: [], warnings: [] };
     }
+
+    // Log to output panel
+    var knotCount = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots).length : 0;
+    if (window.outputLog) {
+      window.outputLog('Parsed story: ' + knotCount + ' knot(s), ' + (state.parsedData && state.parsedData.stats ? state.parsedData.stats.totalWords + ' words' : ''), 'info');
+      var pErrors = (state.validationResults.errors || []).length;
+      var pWarns = (state.validationResults.warnings || []).length;
+      if (pErrors > 0 || pWarns > 0) {
+        window.outputLog('Validation: ' + pErrors + ' error(s), ' + pWarns + ' warning(s)', pErrors > 0 ? 'error' : 'warning');
+      } else {
+        window.outputLog('Validation: no issues', 'success');
+      }
+    }
+    if (window.refreshOutputProblems) window.refreshOutputProblems();
 
     // Render graph
     if (window.storyGraph) {
@@ -3032,6 +3157,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '<span class="validation-item-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
         '<span class="validation-item-message">' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(err.type || '') + '</span>' +
+        (err.knot ? '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(err.knot) + '" data-fix-issue="' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '">AI Fix</button>' : '') +
         '</li>';
     }).join('');
 
@@ -3042,6 +3168,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '<span class="validation-item-knot">' + escapeHtml(warn.knot || 'global') + '</span>' +
         '<span class="validation-item-message">' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(warn.type || '') + '</span>' +
+        (warn.knot ? '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(warn.knot) + '" data-fix-issue="' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '">AI Fix</button>' : '') +
         '</li>';
     }).join('');
 
@@ -3049,13 +3176,34 @@ console.log('[TellStory] editor.js v4 loaded');
     dom.validationErrors.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
     dom.validationWarnings.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
 
+    // Bind AI Fix buttons in validation panel
+    dom.validationErrors.querySelectorAll('.ai-fix-btn').forEach(bindValidationAiFix);
+    dom.validationWarnings.querySelectorAll('.ai-fix-btn').forEach(bindValidationAiFix);
+
+    // Show/hide "AI Fix All" button in header
+    var fixAllBtn = document.getElementById('btn-ai-fix-all');
+    if (fixAllBtn) fixAllBtn.hidden = errors.length === 0;
+
     renderSuggestions();
   }
 
   function bindValidationItemClick(item) {
-    item.addEventListener('click', function () {
+    item.addEventListener('click', function (e) {
+      // Don't navigate if clicking the AI Fix button
+      if (e.target.closest('.ai-fix-btn')) return;
       var knotName = item.getAttribute('data-knot');
       if (knotName) selectKnot(knotName);
+    });
+  }
+
+  function bindValidationAiFix(btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var knotName = btn.getAttribute('data-fix-knot');
+      var issue = btn.getAttribute('data-fix-issue');
+      if (knotName && issue && window.aiPanel && window.aiPanel.fixIssue) {
+        window.aiPanel.fixIssue(knotName, issue);
+      }
     });
   }
 
@@ -3093,7 +3241,7 @@ console.log('[TellStory] editor.js v4 loaded');
   var escapeHtml = window.TSCore ? window.TSCore.escapeHtml : function (str) {
     var div = document.createElement('div');
     div.textContent = str;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   };
 
   // ============================================================
@@ -3180,6 +3328,14 @@ console.log('[TellStory] editor.js v4 loaded');
       state.validationResults = window.validateStory(state.parsedData);
     }
 
+    // Log validation results to output panel
+    var errs = (state.validationResults && state.validationResults.errors) || [];
+    var warns = (state.validationResults && state.validationResults.warnings) || [];
+    if (errs.length > 0 || warns.length > 0) {
+      if (window.outputLog) window.outputLog('Validation: ' + errs.length + ' error(s), ' + warns.length + ' warning(s)', errs.length > 0 ? 'error' : 'warning');
+    }
+    if (window.refreshOutputProblems) window.refreshOutputProblems();
+
     // Re-render graph (preserve positions)
     if (window.storyGraph) {
       window.storyGraph.render(state.parsedData, state.validationResults);
@@ -3212,6 +3368,125 @@ console.log('[TellStory] editor.js v4 loaded');
   // ============================================================
   // Editing Events Binding
   // ============================================================
+
+  // ── Menu Bar Behavior ─────────────────────────────────
+  function bindMenuEvents() {
+    var menuBar = document.querySelector('.menu-bar');
+    if (!menuBar) return;
+
+    var anyOpen = false;
+
+    // Click on menu trigger: toggle dropdown
+    menuBar.addEventListener('click', function (e) {
+      var trigger = e.target.closest('.menu-trigger');
+      if (!trigger) return;
+
+      var item = trigger.closest('.menu-item');
+      var wasOpen = item.classList.contains('open');
+
+      // Close all menus
+      menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+
+      if (!wasOpen) {
+        item.classList.add('open');
+        anyOpen = true;
+      } else {
+        anyOpen = false;
+      }
+    });
+
+    // Hover to switch menus when one is already open
+    menuBar.addEventListener('mouseover', function (e) {
+      if (!anyOpen) return;
+      var trigger = e.target.closest('.menu-trigger');
+      if (!trigger) return;
+
+      var item = trigger.closest('.menu-item');
+      if (item.classList.contains('open')) return;
+
+      menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+      item.classList.add('open');
+    });
+
+    // Click outside closes all menus
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.menu-bar')) {
+        menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+          m.classList.remove('open');
+        });
+        anyOpen = false;
+      }
+    });
+
+    // Menu actions: dispatch to existing handlers and close menu
+    menuBar.addEventListener('click', function (e) {
+      var action = e.target.closest('.menu-action');
+      if (!action) return;
+
+      // Don't close menu for submenu parents or filter checkboxes
+      if (action.classList.contains('menu-has-sub')) return;
+      if (action.closest('.filter-item')) return;
+
+      // Layout submenu
+      var layoutVal = action.getAttribute('data-layout');
+      if (layoutVal) {
+        var layoutSelect = document.getElementById('layout-select');
+        if (layoutSelect) {
+          layoutSelect.value = layoutVal;
+          layoutSelect.dispatchEvent(new Event('change'));
+        }
+        closeAllMenus();
+        return;
+      }
+
+      // View mode submenu
+      var viewMode = action.getAttribute('data-view-mode');
+      if (viewMode) {
+        var viewSelect = document.getElementById('view-mode-select');
+        if (viewSelect) {
+          viewSelect.value = viewMode;
+          viewSelect.dispatchEvent(new Event('change'));
+        }
+        closeAllMenus();
+        return;
+      }
+
+      // Theme submenu
+      var theme = action.getAttribute('data-theme');
+      if (theme) {
+        setTheme(theme);
+        // Update active state in menu
+        document.querySelectorAll('#theme-menu .theme-picker-item').forEach(function (t) {
+          t.classList.toggle('active', t.getAttribute('data-theme') === theme);
+        });
+        closeAllMenus();
+        return;
+      }
+
+      // For button-ID actions, the existing event listeners on those IDs handle it
+      // Just close the menu
+      closeAllMenus();
+    });
+
+    function closeAllMenus() {
+      menuBar.querySelectorAll('.menu-item.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+      anyOpen = false;
+    }
+
+    // btn-load triggers file input
+    var btnLoad = document.getElementById('btn-load');
+    if (btnLoad) {
+      btnLoad.addEventListener('click', function () {
+        document.getElementById('file-input').click();
+      });
+    }
+  }
 
   function bindEditingEvents() {
     // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo, ? for shortcuts
@@ -3550,6 +3825,29 @@ console.log('[TellStory] editor.js v4 loaded');
         knot.rawSource = rawLines.join('\n');
         knot._modified = true;
         reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Knot Rename (inspector name input) ---
+    if (dom.inspectorName) {
+      dom.inspectorName.addEventListener('change', function () {
+        var oldName = dom.inspectorName.getAttribute('data-original');
+        var newName = dom.inspectorName.value.trim().replace(/\s+/g, '_').toLowerCase();
+        if (!oldName || !newName || newName === oldName) {
+          dom.inspectorName.value = oldName; // revert
+          return;
+        }
+        var success = renameKnot(oldName, newName);
+        if (!success) {
+          dom.inspectorName.value = oldName; // revert on failure
+        }
+      });
+      dom.inspectorName.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); dom.inspectorName.blur(); }
+        if (e.key === 'Escape') {
+          dom.inspectorName.value = dom.inspectorName.getAttribute('data-original');
+          dom.inspectorName.blur();
+        }
       });
     }
 
@@ -4750,6 +5048,73 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   // ============================================================
+  // Rename Knot
+  // ============================================================
+
+  function renameKnot(oldName, newName) {
+    if (!state.parsedData || !state.parsedData.knots[oldName]) return false;
+    if (!newName || newName === oldName) return false;
+
+    // Validate new name: must be snake_case identifier
+    if (!/^\w+$/.test(newName)) {
+      showToast('Invalid name: use only letters, numbers, and underscores');
+      return false;
+    }
+
+    // Check for conflict
+    if (state.parsedData.knots[newName]) {
+      showToast('A knot named "' + newName + '" already exists');
+      return false;
+    }
+
+    pushUndo('rename "' + oldName + '" to "' + newName + '"');
+
+    // Replace all references in the raw source:
+    // 1. The === header line
+    // 2. All diverts: -> old_name
+    // 3. All choice targets: * [...] -> old_name
+    // Use word-boundary matching to avoid partial replacements
+    var source = state.rawSource;
+
+    // Replace the knot header
+    source = source.replace(
+      new RegExp('^(===\\s*)' + oldName + '(\\s*===)', 'gm'),
+      '$1' + newName + '$2'
+    );
+
+    // Replace all diverts and choice targets pointing to this knot
+    // Matches: -> old_name (at word boundary, not -> old_name_extended)
+    source = source.replace(
+      new RegExp('(->\\s*)' + oldName + '\\b', 'g'),
+      '$1' + newName
+    );
+
+    state.rawSource = source;
+
+    // Re-parse and re-render
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    }
+    if (window.storyGraph) {
+      window.storyGraph.render(state.parsedData, state.validationResults);
+    }
+    renderKnotList();
+    renderCharacters();
+    renderValidation();
+
+    // Select the renamed knot
+    state.selectedKnot = newName;
+    showKnotInspector(newName);
+
+    showToast('Renamed "' + oldName + '" to "' + newName + '"');
+    window.TSCore.emit('story:edited', newName);
+    return true;
+  }
+
+  // ============================================================
   // Confirm Dialog
   // ============================================================
 
@@ -5331,6 +5696,47 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // AI context menu actions
+    function triggerAiAction(actionId) {
+      if (!contextTarget) return;
+      var target = contextTarget;
+      hideMenu();
+      selectKnot(target);
+      // Open AI panel and trigger the action
+      if (window.aiPanel && window.aiPanel.fixIssue && actionId === 'fix_issues') {
+        // Collect all issues for this knot
+        var issues = [];
+        if (state.validationResults) {
+          (state.validationResults.errors || []).forEach(function (e) {
+            if (e.knot === target) issues.push(e.friendlyMessage || e.message || e.type);
+          });
+          (state.validationResults.warnings || []).forEach(function (w) {
+            if (w.knot === target) issues.push(w.friendlyMessage || w.message || w.type);
+          });
+        }
+        if (issues.length > 0) {
+          window.aiPanel.fixIssue(target, issues.join('; '));
+        }
+        return;
+      }
+      // For other AI actions, trigger via the panel
+      if (window.aiPanel && window.aiPanel.triggerAction) {
+        window.aiPanel.triggerAction(actionId, target);
+      }
+    }
+
+    var ctxAiExpand = document.getElementById('ctx-ai-expand');
+    var ctxAiChoices = document.getElementById('ctx-ai-choices');
+    var ctxAiDialogue = document.getElementById('ctx-ai-dialogue');
+    var ctxAiImprove = document.getElementById('ctx-ai-improve');
+    var ctxAiFix = document.getElementById('ctx-ai-fix');
+
+    if (ctxAiExpand) ctxAiExpand.addEventListener('click', function () { triggerAiAction('expand_scene'); });
+    if (ctxAiChoices) ctxAiChoices.addEventListener('click', function () { triggerAiAction('add_choices'); });
+    if (ctxAiDialogue) ctxAiDialogue.addEventListener('click', function () { triggerAiAction('write_dialogue'); });
+    if (ctxAiImprove) ctxAiImprove.addEventListener('click', function () { triggerAiAction('improve'); });
+    if (ctxAiFix) ctxAiFix.addEventListener('click', function () { triggerAiAction('fix_issues'); });
+
     // Hook into Cytoscape events for node right-click
     var origOnGraphReady = onGraphReady;
     onGraphReady = function () {
@@ -5349,6 +5755,12 @@ console.log('[TellStory] editor.js v4 loaded');
         var nodeId = evt.target.id();
         if (nodeId === '__ghost_target__') return;
         contextTarget = nodeId;
+        // Show/hide AI Fix based on whether knot has validation issues
+        if (ctxAiFix && state.validationResults) {
+          var hasIssues = (state.validationResults.errors || []).some(function (e) { return e.knot === nodeId; }) ||
+            (state.validationResults.warnings || []).some(function (w) { return w.knot === nodeId; });
+          ctxAiFix.hidden = !hasIssues;
+        }
         var rp = evt.renderedPosition;
         var rect = container.getBoundingClientRect();
         showMenu(rect.left + rp.x, rect.top + rp.y, 'node');
@@ -6137,6 +6549,7 @@ console.log('[TellStory] editor.js v4 loaded');
     openNodeEditor: openNodeEditor,
     openAddKnotModal: openAddKnotModal,
     deleteKnotWithConfirm: deleteKnotWithConfirm,
+    renameKnot: renameKnot,
     undo: undo,
     redo: redo,
     rebuildSource: rebuildSource,

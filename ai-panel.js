@@ -15,7 +15,7 @@
   function escapeHtml(str) {
     var d = document.createElement('div');
     d.textContent = str;
-    return d.innerHTML;
+    return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function scrollChatToBottom() {
@@ -41,6 +41,7 @@
     });
 
     bindEvents();
+    initDeadEndBanner();
   }
 
   function cacheDom() {
@@ -67,6 +68,9 @@
     dom.settingsTempValue = document.getElementById('ai-temperature-value');
     dom.settingsCustomPrompt = document.getElementById('ai-custom-prompt');
     dom.settingsMaxTokens = document.getElementById('ai-max-tokens');
+    dom.settingsTone = document.getElementById('ai-tone-preset');
+    dom.settingsContextDepth = document.getElementById('ai-context-depth');
+    dom.settingsContextDepthValue = document.getElementById('ai-context-depth-value');
 
     // Bible modal
     dom.bibleModal = document.getElementById('ai-bible-modal');
@@ -104,6 +108,14 @@
     if (dom.stopBtn) dom.stopBtn.addEventListener('click', function () {
       window.aiProviders.abort();
       setStreaming(false);
+      // Finalize any in-progress streaming message
+      var streaming = dom.chatMessages && dom.chatMessages.querySelector('.ai-msg-streaming');
+      if (streaming) {
+        var contentEl = streaming.querySelector('.ai-msg-content');
+        var partialText = contentEl ? contentEl.textContent : '';
+        finalizeStreamingMessage(streaming, partialText);
+        appendSystemMessage('Response stopped.');
+      }
     });
 
     // Clear chat
@@ -124,6 +136,11 @@
     // Temperature slider
     if (dom.settingsTemperature) dom.settingsTemperature.addEventListener('input', function () {
       if (dom.settingsTempValue) dom.settingsTempValue.textContent = dom.settingsTemperature.value;
+    });
+
+    // Context depth slider
+    if (dom.settingsContextDepth) dom.settingsContextDepth.addEventListener('input', function () {
+      if (dom.settingsContextDepthValue) dom.settingsContextDepthValue.textContent = dom.settingsContextDepth.value;
     });
 
     // Fetch Ollama models
@@ -287,24 +304,61 @@
       return;
     }
 
+    // Word count target for expand_scene and improve
+    if (actionId === 'expand_scene' || actionId === 'improve') {
+      showWordCountInput(actionId, function (target, currentCount) {
+        if (target) {
+          prompt += '\n\nTarget approximately ' + target + ' words. Current word count: ' + currentCount + '.';
+        }
+        executeActionWithPrompt(actionId, prompt);
+      });
+      return;
+    }
+
+    executeActionWithPrompt(actionId, prompt);
+  }
+
+  function executeActionWithPrompt(actionId, prompt) {
     // Show action label in chat
     var action = window.ai.PREDEFINED_ACTIONS[actionId];
     appendMessage('user', action ? action.icon + ' ' + action.label : prompt);
+    if (window.outputLog) window.outputLog('AI: ' + (action ? action.label : actionId) + (cachedSettings ? ' [' + cachedSettings.model + ']' : ''), 'info', 'debug');
 
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
 
-    window.ai.executeAction(actionId, currentStoryName, cachedSettings, cachedBible, {
+    // Store prompt metadata for regeneration
+    msgEl.setAttribute('data-action-id', actionId || '');
+    msgEl.setAttribute('data-prompt', prompt);
+
+    // Use sendChat with the resolved+modified prompt (not executeAction,
+    // which would re-resolve and lose the word count suffix)
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
         finalizeStreamingMessage(msgEl, result.text);
         setStreaming(false);
+        // After continuity check, store result and show fix button
+        if (actionId === 'check_continuity') {
+          // Only store if issues were found (not "no issues" responses)
+          var lower = result.text.toLowerCase();
+          if (lower.indexOf('no continuity issues') === -1 && lower.indexOf('no issues found') === -1) {
+            window.ai.setContinuityResult(currentStoryName, result.text);
+          }
+          renderActions();
+        }
+        // After fix continuity, clear the flag and refresh actions
+        if (actionId === 'fix_continuity') {
+          window.ai.clearContinuityResult(currentStoryName);
+          renderActions();
+        }
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
         appendSystemMessage('Error: ' + err.message);
+        if (window.outputLog) window.outputLog('AI error: ' + err.message, 'error', 'debug');
         setStreaming(false);
       }
     });
@@ -353,6 +407,31 @@
     scrollChatToBottom();
   }
 
+  // Mark an action button as applied and show an undo button alongside it
+  function markApplied(btn, actionsDiv) {
+    var originalLabel = btn.textContent;
+    btn.textContent = 'Applied!';
+    btn.disabled = true;
+
+    // Add undo button if not already present
+    if (actionsDiv && !actionsDiv.querySelector('.ai-undo-btn')) {
+      var undoBtn = document.createElement('button');
+      undoBtn.className = 'ai-msg-action-btn ai-undo-btn';
+      undoBtn.textContent = 'Undo';
+      undoBtn.addEventListener('click', function () {
+        if (window.editor && window.editor.undo) {
+          window.editor.undo();
+          undoBtn.textContent = 'Undone!';
+          undoBtn.disabled = true;
+          // Re-enable the apply button so they can re-apply if needed
+          btn.textContent = originalLabel;
+          btn.disabled = false;
+        }
+      });
+      actionsDiv.appendChild(undoBtn);
+    }
+  }
+
   function finalizeStreamingMessage(el, fullText) {
     if (!el) return;
     el.classList.remove('ai-msg-streaming');
@@ -361,37 +440,104 @@
     // Extract ink code from the response
     var inkCode = extractInkCode(fullText);
 
+    // Run pre-apply validation on the extracted ink
+    var validation = inkCode ? validateAiOutput(inkCode) : null;
+
     var actionsDiv = document.createElement('div');
     actionsDiv.className = 'ai-msg-actions';
     var hasButtons = false;
+    var hasBlockingErrors = validation && validation.errors.length > 0;
 
-    // Apply to selected knot (single knot responses)
+    // Show validation banner if issues found
+    if (validation && (validation.errors.length > 0 || validation.warnings.length > 0)) {
+      var bannerDiv = document.createElement('div');
+      bannerDiv.className = 'ai-validation-banner';
+      if (validation.errors.length > 0) bannerDiv.classList.add('ai-validation-errors');
+      else bannerDiv.classList.add('ai-validation-warnings');
+
+      var bannerHtml = '';
+      if (validation.errors.length > 0) {
+        bannerHtml += '<strong>Errors:</strong> ';
+        bannerHtml += validation.errors.map(function (e) { return escapeHtml(e); }).join('; ');
+      }
+      if (validation.warnings.length > 0) {
+        if (bannerHtml) bannerHtml += '<br>';
+        bannerHtml += '<strong>Warnings:</strong> ';
+        bannerHtml += validation.warnings.map(function (w) { return escapeHtml(w); }).join('; ');
+      }
+      bannerDiv.innerHTML = bannerHtml;
+      actionsDiv.appendChild(bannerDiv);
+    }
+
+    // Apply to selected knot (single knot responses) — with diff preview
     var selectedKnot = window.editor && window.editor.state && window.editor.state.selectedKnot;
     if (selectedKnot && inkCode) {
       var applyBtn = document.createElement('button');
       applyBtn.className = 'ai-msg-action-btn';
       applyBtn.textContent = 'Apply to ' + selectedKnot;
-      applyBtn.addEventListener('click', function () {
-        applyToKnot(selectedKnot, inkCode);
-        applyBtn.textContent = 'Applied!';
-        applyBtn.disabled = true;
+      applyBtn.addEventListener('click', function (e) {
+        // Shift+click bypasses diff preview (power user shortcut)
+        if (e.shiftKey) {
+          applyToKnot(selectedKnot, inkCode);
+          markApplied(applyBtn, actionsDiv);
+          return;
+        }
+        // Show diff preview
+        var oldSource = window.editor.getKnotSource(selectedKnot) || '';
+        var newInk = inkCode.replace(/^===\s*\w+\s*===\s*\n?/, '');
+        var newSource = '=== ' + selectedKnot + ' ===\n' + newInk;
+        showDiffModal(selectedKnot, oldSource, newSource, function () {
+          applyToKnot(selectedKnot, inkCode);
+          markApplied(applyBtn, actionsDiv);
+        });
       });
       actionsDiv.appendChild(applyBtn);
       hasButtons = true;
     }
 
-    // Insert as new knots (multi-knot responses)
+    // Multi-knot responses: decide between Update/Insert based on whether knots exist
     if (inkCode && /===\s*\w+\s*===/m.test(inkCode)) {
-      var insertBtn = document.createElement('button');
-      insertBtn.className = 'ai-msg-action-btn';
-      insertBtn.textContent = 'Insert as new knots';
-      insertBtn.addEventListener('click', function () {
-        insertAsNewKnots(inkCode);
-        insertBtn.textContent = 'Inserted!';
-        insertBtn.disabled = true;
-      });
-      actionsDiv.appendChild(insertBtn);
-      hasButtons = true;
+      var parsed = parseKnotsFromSource(inkCode);
+      var existingKnots = window.editor && window.editor.state && window.editor.state.parsedData
+        ? window.editor.state.parsedData.knots : {};
+      var hasExisting = parsed.some(function (k) { return !!existingKnots[k.name]; });
+      var hasNew = parsed.some(function (k) { return !existingKnots[k.name]; });
+
+      // "Update existing knots" — replaces knots that already exist in the story
+      if (hasExisting) {
+        var updateBtn = document.createElement('button');
+        updateBtn.className = 'ai-msg-action-btn';
+        updateBtn.textContent = 'Update existing knots';
+        updateBtn.addEventListener('click', function () {
+          if (parsed.length >= 2) {
+            // Filter to only existing knots for the partial apply modal
+            showPartialApplyModal(parsed, function (selectedSource) {
+              replaceExistingKnots(selectedSource);
+              markApplied(updateBtn, actionsDiv);
+            });
+          } else {
+            replaceExistingKnots(inkCode);
+            markApplied(updateBtn, actionsDiv);
+          }
+        });
+        actionsDiv.appendChild(updateBtn);
+        hasButtons = true;
+      }
+
+      // "Insert as new knots" — only for knots that don't exist yet
+      if (hasNew) {
+        var newOnly = parsed.filter(function (k) { return !existingKnots[k.name]; });
+        var newSource = newOnly.map(function (k) { return k.source; }).join('\n\n');
+        var insertBtn = document.createElement('button');
+        insertBtn.className = 'ai-msg-action-btn';
+        insertBtn.textContent = 'Insert ' + newOnly.length + ' new knot' + (newOnly.length !== 1 ? 's' : '');
+        insertBtn.addEventListener('click', function () {
+          insertAsNewKnots(newSource);
+          markApplied(insertBtn, actionsDiv);
+        });
+        actionsDiv.appendChild(insertBtn);
+        hasButtons = true;
+      }
     }
 
     // Replace entire story (when response has many knots including start)
@@ -407,8 +553,7 @@
           window.editor.processSource(cleanedSource);
           if (window.editor.showToast) window.editor.showToast('Story loaded from AI response');
         }
-        replaceBtn.textContent = 'Loaded!';
-        replaceBtn.disabled = true;
+        markApplied(replaceBtn, actionsDiv);
       });
       actionsDiv.appendChild(replaceBtn);
       hasButtons = true;
@@ -439,6 +584,74 @@
       });
       actionsDiv.appendChild(copyBtn);
       hasButtons = true;
+    }
+
+    // Regenerate button — always available for assistant messages with a stored prompt
+    var storedPrompt = el.getAttribute('data-prompt');
+    if (storedPrompt) {
+      var regenBtn = document.createElement('button');
+      regenBtn.className = 'ai-msg-action-btn ai-regen-btn';
+      regenBtn.textContent = 'Regenerate';
+      regenBtn.addEventListener('click', function () {
+        if (isStreaming) return;
+        var actionId = el.getAttribute('data-action-id') || '';
+        // Remove current assistant message + its user message from DOM
+        var userMsg = el.previousElementSibling;
+        if (userMsg && userMsg.classList.contains('ai-msg-user') && userMsg.parentNode) {
+          userMsg.parentNode.removeChild(userMsg);
+        }
+        if (el.parentNode) el.parentNode.removeChild(el);
+        // Re-send (both paths go through executeActionWithPrompt or manual replay)
+        if (actionId) {
+          executeActionWithPrompt(actionId, storedPrompt);
+        } else {
+          appendMessage('user', storedPrompt.length > 100 ? storedPrompt.substring(0, 100) + '...' : storedPrompt);
+          setStreaming(true);
+          var newMsgEl = appendMessage('assistant', '', true);
+          newMsgEl.setAttribute('data-prompt', storedPrompt);
+          window.ai.sendChat(currentStoryName, storedPrompt, cachedSettings, cachedBible, {
+            onChunk: function (chunk) {
+              if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
+            },
+            onDone: function (result) {
+              finalizeStreamingMessage(newMsgEl, result.text);
+              setStreaming(false);
+            },
+            onError: function (err) {
+              finalizeStreamingMessage(newMsgEl, '');
+              appendSystemMessage('Error: ' + err.message);
+              setStreaming(false);
+            }
+          });
+        }
+      });
+      actionsDiv.appendChild(regenBtn);
+      hasButtons = true;
+    }
+
+    // If there are blocking errors, disable apply/update/insert buttons and add override
+    if (hasBlockingErrors && hasButtons) {
+      var applyBtns = actionsDiv.querySelectorAll('.ai-msg-action-btn:not(.ai-regen-btn)');
+      for (var bi = 0; bi < applyBtns.length; bi++) {
+        var btnText = applyBtns[bi].textContent.toLowerCase();
+        if (btnText.indexOf('copy') === -1 && btnText.indexOf('view') === -1 && btnText.indexOf('regenerate') === -1) {
+          applyBtns[bi].disabled = true;
+          applyBtns[bi].title = 'Disabled due to validation errors';
+        }
+      }
+      var overrideBtn = document.createElement('button');
+      overrideBtn.className = 'ai-msg-action-btn ai-override-btn';
+      overrideBtn.textContent = 'Apply anyway';
+      overrideBtn.addEventListener('click', function () {
+        // Re-enable all disabled apply buttons and remove the override
+        var disabled = actionsDiv.querySelectorAll('.ai-msg-action-btn:disabled');
+        for (var di = 0; di < disabled.length; di++) {
+          disabled[di].disabled = false;
+          disabled[di].title = '';
+        }
+        overrideBtn.remove();
+      });
+      actionsDiv.appendChild(overrideBtn);
     }
 
     if (hasButtons) {
@@ -528,8 +741,9 @@
       }
 
       // Fix: # TYPE: tag concatenated with prose
-      // e.g., "# TYPE: plotKael equips the weapon"
-      var typeMatch = line.match(/^(#\s*TYPE:\s*\w+)\s*([A-Z].+)$/);
+      // Use known type values so we can split reliably regardless of prose case
+      var knownTypes = /^(#\s*TYPE:\s*(?:plot|decision|character|hub|ending|transition|flashback|exploration|combat|puzzle|dialogue|intro|outro|cutscene))\s*(.+)$/i;
+      var typeMatch = line.match(knownTypes);
       if (typeMatch) {
         result.push(typeMatch[1]);
         result.push('');
@@ -559,6 +773,195 @@
     return result.join('\n');
   }
 
+  // ── Pre-apply Validation ─────────────────────────────────
+
+  // Simple Levenshtein distance for fuzzy knot name matching
+  function levenshtein(a, b) {
+    if (a.length === 0) return b.length;
+    if (b.length === 0) return a.length;
+    var matrix = [];
+    for (var i = 0; i <= b.length; i++) matrix[i] = [i];
+    for (var j = 0; j <= a.length; j++) matrix[0][j] = j;
+    for (var i = 1; i <= b.length; i++) {
+      for (var j = 1; j <= a.length; j++) {
+        var cost = b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1;
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j - 1] + cost
+        );
+      }
+    }
+    return matrix[b.length][a.length];
+  }
+
+  function findClosestKnot(name, knotNames) {
+    var bestDist = Infinity;
+    var bestName = null;
+    for (var i = 0; i < knotNames.length; i++) {
+      var dist = levenshtein(name.toLowerCase(), knotNames[i].toLowerCase());
+      // Only suggest if distance is reasonable (< 40% of name length and <= 3)
+      if (dist < bestDist && dist <= 3 && dist < name.length * 0.4) {
+        bestDist = dist;
+        bestName = knotNames[i];
+      }
+    }
+    return bestName;
+  }
+
+  /**
+   * Validates AI-generated Ink source before applying.
+   * Returns { errors: [...], warnings: [...] } — errors block apply, warnings don't.
+   */
+  function validateAiOutput(inkSource, targetKnotName) {
+    var errors = [];
+    var warnings = [];
+    var lines = inkSource.split('\n');
+
+    // 1. Check mismatched braces per knot
+    var braceDepth = 0;
+    var currentKnot = targetKnotName || '(unknown)';
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var headerMatch = line.match(/^===\s*(\w+)\s*===/);
+      if (headerMatch) {
+        if (braceDepth !== 0) {
+          errors.push('Mismatched braces in "' + currentKnot + '" (depth ' + braceDepth + ' at end)');
+        }
+        braceDepth = 0;
+        currentKnot = headerMatch[1];
+        continue;
+      }
+      // Skip comments and tags
+      if (/^\s*\/\//.test(line) || /^\s*#/.test(line)) continue;
+      // Count braces (skip braces inside strings — rough heuristic)
+      var cleaned = line.replace(/"[^"]*"/g, '').replace(/'[^']*'/g, '');
+      for (var j = 0; j < cleaned.length; j++) {
+        if (cleaned[j] === '{') braceDepth++;
+        if (cleaned[j] === '}') braceDepth--;
+      }
+      if (braceDepth < 0) {
+        errors.push('Extra closing brace in "' + currentKnot + '" at line ' + (i + 1));
+        braceDepth = 0;
+      }
+    }
+    if (braceDepth !== 0) {
+      errors.push('Mismatched braces in "' + currentKnot + '" (depth ' + braceDepth + ' at end)');
+    }
+
+    // 2. Check for broken diverts — targets that don't exist in story or AI output
+    var existingKnots = {};
+    if (window.editor && window.editor.state && window.editor.state.parsedData) {
+      existingKnots = window.editor.state.parsedData.knots;
+    }
+    var aiKnotNames = {};
+    var headerMatches = inkSource.match(/^===\s*(\w+)\s*===/gm);
+    if (headerMatches) {
+      headerMatches.forEach(function (h) {
+        var m = h.match(/^===\s*(\w+)\s*===/);
+        if (m) aiKnotNames[m[1]] = true;
+      });
+    }
+    // Collect all known knot names for fuzzy matching
+    var allKnownNames = Object.keys(existingKnots).concat(Object.keys(aiKnotNames));
+
+    var divertPattern = /->\s*(\w+)/g;
+    var match;
+    var seenDiverts = {};
+    while ((match = divertPattern.exec(inkSource)) !== null) {
+      var target = match[1];
+      if (target === 'END' || target === 'DONE') continue;
+      if (seenDiverts[target]) continue; // Don't warn twice for same target
+      seenDiverts[target] = true;
+      if (!existingKnots[target] && !aiKnotNames[target]) {
+        var suggestion = findClosestKnot(target, allKnownNames);
+        var msg = 'Divert "-> ' + target + '" points to unknown knot';
+        if (suggestion) msg += ' (did you mean "' + suggestion + '"?)';
+        warnings.push(msg);
+      }
+    }
+
+    // 3. Check variable declarations and mutations
+    var existingVars = {};
+    var aiDeclaredVars = {};
+    if (window.editor && window.editor.state && window.editor.state.parsedData &&
+        window.editor.state.parsedData.variables) {
+      var vars = window.editor.state.parsedData.variables;
+      for (var v in vars) {
+        if (vars.hasOwnProperty(v)) existingVars[v] = true;
+      }
+    }
+    // Collect AI-declared VARs
+    var varDeclPattern = /^\s*VAR\s+(\w+)\s*=/gm;
+    while ((match = varDeclPattern.exec(inkSource)) !== null) {
+      aiDeclaredVars[match[1]] = true;
+      if (existingVars[match[1]]) {
+        warnings.push('Duplicate VAR declaration: "' + match[1] + '" already exists');
+      }
+    }
+    // Check for mutations of undeclared variables (~ varName = ...)
+    var varMutPattern = /^\s*~\s*(\w+)\s*=/gm;
+    while ((match = varMutPattern.exec(inkSource)) !== null) {
+      var varName = match[1];
+      if (!existingVars[varName] && !aiDeclaredVars[varName]) {
+        warnings.push('Variable "' + varName + '" is set but never declared with VAR');
+      }
+    }
+
+    // 4. Try inkjs Compiler if available (soft warning only — fragments may not compile cleanly)
+    if (window.inkjs && window.inkjs.Compiler) {
+      try {
+        // Build a compilable source: prepend existing VARs, then AI ink, then knot stubs
+        var varStubs = '';
+        var knotStubs = '';
+        var compileErrors = [];
+        // Add existing VAR declarations (before any knots, as Ink requires)
+        if (window.editor && window.editor.state && window.editor.state.parsedData) {
+          var storyVars = window.editor.state.parsedData.variables || {};
+          for (var sv in storyVars) {
+            if (storyVars.hasOwnProperty(sv) && !aiDeclaredVars[sv]) {
+              // Use the raw initial value from the parser (preserves strings, bools, numbers)
+              var rawVal = storyVars[sv].initial || '0';
+              varStubs += 'VAR ' + sv + ' = ' + rawVal + '\n';
+            }
+          }
+        }
+        // Add stub knots for existing divert targets (so compiler doesn't complain about external refs)
+        for (var sk in existingKnots) {
+          if (existingKnots.hasOwnProperty(sk) && !aiKnotNames[sk]) {
+            knotStubs += '=== ' + sk + ' ===\n-> END\n';
+          }
+        }
+        // Find the first knot name in AI source for the entry divert
+        var firstKnotMatch = inkSource.match(/^===\s*(\w+)\s*===/m);
+        var entryDivert = firstKnotMatch ? '-> ' + firstKnotMatch[1] + '\n' : '';
+        // VARs first, then entry divert + AI code, then knot stubs
+        var fullSource = varStubs + entryDivert + inkSource + '\n' + knotStubs;
+        var opts = new window.inkjs.CompilerOptions(null, [], false, function (msg, type) {
+          // Capture error messages from the compiler's error handler (type 2 = error)
+          if (type === 2) {
+            var clean = (msg || '').replace(/^ERROR:\s*/i, '').trim();
+            if (clean.length > 5) compileErrors.push(clean);
+          }
+        });
+        var compiler = new window.inkjs.Compiler(fullSource, opts);
+        compiler.Compile();
+        // Report as warnings, not errors — fragment compilation is inherently incomplete
+        compileErrors.forEach(function (ce) {
+          warnings.push('Ink compile: ' + ce.substring(0, 200));
+        });
+      } catch (e) {
+        // Compiler threw — report as warning since fragments often fail
+        var errMsg = (e.message || e.toString()).trim();
+        if (errMsg && errMsg.length > 5 && errMsg !== 'Compilation failed') {
+          warnings.push('Ink compile: ' + errMsg.substring(0, 200));
+        }
+      }
+    }
+
+    return { errors: errors, warnings: warnings };
+  }
+
   // ── Source Viewer Modal ──────────────────────────────────
 
   function openSourceViewer(inkCode) {
@@ -580,6 +983,7 @@
           '</div>' +
           '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
             '<button class="btn btn-secondary" id="ai-source-copy">Copy</button>' +
+            '<button class="btn btn-accent" id="ai-source-apply">Apply Edited</button>' +
             '<button class="btn btn-accent" id="ai-source-load">Load as Story</button>' +
             '<button class="btn btn-secondary" id="ai-source-close2">Close</button>' +
           '</div>' +
@@ -603,6 +1007,42 @@
           copyBtn.textContent = 'Copied!';
           setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
         });
+      });
+
+      // Apply Edited — apply edited source to selected knot or as replacement
+      var applyEditedBtn = document.getElementById('ai-source-apply');
+      if (applyEditedBtn) applyEditedBtn.addEventListener('click', function () {
+        var ta = document.getElementById('ai-source-textarea');
+        if (!ta || !window.editor) return;
+        var editedInk = postProcessInk(ta.value);
+        var selectedKnot = window.editor.state && window.editor.state.selectedKnot;
+        var parsed = parseKnotsFromSource(editedInk);
+        var existingKnots = window.editor.state && window.editor.state.parsedData
+          ? window.editor.state.parsedData.knots : {};
+
+        if (parsed.length === 1 && selectedKnot) {
+          // Single knot — show diff and apply to selected knot
+          var oldSource = window.editor.getKnotSource(selectedKnot) || '';
+          var newInk = editedInk.replace(/^===\s*\w+\s*===\s*\n?/, '');
+          var newSource = '=== ' + selectedKnot + ' ===\n' + newInk;
+          modal.hidden = true;
+          showDiffModal(selectedKnot, oldSource, newSource, function () {
+            applyToKnot(selectedKnot, editedInk);
+          });
+        } else if (parsed.length > 0) {
+          // Multi-knot — use smart routing
+          var hasExisting = parsed.some(function (k) { return !!existingKnots[k.name]; });
+          if (hasExisting) {
+            replaceExistingKnots(editedInk);
+          } else {
+            insertAsNewKnots(editedInk);
+          }
+          modal.hidden = true;
+        } else if (selectedKnot) {
+          // No knot headers detected — apply as-is to selected knot
+          applyToKnot(selectedKnot, editedInk);
+          modal.hidden = true;
+        }
       });
 
       // Load
@@ -687,6 +1127,291 @@
     });
   }
 
+  // ── Dead-end Detection Banner ─────────────────────────────
+
+  var deadEndBanner = null;
+
+  function initDeadEndBanner() {
+    if (!window.TSCore) return;
+    window.TSCore.on('inspector:shown', function (name) {
+      updateDeadEndBanner(name);
+      renderActions(); // Refresh action grid for new knot context (e.g. Fix Errors visibility)
+    });
+    window.TSCore.on('inspector:cleared', function () {
+      hideDeadEndBanner();
+      renderActions();
+    });
+  }
+
+  function updateDeadEndBanner(knotName) {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) { hideDeadEndBanner(); return; }
+    var knot = editor.state.parsedData.knots[knotName];
+    if (!knot) { hideDeadEndBanner(); return; }
+
+    var choices = knot.choices || [];
+    var diverts = knot.diverts || [];
+    var hasExits = choices.length > 0 || diverts.length > 0;
+
+    if (hasExits) { hideDeadEndBanner(); return; }
+
+    // Show dead-end banner
+    if (!deadEndBanner || !deadEndBanner.parentNode) {
+      deadEndBanner = document.createElement('div');
+      deadEndBanner.className = 'ai-dead-end-banner';
+      deadEndBanner.innerHTML =
+        '<span class="ai-dead-end-text">This scene is a dead end &mdash; no choices or exits.</span>' +
+        '<button class="ai-dead-end-btn">Add Choices</button>';
+      deadEndBanner.querySelector('.ai-dead-end-btn').addEventListener('click', function () {
+        handleAction('add_choices');
+      });
+      // Insert before the input bar
+      var inputBar = dom.aiPanel && dom.aiPanel.querySelector('.ai-input-bar');
+      if (inputBar) {
+        inputBar.parentNode.insertBefore(deadEndBanner, inputBar);
+      }
+    }
+    deadEndBanner.hidden = false;
+  }
+
+  function hideDeadEndBanner() {
+    if (deadEndBanner) deadEndBanner.hidden = true;
+  }
+
+  // ── LCS Diff Algorithm ──────────────────────────────────
+
+  function computeLineDiff(oldText, newText) {
+    var oldLines = oldText.split('\n');
+    var newLines = newText.split('\n');
+    var m = oldLines.length;
+    var n = newLines.length;
+
+    // Build LCS table
+    var dp = [];
+    for (var i = 0; i <= m; i++) {
+      dp[i] = [];
+      for (var j = 0; j <= n; j++) {
+        if (i === 0 || j === 0) { dp[i][j] = 0; }
+        else if (oldLines[i - 1] === newLines[j - 1]) { dp[i][j] = dp[i - 1][j - 1] + 1; }
+        else { dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]); }
+      }
+    }
+
+    // Backtrack to build diff
+    var diff = [];
+    var oi = m, ni = n;
+    while (oi > 0 || ni > 0) {
+      if (oi > 0 && ni > 0 && oldLines[oi - 1] === newLines[ni - 1]) {
+        diff.unshift({ type: 'same', line: oldLines[oi - 1] });
+        oi--; ni--;
+      } else if (ni > 0 && (oi === 0 || dp[oi][ni - 1] >= dp[oi - 1][ni])) {
+        diff.unshift({ type: 'add', line: newLines[ni - 1] });
+        ni--;
+      } else {
+        diff.unshift({ type: 'remove', line: oldLines[oi - 1] });
+        oi--;
+      }
+    }
+    return diff;
+  }
+
+  // ── Diff Preview Modal ──────────────────────────────────
+
+  function showDiffModal(knotName, oldSource, newSource, onConfirm) {
+    var modal = document.getElementById('ai-diff-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-diff-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:700px">' +
+          '<div class="node-editor-header">' +
+            '<h3 id="ai-diff-title">Review Changes</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-diff-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" style="padding:0">' +
+            '<pre id="ai-diff-content" class="ai-diff-pre"></pre>' +
+          '</div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-diff-cancel">Cancel</button>' +
+            '<button class="btn btn-accent" id="ai-diff-apply">Apply Changes</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      var closeBtn = document.getElementById('ai-diff-close');
+      var cancelBtn = document.getElementById('ai-diff-cancel');
+      function hide() { modal.hidden = true; }
+      if (backdrop) backdrop.addEventListener('click', hide);
+      if (closeBtn) closeBtn.addEventListener('click', hide);
+      if (cancelBtn) cancelBtn.addEventListener('click', hide);
+    }
+
+    // Update title
+    var title = document.getElementById('ai-diff-title');
+    if (title) title.textContent = 'Review Changes: ' + knotName;
+
+    // Render diff
+    var diff = computeLineDiff(oldSource, newSource);
+    var pre = document.getElementById('ai-diff-content');
+    if (pre) {
+      pre.innerHTML = '';
+      for (var i = 0; i < diff.length; i++) {
+        var line = document.createElement('div');
+        line.className = 'ai-diff-line ai-diff-' + diff[i].type;
+        var prefix = diff[i].type === 'add' ? '+ ' : diff[i].type === 'remove' ? '- ' : '  ';
+        line.textContent = prefix + diff[i].line;
+        pre.appendChild(line);
+      }
+    }
+
+    // Bind apply button (replace handler each time)
+    var applyBtn = document.getElementById('ai-diff-apply');
+    if (applyBtn) {
+      var newApply = applyBtn.cloneNode(true);
+      applyBtn.parentNode.replaceChild(newApply, applyBtn);
+      newApply.addEventListener('click', function () {
+        modal.hidden = true;
+        onConfirm();
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ── Partial Apply Modal ─────────────────────────────────
+
+  function parseKnotsFromSource(inkSource) {
+    var lines = inkSource.split('\n');
+    var knots = [];
+    var current = null;
+
+    for (var i = 0; i < lines.length; i++) {
+      var match = lines[i].match(/^===\s*(\w+)\s*===\s*$/);
+      if (match) {
+        if (current) knots.push(current);
+        current = { name: match[1], lines: [lines[i]] };
+      } else if (current) {
+        current.lines.push(lines[i]);
+      }
+    }
+    if (current) knots.push(current);
+
+    return knots.map(function (k) {
+      return { name: k.name, source: k.lines.join('\n') };
+    });
+  }
+
+  function showPartialApplyModal(knots, onApply) {
+    var modal = document.getElementById('ai-partial-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-partial-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:500px">' +
+          '<div class="node-editor-header">' +
+            '<h3>Select Knots to Insert</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-partial-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" id="ai-partial-body" style="padding:12px;max-height:400px;overflow-y:auto"></div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-partial-cancel">Cancel</button>' +
+            '<button class="btn btn-accent" id="ai-partial-insert">Insert Selected</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      var closeBtn = document.getElementById('ai-partial-close');
+      var cancelBtn = document.getElementById('ai-partial-cancel');
+      function hide() { modal.hidden = true; }
+      if (backdrop) backdrop.addEventListener('click', hide);
+      if (closeBtn) closeBtn.addEventListener('click', hide);
+      if (cancelBtn) cancelBtn.addEventListener('click', hide);
+    }
+
+    // Build checkbox list
+    var body = document.getElementById('ai-partial-body');
+    if (!body) return;
+    body.innerHTML = '';
+
+    var existingKnots = window.editor && window.editor.state && window.editor.state.parsedData
+      ? window.editor.state.parsedData.knots : {};
+
+    for (var i = 0; i < knots.length; i++) {
+      var k = knots[i];
+      var exists = !!existingKnots[k.name];
+      var preview = k.source.split('\n').slice(1, 3).join(' ').substring(0, 80);
+
+      var row = document.createElement('label');
+      row.className = 'ai-partial-row';
+      row.innerHTML =
+        '<input type="checkbox" class="ai-partial-check" data-idx="' + i + '" checked>' +
+        '<div class="ai-partial-info">' +
+          '<span class="ai-partial-name">' + escapeHtml(k.name) + '</span>' +
+          (exists ? '<span class="ai-partial-badge ai-partial-exists">exists</span>' : '<span class="ai-partial-badge ai-partial-new">new</span>') +
+          '<div class="ai-partial-preview">' + escapeHtml(preview) + '</div>' +
+        '</div>';
+      body.appendChild(row);
+    }
+
+    // Bind insert button
+    var insertBtn = document.getElementById('ai-partial-insert');
+    if (insertBtn) {
+      var newBtn = insertBtn.cloneNode(true);
+      insertBtn.parentNode.replaceChild(newBtn, insertBtn);
+      newBtn.addEventListener('click', function () {
+        var selected = [];
+        body.querySelectorAll('.ai-partial-check:checked').forEach(function (cb) {
+          var idx = parseInt(cb.getAttribute('data-idx'), 10);
+          if (knots[idx]) selected.push(knots[idx].source);
+        });
+        modal.hidden = true;
+        if (selected.length > 0) {
+          onApply(selected.join('\n\n'));
+        }
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ── Word Count Target Input ─────────────────────────────
+
+  function showWordCountInput(actionId, callback) {
+    var editor = window.editor;
+    var currentCount = 0;
+    if (editor && editor.state && editor.state.parsedData && editor.state.selectedKnot) {
+      var knot = editor.state.parsedData.knots[editor.state.selectedKnot];
+      if (knot) currentCount = window.TSCore.countKnotWords(knot);
+    }
+
+    var banner = document.createElement('div');
+    banner.className = 'ai-word-count-input';
+    banner.innerHTML =
+      '<span>Word target (current: ' + currentCount + '):</span>' +
+      '<input type="number" class="form-input form-input-sm" id="ai-wc-target" placeholder="optional" style="width:80px">' +
+      '<button class="btn btn-sm btn-accent" id="ai-wc-go">Go</button>' +
+      '<button class="btn btn-sm btn-secondary" id="ai-wc-skip">Skip</button>';
+
+    var inputBar = dom.aiPanel && dom.aiPanel.querySelector('.ai-input-bar');
+    if (inputBar) inputBar.parentNode.insertBefore(banner, inputBar);
+
+    banner.querySelector('#ai-wc-go').addEventListener('click', function () {
+      var target = parseInt(banner.querySelector('#ai-wc-target').value, 10);
+      banner.remove();
+      callback(target || null, currentCount);
+    });
+    banner.querySelector('#ai-wc-skip').addEventListener('click', function () {
+      banner.remove();
+      callback(null, currentCount);
+    });
+  }
+
   // ── Apply / Insert ───────────────────────────────────────
 
   function applyToKnot(knotName, inkSource) {
@@ -698,13 +1423,36 @@
     // Undo checkpoint
     if (editor.pushUndo) editor.pushUndo('AI: apply to ' + knotName);
 
-    // Strip the === header if present in inkSource (we keep the existing one)
-    var source = inkSource.replace(/^===\s*\w+\s*===\s*\n?/, '');
+    // Split multi-knot response: apply only the first knot, insert extras separately
+    var parsed = parseKnotsFromSource(inkSource);
+    var firstKnotSource;
+    var extraKnots = '';
+
+    if (parsed.length > 1) {
+      // First knot is the one being applied (may or may not match knotName)
+      firstKnotSource = parsed[0].source;
+      // Remaining knots are new targets — insert them separately
+      extraKnots = parsed.slice(1).map(function (k) { return k.source; }).join('\n\n');
+    } else {
+      firstKnotSource = inkSource;
+    }
+
+    // Strip the === header if present (we keep the existing one)
+    var source = firstKnotSource.replace(/^===\s*\w+\s*===\s*\n?/, '');
     knot.rawSource = '=== ' + knotName + ' ===\n' + source;
     knot._modified = true;
 
+    // Append extra knots (new targets) to raw source
+    if (extraKnots) {
+      var processed = postProcessInk(extraKnots);
+      editor.state.rawSource += '\n\n' + processed;
+    }
+
     if (editor.reprocessAfterEdit) editor.reprocessAfterEdit(knotName);
-    if (editor.showToast) editor.showToast('Applied AI changes to ' + knotName);
+    if (window.outputLog) window.outputLog('AI applied to "' + knotName + '"', 'info');
+    var msg = 'Applied AI changes to ' + knotName;
+    if (parsed.length > 1) msg += ' + inserted ' + (parsed.length - 1) + ' new knot(s)';
+    if (editor.showToast) editor.showToast(msg);
 
     // Log action
     if (window.aiStore) {
@@ -722,26 +1470,96 @@
     }
   }
 
+  function replaceExistingKnots(inkSource) {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return;
+
+    var parsed = parseKnotsFromSource(inkSource);
+    if (parsed.length === 0) return;
+
+    if (editor.pushUndo) editor.pushUndo('AI: update existing knots');
+
+    var replaced = 0;
+    var inserted = 0;
+    for (var i = 0; i < parsed.length; i++) {
+      var knotName = parsed[i].name;
+      var knot = editor.state.parsedData.knots[knotName];
+      if (knot) {
+        // Replace existing knot's rawSource
+        knot.rawSource = parsed[i].source;
+        knot._modified = true;
+        replaced++;
+      } else {
+        // New knot — append to source
+        var processed = postProcessInk(parsed[i].source);
+        editor.state.rawSource += '\n\n' + processed;
+        inserted++;
+      }
+    }
+
+    if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+    var msg = 'Updated ' + replaced + ' knot' + (replaced !== 1 ? 's' : '');
+    if (inserted > 0) msg += ', inserted ' + inserted + ' new';
+    if (editor.showToast) editor.showToast(msg);
+
+    // Log
+    if (window.aiStore) {
+      window.aiStore.addDecisionLog({
+        storyName: currentStoryName,
+        type: 'replace',
+        summary: msg
+      }).catch(function () {});
+    }
+  }
+
   function insertAsNewKnots(inkSource) {
     var editor = window.editor;
     if (!editor || !editor.state) return;
 
-    if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
+    // Check for duplicate knot names before inserting
+    var parsed = parseKnotsFromSource(inkSource);
+    var existingKnots = editor.state.parsedData ? editor.state.parsedData.knots : {};
+    var dupes = parsed.filter(function (k) { return !!existingKnots[k.name]; });
+    var newOnly = parsed.filter(function (k) { return !existingKnots[k.name]; });
 
-    // Append to raw source (post-process first)
-    var processed = postProcessInk(inkSource);
-    editor.state.rawSource += '\n\n' + processed;
-
-    if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
-    if (editor.showToast) editor.showToast('Inserted new knots from AI');
+    // If some knots already exist, handle inline (single undo entry)
+    if (dupes.length > 0 && newOnly.length > 0) {
+      // Mixed: replace existing in-place, then append new
+      if (editor.pushUndo) editor.pushUndo('AI: insert + update knots');
+      for (var di = 0; di < dupes.length; di++) {
+        var dupeKnot = existingKnots[dupes[di].name];
+        if (dupeKnot) {
+          dupeKnot.rawSource = dupes[di].source;
+          dupeKnot._modified = true;
+        }
+      }
+      var newSource = postProcessInk(newOnly.map(function (k) { return k.source; }).join('\n\n'));
+      editor.state.rawSource += '\n\n' + newSource;
+      if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+      if (editor.showToast) editor.showToast('Updated ' + dupes.length + ' existing + inserted ' + newOnly.length + ' new knot(s)');
+    } else if (dupes.length > 0 && newOnly.length === 0) {
+      // All duplicates — redirect entirely to replace
+      replaceExistingKnots(inkSource);
+      return;
+    } else {
+      // All new — normal insert
+      if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
+      var processed = postProcessInk(inkSource);
+      editor.state.rawSource += '\n\n' + processed;
+      if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+      if (editor.showToast) editor.showToast('Inserted ' + newOnly.length + ' new knot(s) from AI');
+    }
 
     // Log
-    var knotCount = (processed.match(/^===\s*\w+\s*===/gm) || []).length;
+    var totalCount = parsed.length;
     if (window.aiStore) {
+      var summary = dupes.length > 0
+        ? 'Updated ' + dupes.length + ' + inserted ' + newOnly.length + ' knot(s) from AI'
+        : 'Inserted ' + totalCount + ' new knot(s) from AI';
       window.aiStore.addDecisionLog({
         storyName: currentStoryName,
         type: 'insert',
-        summary: 'Inserted ' + knotCount + ' new knot(s) from AI'
+        summary: summary
       }).catch(function () {});
     }
   }
@@ -766,6 +1584,9 @@
     appendMessage('user', text);
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
+
+    // Store prompt metadata for regeneration
+    msgEl.setAttribute('data-prompt', text);
 
     window.ai.sendChat(currentStoryName, text, cachedSettings, cachedBible, {
       onChunk: function (chunk) {
@@ -811,6 +1632,11 @@
     }
     if (dom.settingsCustomPrompt) dom.settingsCustomPrompt.value = cachedSettings.customSystemPrompt || '';
     if (dom.settingsMaxTokens) dom.settingsMaxTokens.value = cachedSettings.maxTokens || 4096;
+    if (dom.settingsTone) dom.settingsTone.value = cachedSettings.tonePreset || '';
+    if (dom.settingsContextDepth) {
+      dom.settingsContextDepth.value = cachedSettings.contextDepth || 2;
+      if (dom.settingsContextDepthValue) dom.settingsContextDepthValue.textContent = cachedSettings.contextDepth || 2;
+    }
 
     // Render custom actions
     renderCustomActionsEditor();
@@ -947,6 +1773,8 @@
     cachedSettings.customSystemPrompt = dom.settingsCustomPrompt ? dom.settingsCustomPrompt.value : '';
     cachedSettings.maxTokens = dom.settingsMaxTokens ? parseInt(dom.settingsMaxTokens.value, 10) : 4096;
     cachedSettings.customActions = readCustomActionsFromEditor();
+    cachedSettings.tonePreset = dom.settingsTone ? dom.settingsTone.value : '';
+    cachedSettings.contextDepth = dom.settingsContextDepth ? parseInt(dom.settingsContextDepth.value, 10) : 2;
 
     window.aiStore.saveSettings(cachedSettings).then(function () {
       dom.settingsModal.hidden = true;
@@ -1393,12 +2221,102 @@
     }
   }
 
+  // ── Fix Issue from Inspector ──────────────────────────────
+
+  function fixIssue(knotName, issueMessage) {
+    if (!cachedSettings) { openSettingsModal(); return; }
+    if (isStreaming) return;
+
+    // Ensure panel is visible
+    if (dom.aiPanel) {
+      dom.aiPanel.hidden = false;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.add('active');
+    }
+
+    // Select the knot
+    if (window.editor && window.editor.selectKnot) window.editor.selectKnot(knotName);
+
+    // Build a tightly scoped fix prompt with example
+    var knotSource = window.editor && window.editor.getKnotSource ? window.editor.getKnotSource(knotName) : '';
+
+    // Get all knot names for context (so AI knows valid targets)
+    var allKnotNames = [];
+    if (window.editor && window.editor.state && window.editor.state.parsedData) {
+      allKnotNames = Object.keys(window.editor.state.parsedData.knots);
+    }
+
+    var prompt = 'Fix ONLY this one issue in scene "' + knotName + '".\n\n' +
+      'ISSUE: ' + issueMessage + '\n\n' +
+      'CURRENT SOURCE:\n```ink\n' + knotSource + '\n```\n\n' +
+      (allKnotNames.length > 0 ? 'EXISTING KNOTS IN STORY: ' + allKnotNames.join(', ') + '\n\n' : '') +
+      'EXAMPLE — Fixing a broken divert:\n' +
+      'Issue: Choice points to "tavern" but that scene doesn\'t exist.\n' +
+      'Before:\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> tavern\n* [Go home] -> home\n```\n' +
+      'After (option A — fix the divert to an existing knot):\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> town_square\n* [Go home] -> home\n```\n' +
+      'After (option B — create the missing knot):\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> tavern\n* [Go home] -> home\n\n=== tavern ===\n# TYPE: hub\nThe tavern is warm and inviting.\n* [Return to market] -> market\n```\n\n' +
+      'RULES:\n' +
+      '1. Return ONLY the corrected ```ink code block — no explanations before or after.\n' +
+      '2. Include ONLY "' + knotName + '" unless you must create a missing target knot.\n' +
+      '3. Make the MINIMUM change. Keep all existing prose, choices, tags, and variables.\n' +
+      '4. Do NOT rewrite, rearrange, add, or remove content beyond the fix.\n' +
+      '5. If the issue is a missing target, prefer using an existing knot from the list above.\n' +
+      '6. If you must create a new knot, make it minimal (TYPE tag + 1-2 lines + choices back).';
+
+    appendMessage('user', '\uD83D\uDD27 Fix: ' + issueMessage);
+    setStreaming(true);
+    var msgEl = appendMessage('assistant', '', true);
+    msgEl.setAttribute('data-prompt', prompt);
+    msgEl.setAttribute('data-action-id', 'fix_issues');
+
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+      onChunk: function (chunk) {
+        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+      },
+      onDone: function (result) {
+        finalizeStreamingMessage(msgEl, result.text);
+        setStreaming(false);
+      },
+      onError: function (err) {
+        finalizeStreamingMessage(msgEl, '');
+        appendSystemMessage('Error: ' + err.message);
+        setStreaming(false);
+      }
+    });
+  }
+
+  // ── Trigger AI Action from External (context menu, etc.) ──
+
+  function triggerAction(actionId, knotName) {
+    if (isStreaming) return;
+    if (!cachedSettings) { openSettingsModal(); return; }
+
+    // Ensure panel is visible
+    if (dom.aiPanel) {
+      dom.aiPanel.hidden = false;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.add('active');
+    }
+
+    // Select the knot if specified
+    if (knotName && window.editor && window.editor.selectKnot) {
+      window.editor.selectKnot(knotName);
+    }
+
+    // Small delay to let selection propagate, then trigger the action
+    setTimeout(function () {
+      handleAction(actionId);
+    }, 50);
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.aiPanel = {
     init: init,
     onStoryLoaded: onStoryLoaded,
-    renderActions: renderActions
+    renderActions: renderActions,
+    fixIssue: fixIssue,
+    triggerAction: triggerAction
   };
 
   console.log('[TellStory] ai-panel.js loaded');
