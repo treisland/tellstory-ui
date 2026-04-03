@@ -7,22 +7,21 @@ console.log('[TellStory] graph.js v3 loaded');
 (function () {
   'use strict';
 
-  // Default colors (used as fallbacks and for type enumeration)
-  var TYPE_COLORS_DEFAULT = {
-    plot: '#4A90D9',
-    morning: '#F5A623',
-    evening: '#7B68EE',
-    hub: '#50C878',
-    ending: '#E74C3C',
-    utility: '#95A5A6',
-    character: '#00BCD4',
-    decision: '#FFD700',
-    investigation: '#26A69A',
-    transition: '#78909C',
-    trigger: '#FFB300',
-    merge: '#FF7043',
-    gate: '#FF5252'
-  };
+  // Default colors — derived from registry if available, with fallback
+  var TYPE_COLORS_DEFAULT = {};
+  if (window.TSCore && window.TSCore.KNOT_TYPE_REGISTRY) {
+    Object.keys(window.TSCore.KNOT_TYPE_REGISTRY).forEach(function (k) {
+      TYPE_COLORS_DEFAULT[k] = window.TSCore.KNOT_TYPE_REGISTRY[k].defaultColor;
+    });
+  } else {
+    // Fallback if core.js not loaded
+    TYPE_COLORS_DEFAULT = {
+      plot: '#4A90D9', subplot: '#9B59B6', character: '#00BCD4', flashback: '#7B68EE',
+      decision: '#FFD700', gate: '#FF5252', ending: '#E74C3C', hub: '#50C878',
+      utility: '#95A5A6', transition: '#78909C', merge: '#FF7043',
+      exploration: '#26A69A', combat: '#FFB300', intro: '#F5A623'
+    };
+  }
 
   // Read type colors from CSS variables (theme-aware)
   function getTypeColors() {
@@ -37,21 +36,19 @@ console.log('[TellStory] graph.js v3 loaded');
 
   var TYPE_COLORS = getTypeColors();
 
-  const TYPE_SHAPES = {
-    plot: 'roundrectangle',
-    morning: 'roundrectangle',
-    evening: 'roundrectangle',
-    hub: 'octagon',
-    ending: 'hexagon',
-    utility: 'rectangle',
-    character: 'roundrectangle',
-    decision: 'diamond',
-    investigation: 'roundrectangle',
-    transition: 'roundrectangle',
-    trigger: 'tag',
-    merge: 'roundrectangle',
-    gate: 'diamond'
-  };
+  var TYPE_SHAPES = {};
+  if (window.TSCore && window.TSCore.KNOT_TYPE_REGISTRY) {
+    Object.keys(window.TSCore.KNOT_TYPE_REGISTRY).forEach(function (k) {
+      TYPE_SHAPES[k] = window.TSCore.KNOT_TYPE_REGISTRY[k].shape;
+    });
+  } else {
+    TYPE_SHAPES = {
+      plot: 'roundrectangle', subplot: 'roundrectangle', character: 'roundrectangle', flashback: 'roundrectangle',
+      decision: 'diamond', gate: 'diamond', ending: 'hexagon', hub: 'octagon',
+      utility: 'rectangle', transition: 'rectangle', merge: 'rectangle',
+      exploration: 'ellipse', combat: 'ellipse', intro: 'barrel'
+    };
+  }
 
   // Portrait map — populated dynamically from editor state.characters
   var CHAR_PORTRAITS = {};
@@ -509,12 +506,17 @@ console.log('[TellStory] graph.js v3 loaded');
     return typeof window.dagre !== 'undefined';
   }
 
-  // Infer day number from knot name (day1_, day2_, etc.)
+  // Infer day number from DAY: tag or knot name pattern
   function inferDay(name) {
+    // Check DAY: tag from parsed data first
+    if (parsedData && parsedData.knots && parsedData.knots[name]) {
+      var dayTag = window.TSCore && window.TSCore.getKnotMeta(parsedData.knots[name], 'DAY');
+      if (dayTag) return parseInt(dayTag, 10) || 0;
+    }
+    // Fallback: name-based pattern
     var match = name.match(/day(\d+)/);
     if (match) return parseInt(match[1], 10);
-    if (name === 'start' || name.match(/^morning_desk$/)) return 1;
-    if (name.match(/^ending_/) || name.match(/^ending$/)) return 6; // endings after all days
+    if (name === 'start') return 1;
     return 0; // unknown
   }
 
@@ -590,8 +592,8 @@ console.log('[TellStory] graph.js v3 loaded');
             var type = node.data('type');
             if (type === 'hub' || node.id() === 'start') return 5;
             if (type === 'decision' || type === 'gate') return 4;
-            if (type === 'character' || type === 'investigation') return 3;
-            if (type === 'plot' || type === 'morning' || type === 'evening') return 2;
+            if (type === 'character' || type === 'exploration' || type === 'combat') return 3;
+            if (type === 'plot' || type === 'subplot' || type === 'flashback' || type === 'intro') return 2;
             if (type === 'ending') return 1;
             return 1;
           },

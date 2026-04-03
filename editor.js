@@ -819,33 +819,24 @@ console.log('[TellStory] editor.js v4 loaded');
     '#FF6B6B', '#48C9B0', '#F39C12', '#8E44AD', '#1ABC9C'
   ];
 
-  // --- Type display names (writer-friendly labels) ---
-  var TYPE_DISPLAY_NAMES = {
-    plot: 'Plot',
-    morning: 'Morning',
-    evening: 'Evening',
-    hub: 'Hub',
-    ending: 'Ending',
-    utility: 'System',
-    character: 'Character',
-    decision: 'Decision',
-    investigation: 'Investigation',
-    transition: 'Transition',
-    trigger: 'Event Trigger',
-    merge: 'Path Join',
-    gate: 'Condition Gate'
-  };
+  // --- Type display names (derived from core.js registry) ---
+  var TYPE_DISPLAY_NAMES = window.TSCore.TYPE_DISPLAY_NAMES;
 
   var NODE_TYPE_TEMPLATES = {
+    plot: {
+      narrative: 'The story continues...',
+      choices: [],
+      hint: 'Plot scenes advance the main narrative.'
+    },
+    subplot: {
+      narrative: 'Meanwhile, a side thread unfolds...',
+      choices: ['Follow the lead', 'Ignore it'],
+      hint: 'Subplot scenes are optional side stories or B-plots.'
+    },
     decision: {
       narrative: 'The reader faces a choice here...',
       choices: ['Option A', 'Option B'],
       hint: 'Decision scenes give readers 2 or more options to choose from.'
-    },
-    gate: {
-      narrative: 'This scene checks a condition before letting the reader proceed...',
-      choices: ['Continue'],
-      hint: 'Gate scenes use variables to control access. Add a condition to the choice below.'
     },
     hub: {
       narrative: 'From here, several paths are available...',
@@ -862,15 +853,25 @@ console.log('[TellStory] editor.js v4 loaded');
       choices: ['Talk to them', 'Walk away'],
       hint: 'Character scenes focus on interaction with a specific character.'
     },
-    investigation: {
-      narrative: 'You search for clues...',
+    exploration: {
+      narrative: 'You search the area for clues...',
       choices: ['Examine the desk', 'Check the window', 'Look under the rug'],
-      hint: 'Investigation scenes let readers explore and discover information.'
+      hint: 'Exploration scenes let readers investigate and discover information.'
     },
-    plot: {
-      narrative: 'The story continues...',
+    combat: {
+      narrative: 'Conflict erupts...',
+      choices: ['Fight', 'Flee', 'Negotiate'],
+      hint: 'Combat scenes involve confrontation or action sequences.'
+    },
+    flashback: {
+      narrative: 'The memory surfaces...',
       choices: [],
-      hint: 'Plot scenes advance the main narrative.'
+      hint: 'Flashback scenes show past events, dreams, or memories.'
+    },
+    intro: {
+      narrative: 'The story begins...',
+      choices: [],
+      hint: 'Intro scenes set the stage \u2014 prologues, openings, and setup.'
     }
   };
 
@@ -882,8 +883,8 @@ console.log('[TellStory] editor.js v4 loaded');
   var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
   var KNOWN_TAG_PREFIXES = [
     'TYPE', 'DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'DAY', 'GROUP',
-    'CHARACTER', 'ENDING', 'DECISION', 'INVESTIGATION', 'TRANSITION', 'TRIGGER',
-    'MERGE', 'GATE', 'FACT_CHECK', 'FACT_CHECK_DONE'
+    'CHARACTER', 'ENDING', 'DECISION', 'SUBPLOT', 'FLASHBACK', 'INTRO',
+    'EXPLORATION', 'COMBAT', 'TRANSITION', 'MERGE', 'GATE'
   ];
   // Expose for validator.js
   window.KNOWN_TAG_PREFIXES = KNOWN_TAG_PREFIXES;
@@ -1342,8 +1343,7 @@ console.log('[TellStory] editor.js v4 loaded');
   var state = window.TSCore ? window.TSCore.state : {
     parsedData: null, validationResults: null, rawSource: '', fileName: '',
     selectedKnot: null, knotListFilter: '', tagFilter: '',
-    activeTypes: new Set(['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
-      'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate']),
+    activeTypes: new Set(window.TSCore ? window.TSCore.ALL_KNOT_TYPES : ['plot', 'subplot', 'character', 'flashback', 'decision', 'gate', 'ending', 'hub', 'utility', 'transition', 'merge', 'exploration', 'combat', 'intro']),
     characters: [], heatmapActive: false, heatmapCharacter: null, editingCharacterIdx: -1
   };
 
@@ -1535,6 +1535,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
   function init() {
     cacheDom();
+    populateTypeLists();
     bindEvents();
     bindEditingEvents();
     bindMenuEvents();
@@ -1549,6 +1550,48 @@ console.log('[TellStory] editor.js v4 loaded');
     initInspectorCollapse();
     if (window.aiPanel && window.aiPanel.init) window.aiPanel.init();
     checkFirstRun();
+  }
+
+  // Populate all type dropdowns/checkboxes/menus from the registry
+  function populateTypeLists() {
+    var registry = window.TSCore.KNOT_TYPE_REGISTRY;
+    var types = window.TSCore.ALL_KNOT_TYPES;
+    var displayNames = window.TSCore.TYPE_DISPLAY_NAMES;
+
+    // 1. Filter checkboxes (View > Filter Types)
+    var filterList = document.getElementById('filter-type-list');
+    if (filterList) {
+      filterList.innerHTML = types.map(function (t) {
+        return '<label class="filter-item"><input type="checkbox" data-type="' + t + '" checked>' +
+          '<span class="filter-dot" style="background:var(--type-' + t + ')"></span>' +
+          displayNames[t] + '</label>';
+      }).join('');
+    }
+
+    // 2. Type select options (shared by multiple dropdowns)
+    var optionsHtml = types.map(function (t) {
+      return '<option value="' + t + '">' + displayNames[t] + '</option>';
+    }).join('');
+
+    // Multi-select type dropdown
+    var multiSel = document.getElementById('multi-type-select');
+    if (multiSel) multiSel.innerHTML = '<option value="">—</option>' + optionsHtml;
+
+    // Inspector type override
+    var inspSel = document.getElementById('inspector-type-override');
+    if (inspSel) inspSel.innerHTML = '<option value="">(auto)</option>' + optionsHtml;
+
+    // Add knot type dropdown
+    var addSel = document.getElementById('add-knot-type');
+    if (addSel) addSel.innerHTML = '<option value="">(auto-detect)</option>' + optionsHtml;
+
+    // 3. Context menu type items
+    var ctxSubmenu = document.getElementById('ctx-type-submenu');
+    if (ctxSubmenu) {
+      ctxSubmenu.innerHTML = types.map(function (t) {
+        return '<div class="context-menu-subitem" data-type="' + t + '">' + displayNames[t] + '</div>';
+      }).join('');
+    }
   }
 
   function initInspectorCollapse() {
@@ -1772,8 +1815,8 @@ console.log('[TellStory] editor.js v4 loaded');
         dom.tabCharacters.hidden = (tabName !== 'characters');
         var tabVariables = document.getElementById('tab-variables');
         if (tabVariables) tabVariables.hidden = (tabName !== 'variables');
-        var tabSystems = document.getElementById('tab-systems');
-        if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
+        var tabEvents = document.getElementById('tab-events');
+        if (tabEvents) tabEvents.hidden = (tabName !== 'events');
         if (tabName === 'variables') renderVariablesPanel();
       });
     });
@@ -2013,7 +2056,8 @@ console.log('[TellStory] editor.js v4 loaded');
   var projectConfig = {
     storyPath: null,        // e.g. '../story.ink'
     charactersPath: null,   // e.g. '../characters.js'
-    systemPaths: {}         // e.g. { messages: '../messages.js', events: '../events.js' }
+    eventsPath: null,       // e.g. '../story-events.json'
+    systemPaths: {}         // legacy compat
   };
 
   function loadFromProject() {
@@ -2030,7 +2074,9 @@ console.log('[TellStory] editor.js v4 loaded');
       .then(function (text) {
         state.fileName = projectConfig.storyPath.split('/').pop();
         processSource(text, !!projectConfig.charactersPath);
-        if (window.systemsEditor && window.systemsEditor.loadFromProject) {
+        if (window.storyEvents && projectConfig.eventsPath) {
+          window.storyEvents.loadEvents(projectConfig.eventsPath);
+        } else if (window.systemsEditor && window.systemsEditor.loadFromProject && projectConfig.systemPaths) {
           window.systemsEditor.loadFromProject(projectConfig.systemPaths);
         }
       })
@@ -2287,17 +2333,16 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     });
 
-    // Detect types from names/tags
+    // Detect types from tags (simple fallback — full parser handles classification)
     Object.keys(knots).forEach(function (name) {
       var knot = knots[name];
-      if (knot.tags.some(function (t) { return t.match(/ENDING/i); })) {
+      var typeTag = knot.tags.find(function (t) { return t.match(/^TYPE:\s*\w+/i); });
+      if (typeTag) {
+        knot.type = typeTag.replace(/^TYPE:\s*/i, '').toLowerCase();
+      } else if (knot.tags.some(function (t) { return t.match(/ENDING/i); })) {
         knot.type = 'ending';
-      } else if (name.match(/morning/i)) {
-        knot.type = 'morning';
-      } else if (name.match(/evening/i)) {
-        knot.type = 'evening';
-      } else if (name.match(/hub/i)) {
-        knot.type = 'hub';
+      } else if (name.match(/^ending_/)) {
+        knot.type = 'ending';
       } else {
         knot.type = 'plot';
       }
@@ -2583,16 +2628,16 @@ console.log('[TellStory] editor.js v4 loaded');
     hexagon: '<polygon points="7,2 21,2 27,14 21,26 7,26 1,14" fill="currentColor"/>',
     octagon: '<polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="currentColor"/>',
     rectangle: '<rect x="2" y="5" width="24" height="18" fill="currentColor"/>',
+    ellipse: '<ellipse cx="14" cy="14" rx="12" ry="9" fill="currentColor"/>',
+    barrel: '<path d="M4,6 Q14,2 24,6 L24,22 Q14,26 4,22 Z" fill="currentColor"/>',
     tag: '<polygon points="2,4 20,4 26,14 20,24 2,24" fill="currentColor"/>'
   };
 
-  // Type → shape mapping (mirrors graph.js TYPE_SHAPES)
-  var STENCIL_TYPE_SHAPES = {
-    plot: 'roundrectangle', morning: 'roundrectangle', evening: 'roundrectangle',
-    hub: 'octagon', ending: 'hexagon', utility: 'rectangle',
-    character: 'roundrectangle', decision: 'diamond', investigation: 'roundrectangle',
-    transition: 'roundrectangle', trigger: 'tag', merge: 'roundrectangle', gate: 'diamond'
-  };
+  // Type → shape mapping (derived from core.js registry)
+  var STENCIL_TYPE_SHAPES = {};
+  Object.keys(window.TSCore.KNOT_TYPE_REGISTRY).forEach(function (k) {
+    STENCIL_TYPE_SHAPES[k] = window.TSCore.KNOT_TYPE_REGISTRY[k].shape;
+  });
 
   function initStencilTray() {
     var grid = document.getElementById('stencil-grid');
@@ -6575,11 +6620,13 @@ console.log('[TellStory] editor.js v4 loaded');
      * @param {object} config
      * @param {string} config.storyPath - Path to the .ink file (e.g. '../story.ink')
      * @param {string} config.charactersPath - Path to characters.js (e.g. '../characters.js')
-     * @param {object} config.systemPaths - { messages, events, screecher } paths
+     * @param {string} config.eventsPath - Path to story-events.json
+     * @param {object} config.systemPaths - Legacy: { messages, events, screecher } paths
      */
     configure: function (config) {
       if (config.storyPath) projectConfig.storyPath = config.storyPath;
       if (config.charactersPath) projectConfig.charactersPath = config.charactersPath;
+      if (config.eventsPath) projectConfig.eventsPath = config.eventsPath;
       if (config.systemPaths) projectConfig.systemPaths = config.systemPaths;
     },
     editor: window.editor

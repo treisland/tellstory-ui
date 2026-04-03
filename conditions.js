@@ -63,7 +63,7 @@
       if (variables[i].name === varName) return variables[i].type;
     }
     // Heuristic: names starting with has_, is_, did_, etc. are likely boolean
-    if (/^(has_|is_|did_|was_|not_|published_|sold_|maya_|planted_|wrote_|casey_)/.test(varName)) return 'bool';
+    if (/^(has_|is_|did_|was_|not_)/.test(varName)) return 'bool';
     return 'number';
   }
 

@@ -70,12 +70,25 @@
       parsed.name = knotInfo.name;
       parsed.line = startLine + 1; // 1-based
       parsed.rawSource = rawSource;
-      parsed.type = classifyKnot(knotInfo.name, parsed.tags, parsed);
-
       knots[knotInfo.name] = parsed;
       totalChoices += parsed.choices.length;
       totalWords += countWords(rawSource);
     }
+
+    // --- Pass 3: Extract character prefixes from CHARACTER: tags, then classify ---
+    var storyCharacters = [];
+    Object.keys(knots).forEach(function (kn) {
+      (knots[kn].tags || []).forEach(function (tag) {
+        var charMatch = tag.match(/^CHARACTER:\s*(.+)/i);
+        if (charMatch) {
+          var key = charMatch[1].trim().toLowerCase().split(/\s+/)[0];
+          if (key && storyCharacters.indexOf(key) === -1) storyCharacters.push(key);
+        }
+      });
+    });
+    Object.keys(knots).forEach(function (kn) {
+      knots[kn].type = classifyKnot(kn, knots[kn].tags, knots[kn], storyCharacters);
+    });
 
     return {
       knots: knots,
@@ -410,36 +423,37 @@
     }
   }
 
-  // Known character name prefixes for auto-detection
-  var CHAR_PREFIXES = ['maya_', 'kyle_', 'doug_', 'fletcher_', 'casey_', 'priya_', 'reggie_', 'lena_'];
-
-  // All valid knot types
-  var ALL_KNOT_TYPES = ['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
-    'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate'];
-
   /**
    * Classify a knot by tags, name patterns, and knot data.
+   * @param {string} name - Knot name
+   * @param {string[]} tags - Knot tags
+   * @param {object} knotData - Parsed knot data (choices, variables, conditionals)
+   * @param {string[]} storyCharacters - Character keys extracted from CHARACTER: tags
    */
-  function classifyKnot(name, tags, knotData) {
-    // 1. Explicit TYPE override tag: # TYPE: typename
+  function classifyKnot(name, tags, knotData, storyCharacters) {
+    var allTypes = (window.TSCore && window.TSCore.ALL_KNOT_TYPES) || [];
+
+    // 1. Explicit TYPE override tag: # TYPE: typename (accepts any word for custom types)
     for (var i = 0; i < tags.length; i++) {
       var typeMatch = tags[i].match(/^TYPE:\s*(\w+)$/i);
       if (typeMatch) {
-        var override = typeMatch[1].toLowerCase();
-        if (ALL_KNOT_TYPES.indexOf(override) !== -1) return override;
+        return typeMatch[1].toLowerCase();
       }
     }
 
-    // 2. Specific tag-based detection
+    // 2. Semantic tag detection
     for (var t = 0; t < tags.length; t++) {
       var tag = tags[t];
       if (tag.match(/^ENDING:/)) return 'ending';
       if (tag === 'DECISION') return 'decision';
-      if (tag === 'INVESTIGATION') return 'investigation';
+      if (tag === 'SUBPLOT') return 'subplot';
+      if (tag === 'FLASHBACK') return 'flashback';
+      if (tag === 'INTRO') return 'intro';
+      if (tag === 'EXPLORATION' || tag === 'INVESTIGATION') return 'exploration';
+      if (tag === 'COMBAT') return 'combat';
       if (tag === 'TRANSITION') return 'transition';
-      if (tag === 'TRIGGER') return 'trigger';
+      if (tag === 'TRIGGER' || tag === 'GATE') return 'gate';
       if (tag === 'MERGE') return 'merge';
-      if (tag === 'GATE') return 'gate';
       if (tag.match(/^CHARACTER:/)) return 'character';
       if (tag === 'FACT_CHECK' || tag === 'FACT_CHECK_DONE') return 'utility';
     }
@@ -447,41 +461,44 @@
     // 3. Name-based: ending
     if (name.match(/^ending_/)) return 'ending';
 
-    // 4. Name-based: utility (specific system knots)
-    if (name === 'fact_check' || name === 'fact_check_done' || name === 'ending_check' || name === 'ending_check_low_doug') {
-      return 'utility';
-    }
-
-    // 5. Name-based: decision
+    // 4. Name-based: decision
     if (name.match(/_decision/) || name.match(/_choice/)) return 'decision';
 
-    // 6. Name-based: investigation
-    if (name.match(/_investigation/) || name.match(/_verify/) || name.match(/_evidence/) || name.match(/_money_trail/)) return 'investigation';
+    // 5. Name-based: exploration (replaces investigation)
+    if (name.match(/_investigation/) || name.match(/_explore/) || name.match(/_search/) || name.match(/_verify/) || name.match(/_evidence/)) return 'exploration';
 
-    // 7. Name-based: character
-    for (var c = 0; c < CHAR_PREFIXES.length; c++) {
-      if (name.indexOf(CHAR_PREFIXES[c]) === 0) return 'character';
+    // 6. Name-based: combat
+    if (name.match(/_combat/) || name.match(/_fight/) || name.match(/_battle/)) return 'combat';
+
+    // 7. Name-based: subplot
+    if (name.match(/_subplot/) || name.match(/_side_/)) return 'subplot';
+
+    // 8. Name-based: intro
+    if (name.match(/^intro/) || name.match(/^prologue/)) return 'intro';
+
+    // 9. Name-based: flashback
+    if (name.match(/_flashback/) || name.match(/_memory/) || name.match(/_dream/)) return 'flashback';
+
+    // 10. Name-based: character (dynamic from story's CHARACTER: tags)
+    for (var c = 0; c < storyCharacters.length; c++) {
+      if (name.indexOf(storyCharacters[c] + '_') === 0) return 'character';
     }
 
-    // 8. Name-based: transition (must precede merge since _end_continue ends with _continue)
-    if (name.match(/day\d+_end$/) || name.match(/_end_continue/)) return 'transition';
+    // 11. Name-based: transition (must precede merge since _end_continue ends with _continue)
+    if (name.match(/_end_continue/)) return 'transition';
 
-    // 9. Name-based: merge
+    // 12. Name-based: merge
     if (name.match(/_continue$/)) return 'merge';
 
-    // 10. Existing time/location types
-    if (name.match(/morning/) && !name.match(/morning_desk/)) return 'morning';
-    if (name.match(/morning_desk/)) return 'hub';
-    if (name.match(/evening/)) return 'evening';
-    if (name.match(/hub/) || (name.match(/_desk/) && !name.match(/morning/))) return 'hub';
+    // 13. Name-based: hub
+    if (name.match(/hub/) || name.match(/_desk/)) return 'hub';
 
-    // 11. Data-based: gate (reads variables + has 2+ conditionals)
-    // Placed after all name-pattern rules so character/decision knots with conditions aren't misclassified
+    // 14. Data-based: gate (reads variables + has 2+ conditionals)
     if (knotData && (knotData.variablesRead || []).length > 0 && (knotData.conditionals || []).length >= 2) {
       return 'gate';
     }
 
-    // 12. Default
+    // 15. Default
     return 'plot';
   }
 
