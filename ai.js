@@ -40,6 +40,7 @@
   // ── In-memory conversation cache ─────────────────────────
 
   var conversations = {}; // storyName -> { messages: [], summary: '' }
+  var lastContinuityResult = {}; // storyName -> string (the check output, used by fix prompt)
 
   function getConversationCache(storyName) {
     if (!conversations[storyName]) {
@@ -52,49 +53,201 @@
 
   function buildSystemPrompt(settings) {
     var prompt = INK_REFERENCE;
+    if (settings && settings.tonePreset && TONE_PRESETS[settings.tonePreset]) {
+      prompt += '\n\n--- Writing Style ---\n' + TONE_PRESETS[settings.tonePreset];
+    }
     if (settings && settings.customSystemPrompt) {
       prompt += '\n\n--- Custom Instructions ---\n' + settings.customSystemPrompt;
     }
     return prompt;
   }
 
-  function getSelectedKnotContext() {
+  // ── Variable Context ──────────────────────────────────
+
+  function getVariableContext() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return '';
+    var knots = editor.state.parsedData.knots;
+    var names = Object.keys(knots);
+    if (names.length === 0) return '';
+
+    // Collect VAR declarations and where they are set/read
+    var vars = {}; // varName -> { initial, setIn: [], readIn: [] }
+
+    for (var i = 0; i < names.length; i++) {
+      var knot = knots[names[i]];
+      var kName = names[i];
+
+      // Variables set in this knot
+      var vSet = knot.variablesSet || knot.variables || [];
+      for (var s = 0; s < vSet.length; s++) {
+        var sv = typeof vSet[s] === 'string' ? vSet[s] : (vSet[s].name || '');
+        if (!sv) continue;
+        if (!vars[sv]) vars[sv] = { initial: null, setIn: [], readIn: [] };
+        if (vars[sv].setIn.indexOf(kName) === -1) vars[sv].setIn.push(kName);
+      }
+
+      // Variables read in this knot (from conditions in choices or content)
+      var vRead = knot.variablesRead || [];
+      for (var r = 0; r < vRead.length; r++) {
+        var rv = typeof vRead[r] === 'string' ? vRead[r] : (vRead[r].name || '');
+        if (!rv) continue;
+        if (!vars[rv]) vars[rv] = { initial: null, setIn: [], readIn: [] };
+        if (vars[rv].readIn.indexOf(kName) === -1) vars[rv].readIn.push(kName);
+      }
+
+      // Check raw source for VAR declarations
+      var raw = knot.rawSource || '';
+      var varMatch = raw.match(/^VAR\s+(\w+)\s*=\s*(.+)$/gm);
+      if (varMatch) {
+        for (var v = 0; v < varMatch.length; v++) {
+          var parts = varMatch[v].match(/^VAR\s+(\w+)\s*=\s*(.+)$/);
+          if (parts) {
+            var vn = parts[1];
+            if (!vars[vn]) vars[vn] = { initial: null, setIn: [], readIn: [] };
+            vars[vn].initial = parts[2].trim();
+          }
+        }
+      }
+    }
+
+    // Also scan rawSource for top-level VAR declarations
+    var rawSource = editor.state.rawSource || '';
+    var topVars = rawSource.match(/^VAR\s+(\w+)\s*=\s*(.+)$/gm);
+    if (topVars) {
+      for (var tv = 0; tv < topVars.length; tv++) {
+        var tp = topVars[tv].match(/^VAR\s+(\w+)\s*=\s*(.+)$/);
+        if (tp) {
+          var tvn = tp[1];
+          if (!vars[tvn]) vars[tvn] = { initial: null, setIn: [], readIn: [] };
+          if (vars[tvn].initial === null) vars[tvn].initial = tp[2].trim();
+        }
+      }
+    }
+
+    var varNames = Object.keys(vars);
+    if (varNames.length === 0) return '';
+
+    var lines = [];
+    for (var vi = 0; vi < varNames.length; vi++) {
+      var vName = varNames[vi];
+      var vInfo = vars[vName];
+      var line = 'VAR ' + vName;
+      if (vInfo.initial !== null) line += ' = ' + vInfo.initial;
+      var details = [];
+      if (vInfo.setIn.length > 0) details.push('set in: ' + vInfo.setIn.join(', '));
+      if (vInfo.readIn.length > 0) details.push('read in: ' + vInfo.readIn.join(', '));
+      if (details.length > 0) line += ' (' + details.join('; ') + ')';
+      lines.push(line);
+    }
+
+    return lines.join('\n');
+  }
+
+  // ── Validation Context ─────────────────────────────────
+
+  function getValidationContext() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.validationResults) return '';
+    var vr = editor.state.validationResults;
+    var issues = [];
+
+    var errors = vr.errors || [];
+    for (var e = 0; e < errors.length && issues.length < 10; e++) {
+      issues.push('ERROR' + (errors[e].knot ? ' [' + errors[e].knot + ']' : '') + ': ' + (errors[e].message || errors[e].type));
+    }
+    var warnings = vr.warnings || [];
+    for (var w = 0; w < warnings.length && issues.length < 10; w++) {
+      issues.push('WARNING' + (warnings[w].knot ? ' [' + warnings[w].knot + ']' : '') + ': ' + (warnings[w].message || warnings[w].type));
+    }
+
+    return issues.length > 0 ? issues.join('\n') : '';
+  }
+
+  // ── Multi-hop Knot Context (BFS) ────────────────────────
+
+  function getSelectedKnotContext(maxDepth) {
     var editor = window.editor;
     if (!editor || !editor.state) return null;
     var st = editor.state;
     var name = st.selectedKnot;
     if (!name || !st.parsedData || !st.parsedData.knots || !st.parsedData.knots[name]) return null;
 
-    var knot = st.parsedData.knots[name];
+    var allKnots = st.parsedData.knots;
     var source = editor.getKnotSource(name);
+    var depth = maxDepth || 2;
+    var MAX_NEIGHBORS = 12;
+
+    // BFS from selected knot
+    var visited = {};
+    visited[name] = 0;
+    var queue = [{ name: name, hop: 0 }];
     var neighbors = [];
 
-    // 1-hop: outgoing diverts
-    var diverts = knot.diverts || [];
-    for (var i = 0; i < diverts.length; i++) {
-      var dName = diverts[i];
-      if (dName !== 'END' && st.parsedData.knots[dName]) {
-        neighbors.push({ name: dName, source: editor.getKnotSource(dName) });
+    // Build reverse adjacency index for incoming connections
+    var reverseAdj = {};
+    for (var kn in allKnots) {
+      var kChoices = allKnots[kn].choices || [];
+      var kDiverts = allKnots[kn].diverts || [];
+      for (var ci = 0; ci < kChoices.length; ci++) {
+        var ct = kChoices[ci].target;
+        if (ct && ct !== 'END') {
+          if (!reverseAdj[ct]) reverseAdj[ct] = [];
+          if (reverseAdj[ct].indexOf(kn) === -1) reverseAdj[ct].push(kn);
+        }
+      }
+      for (var di = 0; di < kDiverts.length; di++) {
+        var dt = kDiverts[di];
+        if (dt !== 'END') {
+          if (!reverseAdj[dt]) reverseAdj[dt] = [];
+          if (reverseAdj[dt].indexOf(kn) === -1) reverseAdj[dt].push(kn);
+        }
       }
     }
 
-    // 1-hop: incoming connections (check choices targeting this knot)
-    var allKnots = st.parsedData.knots;
-    for (var kn in allKnots) {
-      if (kn === name) continue;
-      var kChoices = allKnots[kn].choices || [];
-      var kDiverts = allKnots[kn].diverts || [];
-      var isConnected = false;
-      for (var j = 0; j < kChoices.length; j++) {
-        if (kChoices[j].target === name) { isConnected = true; break; }
-      }
-      if (!isConnected) {
-        for (var k = 0; k < kDiverts.length; k++) {
-          if (kDiverts[k] === name) { isConnected = true; break; }
+    while (queue.length > 0 && neighbors.length < MAX_NEIGHBORS) {
+      var current = queue.shift();
+      if (current.hop >= depth) continue;
+
+      var curKnot = allKnots[current.name];
+      if (!curKnot) continue;
+
+      // Outgoing: diverts + choice targets
+      var outgoing = (curKnot.diverts || []).slice();
+      var curChoices = curKnot.choices || [];
+      for (var oi = 0; oi < curChoices.length; oi++) {
+        if (curChoices[oi].target && outgoing.indexOf(curChoices[oi].target) === -1) {
+          outgoing.push(curChoices[oi].target);
         }
       }
-      if (isConnected && neighbors.length < 5) {
-        neighbors.push({ name: kn, source: editor.getKnotSource(kn) });
+
+      // Incoming
+      var incoming = reverseAdj[current.name] || [];
+
+      // Process all connections — outgoing first so downstream context takes priority
+      var allAdj = outgoing.concat(incoming);
+      for (var ai = 0; ai < allAdj.length; ai++) {
+        var adjName = allAdj[ai];
+        if (adjName === 'END' || visited[adjName] !== undefined || !allKnots[adjName]) continue;
+        if (neighbors.length >= MAX_NEIGHBORS) break;
+
+        var hopLevel = current.hop + 1;
+        visited[adjName] = hopLevel;
+        queue.push({ name: adjName, hop: hopLevel });
+
+        // Depth 1: full source. Depth 2+: truncated
+        var adjSource;
+        if (hopLevel === 1) {
+          adjSource = editor.getKnotSource(adjName);
+        } else {
+          var fullSrc = editor.getKnotSource(adjName);
+          var srcLines = fullSrc.split('\n');
+          adjSource = srcLines.length > 5
+            ? srcLines.slice(0, 5).join('\n') + '\n// ... (' + (srcLines.length - 5) + ' more lines)'
+            : fullSrc;
+        }
+
+        neighbors.push({ name: adjName, source: adjSource, depth: hopLevel });
       }
     }
 
@@ -126,7 +279,7 @@
       'Knot names: ' + names.slice(0, 30).join(', ') + (names.length > 30 ? '...' : '');
   }
 
-  function buildContextMessages(storyName, userMessage, storyBible) {
+  function buildContextMessages(storyName, userMessage, storyBible, settings) {
     var conv = getConversationCache(storyName);
     var contextParts = [];
 
@@ -148,13 +301,23 @@
     var overview = getStoryOverview();
     if (overview) contextParts.push('--- Story Overview ---\n' + overview);
 
-    // Selected knot context
-    var knotCtx = getSelectedKnotContext();
+    // Variable context
+    var varCtx = getVariableContext();
+    if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);
+
+    // Validation issues
+    var valCtx = getValidationContext();
+    if (valCtx) contextParts.push('--- Validation Issues ---\n' + valCtx);
+
+    // Selected knot context (multi-hop BFS)
+    var contextDepth = (settings && settings.contextDepth) || 2;
+    var knotCtx = getSelectedKnotContext(contextDepth);
     if (knotCtx) {
       contextParts.push('--- Selected Scene: ' + knotCtx.knotName + ' ---\n' + knotCtx.knotSource);
       if (knotCtx.neighbors.length > 0) {
         var neighborText = knotCtx.neighbors.map(function (n) {
-          return '--- Connected: ' + n.name + ' ---\n' + n.source;
+          var label = n.depth === 1 ? 'Connected' : 'Nearby (' + n.depth + ' hops)';
+          return '--- ' + label + ': ' + n.name + ' ---\n' + n.source;
         }).join('\n');
         contextParts.push(neighborText);
       }
@@ -348,6 +511,56 @@
     };
   }
 
+  // ── Tone Presets ──────────────────────────────────────────
+
+  var TONE_PRESETS = {
+    noir: 'Write in a hard-boiled noir style. Use clipped sentences, world-weary narration, atmospheric descriptions of shadow and light, moral ambiguity, and a cynical but compelling voice.',
+    whimsical: 'Write in a whimsical, lighthearted style. Use playful language, gentle humor, colorful imagery, and a warm, inviting tone. The world should feel magical and wonder-filled.',
+    horror: 'Write in a horror style. Build dread through atmosphere, not gore. Use unsettling details, unreliable perceptions, creeping tension, and moments of genuine terror. Leave things to the imagination.',
+    literary: 'Write in a literary fiction style. Focus on nuanced character interiority, precise imagery, layered metaphor, and prose that rewards re-reading. Prioritize emotional truth over plot mechanics.',
+    gothic: 'Write in a gothic style. Emphasize brooding atmosphere, decaying grandeur, dark secrets, psychological intensity, and the tension between beauty and horror.',
+    minimalist: 'Write in a minimalist style. Use short, declarative sentences. Let subtext do the heavy lifting. Every word must earn its place. Omit needless description.',
+    pulp: 'Write in a pulpy adventure style. Use vivid action, bold characters, snappy dialogue, cliffhangers, and a breakneck pace. Prioritize excitement over subtlety.',
+    fairy_tale: 'Write in a fairy tale style. Use "once upon a time" conventions, archetypal characters, moral lessons, magical transformations, and a storytelling voice that speaks directly to the reader.'
+  };
+
+  // ── Character Dialogue Samples ──────────────────────────
+
+  function getCharacterDialogueSamples(characterName) {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData || !characterName) return '';
+    var knots = editor.state.parsedData.knots;
+    var samples = [];
+
+    for (var kn in knots) {
+      var knot = knots[kn];
+      var tags = knot.tags || [];
+      var hasCharTag = false;
+      for (var t = 0; t < tags.length; t++) {
+        if (tags[t].toUpperCase().indexOf('CHARACTER:') === 0) {
+          var charVal = tags[t].substring(10).trim();
+          if (charVal.toLowerCase() === characterName.toLowerCase()) {
+            hasCharTag = true;
+            break;
+          }
+        }
+      }
+      if (!hasCharTag) continue;
+
+      // Extract quoted dialogue lines from content
+      var content = Array.isArray(knot.content) ? knot.content.join('\n') : (knot.content || '');
+      var dialogueLines = content.match(/"[^"]{5,}"/g);
+      if (dialogueLines && dialogueLines.length > 0) {
+        samples.push('From ' + kn + ': ' + dialogueLines.slice(0, 3).join(' | '));
+      }
+      if (samples.length >= 3) break;
+    }
+
+    return samples.length > 0
+      ? 'Existing dialogue samples for ' + characterName + ':\n' + samples.join('\n')
+      : '';
+  }
+
   // ── Action Registry ──────────────────────────────────────
 
   var PREDEFINED_ACTIONS = {
@@ -393,6 +606,121 @@
       icon: '\uD83D\uDCCB',
       prompt: 'Summarize scene "{knotName}" and explain how it connects to the broader story.\n\nCurrent content:\n```ink\n{knotSource}\n```',
       requiresKnot: true
+    },
+    fix_issues: {
+      label: 'Fix Errors',
+      icon: '\uD83D\uDD27',
+      prompt: function () {
+        var knotCtx = getSelectedKnotContext();
+        if (!knotCtx) return null;
+        var valCtx = getValidationContext();
+        var issues = valCtx || 'No specific issues detected, but review for potential problems.';
+        return 'Fix the following validation issues in scene "' + knotCtx.knotName + '". ' +
+          'Return the corrected complete Ink source for this knot.\n\n' +
+          'Issues:\n' + issues + '\n\n' +
+          'Current content:\n```ink\n' + knotCtx.knotSource + '\n```';
+      },
+      requiresKnot: true
+    },
+    check_continuity: {
+      label: 'Check Continuity',
+      icon: '\uD83D\uDD0E',
+      prompt: function () {
+        var editor = window.editor;
+        if (!editor || !editor.state || !editor.state.parsedData) return null;
+        var knots = editor.state.parsedData.knots;
+        var names = Object.keys(knots);
+
+        // Build compact story summary
+        var knotSummaries = [];
+        for (var i = 0; i < names.length && i < 50; i++) {
+          var k = knots[names[i]];
+          var content = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
+          var firstLines = content.split('\n').slice(0, 3).join(' ').substring(0, 150);
+          var targets = (k.choices || []).map(function (c) { return c.target; }).filter(Boolean).join(', ');
+          knotSummaries.push(names[i] + ' [' + (k.type || '?') + ']' +
+            (targets ? ' -> ' + targets : '') +
+            ': ' + firstLines);
+        }
+
+        var varCtx = getVariableContext();
+        var valCtx = getValidationContext();
+
+        return 'Analyze this Ink interactive fiction story for STRUCTURAL continuity issues only.\n\n' +
+          'ONLY report these categories of issues:\n' +
+          '1. Variables declared (VAR) or set (~) but never read in any condition ({var}), or read but never set\n' +
+          '2. Knots that are completely unreachable (no knot diverts or has a choice targeting them)\n' +
+          '3. Non-ending knots that have zero exits (no choices and no diverts) — true dead ends\n' +
+          '4. Diverts or choice targets pointing to knots that do not exist\n' +
+          '5. Logical contradictions (e.g., a character dies in one path but appears alive in a later scene reachable from that path)\n\n' +
+          'DO NOT report:\n' +
+          '- Prose quality, writing style, sentence completeness, or subjective story criticism\n' +
+          '- One-time choices (*) as bugs — they are intentional Ink syntax, not errors\n' +
+          '- Knots "not connecting to a hub" — not all stories use hub architecture\n' +
+          '- Ending knots having no exits — endings are supposed to have -> END and nothing else\n' +
+          '- Missing features or suggestions for improvement\n' +
+          '- Ink syntax issues (the validator handles those separately)\n\n' +
+          'Story structure:\n' + knotSummaries.join('\n') + '\n\n' +
+          (varCtx ? 'Variables:\n' + varCtx + '\n\n' : '') +
+          (valCtx ? 'Known validation issues:\n' + valCtx + '\n\n' : '') +
+          'OUTPUT FORMAT:\n' +
+          '- If no issues: say "No continuity issues found."\n' +
+          '- If issues found: one bullet per issue — "- [knot_or_var_name]: brief factual description"\n' +
+          '- No code blocks, no fixes, no markdown headers. Under 10 lines total.';
+      },
+      requiresKnot: false
+    },
+    fix_continuity: {
+      label: 'Fix Continuity',
+      icon: '\u2699\uFE0F',
+      prompt: function () {
+        var editor = window.editor;
+        if (!editor || !editor.state || !editor.state.parsedData) return null;
+        var storyName = editor.state.fileName || '';
+        var issueList = lastContinuityResult[storyName];
+        if (!issueList) return null;
+
+        // Get full source for only the knots mentioned in the issues
+        var knots = editor.state.parsedData.knots;
+        var mentionedSources = [];
+        var names = Object.keys(knots);
+        for (var i = 0; i < names.length; i++) {
+          // Check if this knot is mentioned in the issue list
+          if (issueList.indexOf(names[i]) !== -1) {
+            mentionedSources.push(editor.getKnotSource(names[i]));
+          }
+        }
+
+        // Also include full story structure so AI understands what exists
+        var knots = editor.state.parsedData.knots;
+        var names = Object.keys(knots);
+        var allKnotsList = names.map(function (n) {
+          var k = knots[n];
+          var targets = (k.choices || []).map(function (c) { return c.target; }).filter(Boolean);
+          var divs = (k.diverts || []).filter(function (d) { return d !== 'END'; });
+          var exits = targets.concat(divs);
+          return n + ' [' + (k.type || '?') + ']' + (exits.length > 0 ? ' -> ' + exits.join(', ') : '') +
+            ((k.diverts || []).indexOf('END') > -1 ? ' -> END' : '');
+        }).join('\n');
+
+        return 'Fix ONLY the specific continuity issues listed below. Do not change anything else.\n\n' +
+          'ISSUES TO FIX:\n' + issueList + '\n\n' +
+          'FULL STORY STRUCTURE (do not modify knots not listed in issues):\n' + allKnotsList + '\n\n' +
+          (mentionedSources.length > 0
+            ? 'CURRENT SOURCE for affected knots:\n```ink\n' + mentionedSources.join('\n\n') + '\n```\n\n'
+            : '') +
+          'STRICT RULES:\n' +
+          '1. Output corrected Ink code ONLY for knots explicitly named in the issues list.\n' +
+          '2. Do NOT output knots that are not broken — they must remain exactly as they are.\n' +
+          '3. Do NOT remove any existing endings (knots with -> END). Endings are intentional.\n' +
+          '4. Do NOT remove any existing choices or diverts unless the issue specifically requires it.\n' +
+          '5. Every non-ending knot MUST have at least one exit (choice or divert). Do NOT create dead ends.\n' +
+          '6. If a fix requires adding a new target knot, include its full definition.\n' +
+          '7. Preserve all existing content, prose, tags, and variables in affected knots.\n' +
+          '8. Only make the MINIMUM change needed to resolve each listed issue.\n' +
+          '9. Wrap output in ```ink code blocks.';
+      },
+      requiresKnot: false
     }
   };
 
@@ -400,14 +728,40 @@
     var action = PREDEFINED_ACTIONS[actionId];
     if (!action) return null;
 
+    // Support function-based prompts (for dynamic context like fix_issues, check_continuity)
+    if (typeof action.prompt === 'function') {
+      return action.prompt();
+    }
+
     var prompt = action.prompt;
     var knotCtx = getSelectedKnotContext();
 
     if (knotCtx) {
       prompt = prompt.replace(/\{knotName\}/g, knotCtx.knotName);
       prompt = prompt.replace(/\{knotSource\}/g, knotCtx.knotSource);
+
+      // Character voice: inject dialogue samples for write_dialogue
+      if (actionId === 'write_dialogue') {
+        var knot = window.editor && window.editor.state && window.editor.state.parsedData &&
+          window.editor.state.parsedData.knots[knotCtx.knotName];
+        if (knot) {
+          var tags = knot.tags || [];
+          var charSamples = [];
+          for (var t = 0; t < tags.length; t++) {
+            if (tags[t].toUpperCase().indexOf('CHARACTER:') === 0) {
+              var charName = tags[t].substring(10).trim();
+              var samples = getCharacterDialogueSamples(charName);
+              if (samples) charSamples.push(samples);
+            }
+          }
+          if (charSamples.length > 0) {
+            prompt += '\n\n' + charSamples.join('\n\n') +
+              '\n\nMaintain each character\'s established voice and speech patterns.';
+          }
+        }
+      }
     } else if (action.requiresKnot) {
-      return null; // can't execute without a selected knot
+      return null;
     }
 
     var overview = getStoryOverview();
@@ -441,6 +795,21 @@
       actions.push('improve');
       actions.push('continue_story');
       actions.push('summarize');
+
+      // Fix issues if there are validation problems for this knot
+      if (st.validationResults) {
+        var hasKnotIssues = (st.validationResults.errors || []).some(function (e) { return e.knot === st.selectedKnot; }) ||
+          (st.validationResults.warnings || []).some(function (w) { return w.knot === st.selectedKnot; });
+        if (hasKnotIssues) actions.push('fix_issues');
+      }
+    }
+
+    // Continuity checker for stories with 3+ knots
+    var knotCount = Object.keys(st.parsedData.knots).length;
+    if (knotCount >= 3) {
+      actions.push('check_continuity');
+      // Show fix button only if a check was run and found issues
+      if (lastContinuityResult[st.fileName]) actions.push('fix_continuity');
     }
 
     actions.push('generate_story');
@@ -460,7 +829,7 @@
     addMessage(storyName, 'user', prompt);
 
     var systemPrompt = buildSystemPrompt(settings);
-    var messages = buildContextMessages(storyName, prompt, storyBible);
+    var messages = buildContextMessages(storyName, prompt, storyBible, settings);
 
     // Get provider config
     var providerName = settings.provider || 'anthropic';
@@ -492,7 +861,7 @@
     addMessage(storyName, 'user', userMessage);
 
     var systemPrompt = buildSystemPrompt(settings);
-    var messages = buildContextMessages(storyName, userMessage, storyBible);
+    var messages = buildContextMessages(storyName, userMessage, storyBible, settings);
 
     var providerName = settings.provider || 'anthropic';
     var providerSettings = settings.providers && settings.providers[providerName] || {};
@@ -524,6 +893,9 @@
     buildContextMessages: buildContextMessages,
     getSelectedKnotContext: getSelectedKnotContext,
     getStoryOverview: getStoryOverview,
+    getVariableContext: getVariableContext,
+    getValidationContext: getValidationContext,
+    getCharacterDialogueSamples: getCharacterDialogueSamples,
 
     addMessage: addMessage,
     loadConversation: loadConversation,
@@ -533,6 +905,9 @@
     autoExtractStoryBible: autoExtractStoryBible,
 
     PREDEFINED_ACTIONS: PREDEFINED_ACTIONS,
+    TONE_PRESETS: TONE_PRESETS,
+    setContinuityResult: function (storyName, result) { lastContinuityResult[storyName] = result; },
+    clearContinuityResult: function (storyName) { delete lastContinuityResult[storyName]; },
     getDynamicActions: getDynamicActions,
     resolveActionPrompt: resolveActionPrompt,
     executeAction: executeAction,

@@ -30,7 +30,9 @@
     customSystemPrompt: '',
     customActions: [],
     temperature: 0.7,
-    maxTokens: 4096
+    maxTokens: 4096,
+    contextDepth: 2,
+    tonePreset: ''
   };
 
   // ── Open / Init ──────────────────────────────────────────

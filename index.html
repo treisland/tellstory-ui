@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="editor.css?v=7">
 </head>
 <body>
   <!-- TOOLBAR -->
@@ -274,7 +274,7 @@
         </div>
         <div id="inspector-knot" class="inspector-content" hidden>
           <div class="inspector-header">
-            <h3 id="inspector-name"></h3>
+            <input type="text" id="inspector-name" class="inspector-name-input" title="Click to rename knot">
             <span id="inspector-type" class="type-badge"></span>
             <select id="inspector-type-override" class="type-override-select" title="Override knot type">
               <option value="">(auto)</option>
@@ -463,8 +463,8 @@
       <p>AI Assistant</p>
       <p class="inspector-hint">Configure your API key in settings to get started</p>
     </div>
-    <div id="ai-actions" class="ai-action-grid"></div>
     <div id="ai-chat-messages" class="ai-chat-messages"></div>
+    <div id="ai-actions" class="ai-action-grid"></div>
     <div class="ai-input-bar">
       <textarea id="ai-input" class="ai-input" placeholder="Ask the AI assistant..." rows="2"></textarea>
       <button class="btn btn-primary btn-small" id="ai-send-btn">Send</button>
@@ -994,6 +994,25 @@
           <input type="number" id="ai-max-tokens" class="form-input" value="4096" min="256" max="16384" step="256">
         </div>
         <div class="form-group">
+          <label class="form-label">Writing Style</label>
+          <select id="ai-tone-preset" class="form-input">
+            <option value="">None (default)</option>
+            <option value="noir">Noir</option>
+            <option value="whimsical">Whimsical</option>
+            <option value="horror">Horror</option>
+            <option value="literary">Literary</option>
+            <option value="gothic">Gothic</option>
+            <option value="minimalist">Minimalist</option>
+            <option value="pulp">Pulp Adventure</option>
+            <option value="fairy_tale">Fairy Tale</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Context Depth <span id="ai-context-depth-value">2</span> hops</label>
+          <input type="range" id="ai-context-depth" min="1" max="3" step="1" value="2" class="form-range">
+          <p class="form-hint">How many hops of neighboring scenes to include in AI context.</p>
+        </div>
+        <div class="form-group">
           <label class="form-label">Custom System Prompt</label>
           <textarea id="ai-custom-prompt" class="form-input" rows="3" placeholder="Additional instructions for the AI (e.g. story tone, genre conventions)..."></textarea>
         </div>
@@ -1055,26 +1074,26 @@
   </div>
 
   <!-- Scripts -->
-  <script src="core.js?v=6"></script>
+  <script src="core.js?v=7"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=6"></script>
-  <script src="validator.js?v=6"></script>
-  <script src="graph.js?v=6"></script>
-  <script src="patterns.js?v=6"></script>
-  <script src="editor.js?v=6"></script>
-  <script src="inspector.js?v=6"></script>
-  <script src="preview.js?v=6"></script>
-  <script src="viewmodes.js?v=6"></script>
-  <script src="characters.js?v=6"></script>
-  <script src="conditions.js?v=6"></script>
-  <script src="systems.js?v=6"></script>
-  <script src="export.js?v=6"></script>
-  <script src="ai-store.js?v=6"></script>
-  <script src="ai-providers.js?v=6"></script>
-  <script src="ai.js?v=6"></script>
-  <script src="ai-panel.js?v=6"></script>
+  <script src="parser.js?v=7"></script>
+  <script src="validator.js?v=7"></script>
+  <script src="graph.js?v=7"></script>
+  <script src="patterns.js?v=7"></script>
+  <script src="editor.js?v=7"></script>
+  <script src="inspector.js?v=7"></script>
+  <script src="preview.js?v=7"></script>
+  <script src="viewmodes.js?v=7"></script>
+  <script src="characters.js?v=7"></script>
+  <script src="conditions.js?v=7"></script>
+  <script src="systems.js?v=7"></script>
+  <script src="export.js?v=7"></script>
+  <script src="ai-store.js?v=7"></script>
+  <script src="ai-providers.js?v=7"></script>
+  <script src="ai.js?v=7"></script>
+  <script src="ai-panel.js?v=7"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

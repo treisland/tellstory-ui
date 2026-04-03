@@ -3553,6 +3553,29 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // --- Knot Rename (inspector name input) ---
+    if (dom.inspectorName) {
+      dom.inspectorName.addEventListener('change', function () {
+        var oldName = dom.inspectorName.getAttribute('data-original');
+        var newName = dom.inspectorName.value.trim().replace(/\s+/g, '_').toLowerCase();
+        if (!oldName || !newName || newName === oldName) {
+          dom.inspectorName.value = oldName; // revert
+          return;
+        }
+        var success = renameKnot(oldName, newName);
+        if (!success) {
+          dom.inspectorName.value = oldName; // revert on failure
+        }
+      });
+      dom.inspectorName.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); dom.inspectorName.blur(); }
+        if (e.key === 'Escape') {
+          dom.inspectorName.value = dom.inspectorName.getAttribute('data-original');
+          dom.inspectorName.blur();
+        }
+      });
+    }
+
     // --- Add Choice button (inspector) ---
     var btnAddChoice = document.getElementById('btn-add-choice');
     if (btnAddChoice) {
@@ -4747,6 +4770,73 @@ console.log('[TellStory] editor.js v4 loaded');
       renderValidation();
       showToast('Deleted knot "' + knotName + '"');
     });
+  }
+
+  // ============================================================
+  // Rename Knot
+  // ============================================================
+
+  function renameKnot(oldName, newName) {
+    if (!state.parsedData || !state.parsedData.knots[oldName]) return false;
+    if (!newName || newName === oldName) return false;
+
+    // Validate new name: must be snake_case identifier
+    if (!/^\w+$/.test(newName)) {
+      showToast('Invalid name: use only letters, numbers, and underscores');
+      return false;
+    }
+
+    // Check for conflict
+    if (state.parsedData.knots[newName]) {
+      showToast('A knot named "' + newName + '" already exists');
+      return false;
+    }
+
+    pushUndo('rename "' + oldName + '" to "' + newName + '"');
+
+    // Replace all references in the raw source:
+    // 1. The === header line
+    // 2. All diverts: -> old_name
+    // 3. All choice targets: * [...] -> old_name
+    // Use word-boundary matching to avoid partial replacements
+    var source = state.rawSource;
+
+    // Replace the knot header
+    source = source.replace(
+      new RegExp('^(===\\s*)' + oldName + '(\\s*===)', 'gm'),
+      '$1' + newName + '$2'
+    );
+
+    // Replace all diverts and choice targets pointing to this knot
+    // Matches: -> old_name (at word boundary, not -> old_name_extended)
+    source = source.replace(
+      new RegExp('(->\\s*)' + oldName + '\\b', 'g'),
+      '$1' + newName
+    );
+
+    state.rawSource = source;
+
+    // Re-parse and re-render
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    }
+    if (window.storyGraph) {
+      window.storyGraph.render(state.parsedData, state.validationResults);
+    }
+    renderKnotList();
+    renderCharacters();
+    renderValidation();
+
+    // Select the renamed knot
+    state.selectedKnot = newName;
+    showKnotInspector(newName);
+
+    showToast('Renamed "' + oldName + '" to "' + newName + '"');
+    window.TSCore.emit('story:edited', newName);
+    return true;
   }
 
   // ============================================================
@@ -6137,6 +6227,7 @@ console.log('[TellStory] editor.js v4 loaded');
     openNodeEditor: openNodeEditor,
     openAddKnotModal: openAddKnotModal,
     deleteKnotWithConfirm: deleteKnotWithConfirm,
+    renameKnot: renameKnot,
     undo: undo,
     redo: redo,
     rebuildSource: rebuildSource,

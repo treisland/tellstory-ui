@@ -41,6 +41,7 @@
     });
 
     bindEvents();
+    initDeadEndBanner();
   }
 
   function cacheDom() {
@@ -67,6 +68,9 @@
     dom.settingsTempValue = document.getElementById('ai-temperature-value');
     dom.settingsCustomPrompt = document.getElementById('ai-custom-prompt');
     dom.settingsMaxTokens = document.getElementById('ai-max-tokens');
+    dom.settingsTone = document.getElementById('ai-tone-preset');
+    dom.settingsContextDepth = document.getElementById('ai-context-depth');
+    dom.settingsContextDepthValue = document.getElementById('ai-context-depth-value');
 
     // Bible modal
     dom.bibleModal = document.getElementById('ai-bible-modal');
@@ -124,6 +128,11 @@
     // Temperature slider
     if (dom.settingsTemperature) dom.settingsTemperature.addEventListener('input', function () {
       if (dom.settingsTempValue) dom.settingsTempValue.textContent = dom.settingsTemperature.value;
+    });
+
+    // Context depth slider
+    if (dom.settingsContextDepth) dom.settingsContextDepth.addEventListener('input', function () {
+      if (dom.settingsContextDepthValue) dom.settingsContextDepthValue.textContent = dom.settingsContextDepth.value;
     });
 
     // Fetch Ollama models
@@ -287,6 +296,21 @@
       return;
     }
 
+    // Word count target for expand_scene and improve
+    if (actionId === 'expand_scene' || actionId === 'improve') {
+      showWordCountInput(actionId, function (target, currentCount) {
+        if (target) {
+          prompt += '\n\nTarget approximately ' + target + ' words. Current word count: ' + currentCount + '.';
+        }
+        executeActionWithPrompt(actionId, prompt);
+      });
+      return;
+    }
+
+    executeActionWithPrompt(actionId, prompt);
+  }
+
+  function executeActionWithPrompt(actionId, prompt) {
     // Show action label in chat
     var action = window.ai.PREDEFINED_ACTIONS[actionId];
     appendMessage('user', action ? action.icon + ' ' + action.label : prompt);
@@ -294,13 +318,29 @@
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
 
-    window.ai.executeAction(actionId, currentStoryName, cachedSettings, cachedBible, {
+    // Use sendChat with the resolved+modified prompt (not executeAction,
+    // which would re-resolve and lose the word count suffix)
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
         finalizeStreamingMessage(msgEl, result.text);
         setStreaming(false);
+        // After continuity check, store result and show fix button
+        if (actionId === 'check_continuity') {
+          // Only store if issues were found (not "no issues" responses)
+          var lower = result.text.toLowerCase();
+          if (lower.indexOf('no continuity issues') === -1 && lower.indexOf('no issues found') === -1) {
+            window.ai.setContinuityResult(currentStoryName, result.text);
+          }
+          renderActions();
+        }
+        // After fix continuity, clear the flag and refresh actions
+        if (actionId === 'fix_continuity') {
+          window.ai.clearContinuityResult(currentStoryName);
+          renderActions();
+        }
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
@@ -365,33 +405,80 @@
     actionsDiv.className = 'ai-msg-actions';
     var hasButtons = false;
 
-    // Apply to selected knot (single knot responses)
+    // Apply to selected knot (single knot responses) — with diff preview
     var selectedKnot = window.editor && window.editor.state && window.editor.state.selectedKnot;
     if (selectedKnot && inkCode) {
       var applyBtn = document.createElement('button');
       applyBtn.className = 'ai-msg-action-btn';
       applyBtn.textContent = 'Apply to ' + selectedKnot;
-      applyBtn.addEventListener('click', function () {
-        applyToKnot(selectedKnot, inkCode);
-        applyBtn.textContent = 'Applied!';
-        applyBtn.disabled = true;
+      applyBtn.addEventListener('click', function (e) {
+        // Shift+click bypasses diff preview (power user shortcut)
+        if (e.shiftKey) {
+          applyToKnot(selectedKnot, inkCode);
+          applyBtn.textContent = 'Applied!';
+          applyBtn.disabled = true;
+          return;
+        }
+        // Show diff preview
+        var oldSource = window.editor.getKnotSource(selectedKnot) || '';
+        var newInk = inkCode.replace(/^===\s*\w+\s*===\s*\n?/, '');
+        var newSource = '=== ' + selectedKnot + ' ===\n' + newInk;
+        showDiffModal(selectedKnot, oldSource, newSource, function () {
+          applyToKnot(selectedKnot, inkCode);
+          applyBtn.textContent = 'Applied!';
+          applyBtn.disabled = true;
+        });
       });
       actionsDiv.appendChild(applyBtn);
       hasButtons = true;
     }
 
-    // Insert as new knots (multi-knot responses)
+    // Multi-knot responses: decide between Update/Insert based on whether knots exist
     if (inkCode && /===\s*\w+\s*===/m.test(inkCode)) {
-      var insertBtn = document.createElement('button');
-      insertBtn.className = 'ai-msg-action-btn';
-      insertBtn.textContent = 'Insert as new knots';
-      insertBtn.addEventListener('click', function () {
-        insertAsNewKnots(inkCode);
-        insertBtn.textContent = 'Inserted!';
-        insertBtn.disabled = true;
-      });
-      actionsDiv.appendChild(insertBtn);
-      hasButtons = true;
+      var parsed = parseKnotsFromSource(inkCode);
+      var existingKnots = window.editor && window.editor.state && window.editor.state.parsedData
+        ? window.editor.state.parsedData.knots : {};
+      var hasExisting = parsed.some(function (k) { return !!existingKnots[k.name]; });
+      var hasNew = parsed.some(function (k) { return !existingKnots[k.name]; });
+
+      // "Update existing knots" — replaces knots that already exist in the story
+      if (hasExisting) {
+        var updateBtn = document.createElement('button');
+        updateBtn.className = 'ai-msg-action-btn';
+        updateBtn.textContent = 'Update existing knots';
+        updateBtn.addEventListener('click', function () {
+          if (parsed.length >= 2) {
+            // Filter to only existing knots for the partial apply modal
+            showPartialApplyModal(parsed, function (selectedSource) {
+              replaceExistingKnots(selectedSource);
+              updateBtn.textContent = 'Updated!';
+              updateBtn.disabled = true;
+            });
+          } else {
+            replaceExistingKnots(inkCode);
+            updateBtn.textContent = 'Updated!';
+            updateBtn.disabled = true;
+          }
+        });
+        actionsDiv.appendChild(updateBtn);
+        hasButtons = true;
+      }
+
+      // "Insert as new knots" — only for knots that don't exist yet
+      if (hasNew) {
+        var newOnly = parsed.filter(function (k) { return !existingKnots[k.name]; });
+        var newSource = newOnly.map(function (k) { return k.source; }).join('\n\n');
+        var insertBtn = document.createElement('button');
+        insertBtn.className = 'ai-msg-action-btn';
+        insertBtn.textContent = 'Insert ' + newOnly.length + ' new knot' + (newOnly.length !== 1 ? 's' : '');
+        insertBtn.addEventListener('click', function () {
+          insertAsNewKnots(newSource);
+          insertBtn.textContent = 'Inserted!';
+          insertBtn.disabled = true;
+        });
+        actionsDiv.appendChild(insertBtn);
+        hasButtons = true;
+      }
     }
 
     // Replace entire story (when response has many knots including start)
@@ -687,6 +774,289 @@
     });
   }
 
+  // ── Dead-end Detection Banner ─────────────────────────────
+
+  var deadEndBanner = null;
+
+  function initDeadEndBanner() {
+    if (!window.TSCore) return;
+    window.TSCore.on('inspector:shown', function (name) {
+      updateDeadEndBanner(name);
+    });
+    window.TSCore.on('inspector:cleared', function () {
+      hideDeadEndBanner();
+    });
+  }
+
+  function updateDeadEndBanner(knotName) {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) { hideDeadEndBanner(); return; }
+    var knot = editor.state.parsedData.knots[knotName];
+    if (!knot) { hideDeadEndBanner(); return; }
+
+    var choices = knot.choices || [];
+    var diverts = knot.diverts || [];
+    var hasExits = choices.length > 0 || diverts.length > 0;
+
+    if (hasExits) { hideDeadEndBanner(); return; }
+
+    // Show dead-end banner
+    if (!deadEndBanner || !deadEndBanner.parentNode) {
+      deadEndBanner = document.createElement('div');
+      deadEndBanner.className = 'ai-dead-end-banner';
+      deadEndBanner.innerHTML =
+        '<span class="ai-dead-end-text">This scene is a dead end &mdash; no choices or exits.</span>' +
+        '<button class="ai-dead-end-btn">Add Choices</button>';
+      deadEndBanner.querySelector('.ai-dead-end-btn').addEventListener('click', function () {
+        handleAction('add_choices');
+      });
+      // Insert before the input bar
+      var inputBar = dom.aiPanel && dom.aiPanel.querySelector('.ai-input-bar');
+      if (inputBar) {
+        inputBar.parentNode.insertBefore(deadEndBanner, inputBar);
+      }
+    }
+    deadEndBanner.hidden = false;
+  }
+
+  function hideDeadEndBanner() {
+    if (deadEndBanner) deadEndBanner.hidden = true;
+  }
+
+  // ── LCS Diff Algorithm ──────────────────────────────────
+
+  function computeLineDiff(oldText, newText) {
+    var oldLines = oldText.split('\n');
+    var newLines = newText.split('\n');
+    var m = oldLines.length;
+    var n = newLines.length;
+
+    // Build LCS table
+    var dp = [];
+    for (var i = 0; i <= m; i++) {
+      dp[i] = [];
+      for (var j = 0; j <= n; j++) {
+        if (i === 0 || j === 0) { dp[i][j] = 0; }
+        else if (oldLines[i - 1] === newLines[j - 1]) { dp[i][j] = dp[i - 1][j - 1] + 1; }
+        else { dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]); }
+      }
+    }
+
+    // Backtrack to build diff
+    var diff = [];
+    var oi = m, ni = n;
+    while (oi > 0 || ni > 0) {
+      if (oi > 0 && ni > 0 && oldLines[oi - 1] === newLines[ni - 1]) {
+        diff.unshift({ type: 'same', line: oldLines[oi - 1] });
+        oi--; ni--;
+      } else if (ni > 0 && (oi === 0 || dp[oi][ni - 1] >= dp[oi - 1][ni])) {
+        diff.unshift({ type: 'add', line: newLines[ni - 1] });
+        ni--;
+      } else {
+        diff.unshift({ type: 'remove', line: oldLines[oi - 1] });
+        oi--;
+      }
+    }
+    return diff;
+  }
+
+  // ── Diff Preview Modal ──────────────────────────────────
+
+  function showDiffModal(knotName, oldSource, newSource, onConfirm) {
+    var modal = document.getElementById('ai-diff-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-diff-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:700px">' +
+          '<div class="node-editor-header">' +
+            '<h3 id="ai-diff-title">Review Changes</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-diff-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" style="padding:0">' +
+            '<pre id="ai-diff-content" class="ai-diff-pre"></pre>' +
+          '</div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-diff-cancel">Cancel</button>' +
+            '<button class="btn btn-accent" id="ai-diff-apply">Apply Changes</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      var closeBtn = document.getElementById('ai-diff-close');
+      var cancelBtn = document.getElementById('ai-diff-cancel');
+      function hide() { modal.hidden = true; }
+      if (backdrop) backdrop.addEventListener('click', hide);
+      if (closeBtn) closeBtn.addEventListener('click', hide);
+      if (cancelBtn) cancelBtn.addEventListener('click', hide);
+    }
+
+    // Update title
+    var title = document.getElementById('ai-diff-title');
+    if (title) title.textContent = 'Review Changes: ' + knotName;
+
+    // Render diff
+    var diff = computeLineDiff(oldSource, newSource);
+    var pre = document.getElementById('ai-diff-content');
+    if (pre) {
+      pre.innerHTML = '';
+      for (var i = 0; i < diff.length; i++) {
+        var line = document.createElement('div');
+        line.className = 'ai-diff-line ai-diff-' + diff[i].type;
+        var prefix = diff[i].type === 'add' ? '+ ' : diff[i].type === 'remove' ? '- ' : '  ';
+        line.textContent = prefix + diff[i].line;
+        pre.appendChild(line);
+      }
+    }
+
+    // Bind apply button (replace handler each time)
+    var applyBtn = document.getElementById('ai-diff-apply');
+    if (applyBtn) {
+      var newApply = applyBtn.cloneNode(true);
+      applyBtn.parentNode.replaceChild(newApply, applyBtn);
+      newApply.addEventListener('click', function () {
+        modal.hidden = true;
+        onConfirm();
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ── Partial Apply Modal ─────────────────────────────────
+
+  function parseKnotsFromSource(inkSource) {
+    var lines = inkSource.split('\n');
+    var knots = [];
+    var current = null;
+
+    for (var i = 0; i < lines.length; i++) {
+      var match = lines[i].match(/^===\s*(\w+)\s*===\s*$/);
+      if (match) {
+        if (current) knots.push(current);
+        current = { name: match[1], lines: [lines[i]] };
+      } else if (current) {
+        current.lines.push(lines[i]);
+      }
+    }
+    if (current) knots.push(current);
+
+    return knots.map(function (k) {
+      return { name: k.name, source: k.lines.join('\n') };
+    });
+  }
+
+  function showPartialApplyModal(knots, onApply) {
+    var modal = document.getElementById('ai-partial-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-partial-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:500px">' +
+          '<div class="node-editor-header">' +
+            '<h3>Select Knots to Insert</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-partial-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" id="ai-partial-body" style="padding:12px;max-height:400px;overflow-y:auto"></div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-partial-cancel">Cancel</button>' +
+            '<button class="btn btn-accent" id="ai-partial-insert">Insert Selected</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      var closeBtn = document.getElementById('ai-partial-close');
+      var cancelBtn = document.getElementById('ai-partial-cancel');
+      function hide() { modal.hidden = true; }
+      if (backdrop) backdrop.addEventListener('click', hide);
+      if (closeBtn) closeBtn.addEventListener('click', hide);
+      if (cancelBtn) cancelBtn.addEventListener('click', hide);
+    }
+
+    // Build checkbox list
+    var body = document.getElementById('ai-partial-body');
+    if (!body) return;
+    body.innerHTML = '';
+
+    var existingKnots = window.editor && window.editor.state && window.editor.state.parsedData
+      ? window.editor.state.parsedData.knots : {};
+
+    for (var i = 0; i < knots.length; i++) {
+      var k = knots[i];
+      var exists = !!existingKnots[k.name];
+      var preview = k.source.split('\n').slice(1, 3).join(' ').substring(0, 80);
+
+      var row = document.createElement('label');
+      row.className = 'ai-partial-row';
+      row.innerHTML =
+        '<input type="checkbox" class="ai-partial-check" data-idx="' + i + '" checked>' +
+        '<div class="ai-partial-info">' +
+          '<span class="ai-partial-name">' + escapeHtml(k.name) + '</span>' +
+          (exists ? '<span class="ai-partial-badge ai-partial-exists">exists</span>' : '<span class="ai-partial-badge ai-partial-new">new</span>') +
+          '<div class="ai-partial-preview">' + escapeHtml(preview) + '</div>' +
+        '</div>';
+      body.appendChild(row);
+    }
+
+    // Bind insert button
+    var insertBtn = document.getElementById('ai-partial-insert');
+    if (insertBtn) {
+      var newBtn = insertBtn.cloneNode(true);
+      insertBtn.parentNode.replaceChild(newBtn, insertBtn);
+      newBtn.addEventListener('click', function () {
+        var selected = [];
+        body.querySelectorAll('.ai-partial-check:checked').forEach(function (cb) {
+          var idx = parseInt(cb.getAttribute('data-idx'), 10);
+          if (knots[idx]) selected.push(knots[idx].source);
+        });
+        modal.hidden = true;
+        if (selected.length > 0) {
+          onApply(selected.join('\n\n'));
+        }
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ── Word Count Target Input ─────────────────────────────
+
+  function showWordCountInput(actionId, callback) {
+    var editor = window.editor;
+    var currentCount = 0;
+    if (editor && editor.state && editor.state.parsedData && editor.state.selectedKnot) {
+      var knot = editor.state.parsedData.knots[editor.state.selectedKnot];
+      if (knot) currentCount = window.TSCore.countKnotWords(knot);
+    }
+
+    var banner = document.createElement('div');
+    banner.className = 'ai-word-count-input';
+    banner.innerHTML =
+      '<span>Word target (current: ' + currentCount + '):</span>' +
+      '<input type="number" class="form-input form-input-sm" id="ai-wc-target" placeholder="optional" style="width:80px">' +
+      '<button class="btn btn-sm btn-accent" id="ai-wc-go">Go</button>' +
+      '<button class="btn btn-sm btn-secondary" id="ai-wc-skip">Skip</button>';
+
+    var inputBar = dom.aiPanel && dom.aiPanel.querySelector('.ai-input-bar');
+    if (inputBar) inputBar.parentNode.insertBefore(banner, inputBar);
+
+    banner.querySelector('#ai-wc-go').addEventListener('click', function () {
+      var target = parseInt(banner.querySelector('#ai-wc-target').value, 10);
+      banner.remove();
+      callback(target || null, currentCount);
+    });
+    banner.querySelector('#ai-wc-skip').addEventListener('click', function () {
+      banner.remove();
+      callback(null, currentCount);
+    });
+  }
+
   // ── Apply / Insert ───────────────────────────────────────
 
   function applyToKnot(knotName, inkSource) {
@@ -698,13 +1068,35 @@
     // Undo checkpoint
     if (editor.pushUndo) editor.pushUndo('AI: apply to ' + knotName);
 
-    // Strip the === header if present in inkSource (we keep the existing one)
-    var source = inkSource.replace(/^===\s*\w+\s*===\s*\n?/, '');
+    // Split multi-knot response: apply only the first knot, insert extras separately
+    var parsed = parseKnotsFromSource(inkSource);
+    var firstKnotSource;
+    var extraKnots = '';
+
+    if (parsed.length > 1) {
+      // First knot is the one being applied (may or may not match knotName)
+      firstKnotSource = parsed[0].source;
+      // Remaining knots are new targets — insert them separately
+      extraKnots = parsed.slice(1).map(function (k) { return k.source; }).join('\n\n');
+    } else {
+      firstKnotSource = inkSource;
+    }
+
+    // Strip the === header if present (we keep the existing one)
+    var source = firstKnotSource.replace(/^===\s*\w+\s*===\s*\n?/, '');
     knot.rawSource = '=== ' + knotName + ' ===\n' + source;
     knot._modified = true;
 
+    // Append extra knots (new targets) to raw source
+    if (extraKnots) {
+      var processed = postProcessInk(extraKnots);
+      editor.state.rawSource += '\n\n' + processed;
+    }
+
     if (editor.reprocessAfterEdit) editor.reprocessAfterEdit(knotName);
-    if (editor.showToast) editor.showToast('Applied AI changes to ' + knotName);
+    var msg = 'Applied AI changes to ' + knotName;
+    if (parsed.length > 1) msg += ' + inserted ' + (parsed.length - 1) + ' new knot(s)';
+    if (editor.showToast) editor.showToast(msg);
 
     // Log action
     if (window.aiStore) {
@@ -718,6 +1110,48 @@
         storyName: currentStoryName,
         type: 'apply',
         summary: 'Applied AI changes to scene "' + knotName + '"'
+      }).catch(function () {});
+    }
+  }
+
+  function replaceExistingKnots(inkSource) {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return;
+
+    var parsed = parseKnotsFromSource(inkSource);
+    if (parsed.length === 0) return;
+
+    if (editor.pushUndo) editor.pushUndo('AI: update existing knots');
+
+    var replaced = 0;
+    var inserted = 0;
+    for (var i = 0; i < parsed.length; i++) {
+      var knotName = parsed[i].name;
+      var knot = editor.state.parsedData.knots[knotName];
+      if (knot) {
+        // Replace existing knot's rawSource
+        knot.rawSource = parsed[i].source;
+        knot._modified = true;
+        replaced++;
+      } else {
+        // New knot — append to source
+        var processed = postProcessInk(parsed[i].source);
+        editor.state.rawSource += '\n\n' + processed;
+        inserted++;
+      }
+    }
+
+    if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+    var msg = 'Updated ' + replaced + ' knot' + (replaced !== 1 ? 's' : '');
+    if (inserted > 0) msg += ', inserted ' + inserted + ' new';
+    if (editor.showToast) editor.showToast(msg);
+
+    // Log
+    if (window.aiStore) {
+      window.aiStore.addDecisionLog({
+        storyName: currentStoryName,
+        type: 'replace',
+        summary: msg
       }).catch(function () {});
     }
   }
@@ -811,6 +1245,11 @@
     }
     if (dom.settingsCustomPrompt) dom.settingsCustomPrompt.value = cachedSettings.customSystemPrompt || '';
     if (dom.settingsMaxTokens) dom.settingsMaxTokens.value = cachedSettings.maxTokens || 4096;
+    if (dom.settingsTone) dom.settingsTone.value = cachedSettings.tonePreset || '';
+    if (dom.settingsContextDepth) {
+      dom.settingsContextDepth.value = cachedSettings.contextDepth || 2;
+      if (dom.settingsContextDepthValue) dom.settingsContextDepthValue.textContent = cachedSettings.contextDepth || 2;
+    }
 
     // Render custom actions
     renderCustomActionsEditor();
@@ -947,6 +1386,8 @@
     cachedSettings.customSystemPrompt = dom.settingsCustomPrompt ? dom.settingsCustomPrompt.value : '';
     cachedSettings.maxTokens = dom.settingsMaxTokens ? parseInt(dom.settingsMaxTokens.value, 10) : 4096;
     cachedSettings.customActions = readCustomActionsFromEditor();
+    cachedSettings.tonePreset = dom.settingsTone ? dom.settingsTone.value : '';
+    cachedSettings.contextDepth = dom.settingsContextDepth ? parseInt(dom.settingsContextDepth.value, 10) : 2;
 
     window.aiStore.saveSettings(cachedSettings).then(function () {
       dom.settingsModal.hidden = true;
@@ -1393,12 +1834,55 @@
     }
   }
 
+  // ── Fix Issue from Inspector ──────────────────────────────
+
+  function fixIssue(knotName, issueMessage) {
+    if (!cachedSettings) { openSettingsModal(); return; }
+    if (isStreaming) return;
+
+    // Ensure panel is visible
+    if (dom.aiPanel) {
+      dom.aiPanel.hidden = false;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.add('active');
+    }
+
+    // Select the knot
+    if (window.editor && window.editor.selectKnot) window.editor.selectKnot(knotName);
+
+    // Build a targeted fix prompt with knot source
+    var knotSource = window.editor && window.editor.getKnotSource ? window.editor.getKnotSource(knotName) : '';
+    var prompt = 'Fix this issue in scene "' + knotName + '": ' + issueMessage +
+      '\n\nCurrent content:\n```ink\n' + knotSource + '\n```' +
+      '\n\nReturn the corrected complete Ink source for this knot.';
+
+    appendMessage('user', '\uD83D\uDD27 Fix: ' + issueMessage);
+    setStreaming(true);
+    var msgEl = appendMessage('assistant', '', true);
+
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+      onChunk: function (chunk) {
+        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+      },
+      onDone: function (result) {
+        finalizeStreamingMessage(msgEl, result.text);
+        setStreaming(false);
+      },
+      onError: function (err) {
+        finalizeStreamingMessage(msgEl, '');
+        appendSystemMessage('Error: ' + err.message);
+        setStreaming(false);
+      }
+    });
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.aiPanel = {
     init: init,
     onStoryLoaded: onStoryLoaded,
-    renderActions: renderActions
+    renderActions: renderActions,
+    fixIssue: fixIssue
   };
 
   console.log('[TellStory] ai-panel.js loaded');
