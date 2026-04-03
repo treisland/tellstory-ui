@@ -3771,6 +3771,29 @@ textarea:focus-visible {
   outline: none;
 }
 
+.se-conditional-warning {
+  margin-top: 6px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  background: rgba(245, 166, 35, 0.1);
+  border: 1px solid rgba(245, 166, 35, 0.3);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.se-conditional-warning strong {
+  color: #F5A623;
+}
+
+.se-conditional-warning code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 4px;
+  background: var(--bg-hover);
+  border-radius: 3px;
+}
+
 /* --- Choice rows --- */
 .se-choices-list {
   display: flex;
