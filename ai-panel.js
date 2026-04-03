@@ -1883,13 +1883,38 @@
     });
   }
 
+  // ── Trigger AI Action from External (context menu, etc.) ──
+
+  function triggerAction(actionId, knotName) {
+    if (isStreaming) return;
+    if (!cachedSettings) { openSettingsModal(); return; }
+
+    // Ensure panel is visible
+    if (dom.aiPanel) {
+      dom.aiPanel.hidden = false;
+      var toggleBtn = document.getElementById('btn-ai-toggle');
+      if (toggleBtn) toggleBtn.classList.add('active');
+    }
+
+    // Select the knot if specified
+    if (knotName && window.editor && window.editor.selectKnot) {
+      window.editor.selectKnot(knotName);
+    }
+
+    // Small delay to let selection propagate, then trigger the action
+    setTimeout(function () {
+      handleAction(actionId);
+    }, 50);
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.aiPanel = {
     init: init,
     onStoryLoaded: onStoryLoaded,
     renderActions: renderActions,
-    fixIssue: fixIssue
+    fixIssue: fixIssue,
+    triggerAction: triggerAction
   };
 
   console.log('[TellStory] ai-panel.js loaded');

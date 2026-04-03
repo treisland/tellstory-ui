@@ -1825,6 +1825,38 @@ console.log('[TellStory] editor.js v4 loaded');
       document.body.classList.toggle('validation-open', !dom.validationPanel.classList.contains('collapsed'));
     });
 
+    // AI Fix All button in validation header
+    var fixAllBtn = document.getElementById('btn-ai-fix-all');
+    if (fixAllBtn) {
+      fixAllBtn.addEventListener('click', function (e) {
+        e.stopPropagation(); // Don't toggle the validation panel
+        if (!window.aiPanel || !window.aiPanel.fixIssue) return;
+        if (!state.validationResults) return;
+
+        // Collect all errors grouped by knot
+        var errors = state.validationResults.errors || [];
+        if (errors.length === 0) return;
+
+        // If a knot is selected and has errors, fix just that knot
+        // Otherwise fix the first knot with errors
+        var targetKnot = state.selectedKnot;
+        var knotErrors = errors.filter(function (e) { return e.knot === targetKnot; });
+
+        if (knotErrors.length === 0) {
+          // No errors for selected knot — pick the first knot with errors
+          targetKnot = errors[0].knot;
+          knotErrors = errors.filter(function (e) { return e.knot === targetKnot; });
+        }
+
+        if (targetKnot && knotErrors.length > 0) {
+          var issueList = knotErrors.map(function (e) {
+            return e.friendlyMessage || e.message || e.type;
+          }).join('; ');
+          window.aiPanel.fixIssue(targetKnot, issueList);
+        }
+      });
+    }
+
     // Validation tabs
     dom.validationTabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
@@ -3039,6 +3071,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '<span class="validation-item-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
         '<span class="validation-item-message">' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(err.type || '') + '</span>' +
+        (err.knot ? '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(err.knot) + '" data-fix-issue="' + escapeHtml(err.friendlyMessage || err.message || err.type || 'Error') + '">AI Fix</button>' : '') +
         '</li>';
     }).join('');
 
@@ -3049,6 +3082,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '<span class="validation-item-knot">' + escapeHtml(warn.knot || 'global') + '</span>' +
         '<span class="validation-item-message">' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '</span>' +
         '<span class="validation-item-type">' + escapeHtml(warn.type || '') + '</span>' +
+        (warn.knot ? '<button class="btn btn-xs ai-fix-btn" data-fix-knot="' + escapeHtml(warn.knot) + '" data-fix-issue="' + escapeHtml(warn.friendlyMessage || warn.message || warn.type || 'Warning') + '">AI Fix</button>' : '') +
         '</li>';
     }).join('');
 
@@ -3056,13 +3090,34 @@ console.log('[TellStory] editor.js v4 loaded');
     dom.validationErrors.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
     dom.validationWarnings.querySelectorAll('.validation-item[data-knot]').forEach(bindValidationItemClick);
 
+    // Bind AI Fix buttons in validation panel
+    dom.validationErrors.querySelectorAll('.ai-fix-btn').forEach(bindValidationAiFix);
+    dom.validationWarnings.querySelectorAll('.ai-fix-btn').forEach(bindValidationAiFix);
+
+    // Show/hide "AI Fix All" button in header
+    var fixAllBtn = document.getElementById('btn-ai-fix-all');
+    if (fixAllBtn) fixAllBtn.hidden = errors.length === 0;
+
     renderSuggestions();
   }
 
   function bindValidationItemClick(item) {
-    item.addEventListener('click', function () {
+    item.addEventListener('click', function (e) {
+      // Don't navigate if clicking the AI Fix button
+      if (e.target.closest('.ai-fix-btn')) return;
       var knotName = item.getAttribute('data-knot');
       if (knotName) selectKnot(knotName);
+    });
+  }
+
+  function bindValidationAiFix(btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var knotName = btn.getAttribute('data-fix-knot');
+      var issue = btn.getAttribute('data-fix-issue');
+      if (knotName && issue && window.aiPanel && window.aiPanel.fixIssue) {
+        window.aiPanel.fixIssue(knotName, issue);
+      }
     });
   }
 
@@ -5547,6 +5602,46 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // AI context menu actions
+    function triggerAiAction(actionId) {
+      if (!contextTarget) return;
+      hideMenu();
+      selectKnot(contextTarget);
+      // Open AI panel and trigger the action
+      if (window.aiPanel && window.aiPanel.fixIssue && actionId === 'fix_issues') {
+        // Collect all issues for this knot
+        var issues = [];
+        if (state.validationResults) {
+          (state.validationResults.errors || []).forEach(function (e) {
+            if (e.knot === contextTarget) issues.push(e.friendlyMessage || e.message || e.type);
+          });
+          (state.validationResults.warnings || []).forEach(function (w) {
+            if (w.knot === contextTarget) issues.push(w.friendlyMessage || w.message || w.type);
+          });
+        }
+        if (issues.length > 0) {
+          window.aiPanel.fixIssue(contextTarget, issues.join('; '));
+        }
+        return;
+      }
+      // For other AI actions, trigger via the panel
+      if (window.aiPanel && window.aiPanel.triggerAction) {
+        window.aiPanel.triggerAction(actionId, contextTarget);
+      }
+    }
+
+    var ctxAiExpand = document.getElementById('ctx-ai-expand');
+    var ctxAiChoices = document.getElementById('ctx-ai-choices');
+    var ctxAiDialogue = document.getElementById('ctx-ai-dialogue');
+    var ctxAiImprove = document.getElementById('ctx-ai-improve');
+    var ctxAiFix = document.getElementById('ctx-ai-fix');
+
+    if (ctxAiExpand) ctxAiExpand.addEventListener('click', function () { triggerAiAction('expand_scene'); });
+    if (ctxAiChoices) ctxAiChoices.addEventListener('click', function () { triggerAiAction('add_choices'); });
+    if (ctxAiDialogue) ctxAiDialogue.addEventListener('click', function () { triggerAiAction('write_dialogue'); });
+    if (ctxAiImprove) ctxAiImprove.addEventListener('click', function () { triggerAiAction('improve'); });
+    if (ctxAiFix) ctxAiFix.addEventListener('click', function () { triggerAiAction('fix_issues'); });
+
     // Hook into Cytoscape events for node right-click
     var origOnGraphReady = onGraphReady;
     onGraphReady = function () {
@@ -5565,6 +5660,12 @@ console.log('[TellStory] editor.js v4 loaded');
         var nodeId = evt.target.id();
         if (nodeId === '__ghost_target__') return;
         contextTarget = nodeId;
+        // Show/hide AI Fix based on whether knot has validation issues
+        if (ctxAiFix && state.validationResults) {
+          var hasIssues = (state.validationResults.errors || []).some(function (e) { return e.knot === nodeId; }) ||
+            (state.validationResults.warnings || []).some(function (w) { return w.knot === nodeId; });
+          ctxAiFix.hidden = !hasIssues;
+        }
         var rp = evt.renderedPosition;
         var rect = container.getBoundingClientRect();
         showMenu(rect.left + rp.x, rect.top + rp.y, 'node');

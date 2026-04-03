@@ -490,6 +490,7 @@
     <div class="validation-header" id="validation-toggle">
       <h3><span data-glossary="validation">Validation</span></h3>
       <span id="validation-summary" class="validation-summary">No story loaded</span>
+      <button class="btn btn-xs ai-fix-all-btn" id="btn-ai-fix-all" hidden>AI Fix All</button>
       <span class="validation-chevron">&#9660;</span>
     </div>
     <div class="validation-body">
@@ -696,6 +697,12 @@
         <div class="context-menu-subitem" data-type="trigger">Event Trigger</div>
         <div class="context-menu-subitem" data-type="merge">Path Join</div>
       </div>
+      <div class="context-menu-separator"></div>
+      <div class="context-menu-item ctx-ai-item" id="ctx-ai-expand">AI: Expand Scene</div>
+      <div class="context-menu-item ctx-ai-item" id="ctx-ai-choices">AI: Add Choices</div>
+      <div class="context-menu-item ctx-ai-item" id="ctx-ai-dialogue">AI: Write Dialogue</div>
+      <div class="context-menu-item ctx-ai-item" id="ctx-ai-improve">AI: Improve</div>
+      <div class="context-menu-item ctx-ai-item" id="ctx-ai-fix" hidden>AI: Fix Errors</div>
       <div class="context-menu-separator"></div>
       <div class="context-menu-item context-menu-item--danger" id="ctx-delete-node">Delete Scene</div>
     </div>
