@@ -792,30 +792,47 @@
           knotCode += codeLines[vli] + '\n';
         }
       }
-      var hasVarDecls = varLines.length > 0;
+
+      // Filter out VARs that already exist in the story
+      var existingVars = {};
+      if (window.editor && window.editor.state && window.editor.state.parsedData &&
+          window.editor.state.parsedData.variables) {
+        var storyVars = window.editor.state.parsedData.variables;
+        for (var sv in storyVars) {
+          if (storyVars.hasOwnProperty(sv)) existingVars[sv] = true;
+        }
+      }
+      var newVarLines = varLines.filter(function (line) {
+        var nameMatch = line.match(/^\s*VAR\s+(\w+)\s*=/);
+        return nameMatch && !existingVars[nameMatch[1]];
+      });
+
+      var hasNewVars = newVarLines.length > 0;
       var hasKnots = /===\s*\w+\s*===/m.test(knotCode);
 
-      // Show Apply Fix if there are VAR declarations without knots, or if this looks like a compile fix
-      if (hasVarDecls && !hasKnots && !selectedKnot) {
+      // Show Apply Fix if there are NEW VAR declarations
+      if (hasNewVars && !hasKnots && !selectedKnot) {
         var applyFixBtn = document.createElement('button');
         applyFixBtn.className = 'ai-msg-action-btn';
-        applyFixBtn.textContent = 'Apply Fix (' + varLines.length + ' VAR' + (varLines.length !== 1 ? 's' : '') + ')';
+        applyFixBtn.textContent = 'Apply Fix (' + newVarLines.length + ' new VAR' + (newVarLines.length !== 1 ? 's' : '') + ')';
         applyFixBtn.addEventListener('click', function () {
           var editor = window.editor;
           if (!editor || !editor.state) return;
           if (editor.pushUndo) editor.pushUndo('AI: apply compile fix');
-          // Prepend VAR declarations to story source (before any knots)
+          // Prepend new VAR declarations to story source (before any knots)
           var src = editor.state.rawSource;
           var firstKnotIdx = src.search(/^===\s*\w+\s*===/m);
+          var newBlock = newVarLines.join('\n') + '\n';
           if (firstKnotIdx > 0) {
-            editor.state.rawSource = src.substring(0, firstKnotIdx) + varLines.join('\n') + '\n\n' + src.substring(firstKnotIdx);
+            // Insert before first knot, after existing VARs/diverts
+            editor.state.rawSource = src.substring(0, firstKnotIdx) + newBlock + '\n' + src.substring(firstKnotIdx);
           } else if (firstKnotIdx === 0) {
-            editor.state.rawSource = varLines.join('\n') + '\n\n' + src;
+            editor.state.rawSource = newBlock + '\n' + src;
           } else {
-            editor.state.rawSource = src + '\n' + varLines.join('\n');
+            editor.state.rawSource = src + '\n' + newBlock;
           }
           if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
-          if (editor.showToast) editor.showToast('Added ' + varLines.length + ' VAR declaration(s)');
+          if (editor.showToast) editor.showToast('Added ' + newVarLines.length + ' VAR declaration(s)');
           markApplied(applyFixBtn, actionsDiv);
         });
         actionsDiv.appendChild(applyFixBtn);
