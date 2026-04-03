@@ -444,9 +444,15 @@
     if (!dom.settingsModal || !cachedSettings) return;
     dom.settingsModal.hidden = false;
 
-    // Populate fields
-    if (dom.settingsProvider) dom.settingsProvider.value = cachedSettings.provider || 'anthropic';
-    onProviderChange(); // updates key, model list, base url visibility
+    // Populate fields — set provider and load its key directly (skip onProviderChange
+    // which would save the empty input field over the stored key)
+    var provider = cachedSettings.provider || 'anthropic';
+    if (dom.settingsProvider) dom.settingsProvider.value = provider;
+    var providerConfig = cachedSettings.providers[provider] || {};
+    if (dom.settingsApiKey) dom.settingsApiKey.value = providerConfig.apiKey || '';
+    if (dom.settingsBaseUrlGroup) dom.settingsBaseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
+    if (dom.settingsBaseUrl) dom.settingsBaseUrl.value = (providerConfig.baseUrl || 'http://localhost:11434');
+    populateModelList(provider);
 
     if (dom.settingsTemperature) {
       dom.settingsTemperature.value = cachedSettings.temperature;
