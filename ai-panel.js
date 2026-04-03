@@ -1850,11 +1850,18 @@
     // Select the knot
     if (window.editor && window.editor.selectKnot) window.editor.selectKnot(knotName);
 
-    // Build a targeted fix prompt with knot source
+    // Build a tightly scoped fix prompt
     var knotSource = window.editor && window.editor.getKnotSource ? window.editor.getKnotSource(knotName) : '';
-    var prompt = 'Fix this issue in scene "' + knotName + '": ' + issueMessage +
-      '\n\nCurrent content:\n```ink\n' + knotSource + '\n```' +
-      '\n\nReturn the corrected complete Ink source for this knot.';
+    var prompt = 'Fix ONLY this one issue in scene "' + knotName + '":\n' +
+      'Issue: ' + issueMessage + '\n\n' +
+      'Current source:\n```ink\n' + knotSource + '\n```\n\n' +
+      'RULES:\n' +
+      '- Return ONLY the corrected source for "' + knotName + '" — no other knots.\n' +
+      '- Make the MINIMUM change to fix this specific issue.\n' +
+      '- Do NOT rewrite, rearrange, or remove existing choices, prose, or tags.\n' +
+      '- Do NOT add new choices or content beyond what the fix requires.\n' +
+      '- If the issue is a missing target knot, you may include that new knot definition after the fix.\n' +
+      '- Preserve all existing content exactly as-is except the specific line(s) causing the issue.';
 
     appendMessage('user', '\uD83D\uDD27 Fix: ' + issueMessage);
     setStreaming(true);
