@@ -185,8 +185,7 @@
       cachedSettings = settings;
       // Push to settingsManager so the unified modal can read them
       if (window.settingsManager) window.settingsManager.setAISettings(settings);
-      updateEmptyState();
-      renderActions();
+      showWelcomeMessage();
       syncQuickSwitcher();
     }).catch(function (err) {
       console.warn('[AI Panel] Init error:', err);
@@ -196,8 +195,6 @@
     if (window.TSCore) {
       window.TSCore.on('settings:ai-saved', function (settings) {
         cachedSettings = settings;
-        updateEmptyState();
-        renderActions();
         syncQuickSwitcher();
       });
       window.TSCore.on('settings:bible-saved', function (bible) {
@@ -219,8 +216,6 @@
     dom.quickModel = document.getElementById('ai-quick-model');
     dom.contextIndicator = document.getElementById('ai-context-indicator');
     dom.stopBtn = document.getElementById('ai-stop-btn');
-    dom.actionsGrid = document.getElementById('ai-actions');
-    dom.emptyState = document.getElementById('ai-empty-state');
     dom.settingsBtn = document.getElementById('ai-settings-btn');
     dom.bibleBtn = document.getElementById('ai-bible-btn');
     dom.clearBtn = document.getElementById('ai-clear-btn');
@@ -288,6 +283,7 @@
     if (dom.clearBtn) dom.clearBtn.addEventListener('click', function () {
       if (currentStoryName) window.ai.clearConversation(currentStoryName);
       if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+      showWelcomeMessage();
     });
 
     // Settings → unified settings modal (AI section)
@@ -330,60 +326,46 @@
 
   // ── Empty State ──────────────────────────────────────────
 
-  function updateEmptyState() {
-    if (!dom.emptyState) return;
+  // ── Welcome Message ───────────────────────────────────────
+
+  function showWelcomeMessage() {
+    if (!dom.chatMessages) return;
+    // Don't show if there are already messages
+    if (dom.chatMessages.querySelector('.ai-msg')) return;
+
     var hasKey = cachedSettings && cachedSettings.providers &&
       cachedSettings.providers[cachedSettings.provider] &&
       cachedSettings.providers[cachedSettings.provider].apiKey;
-    // Ollama doesn't need a key
     if (cachedSettings && cachedSettings.provider === 'ollama') hasKey = true;
-    dom.emptyState.hidden = !!hasKey;
-  }
 
-  // ── Action Buttons ───────────────────────────────────────
+    var welcome = document.createElement('div');
+    welcome.className = 'ai-welcome';
 
-  function renderActions() {
-    if (!dom.actionsGrid) return;
-    var actionIds = window.ai.getDynamicActions();
-    var suggested = window.ai.suggestActions ? window.ai.suggestActions() : [];
-    var html = '';
-    for (var i = 0; i < actionIds.length; i++) {
-      var id = actionIds[i];
-      var action = window.ai.PREDEFINED_ACTIONS[id];
-      if (!action) continue;
-      var isSuggested = suggested.indexOf(id) !== -1;
-      var cls = action.primary ? 'ai-action-btn ai-action-primary'
-        : isSuggested ? 'ai-action-btn ai-action-suggested'
-        : 'ai-action-btn';
-      html += '<button class="' + cls + '" data-action="' + id + '" title="' + escapeHtml(action.label) + '">' +
-        '<span class="ai-action-icon">' + action.icon + '</span>' +
-        '<span class="ai-action-label">' + escapeHtml(action.label) + '</span>' +
-        '</button>';
+    if (!hasKey) {
+      welcome.innerHTML =
+        '<div class="ai-welcome-title">AI Assistant</div>' +
+        '<p>Configure your API key to get started.</p>' +
+        '<button class="btn btn-secondary btn-small ai-welcome-settings">Open Settings</button>';
+      var settingsBtn = welcome.querySelector('.ai-welcome-settings');
+      if (settingsBtn) {
+        settingsBtn.addEventListener('click', function () {
+          if (window.settingsManager) window.settingsManager.openModal('ai');
+        });
+      }
+    } else {
+      welcome.innerHTML =
+        '<div class="ai-welcome-title">AI Assistant</div>' +
+        '<p>Type a message or use <strong>/</strong> for commands.</p>' +
+        '<div class="ai-welcome-commands">' +
+          '<span class="ai-welcome-cmd">/generate-story</span>' +
+          '<span class="ai-welcome-cmd">/expand-scene</span>' +
+          '<span class="ai-welcome-cmd">/add-choices</span>' +
+          '<span class="ai-welcome-cmd">/improve</span>' +
+          '<span class="ai-welcome-cmd">/check-continuity</span>' +
+        '</div>';
     }
 
-    // Custom actions
-    var customs = (cachedSettings && cachedSettings.customActions) || [];
-    for (var j = 0; j < customs.length; j++) {
-      html += '<button class="ai-action-btn" data-custom="' + j + '" title="' + escapeHtml(customs[j].name) + '">' +
-        '<span class="ai-action-icon">\u2726</span>' +
-        '<span class="ai-action-label">' + escapeHtml(customs[j].name) + '</span>' +
-        '</button>';
-    }
-
-    dom.actionsGrid.innerHTML = html;
-
-    // Bind clicks
-    dom.actionsGrid.querySelectorAll('.ai-action-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var actionId = btn.getAttribute('data-action');
-        var customIdx = btn.getAttribute('data-custom');
-        if (actionId) {
-          handleAction(actionId);
-        } else if (customIdx !== null) {
-          handleCustomAction(parseInt(customIdx, 10));
-        }
-      });
-    });
+    dom.chatMessages.appendChild(welcome);
   }
 
   function handleCustomAction(idx) {
@@ -498,12 +480,10 @@
           if (lower.indexOf('no continuity issues') === -1 && lower.indexOf('no issues found') === -1) {
             window.ai.setContinuityResult(currentStoryName, result.text);
           }
-          renderActions();
         }
-        // After fix continuity, clear the flag and refresh actions
+        // After fix continuity, clear the flag
         if (actionId === 'fix_continuity') {
           window.ai.clearContinuityResult(currentStoryName);
-          renderActions();
         }
       },
       onError: function (err) {
@@ -1417,11 +1397,9 @@
     if (!window.TSCore) return;
     window.TSCore.on('inspector:shown', function (name) {
       updateDeadEndBanner(name);
-      renderActions(); // Refresh action grid for new knot context (e.g. Fix Errors visibility)
     });
     window.TSCore.on('inspector:cleared', function () {
       hideDeadEndBanner();
-      renderActions();
     });
   }
 
@@ -2361,7 +2339,7 @@
         console.warn('[AI Panel] Quick save error:', err);
       });
     }
-    updateEmptyState();
+    showWelcomeMessage();
   }
 
   // Story Bible modal functions moved to settings.js
@@ -2393,7 +2371,7 @@
       if (window.settingsManager) window.settingsManager.setStoryBible(cachedBible);
     });
 
-    renderActions();
+    showWelcomeMessage();
   }
 
   function renderConversationHistory() {
@@ -2498,7 +2476,7 @@
   window.aiPanel = {
     init: init,
     onStoryLoaded: onStoryLoaded,
-    renderActions: renderActions,
+    showWelcomeMessage: showWelcomeMessage,
     fixIssue: fixIssue,
     triggerAction: triggerAction
   };

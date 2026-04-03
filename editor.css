@@ -4944,6 +4944,44 @@ body.mode-fullscreen .ai-panel {
   padding: 4px 8px;
 }
 
+/* Welcome message */
+.ai-welcome {
+  padding: 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ai-welcome-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.ai-welcome p {
+  margin: 0 0 10px;
+}
+
+.ai-welcome-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.ai-welcome-cmd {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  color: var(--accent);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
 /* Slash command menu */
 .ai-slash-menu {
   max-height: 200px;
