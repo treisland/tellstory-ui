@@ -6174,11 +6174,9 @@ console.log('[TellStory] editor.js v4 loaded');
     editor: window.editor
   };
 
-  // --- Init on DOM ready ---
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  // --- Init ---
+  // Expose init so it can be called after all modules load.
+  // The actual init() call is at the bottom of index.html after all script tags.
+  window._editorInit = init;
 
 })();

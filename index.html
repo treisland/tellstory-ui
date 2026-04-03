@@ -1076,6 +1076,17 @@
   <script src="ai.js?v=1"></script>
   <script src="ai-panel.js?v=1"></script>
 
+  <!-- Initialize after all modules are loaded -->
+  <script>
+    if (window._editorInit) {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', window._editorInit);
+      } else {
+        window._editorInit();
+      }
+    }
+  </script>
+
   <!-- Pattern Library Modal -->
   <div id="pattern-library-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>
