@@ -283,18 +283,16 @@
   function finalizeStreamingMessage(el, fullText) {
     if (!el) return;
     el.classList.remove('ai-msg-streaming');
+    if (!fullText) return;
 
-    // Detect Ink code blocks in the response
-    var hasInk = /```ink[\s\S]*?```/.test(fullText) || /^===\s*\w+\s*===/.test(fullText);
-    if (!hasInk) return;
+    // Extract ink code from the response
+    var inkCode = extractInkCode(fullText);
 
     var actionsDiv = document.createElement('div');
     actionsDiv.className = 'ai-msg-actions';
+    var hasButtons = false;
 
-    // Extract ink code
-    var inkCode = extractInkCode(fullText);
-
-    // Apply to selected knot
+    // Apply to selected knot (single knot responses)
     var selectedKnot = window.editor && window.editor.state && window.editor.state.selectedKnot;
     if (selectedKnot && inkCode) {
       var applyBtn = document.createElement('button');
@@ -306,10 +304,11 @@
         applyBtn.disabled = true;
       });
       actionsDiv.appendChild(applyBtn);
+      hasButtons = true;
     }
 
-    // Insert as new knots
-    if (inkCode && /^===\s*\w+\s*===/m.test(inkCode)) {
+    // Insert as new knots (multi-knot responses)
+    if (inkCode && /===\s*\w+\s*===/m.test(inkCode)) {
       var insertBtn = document.createElement('button');
       insertBtn.className = 'ai-msg-action-btn';
       insertBtn.textContent = 'Insert as new knots';
@@ -319,37 +318,78 @@
         insertBtn.disabled = true;
       });
       actionsDiv.appendChild(insertBtn);
+      hasButtons = true;
     }
 
-    // Copy
-    var copyBtn = document.createElement('button');
-    copyBtn.className = 'ai-msg-action-btn';
-    copyBtn.textContent = 'Copy';
-    copyBtn.addEventListener('click', function () {
-      navigator.clipboard.writeText(inkCode || fullText).then(function () {
-        copyBtn.textContent = 'Copied!';
-        setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+    // Replace entire story (when response has many knots including start)
+    if (inkCode && /===\s*start\s*===/m.test(inkCode)) {
+      var replaceBtn = document.createElement('button');
+      replaceBtn.className = 'ai-msg-action-btn';
+      replaceBtn.textContent = 'Load as new story';
+      replaceBtn.addEventListener('click', function () {
+        if (window.editor) {
+          if (window.editor.pushUndo) window.editor.pushUndo('AI: load generated story');
+          window.editor.state.fileName = 'ai-story.ink';
+          window.editor.processSource(inkCode);
+          if (window.editor.showToast) window.editor.showToast('Story loaded from AI response');
+        }
+        replaceBtn.textContent = 'Loaded!';
+        replaceBtn.disabled = true;
       });
-    });
-    actionsDiv.appendChild(copyBtn);
+      actionsDiv.appendChild(replaceBtn);
+      hasButtons = true;
+    }
 
-    var body = el.querySelector('.ai-msg-body');
-    if (body) body.appendChild(actionsDiv);
+    // Copy button (always shown when there's ink code or substantial text)
+    if (inkCode || fullText.length > 100) {
+      var copyBtn = document.createElement('button');
+      copyBtn.className = 'ai-msg-action-btn';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', function () {
+        navigator.clipboard.writeText(inkCode || fullText).then(function () {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+        });
+      });
+      actionsDiv.appendChild(copyBtn);
+      hasButtons = true;
+    }
+
+    if (hasButtons) {
+      var body = el.querySelector('.ai-msg-body');
+      if (body) body.appendChild(actionsDiv);
+    }
   }
 
   function extractInkCode(text) {
-    // Try fenced code block first
-    var match = text.match(/```(?:ink)?\s*\n([\s\S]*?)```/);
-    if (match) return match[1].trim();
-    // Fallback: look for === headers
+    if (!text) return null;
+    // Try fenced code block (with or without "ink" language tag)
+    var fenceMatch = text.match(/```(?:ink|INK)?\s*\n?([\s\S]*?)```/);
+    if (fenceMatch && fenceMatch[1].trim()) return fenceMatch[1].trim();
+
+    // Fallback: extract everything from first === header onward
+    // Include any VAR declarations that appear before the first header
     var lines = text.split('\n');
     var inkLines = [];
     var inInk = false;
+    var varLines = [];
     for (var i = 0; i < lines.length; i++) {
-      if (/^===\s*\w+\s*===/.test(lines[i])) inInk = true;
-      if (inInk) inkLines.push(lines[i]);
+      var line = lines[i];
+      if (!inInk && /^\s*VAR\s+/.test(line)) {
+        varLines.push(line);
+      }
+      if (/===\s*\w+\s*===/.test(line)) inInk = true;
+      if (inInk) inkLines.push(line);
     }
-    return inkLines.length > 0 ? inkLines.join('\n').trim() : null;
+    if (inkLines.length > 0) {
+      var result = varLines.length > 0 ? varLines.join('\n') + '\n\n' + inkLines.join('\n') : inkLines.join('\n');
+      return result.trim();
+    }
+
+    // Last resort: check for choice syntax (* [...] ->)
+    if (/\*\s*\[.*\]\s*->/.test(text)) return text.trim();
+
+    return null;
   }
 
   // ── Apply / Insert ───────────────────────────────────────
