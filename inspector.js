@@ -310,7 +310,7 @@
         return '<li class="issue-item ' + cls + '">' +
           '<span class="issue-icon">' + icon + '</span>' +
           '<span class="issue-message">' + escapeHtml(issue.message) + '</span>' +
-          '<button class="btn btn-xs ai-fix-btn" data-issue="' + escapeHtml(issue.message) + '" title="Fix with AI">\uD83D\uDD27</button>' +
+          '<button class="btn btn-xs ai-fix-btn" data-issue="' + escapeHtml(issue.message) + '" title="Send to AI to fix">AI Fix</button>' +
           '</li>';
       }).join('');
       // Bind fix buttons

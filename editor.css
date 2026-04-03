@@ -5123,20 +5123,22 @@ body.mode-fullscreen .ai-panel {
 /* ── Fix with AI Button (Inspector) ─────────────────────── */
 
 .ai-fix-btn {
-  padding: 1px 6px;
-  margin-left: 6px;
-  font-size: 11px;
-  background: transparent;
-  border: 1px solid var(--border);
+  padding: 2px 8px;
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--accent);
+  color: #fff;
+  border: none;
   border-radius: 3px;
   cursor: pointer;
-  opacity: 0.6;
-  vertical-align: middle;
+  opacity: 0.8;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ai-fix-btn:hover {
   opacity: 1;
-  border-color: var(--accent);
 }
 
 .btn-xs {
