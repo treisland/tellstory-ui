@@ -1563,7 +1563,6 @@ console.log('[TellStory] editor.js v4 loaded');
     initShortcutsModal();
     initAddVariable();
     initSearchReplace();
-    initReadingView();
     initVersionHistory();
     bindPatternLibrary();
     bindSuggestions();
@@ -2098,8 +2097,8 @@ console.log('[TellStory] editor.js v4 loaded');
     autoSave();
 
     // Only load game character portraits when loading the game's own story
-    if (isGameStory && projectConfig.charactersPath && typeof loadPortraitsFromProject === 'function') {
-      loadPortraitsFromProject();
+    if (isGameStory && projectConfig.charactersPath && window.storyCharacters && window.storyCharacters.loadPortraitsFromProject) {
+      window.storyCharacters.loadPortraitsFromProject();
     }
 
     // Notify modules
@@ -3287,8 +3286,7 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // --- View Mode System ---
-    initViewModes();
+    // View modes initialized by viewmodes.js self-init
 
     // Theme picker
     var btnTheme = document.getElementById('btn-theme');

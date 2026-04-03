@@ -888,7 +888,8 @@ function activateHeatmap(charIdx) {
     bindCharacterEvents: bindCharacterEvents,
     openCharacterForm: openCharacterForm,
     deleteCharacter: deleteCharacter,
-    activateHeatmap: activateHeatmap
+    activateHeatmap: activateHeatmap,
+    loadPortraitsFromProject: loadPortraitsFromProject
   };
 
   console.log('[TellStory] characters.js loaded');
