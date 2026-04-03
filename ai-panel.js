@@ -413,6 +413,13 @@
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
 
+      // Fix: missing spaces in === header=== or ===header ===
+      // Normalize to === knot_name ===
+      var badHeader = line.match(/^(===)\s*(\w+)\s*(===)\s*$/);
+      if (badHeader) {
+        line = '=== ' + badHeader[2] + ' ===';
+      }
+
       // Fix: === header === concatenated with content on same line
       // e.g., "=== knot ===# TYPE: plot" or "=== knot ===The story begins"
       var headerMatch = line.match(/^(===\s*\w+\s*===)\s*(.+)$/);
@@ -439,6 +446,15 @@
         result.push(charMatch[2]);
         continue;
       }
+
+      // Remove: hallucinated { echo: "..." } blocks (not valid Ink)
+      if (/^\s*\{\s*echo\s*:/.test(line)) continue;
+
+      // Remove: hallucinated { narrator: "..." } blocks
+      if (/^\s*\{\s*narrator\s*:/.test(line)) continue;
+
+      // Remove: hallucinated { sfx: "..." } or { sound: "..." } blocks
+      if (/^\s*\{\s*(?:sfx|sound|music|ambient)\s*:/.test(line)) continue;
 
       result.push(line);
     }
