@@ -417,6 +417,14 @@
     // Remove any BOM or zero-width characters
     source = source.replace(/[\uFEFF\u200B\u200C\u200D]/g, '');
 
+    // Ensure -> start divert at top of file if story starts with === start ===
+    // inkjs requires an explicit divert to enter the first knot; without it
+    // the root content is empty and the story ends immediately
+    var trimmed = source.replace(/^\s+/, '');
+    if (/^===\s*start\s*===/.test(trimmed) && !/^->/.test(trimmed)) {
+      source = '-> start\n\n' + source;
+    }
+
     // Ensure blank line before each === header (except the first)
     source = source.replace(/([^\n])\n(===\s*\w+\s*===)/g, '$1\n\n$2');
 
