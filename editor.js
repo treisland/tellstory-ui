@@ -2754,11 +2754,10 @@ console.log('[TellStory] editor.js v4 loaded');
     if (empty) empty.style.display = 'none';
 
     var html = '<table class="variables-table">' +
-      '<thead><tr><th>Name</th><th>Type</th><th>Initial</th><th>Used in</th></tr></thead><tbody>';
+      '<thead><tr><th>Name</th><th>Type</th><th>Initial</th><th>Used in</th><th></th></tr></thead><tbody>';
 
     names.forEach(function (name) {
       var v = vars[name];
-      // Find which knots use this variable
       var usedIn = [];
       var knots = state.parsedData.knots || {};
       Object.keys(knots).forEach(function (kn) {
@@ -2773,41 +2772,146 @@ console.log('[TellStory] editor.js v4 loaded');
       html += '<td><span class="var-type-badge var-type-' + (v.type || 'string') + '">' + escapeHtml(v.type || '?') + '</span></td>';
       html += '<td>' + escapeHtml(v.initial || '') + '</td>';
       html += '<td class="var-used-in">' + (usedIn.length > 0 ? usedIn.length + ' knot' + (usedIn.length !== 1 ? 's' : '') : '<em>unused</em>') + '</td>';
+      html += '<td class="var-actions">' +
+        '<button class="btn btn-icon btn-var-edit" data-var="' + escapeHtml(name) + '" title="Edit"><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M9.5.8L11.2 2.5l-7.8 7.8L1 11l.7-2.4L9.5.8zM9.5 2.2L3.1 8.6l-.4 1.3 1.3-.4L10.4 3.1 9.5 2.2z"/></svg></button>' +
+        '<button class="btn btn-icon btn-var-delete" data-var="' + escapeHtml(name) + '" title="Delete" style="color:var(--error)">&times;</button>' +
+        '</td>';
       html += '</tr>';
     });
 
     html += '</tbody></table>';
     list.innerHTML = html;
+
+    // Bind edit buttons
+    list.querySelectorAll('.btn-var-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var varName = btn.getAttribute('data-var');
+        var v = vars[varName];
+        if (v) showVariableForm(varName, v.type || 'string', v.initial || '');
+      });
+    });
+
+    // Bind delete buttons
+    list.querySelectorAll('.btn-var-delete').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var varName = btn.getAttribute('data-var');
+        if (!confirm('Delete variable "' + varName + '"? This removes the VAR declaration but not references in knots.')) return;
+        pushUndo('delete variable "' + varName + '"');
+        // Remove VAR line from source
+        var re = new RegExp('^VAR\\s+' + varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=.*$', 'm');
+        state.rawSource = state.rawSource.replace(re, '').replace(/^\n/, '');
+        reprocessAfterEdit();
+        renderVariablesPanel();
+        showToast('Deleted variable "' + varName + '"');
+      });
+    });
+  }
+
+  // --- Variable form (replaces prompt() dialogs) ---
+  var editingVarName = null; // null = creating, string = editing
+
+  function showVariableForm(name, type, value) {
+    var form = document.getElementById('variable-form');
+    var nameInput = document.getElementById('var-form-name');
+    var typeSelect = document.getElementById('var-form-type');
+    var valueInput = document.getElementById('var-form-value');
+    var errorEl = document.getElementById('var-form-error');
+    if (!form) return;
+
+    editingVarName = name || null;
+    nameInput.value = name || '';
+    nameInput.disabled = !!name; // can't rename when editing
+    typeSelect.value = type || 'bool';
+    valueInput.value = value || '';
+    valueInput.placeholder = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    errorEl.hidden = true;
+    form.hidden = false;
+    if (!name) nameInput.focus();
+    else valueInput.focus();
+  }
+
+  function hideVariableForm() {
+    var form = document.getElementById('variable-form');
+    if (form) form.hidden = true;
+    editingVarName = null;
+  }
+
+  function saveVariableForm() {
+    var nameInput = document.getElementById('var-form-name');
+    var typeSelect = document.getElementById('var-form-type');
+    var valueInput = document.getElementById('var-form-value');
+    var errorEl = document.getElementById('var-form-error');
+
+    var name = nameInput.value.trim();
+    var type = typeSelect.value;
+    var value = valueInput.value.trim();
+
+    // Validate name
+    if (!name || !name.match(/^\w+$/)) {
+      errorEl.textContent = 'Name must be letters, numbers, and underscores only.';
+      errorEl.hidden = false;
+      return;
+    }
+
+    // Default values
+    if (!value) {
+      value = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    }
+
+    if (editingVarName) {
+      // Editing: replace the VAR line in source
+      var re = new RegExp('^(VAR\\s+' + editingVarName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=\\s*).*$', 'm');
+      if (state.rawSource.match(re)) {
+        pushUndo('edit variable "' + editingVarName + '"');
+        state.rawSource = state.rawSource.replace(re, '$1' + value);
+        reprocessAfterEdit();
+        renderVariablesPanel();
+        showToast('Updated variable "' + editingVarName + '"');
+      }
+    } else {
+      // Creating: check for duplicates
+      if (state.parsedData && state.parsedData.variables && state.parsedData.variables[name]) {
+        errorEl.textContent = 'Variable "' + name + '" already exists.';
+        errorEl.hidden = false;
+        return;
+      }
+      pushUndo('add variable "' + name + '"');
+      state.rawSource = 'VAR ' + name + ' = ' + value + '\n' + state.rawSource;
+      reprocessAfterEdit();
+      renderVariablesPanel();
+      showToast('Added variable "' + name + '"');
+    }
+    hideVariableForm();
   }
 
   function initAddVariable() {
     var btn = document.getElementById('btn-add-variable');
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      if (!state.parsedData) {
-        showToast('Load a story first');
-        return;
-      }
-      var name = prompt('Variable name (letters, numbers, underscores):');
-      if (!name || !name.match(/^\w+$/)) {
-        if (name !== null) showToast('Invalid variable name');
-        return;
-      }
-      if (state.parsedData.variables && state.parsedData.variables[name]) {
-        showToast('Variable "' + name + '" already exists');
-        return;
-      }
-      var type = prompt('Type: bool, number, or string', 'bool');
-      if (!type) return;
-      var initial = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    if (btn) {
+      btn.addEventListener('click', function () {
+        if (!state.parsedData) {
+          showToast('Load a story first');
+          return;
+        }
+        showVariableForm('', 'bool', '');
+      });
+    }
 
-      pushUndo('add variable "' + name + '"');
-      // Prepend VAR declaration to source
-      state.rawSource = 'VAR ' + name + ' = ' + initial + '\n' + state.rawSource;
-      reprocessAfterEdit();
-      renderVariablesPanel();
-      showToast('Added variable "' + name + '"');
-    });
+    var cancelBtn = document.getElementById('var-form-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', hideVariableForm);
+
+    var saveBtn = document.getElementById('var-form-save');
+    if (saveBtn) saveBtn.addEventListener('click', saveVariableForm);
+
+    // Update placeholder when type changes
+    var typeSelect = document.getElementById('var-form-type');
+    if (typeSelect) {
+      typeSelect.addEventListener('change', function () {
+        var valueInput = document.getElementById('var-form-value');
+        if (valueInput) {
+          valueInput.placeholder = typeSelect.value === 'bool' ? 'false' : typeSelect.value === 'number' ? '0' : '""';
+        }
+      });
+    }
   }
 
   // ============================================================
@@ -4975,11 +5079,24 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     });
 
-    function closeModal() { modal.hidden = true; }
+    function closeModal() {
+      modal.hidden = true;
+      var dialog = modal.querySelector('.node-editor-dialog');
+      if (dialog) dialog.classList.remove('node-editor-fullscreen');
+    }
 
     btnCancel && btnCancel.addEventListener('click', closeModal);
     btnClose && btnClose.addEventListener('click', closeModal);
     backdrop && backdrop.addEventListener('click', closeModal);
+
+    // Fullscreen toggle
+    var btnFullscreen = document.getElementById('node-editor-fullscreen');
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener('click', function () {
+        var dialog = modal.querySelector('.node-editor-dialog');
+        if (dialog) dialog.classList.toggle('node-editor-fullscreen');
+      });
+    }
 
     // Live syntax preview on raw input
     textarea && textarea.addEventListener('input', function () {

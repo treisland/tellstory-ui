@@ -402,6 +402,24 @@
         <div class="variables-toolbar">
           <button class="btn btn-small btn-primary" id="btn-add-variable">+ Add Variable</button>
         </div>
+        <div id="variable-form" class="variable-form" hidden>
+          <div class="variable-form-row">
+            <input type="text" id="var-form-name" class="form-input form-input-sm" placeholder="variable_name" style="flex:2">
+            <select id="var-form-type" class="form-input form-input-sm" style="flex:1">
+              <option value="bool">bool</option>
+              <option value="number">number</option>
+              <option value="string">string</option>
+            </select>
+            <input type="text" id="var-form-value" class="form-input form-input-sm" placeholder="initial value" style="flex:1">
+          </div>
+          <div class="variable-form-row">
+            <span id="var-form-error" class="form-error" hidden></span>
+            <div style="margin-left:auto;display:flex;gap:4px">
+              <button class="btn btn-secondary btn-small" id="var-form-cancel">Cancel</button>
+              <button class="btn btn-primary btn-small" id="var-form-save">Save</button>
+            </div>
+          </div>
+        </div>
         <div id="variables-empty" class="inspector-empty">
           <p>Load a story to see variables</p>
         </div>
@@ -498,6 +516,9 @@
           <button class="mode-tab active" data-mode="structured">Visual</button>
           <button class="mode-tab" data-mode="raw">Advanced (Ink)</button>
         </div>
+        <button class="btn btn-icon" id="node-editor-fullscreen" title="Toggle fullscreen">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 2h3v1.5H3.5V5H2V2zm7 0h3v3h-1.5V3.5H9V2zM2 9h1.5v1.5H5V12H2V9zm8.5 1.5V9H12v3H9v-1.5h1.5z"/></svg>
+        </button>
         <button class="btn btn-icon node-editor-close" id="node-editor-close">&times;</button>
       </div>
       <!-- Structured Editor -->
