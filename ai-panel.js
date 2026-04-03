@@ -436,7 +436,18 @@
 
   function onProviderChange() {
     if (!dom.settingsProvider || !cachedSettings) return;
+
+    // Save the current provider's key before switching
+    var prevProvider = cachedSettings.provider || 'anthropic';
+    if (dom.settingsApiKey && cachedSettings.providers[prevProvider]) {
+      cachedSettings.providers[prevProvider].apiKey = dom.settingsApiKey.value.trim();
+    }
+    if (prevProvider === 'ollama' && dom.settingsBaseUrl && cachedSettings.providers[prevProvider]) {
+      cachedSettings.providers[prevProvider].baseUrl = dom.settingsBaseUrl.value.trim();
+    }
+
     var provider = dom.settingsProvider.value;
+    cachedSettings.provider = provider;
     var providerConfig = cachedSettings.providers[provider] || {};
 
     // Update API key field

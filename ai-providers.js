@@ -16,7 +16,7 @@
     openai:     ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano'],
     gemini:     ['gemini-2.5-flash', 'gemini-2.5-pro'],
     ollama:     [],
-    openrouter: ['anthropic/claude-sonnet-4', 'openai/gpt-4o', 'google/gemini-2.5-flash', 'meta-llama/llama-4-maverick']
+    openrouter: ['openrouter/auto', 'openrouter/auto:free', 'anthropic/claude-sonnet-4', 'openai/gpt-4o', 'google/gemini-2.5-flash', 'meta-llama/llama-4-maverick']
   };
 
   var PROVIDER_DEFAULTS = {
@@ -24,7 +24,7 @@
     openai:     'gpt-4o-mini',
     gemini:     'gemini-2.5-flash',
     ollama:     'llama3',
-    openrouter: 'anthropic/claude-sonnet-4'
+    openrouter: 'openrouter/auto'
   };
 
   // ── SSE Parser Helper ────────────────────────────────────
