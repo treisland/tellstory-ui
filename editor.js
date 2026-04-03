@@ -3604,385 +3604,37 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   // ============================================================
-  // Inspector
+  // Inspector — delegated to inspector.js
+  // Thin stubs so internal editor.js calls still work.
   // ============================================================
 
   function selectKnot(name) {
-    state.selectedKnot = name;
-
-    // Update knot list highlight
-    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
-      item.classList.toggle('selected', item.getAttribute('data-knot') === name);
-    });
-
-    // Center graph
-    if (window.storyGraph) {
-      window.storyGraph.centerOnKnot(name);
-    }
-
-    // Show inspector
-    showKnotInspector(name);
+    if (window.storyInspector) return window.storyInspector.selectKnot(name);
   }
 
-  // Select without animated zoom (used after re-render to avoid visual flicker)
   function selectKnotQuiet(name) {
-    state.selectedKnot = name;
-
-    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
-      item.classList.toggle('selected', item.getAttribute('data-knot') === name);
-    });
-
-    if (window.storyGraph) {
-      window.storyGraph.centerOnKnot(name, true);
-    }
-
-    showKnotInspector(name);
+    if (window.storyInspector) return window.storyInspector.selectKnotQuiet(name);
   }
-
-  // ============================================================
-  // Multi-Selection Inspector
-  // ============================================================
 
   function showMultiInspector(names) {
-    state.selectedKnot = null;
-
-    // Switch to inspector tab
-    dom.panelTabs.forEach(function (t) { t.classList.remove('active'); });
-    dom.panelTabs[0].classList.add('active');
-    dom.tabInspector.hidden = false;
-    dom.tabCharacters.hidden = true;
-    var tabSystems = document.getElementById('tab-systems');
-    if (tabSystems) tabSystems.hidden = true;
-
-    dom.inspectorEmpty.style.display = 'none';
-    dom.inspectorKnot.hidden = true;
-    if (dom.inspectorEdge) dom.inspectorEdge.hidden = true;
-
-    var multiPanel = document.getElementById('inspector-multi');
-    if (!multiPanel) return;
-    multiPanel.hidden = false;
-
-    // Update count
-    var countEl = document.getElementById('multi-count');
-    if (countEl) countEl.textContent = names.length + ' knots selected';
-
-    // Render list
-    var listEl = document.getElementById('multi-list');
-    if (listEl) {
-      var html = '';
-      names.forEach(function (n) {
-        var knot = state.parsedData && state.parsedData.knots[n];
-        var type = knot ? (knot.type || 'plot') : 'plot';
-        html += '<li class="knot-item" data-knot="' + escapeHtml(n) + '">' +
-          '<span class="knot-item-name">' + escapeHtml(n) + '</span>' +
-          '<span class="knot-item-type type-' + type + '">' + type + '</span></li>';
-      });
-      listEl.innerHTML = html;
-
-      // Click on item in list -> center on it
-      listEl.querySelectorAll('.knot-item').forEach(function (item) {
-        item.addEventListener('click', function () {
-          var kn = item.getAttribute('data-knot');
-          if (window.storyGraph) window.storyGraph.centerOnKnot(kn);
-        });
-      });
-    }
-
-    // Store selected names for bulk actions
-    multiPanel._selectedNames = names;
+    if (window.storyInspector) return window.storyInspector.showMultiInspector(names);
   }
 
   function showKnotInspector(name) {
-    if (!state.parsedData || !state.parsedData.knots) return;
-    var knot = state.parsedData.knots[name];
-    if (!knot) return;
-
-    // Hide multi panel if showing
-    var multiPanel = document.getElementById('inspector-multi');
-    if (multiPanel) multiPanel.hidden = true;
-
-    state.selectedKnot = name;
-
-    // Switch to inspector tab
-    dom.panelTabs.forEach(function (t) { t.classList.remove('active'); });
-    dom.panelTabs[0].classList.add('active');
-    dom.tabInspector.hidden = false;
-    dom.tabCharacters.hidden = true;
-
-    dom.inspectorEmpty.style.display = 'none';
-    dom.inspectorEdge.hidden = true;
-    dom.inspectorKnot.hidden = false;
-
-    // Name and type
-    dom.inspectorName.textContent = name;
-    var type = knot.type || 'utility';
-    dom.inspectorType.textContent = getTypeDisplayName(type);
-    dom.inspectorType.className = 'type-badge type-' + type;
-
-    // Type override dropdown
-    if (dom.inspectorTypeOverride) {
-      var overrideTag = null;
-      var knotTags = knot.tags || [];
-      for (var ti = 0; ti < knotTags.length; ti++) {
-        if (knotTags[ti].match(/^TYPE:\s*\w+$/i)) { overrideTag = knotTags[ti]; break; }
-      }
-      dom.inspectorTypeOverride.value = overrideTag ? overrideTag.replace(/^TYPE:\s*/i, '').toLowerCase() : '';
-    }
-
-    // Line number
-    dom.inspectorLine.textContent = 'Line ' + (knot.line || knot.lineNumber || '?');
-
-    // Display name
-    var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
-    var displayNameEl = document.getElementById('inspector-display-name');
-    if (displayNameEl) {
-      displayNameEl.value = displayName || '';
-      displayNameEl.placeholder = name;
-    }
-
-    // Status
-    var status = getKnotMeta(knot, 'STATUS') || '';
-    var statusEl = document.getElementById('inspector-status');
-    if (statusEl) statusEl.value = status.toLowerCase();
-
-    // Note
-    var note = getKnotMeta(knot, 'NOTE') || '';
-    var noteEl = document.getElementById('inspector-note');
-    if (noteEl) noteEl.value = note;
-
-    // Word count
-    var wc = countKnotWords(knot);
-    var readTime = Math.max(1, Math.round(wc / 200)); // ~200 wpm
-    var wcEl = document.getElementById('inspector-word-count');
-    if (wcEl) wcEl.textContent = wc + ' words (~' + readTime + ' min read)';
-
-    // Mood tag
-    var mood = getKnotMeta(knot, 'MOOD') || '';
-    var moodEl = document.getElementById('inspector-mood');
-    if (moodEl) moodEl.value = mood;
-
-    // Media tag
-    var media = getKnotMeta(knot, 'MEDIA') || '';
-    var mediaEl = document.getElementById('inspector-media');
-    if (mediaEl) mediaEl.value = media;
-
-    // Group
-    var group = getKnotMeta(knot, 'GROUP') || '';
-    var groupEl = document.getElementById('inspector-group');
-    if (groupEl) {
-      groupEl.value = group;
-      // Populate suggestions with existing groups
-      var groupDl = document.getElementById('group-suggestions');
-      if (groupDl) {
-        var existingGroups = {};
-        var allKnots = state.parsedData.knots;
-        Object.keys(allKnots).forEach(function (n) {
-          var g = getKnotMeta(allKnots[n], 'GROUP');
-          if (g) existingGroups[g] = true;
-        });
-        groupDl.innerHTML = Object.keys(existingGroups).sort().map(function (g) {
-          return '<option value="' + escapeHtml(g) + '">';
-        }).join('');
-      }
-    }
-
-    // Tags — filter out metadata tags, show as interactive chips
-    var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); }).sort();
-    if (tags.length > 0) {
-      dom.inspectorTagsSection.style.display = '';
-      dom.inspectorTags.innerHTML = tags.map(function (t) {
-        return '<span class="tag-chip">' + escapeHtml(t) +
-          '<button class="tag-remove" data-tag="' + escapeHtml(t) + '" title="Remove tag">&times;</button></span>';
-      }).join('');
-      dom.inspectorTags.querySelectorAll('.tag-remove').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          pushUndo('remove tag "' + btn.getAttribute('data-tag') + '"');
-          removeTagFromKnot(state.selectedKnot, btn.getAttribute('data-tag'));
-          reprocessAfterEdit(state.selectedKnot);
-        });
-      });
-    } else {
-      dom.inspectorTagsSection.style.display = 'none';
-    }
-
-    // Content preview
-    var content = Array.isArray(knot.content) ? knot.content.join('\n').trim() : (knot.content || '').trim();
-    dom.inspectorContent.textContent = content.substring(0, 200);
-    dom.inspectorContent.classList.remove('expanded');
-    if (content.length > 200) {
-      dom.inspectorExpand.hidden = false;
-      dom.inspectorExpand.textContent = 'Show more';
-      dom.inspectorContent.setAttribute('data-full', content);
-    } else {
-      dom.inspectorExpand.hidden = true;
-    }
-
-    // Choices
-    var choices = knot.choices || [];
-    if (choices.length > 0) {
-      dom.inspectorChoicesSection.style.display = '';
-      dom.inspectorChoiceCount.textContent = choices.length;
-      dom.inspectorChoices.innerHTML = choices.map(function (c) {
-        var html = '<li class="choice-item">';
-        html += '<span class="choice-text">' + escapeHtml(c.text || '(no text)') + '</span>';
-        if (c.target) {
-          html += '<span class="choice-target" data-target="' + escapeHtml(c.target) + '">&rarr; ' + escapeHtml(c.target) + '</span>';
-        }
-        if (c.condition) {
-          html += '<span class="choice-condition">if: ' + escapeHtml(c.condition) + '</span>';
-        }
-        html += '</li>';
-        return html;
-      }).join('');
-
-      // Bind choice target clicks
-      dom.inspectorChoices.querySelectorAll('.choice-target').forEach(function (el) {
-        el.addEventListener('click', function () {
-          var target = el.getAttribute('data-target');
-          if (target) selectKnot(target);
-        });
-      });
-    } else {
-      dom.inspectorChoicesSection.style.display = '';
-      dom.inspectorChoiceCount.textContent = '0';
-      dom.inspectorChoices.innerHTML = '<li class="choice-item" style="color:var(--text-muted);font-style:italic">No choices</li>';
-    }
-
-    // Variables set
-    var varsSet = knot.variables_set || [];
-    if (varsSet.length > 0) {
-      dom.inspectorVarsSetSection.style.display = '';
-      dom.inspectorVarsSet.innerHTML = varsSet.map(function (v) {
-        var varName = typeof v === 'string' ? v : (v.name || v);
-        return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
-      }).join('');
-    } else {
-      dom.inspectorVarsSetSection.style.display = 'none';
-    }
-
-    // Variables read
-    var varsRead = knot.variables_read || [];
-    if (varsRead.length > 0) {
-      dom.inspectorVarsReadSection.style.display = '';
-      dom.inspectorVarsRead.innerHTML = varsRead.map(function (v) {
-        var varName = typeof v === 'string' ? v : (v.name || v);
-        return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
-      }).join('');
-    } else {
-      dom.inspectorVarsReadSection.style.display = 'none';
-    }
-
-    // Incoming connections
-    var incoming = findIncomingConnections(name);
-    if (incoming.length > 0) {
-      dom.inspectorIncomingSection.style.display = '';
-      dom.inspectorIncomingCount.textContent = incoming.length;
-      dom.inspectorIncoming.innerHTML = incoming.map(function (src) {
-        return '<li class="connection-item" data-target="' + escapeHtml(src) + '">' + escapeHtml(src) + '</li>';
-      }).join('');
-
-      dom.inspectorIncoming.querySelectorAll('.connection-item').forEach(function (el) {
-        el.addEventListener('click', function () {
-          var target = el.getAttribute('data-target');
-          if (target) selectKnot(target);
-        });
-      });
-    } else {
-      dom.inspectorIncomingSection.style.display = 'none';
-    }
-
-    // Validation issues for this knot
-    var issues = [];
-    if (state.validationResults) {
-      (state.validationResults.errors || []).forEach(function (e) {
-        if (e.knot === name) issues.push({ type: 'error', message: e.message || e.type });
-      });
-      (state.validationResults.warnings || []).forEach(function (w) {
-        if (w.knot === name) issues.push({ type: 'warning', message: w.message || w.type });
-      });
-    }
-
-    var issuesDetails = document.getElementById('inspector-issues-details');
-    if (issues.length > 0) {
-      if (issuesDetails) { issuesDetails.style.display = ''; issuesDetails.open = true; }
-      dom.inspectorIssuesSection.style.display = '';
-      dom.inspectorIssues.innerHTML = issues.map(function (issue) {
-        var cls = issue.type === 'error' ? 'issue-error' : 'issue-warning';
-        var icon = issue.type === 'error' ? '\u2716' : '\u26A0';
-        return '<li class="issue-item ' + cls + '">' +
-          '<span class="issue-icon">' + icon + '</span>' +
-          '<span class="issue-message">' + escapeHtml(issue.message) + '</span>' +
-          '</li>';
-      }).join('');
-    } else {
-      if (issuesDetails) issuesDetails.style.display = 'none';
-      dom.inspectorIssuesSection.style.display = 'none';
-    }
-
-    // Update knot list selection
-    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
-      item.classList.toggle('selected', item.getAttribute('data-knot') === name);
-    });
+    if (window.storyInspector) return window.storyInspector.showKnotInspector(name);
   }
 
   function showEdgeInspector(edgeData) {
-    dom.inspectorEmpty.style.display = 'none';
-    dom.inspectorKnot.hidden = true;
-    dom.inspectorEdge.hidden = false;
-
-    dom.edgeSource.textContent = edgeData.source || '';
-    dom.edgeSource.onclick = function () { selectKnot(edgeData.source); };
-
-    dom.edgeTarget.textContent = edgeData.target || '';
-    dom.edgeTarget.onclick = function () { selectKnot(edgeData.target); };
-
-    if (edgeData.choiceText) {
-      dom.edgeTextSection.style.display = '';
-      dom.edgeText.textContent = edgeData.choiceText;
-    } else {
-      dom.edgeTextSection.style.display = 'none';
-    }
-
-    if (edgeData.condition) {
-      dom.edgeConditionSection.style.display = '';
-      dom.edgeCondition.textContent = edgeData.condition;
-    } else {
-      dom.edgeConditionSection.style.display = 'none';
-    }
+    if (window.storyInspector) return window.storyInspector.showEdgeInspector(edgeData);
   }
 
   function clearInspector() {
-    state.selectedKnot = null;
-    dom.inspectorEmpty.style.display = '';
-    dom.inspectorKnot.hidden = true;
-    dom.inspectorEdge.hidden = true;
-    var multiPanel = document.getElementById('inspector-multi');
-    if (multiPanel) multiPanel.hidden = true;
-
-    dom.knotList.querySelectorAll('.knot-item').forEach(function (item) {
-      item.classList.remove('selected');
-    });
+    if (window.storyInspector) return window.storyInspector.clearInspector();
   }
 
   function findIncomingConnections(knotName) {
-    if (!state.parsedData || !state.parsedData.knots) return [];
-    var knots = state.parsedData.knots;
-    var incoming = [];
-
-    Object.keys(knots).forEach(function (name) {
-      if (name === knotName) return;
-      var knot = knots[name];
-
-      var hasChoice = (knot.choices || []).some(function (c) { return c.target === knotName; });
-      var hasDivert = (knot.diverts || []).indexOf(knotName) !== -1;
-
-      if (hasChoice || hasDivert) {
-        incoming.push(name);
-      }
-    });
-
-    return incoming;
+    if (window.storyInspector) return window.storyInspector.findIncomingConnections(knotName);
+    return [];
   }
 
   // ============================================================
@@ -7635,73 +7287,8 @@ console.log('[TellStory] editor.js v4 loaded');
     renderCharacters();
   }
 
-  // ============================================================
-  // Enhanced showKnotInspector (add edit/delete buttons to choices/vars)
-  // ============================================================
-
-  // We need to augment showKnotInspector after it runs, to add action buttons.
-  // Override it by wrapping.
-  var _origShowKnotInspector = showKnotInspector;
-
-  showKnotInspector = function (name) {
-    _origShowKnotInspector(name);
-
-    if (!state.parsedData || !state.parsedData.knots || !state.parsedData.knots[name]) return;
-    var knot = state.parsedData.knots[name];
-
-    // Add edit/delete buttons to each choice item
-    var choiceItems = dom.inspectorChoices.querySelectorAll('.choice-item');
-    choiceItems.forEach(function (item, idx) {
-      var actions = document.createElement('span');
-      actions.className = 'choice-item-actions';
-      actions.innerHTML =
-        '<button class="btn btn-link choice-edit-btn" data-idx="' + idx + '" title="Edit">E</button>' +
-        '<button class="btn btn-link choice-del-btn" data-idx="' + idx + '" title="Delete" style="color:var(--error)">X</button>';
-      item.appendChild(actions);
-    });
-
-    // Bind choice edit/delete
-    dom.inspectorChoices.querySelectorAll('.choice-edit-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        editChoice(name, parseInt(btn.getAttribute('data-idx'), 10));
-      });
-    });
-    dom.inspectorChoices.querySelectorAll('.choice-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var idx = parseInt(btn.getAttribute('data-idx'), 10);
-        var choice = knot.choices[idx];
-        showConfirmDialog('Delete Choice', 'Delete choice "' + (choice ? choice.text : '') + '"?', '', function () {
-          deleteChoice(name, idx);
-        });
-      });
-    });
-
-    // Add edit/delete buttons to variable items
-    var varItems = dom.inspectorVarsSet.querySelectorAll('.var-item');
-    varItems.forEach(function (item) {
-      var varName = item.querySelector('.var-name');
-      if (varName) {
-        var vn = varName.textContent;
-        var actions = document.createElement('span');
-        actions.className = 'var-item-actions';
-        actions.innerHTML =
-          '<button class="btn btn-link var-del-btn" data-var="' + escapeHtml(vn) + '" title="Delete" style="color:var(--error)">X</button>';
-        item.appendChild(actions);
-      }
-    });
-
-    dom.inspectorVarsSet.querySelectorAll('.var-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var vn = btn.getAttribute('data-var');
-        showConfirmDialog('Delete Variable Mutation', 'Remove "' + vn + '" mutation from this knot?', '', function () {
-          deleteVarMutation(name, vn);
-        });
-      });
-    });
-  };
+  // Enhanced showKnotInspector override removed — now handled by
+  // inspector.js via TSCore.on('inspector:shown') event subscription.
 
   // ============================================================
   // Pattern Library
@@ -8066,6 +7653,11 @@ console.log('[TellStory] editor.js v4 loaded');
     reprocessAfterEdit: reprocessAfterEdit,
     processSource: processSource,
     showToast: showToast,
+    removeTagFromKnot: removeTagFromKnot,
+    editChoice: editChoice,
+    deleteChoice: deleteChoice,
+    showConfirmDialog: showConfirmDialog,
+    deleteVarMutation: deleteVarMutation,
 
     // Expose state via getters
     get state() { return state; }
