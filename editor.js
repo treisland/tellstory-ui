@@ -2653,12 +2653,15 @@ console.log('[TellStory] editor.js v4 loaded');
       state.parsedData = fallbackParse(source);
     }
 
-    // Validate
+    // Validate (structural)
     if (typeof window.validateStory === 'function') {
       state.validationResults = window.validateStory(state.parsedData);
     } else {
       state.validationResults = { errors: [], warnings: [] };
     }
+
+    // Validate (Ink compiler) — catches undeclared variables, syntax errors, etc.
+    runInkCompilerCheck(source, state.validationResults);
 
     // Log to output panel
     var knotCount = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots).length : 0;
@@ -3435,6 +3438,45 @@ console.log('[TellStory] editor.js v4 loaded');
   // Validation
   // ============================================================
 
+  /**
+   * Run the Ink compiler on the full source and append any errors/warnings
+   * to the validationResults. This catches issues the structural validator
+   * misses: undeclared variables, syntax errors, type mismatches, etc.
+   */
+  function runInkCompilerCheck(source, results) {
+    if (!source || !window.inkjs || !window.inkjs.Compiler) return;
+    if (!results) return;
+    try {
+      var compileErrors = [];
+      var compileWarnings = [];
+      var opts = new window.inkjs.CompilerOptions(null, [], false, function (msg, type) {
+        var clean = (msg || '').replace(/^(ERROR|WARNING):\s*/i, '').trim();
+        if (!clean || clean.length < 3) return;
+        // type 2 = error, type 1 = warning
+        if (type === 2) {
+          compileErrors.push(clean);
+        } else if (type === 1) {
+          compileWarnings.push(clean);
+        }
+      });
+      var compiler = new window.inkjs.Compiler(source, opts);
+      compiler.Compile();
+
+      // Append to results, prefixed with "Ink: " to distinguish from structural validation
+      for (var i = 0; i < compileErrors.length; i++) {
+        results.errors.push({ message: 'Ink: ' + compileErrors[i].substring(0, 300), knot: null, type: 'compile' });
+      }
+      for (var j = 0; j < compileWarnings.length; j++) {
+        results.warnings.push({ message: 'Ink: ' + compileWarnings[j].substring(0, 300), knot: null, type: 'compile' });
+      }
+    } catch (e) {
+      var errMsg = (e.message || e.toString()).trim();
+      if (errMsg && errMsg.length > 5 && errMsg !== 'Compilation failed') {
+        results.errors.push({ message: 'Ink compile: ' + errMsg.substring(0, 300), knot: null, type: 'compile' });
+      }
+    }
+  }
+
   function validate() {
     if (!state.parsedData) {
       alert('No story loaded. Load a file first.');
@@ -3446,6 +3488,9 @@ console.log('[TellStory] editor.js v4 loaded');
     } else {
       state.validationResults = { errors: [], warnings: [] };
     }
+
+    // Run Ink compiler check
+    runInkCompilerCheck(state.rawSource, state.validationResults);
 
     renderValidation();
 
