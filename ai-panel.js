@@ -32,6 +32,7 @@
       ? (tokenEstimate / 1000).toFixed(1) + 'K'
       : String(tokenEstimate);
     dom.contextIndicator.textContent = '~' + label + ' ctx';
+  }
 
   // ── Slash Commands ──────────────────────────────────────
 
@@ -170,7 +171,6 @@
     } else if (item.customIdx !== undefined) {
       handleCustomAction(item.customIdx);
     }
-  }
   }
 
   // ── Init ─────────────────────────────────────────────────
