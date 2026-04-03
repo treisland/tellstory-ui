@@ -160,7 +160,7 @@
       source: function (prefix) {
         return [
           '=== ' + prefix + '_search ===',
-          '# TYPE: investigation',
+          '# TYPE: exploration',
           '# DISPLAY_NAME: Search the Room',
           'The room is dimly lit. Several things catch your eye.',
           '',

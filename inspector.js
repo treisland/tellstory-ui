@@ -52,8 +52,8 @@
     dom.panelTabs[0].classList.add('active');
     dom.tabInspector.hidden = false;
     dom.tabCharacters.hidden = true;
-    var tabSystems = document.getElementById('tab-systems');
-    if (tabSystems) tabSystems.hidden = true;
+    var tabEvents = document.getElementById('tab-events');
+    if (tabEvents) tabEvents.hidden = true;
 
     dom.inspectorEmpty.style.display = 'none';
     dom.inspectorKnot.hidden = true;

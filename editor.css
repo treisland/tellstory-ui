@@ -1,6 +1,5 @@
 /* ============================================================
-   Deadline Democracy — Story Editor Styles
-   Dark theme, newsroom aesthetic
+   TellStory UI — Editor Styles
    ============================================================ */
 
 /* --- Reset & Variables --- */
@@ -35,18 +34,19 @@
   --warning: #F5A623;
   --success: #50C878;
   --type-plot: #4A90D9;
-  --type-morning: #F5A623;
-  --type-evening: #7B68EE;
-  --type-hub: #50C878;
-  --type-ending: #E74C3C;
-  --type-utility: #95A5A6;
+  --type-subplot: #9B59B6;
   --type-character: #00BCD4;
+  --type-flashback: #7B68EE;
   --type-decision: #FFD700;
-  --type-investigation: #26A69A;
-  --type-transition: #78909C;
-  --type-trigger: #FFB300;
-  --type-merge: #FF7043;
   --type-gate: #FF5252;
+  --type-ending: #E74C3C;
+  --type-hub: #50C878;
+  --type-utility: #95A5A6;
+  --type-transition: #78909C;
+  --type-merge: #FF7043;
+  --type-exploration: #26A69A;
+  --type-combat: #FFB300;
+  --type-intro: #F5A623;
   --font-mono: 'Source Code Pro', monospace;
   --font-sans: 'Libre Franklin', sans-serif;
   --toolbar-height: 48px;
@@ -449,18 +449,19 @@ html[data-theme="light"] {
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
   --type-plot: #2563EB;
-  --type-morning: #D97706;
-  --type-evening: #6D28D9;
-  --type-hub: #059669;
-  --type-ending: #DC2626;
-  --type-utility: #6B7280;
+  --type-subplot: #7C3AED;
   --type-character: #0891B2;
+  --type-flashback: #6D28D9;
   --type-decision: #CA8A04;
-  --type-investigation: #0D9488;
-  --type-transition: #64748B;
-  --type-trigger: #D97706;
-  --type-merge: #EA580C;
   --type-gate: #DC2626;
+  --type-ending: #DC2626;
+  --type-hub: #059669;
+  --type-utility: #6B7280;
+  --type-transition: #64748B;
+  --type-merge: #EA580C;
+  --type-exploration: #0D9488;
+  --type-combat: #D97706;
+  --type-intro: #D97706;
 }
 
 /* --- Midnight theme --- */
@@ -484,18 +485,19 @@ html[data-theme="midnight"] {
   --warning: #F59E0B;
   --success: #10B981;
   --type-plot: #818CF8;
-  --type-morning: #FBBF24;
-  --type-evening: #A78BFA;
-  --type-hub: #34D399;
-  --type-ending: #F87171;
-  --type-utility: #9CA3AF;
+  --type-subplot: #C084FC;
   --type-character: #22D3EE;
+  --type-flashback: #A78BFA;
   --type-decision: #FCD34D;
-  --type-investigation: #2DD4BF;
-  --type-transition: #94A3B8;
-  --type-trigger: #FBBF24;
-  --type-merge: #FB923C;
   --type-gate: #F87171;
+  --type-ending: #F87171;
+  --type-hub: #34D399;
+  --type-utility: #9CA3AF;
+  --type-transition: #94A3B8;
+  --type-merge: #FB923C;
+  --type-exploration: #2DD4BF;
+  --type-combat: #FBBF24;
+  --type-intro: #FBBF24;
 }
 
 /* --- Solarized theme --- */
@@ -519,18 +521,19 @@ html[data-theme="solarized"] {
   --warning: #b58900;
   --success: #859900;
   --type-plot: #268bd2;
-  --type-morning: #b58900;
-  --type-evening: #6c71c4;
-  --type-hub: #859900;
-  --type-ending: #dc322f;
-  --type-utility: #586e75;
+  --type-subplot: #6c71c4;
   --type-character: #2aa198;
+  --type-flashback: #6c71c4;
   --type-decision: #b58900;
-  --type-investigation: #2aa198;
-  --type-transition: #657b83;
-  --type-trigger: #cb4b16;
-  --type-merge: #cb4b16;
   --type-gate: #dc322f;
+  --type-ending: #dc322f;
+  --type-hub: #859900;
+  --type-utility: #586e75;
+  --type-transition: #657b83;
+  --type-merge: #cb4b16;
+  --type-exploration: #2aa198;
+  --type-combat: #cb4b16;
+  --type-intro: #b58900;
 }
 
 /* --- High Contrast theme --- */
@@ -557,18 +560,19 @@ html[data-theme="high-contrast"] {
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1);
   --type-plot: #00BFFF;
-  --type-morning: #FFD700;
-  --type-evening: #BA55D3;
-  --type-hub: #00FF7F;
-  --type-ending: #FF4444;
-  --type-utility: #AAAAAA;
+  --type-subplot: #DA70D6;
   --type-character: #00FFFF;
+  --type-flashback: #BA55D3;
   --type-decision: #FFD700;
-  --type-investigation: #00CED1;
-  --type-transition: #B0C4DE;
-  --type-trigger: #FFA500;
-  --type-merge: #FF6347;
   --type-gate: #FF4444;
+  --type-ending: #FF4444;
+  --type-hub: #00FF7F;
+  --type-utility: #AAAAAA;
+  --type-transition: #B0C4DE;
+  --type-merge: #FF6347;
+  --type-exploration: #00CED1;
+  --type-combat: #FFA500;
+  --type-intro: #FFD700;
 }
 
 html, body {
@@ -1316,18 +1320,19 @@ textarea:focus-visible {
   color: #fff;
 }
 .type-plot { background: var(--type-plot); }
-.type-morning { background: var(--type-morning); color: #1a1a2e; }
-.type-evening { background: var(--type-evening); }
-.type-hub { background: var(--type-hub); color: #1a1a2e; }
-.type-ending { background: var(--type-ending); }
-.type-utility { background: var(--type-utility); color: #1a1a2e; }
+.type-subplot { background: var(--type-subplot); }
 .type-character { background: var(--type-character); color: #1a1a2e; }
+.type-flashback { background: var(--type-flashback); }
 .type-decision { background: var(--type-decision); color: #1a1a2e; }
-.type-investigation { background: var(--type-investigation); }
-.type-transition { background: var(--type-transition); }
-.type-trigger { background: var(--type-trigger); color: #1a1a2e; }
-.type-merge { background: var(--type-merge); }
 .type-gate { background: var(--type-gate); }
+.type-ending { background: var(--type-ending); }
+.type-hub { background: var(--type-hub); color: #1a1a2e; }
+.type-utility { background: var(--type-utility); color: #1a1a2e; }
+.type-transition { background: var(--type-transition); }
+.type-merge { background: var(--type-merge); }
+.type-exploration { background: var(--type-exploration); }
+.type-combat { background: var(--type-combat); color: #1a1a2e; }
+.type-intro { background: var(--type-intro); color: #1a1a2e; }
 
 /* --- Stencil Tray --- */
 .stencil-tray {
@@ -3238,47 +3243,44 @@ textarea:focus-visible {
 }
 
 /* ============================================================
-   Systems Editor — Messages, Events, Screecher
+   Story Events Editor
    ============================================================ */
 
-/* --- Sub-tabs --- */
-.systems-subtabs {
+/* --- Events toolbar --- */
+.events-toolbar {
   display: flex;
-  gap: 0;
+  gap: 6px;
+  padding: 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
   flex-shrink: 0;
+  align-items: center;
 }
 
-.systems-subtab {
-  flex: 1;
-  padding: 6px 8px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
+.events-toolbar .form-input-sm {
   font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--transition);
-  text-align: center;
+  padding: 4px 6px;
+  flex: 1;
 }
 
-.systems-subtab:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
-
-.systems-subtab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-
-.systems-content {
+.events-list {
   overflow-y: auto;
   flex: 1;
   padding: 8px;
+}
+
+/* --- Channel badge --- */
+.channel-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 
 /* --- List headers & group labels --- */
@@ -3304,69 +3306,6 @@ textarea:focus-visible {
   margin-bottom: 4px;
 }
 
-/* --- Message cards --- */
-.message-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  margin-bottom: 4px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background var(--transition);
-}
-
-.message-card:hover {
-  background: var(--bg-hover);
-}
-
-.message-card-body {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-}
-
-.message-type-icon {
-  font-size: 16px;
-  flex-shrink: 0;
-  width: 22px;
-  text-align: center;
-}
-
-.message-card-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.message-card-from {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.message-card-trigger {
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--text-muted);
-  margin-left: 6px;
-}
-
-.message-card-preview {
-  font-size: 11px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.btn-msg-delete,
 .btn-evt-delete {
   background: none;
   border: none;
@@ -3572,67 +3511,20 @@ textarea:focus-visible {
   color: var(--error);
 }
 
-/* --- Screecher editor --- */
-.screecher-day-selector {
-  display: flex;
-  gap: 4px;
-  padding: 6px 0;
-  margin-bottom: 6px;
-}
-
-.screecher-day-btn {
-  min-width: 32px;
-}
-
-.screecher-day-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.screecher-post-card {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 6px 8px;
-  margin-bottom: 4px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.screecher-post-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.screecher-handle {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.screecher-type-badge {
-  font-size: 9px;
-  font-weight: 600;
+/* --- Event card meta/preview --- */
+.event-card-meta {
+  font-size: 10px;
   color: var(--text-muted);
-  margin-left: 6px;
-  text-transform: uppercase;
+  margin-top: 2px;
 }
 
-.screecher-post-text {
+.event-card-preview {
   font-size: 11px;
   color: var(--text-secondary);
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.screecher-post-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
 }
 
 /* ============================================================
@@ -3777,6 +3669,33 @@ textarea:focus-visible {
   max-width: 640px !important;
 }
 
+.node-editor-fullscreen {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  height: 100vh;
+  border-radius: 0;
+}
+
+.node-editor-fullscreen .node-editor-body {
+  max-height: none !important;
+  flex: 1;
+}
+
+.node-editor-fullscreen .structured-editor-body {
+  max-height: none !important;
+}
+
+.node-editor-fullscreen .ink-editor,
+.node-editor-fullscreen .ink-editor-preview,
+.node-editor-fullscreen .syntax-editor-container {
+  height: 100%;
+}
+
+.node-editor-fullscreen .se-textarea {
+  min-height: 200px;
+}
+
 .node-editor-mode-tabs {
   display: flex;
   gap: 2px;
@@ -3850,6 +3769,29 @@ textarea:focus-visible {
 .se-textarea:focus {
   border-color: var(--accent);
   outline: none;
+}
+
+.se-conditional-warning {
+  margin-top: 6px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  background: rgba(245, 166, 35, 0.1);
+  border: 1px solid rgba(245, 166, 35, 0.3);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.se-conditional-warning strong {
+  color: #F5A623;
+}
+
+.se-conditional-warning code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 4px;
+  background: var(--bg-hover);
+  border-radius: 3px;
 }
 
 /* --- Choice rows --- */
@@ -4182,6 +4124,45 @@ textarea:focus-visible {
 .var-type-string { background: #2e2e3a; color: #7B68EE; }
 
 .var-used-in { color: var(--text-secondary); }
+
+.var-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.var-actions .btn-icon {
+  padding: 2px 4px;
+  font-size: 12px;
+  opacity: 0.5;
+  transition: opacity var(--transition);
+}
+
+.var-actions .btn-icon:hover {
+  opacity: 1;
+}
+
+/* --- Variable form --- */
+.variable-form {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.variable-form-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.variable-form-row:last-child {
+  margin-bottom: 0;
+}
+
+.variable-form .form-error {
+  font-size: 11px;
+  color: var(--error);
+}
 
 /* --- Search results --- */
 .search-results {

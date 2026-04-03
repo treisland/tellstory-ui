@@ -17,11 +17,7 @@
     selectedKnot: null,
     knotListFilter: '',
     tagFilter: '',
-    activeTypes: new Set([
-      'plot', 'morning', 'evening', 'hub', 'ending', 'utility',
-      'character', 'decision', 'investigation', 'transition',
-      'trigger', 'merge', 'gate'
-    ]),
+    activeTypes: null, // populated after KNOT_TYPE_REGISTRY is defined
     characters: [],
     heatmapActive: false,
     heatmapCharacter: null,
@@ -66,14 +62,45 @@
     return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // ── Knot Type Registry ─────────────────────────────────────
+  // Single source of truth for all type metadata.
+  // Shape logic:
+  //   roundrectangle = narrative (you read it): plot, subplot, character, flashback
+  //   diamond = branching/logic (something splits): decision, gate
+  //   hexagon = terminal (story stops): ending
+  //   octagon = hub (many paths out): hub
+  //   rectangle = structural scaffolding: utility, transition, merge
+  //   ellipse = experiential (you do something): exploration, combat
+  //   barrel = opening (sets the stage): intro
+
+  var KNOT_TYPE_REGISTRY = {
+    plot:        { displayName: 'Plot',          shape: 'roundrectangle', defaultColor: '#4A90D9' },
+    subplot:     { displayName: 'Subplot',       shape: 'roundrectangle', defaultColor: '#9B59B6' },
+    character:   { displayName: 'Character',     shape: 'roundrectangle', defaultColor: '#00BCD4' },
+    flashback:   { displayName: 'Flashback',     shape: 'roundrectangle', defaultColor: '#7B68EE' },
+    decision:    { displayName: 'Decision',      shape: 'diamond',        defaultColor: '#FFD700' },
+    gate:        { displayName: 'Condition Gate', shape: 'diamond',       defaultColor: '#FF5252' },
+    ending:      { displayName: 'Ending',        shape: 'hexagon',        defaultColor: '#E74C3C' },
+    hub:         { displayName: 'Hub',           shape: 'octagon',        defaultColor: '#50C878' },
+    utility:     { displayName: 'System',        shape: 'rectangle',      defaultColor: '#95A5A6' },
+    transition:  { displayName: 'Transition',    shape: 'rectangle',      defaultColor: '#78909C' },
+    merge:       { displayName: 'Path Join',     shape: 'rectangle',      defaultColor: '#FF7043' },
+    exploration: { displayName: 'Exploration',   shape: 'ellipse',        defaultColor: '#26A69A' },
+    combat:      { displayName: 'Combat',        shape: 'ellipse',        defaultColor: '#FFB300' },
+    intro:       { displayName: 'Intro',         shape: 'barrel',         defaultColor: '#F5A623' }
+  };
+
+  var ALL_KNOT_TYPES = Object.keys(KNOT_TYPE_REGISTRY);
+
+  // Initialize activeTypes from registry
+  state.activeTypes = new Set(ALL_KNOT_TYPES);
+
   // ── Shared Constants ──────────────────────────────────────
 
-  var TYPE_DISPLAY_NAMES = {
-    plot: 'Plot', morning: 'Morning', evening: 'Evening', hub: 'Hub',
-    ending: 'Ending', utility: 'System', character: 'Character',
-    decision: 'Decision', investigation: 'Investigation', transition: 'Transition',
-    trigger: 'Event Trigger', merge: 'Path Join', gate: 'Condition Gate'
-  };
+  var TYPE_DISPLAY_NAMES = {};
+  ALL_KNOT_TYPES.forEach(function (k) {
+    TYPE_DISPLAY_NAMES[k] = KNOT_TYPE_REGISTRY[k].displayName;
+  });
 
   var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
 
@@ -118,6 +145,8 @@
     getKnotMeta: getKnotMeta,
     isMetadataTag: isMetadataTag,
     countKnotWords: countKnotWords,
+    KNOT_TYPE_REGISTRY: KNOT_TYPE_REGISTRY,
+    ALL_KNOT_TYPES: ALL_KNOT_TYPES,
     TYPE_DISPLAY_NAMES: TYPE_DISPLAY_NAMES,
     METADATA_PREFIXES: METADATA_PREFIXES
   };

@@ -741,8 +741,9 @@
       }
 
       // Fix: # TYPE: tag concatenated with prose
-      // Use known type values so we can split reliably regardless of prose case
-      var knownTypes = /^(#\s*TYPE:\s*(?:plot|decision|character|hub|ending|transition|flashback|exploration|combat|puzzle|dialogue|intro|outro|cutscene))\s*(.+)$/i;
+      // Build pattern from registry so it stays in sync with core.js
+      var typeList = (window.TSCore && window.TSCore.ALL_KNOT_TYPES) ? window.TSCore.ALL_KNOT_TYPES.join('|') : '\\w+';
+      var knownTypes = new RegExp('^(#\\s*TYPE:\\s*(?:' + typeList + '))\\s*(.+)$', 'i');
       var typeMatch = line.match(knownTypes);
       if (typeMatch) {
         result.push(typeMatch[1]);

@@ -320,27 +320,6 @@
         }
       }
 
-      // Character nodes should connect to/from a hub
-      if (knot.type === 'character') {
-        var hasHubConnection = false;
-        // Check incoming from hub
-        (incomingEdges[name] || []).forEach(function (src) {
-          if (knots[src] && knots[src].type === 'hub') hasHubConnection = true;
-        });
-        // Check outgoing to hub
-        (graph[name] || []).forEach(function (tgt) {
-          if (knots[tgt] && knots[tgt].type === 'hub') hasHubConnection = true;
-        });
-        if (!hasHubConnection) {
-          warnings.push({
-            type: 'character_no_hub',
-            knot: name,
-            message: 'Character knot "' + name + '" has no direct connection to a hub knot.',
-            friendlyMessage: 'Scene ' + getDisplayName(knots, name) + ' is a Character scene but isn\'t connected to a Hub. Character scenes usually branch off from and return to a Hub scene.',
-            severity: 'warning'
-          });
-        }
-      }
     });
 
     // --- 11. Tag validation ---

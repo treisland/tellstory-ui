@@ -28,7 +28,7 @@ console.log('[TellStory] editor.js v4 loaded');
       name: 'Mystery Investigation',
       description: 'A short mystery with clues, suspects, and two endings.',
       difficulty: 'intermediate',
-      features: ['variables', 'conditions', 'multiple endings', 'investigation'],
+      features: ['variables', 'conditions', 'multiple endings', 'exploration'],
       stats: { scenes: 8, variables: 2, choices: 12, endings: 2 },
       source: [
         'VAR found_clue = false',
@@ -45,7 +45,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Look around the room] -> look_around',
         '',
         '=== examine_book ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         'The book is a journal. The last entry reads: "They will come for me tonight. The proof is hidden where the light doesn\'t reach."',
         '~ found_clue = true',
         '',
@@ -53,7 +53,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Search for more journals] -> look_around',
         '',
         '=== look_around ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         'The room is dusty but orderly. A photograph on the wall shows two people — one face has been scratched out.',
         '',
         '* [Examine the open book] -> examine_book',
@@ -179,14 +179,36 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Say nothing — just sit together] -> ending_quiet',
         '',
         '=== deeper_talk ===',
-        '# TYPE: plot',
-        '{trust >= 2: Alex reaches across the table and squeezes your hand. "I\'m glad we talked."}',
-        '{trust < 2 && trust >= 0: "Well," Alex says, "at least we\'re talking."}',
-        '{trust < 0: The silence between you feels heavy. Alex stares out the window.}',
+        '# TYPE: gate',
         '',
-        '* {trust >= 1} ["Let\'s get out of here. Walk with me?"] -> ending_good',
+        '* {trust >= 2} [The conversation flows easily] -> talk_warm',
+        '* {trust >= 0} [An awkward pause] -> talk_neutral',
+        '* {trust < 0} [Heavy silence] -> talk_cold',
+        '',
+        '=== talk_warm ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'Alex reaches across the table and squeezes your hand. "I\'m glad we talked."',
+        '',
+        '* ["Let\'s get out of here. Walk with me?"] -> ending_good',
+        '* [Sit together in comfortable silence] -> ending_quiet',
+        '',
+        '=== talk_neutral ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        '"Well," Alex says, "at least we\'re talking."',
+        '',
+        '* ["Let\'s get out of here. Walk with me?"] -> ending_good',
         '* ["I should go."] -> ending_leave',
         '* [Sit together in comfortable silence] -> ending_quiet',
+        '',
+        '=== talk_cold ===',
+        '# TYPE: character',
+        '# CHARACTER: Alex',
+        'The silence between you feels heavy. Alex stares out the window.',
+        '',
+        '* ["I should go."] -> ending_leave',
+        '* [Sit together in uncomfortable silence] -> ending_quiet',
         '',
         '=== ending_good ===',
         '# ENDING: GOOD',
@@ -230,7 +252,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* {has_key && has_map} [Use the map and key to find the hidden path] -> hidden_path',
         '',
         '=== river ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         'The river rushes past, cold and clear. An old boat is tied to the bank with a rusted padlock. Something glints beneath the water.',
         '',
         '* [Reach into the water] -> find_key',
@@ -253,7 +275,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Go back to the crossroads] -> start',
         '',
         '=== dark_woods ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         'The trees grow thick and the light fades. You hear rustling. An old traveler sits by a small fire.',
         '',
         '"Lost?" they ask. "I have a map, but I need something in return."',
@@ -284,7 +306,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Go back to the crossroads] -> start',
         '',
         '=== cave_inside ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '~ explored_cave = true',
         'The cave is deep and winding. On the wall, ancient paintings depict a hidden path through the forest. This must be what the map shows!',
         '',
@@ -352,7 +374,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Head to the aisles] -> main_aisle',
         '',
         '=== community_board ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         'The board is covered in flyers. One catches your eye: "Loyalty card members get 20% off today!" A sign-up sheet sits on the counter.',
         '',
         '* [Sign up for a loyalty card] -> get_loyalty_card',
@@ -386,17 +408,17 @@ console.log('[TellStory] editor.js v4 loaded');
         '',
         '=== review_list ===',
         '# TYPE: plot',
-        '{has_bread: Bread — got it!}',
-        '{not has_bread: Bread — still need this.}',
-        '{has_milk: Milk — got it!}',
-        '{not has_milk: Milk — still need this.}',
-        '{has_eggs: Eggs — got it!}',
-        '{not has_eggs: Eggs — DO NOT FORGET.}',
+        'You check your phone for the list.',
         '',
+        '+ {has_bread and has_milk and has_eggs} [Everything checked off!] -> main_aisle',
+        '  Bread, milk, eggs — all accounted for. Time to check out.',
+        '+ {not has_bread} [Still need bread...] -> bakery',
+        '+ {not has_milk} [Still need milk...] -> dairy',
+        '+ {not has_eggs} [Still need eggs — DO NOT FORGET] -> dairy',
         '+ [Back to the main aisle] -> main_aisle',
         '',
         '=== bakery ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Bakery Section',
         'The smell of fresh bread fills the air. Sourdough loaves are stacked on the shelf. A baker is pulling a tray of croissants from the oven.',
         '',
@@ -409,10 +431,12 @@ console.log('[TellStory] editor.js v4 loaded');
         '~ has_bread = true',
         '~ items_collected = items_collected + 1',
         '~ money = money - 4',
-        '{has_cart: You place the warm loaf in your cart.}',
-        '{not has_cart: You tuck the loaf under your arm. This is going to get awkward without a cart.}',
+        'You grab a warm sourdough loaf off the shelf.',
         '',
-        '+ [Back to the main aisle] -> main_aisle',
+        '+ {has_cart} [Place it in your cart] -> main_aisle',
+        '  You set the loaf in the cart. Easy.',
+        '+ {not has_cart} [Tuck it under your arm] -> main_aisle',
+        '  You tuck the loaf under your arm. This is going to get awkward without a cart.',
         '',
         '=== baker_chat ===',
         '# TYPE: character',
@@ -423,7 +447,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '+ [Back to the main aisle] -> main_aisle',
         '',
         '=== dairy ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Dairy Section',
         'The refrigerated aisle hums with fluorescent light. Milk jugs line one side, egg cartons the other. There\'s a wet spill on the floor near the cheese section.',
         '',
@@ -501,9 +525,17 @@ console.log('[TellStory] editor.js v4 loaded');
         '=== checkout ===',
         '# TYPE: plot',
         '# DISPLAY_NAME: At the Register',
-        '{loyalty_card: You scan your loyalty card. The cashier nods approvingly.}',
-        '{met_manager: You hand over the manager\'s discount card. "Oh nice, you got the VIP treatment!" the cashier says.}',
+        'The cashier starts scanning your items.',
         '',
+        '+ {loyalty_card} [Scan your loyalty card] -> checkout_done',
+        '  You scan your loyalty card. The cashier nods approvingly. "Smart shopper!"',
+        '+ {met_manager} [Hand over the manager\'s discount card] -> checkout_done',
+        '  "Oh nice, you got the VIP treatment!" the cashier says.',
+        '+ [Just pay normally] -> checkout_done',
+        '',
+        '=== checkout_done ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Bags Packed',
         'The cashier rings everything up. Not bad at all.',
         '',
         '+ {helped_old_lady} [Head to the parking lot with a warm feeling] -> ending_good_samaritan',
@@ -534,6 +566,356 @@ console.log('[TellStory] editor.js v4 loaded');
         'As you load your bags, the old woman from inside waves at you from across the lot. "Thank you again, dear!" she calls.',
         '',
         'You smile. Some trips to the store are about more than groceries.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    drama: {
+      name: 'Family Drama',
+      description: 'A drama with flashbacks, subplots, and character confrontations.',
+      difficulty: 'intermediate',
+      features: ['flashbacks', 'subplots', 'variables', 'multiple endings'],
+      stats: { scenes: 12, variables: 3, choices: 14, endings: 3 },
+      source: [
+        'VAR forgave_mother = false',
+        'VAR found_letter = false',
+        'VAR visited_garden = false',
+        '',
+        '-> arrival',
+        '',
+        '=== arrival ===',
+        '# TYPE: intro',
+        '# DISPLAY_NAME: Coming Home',
+        'The old house looks smaller than you remember. Paint peeling, garden overgrown. You haven\'t been back in five years.',
+        '',
+        'Your sister called last week: "Mom\'s selling the house. Come get your things."',
+        '',
+        '* [Go inside] -> front_hall',
+        '* [Walk around to the garden first] -> garden',
+        '',
+        '=== front_hall ===',
+        '# TYPE: hub',
+        '# DISPLAY_NAME: Front Hall',
+        'The hallway smells like dust and lemon cleaner. Boxes are stacked against the walls. Your old room is upstairs. The kitchen is straight ahead.',
+        '',
+        '+ [Go to your old room] -> old_room',
+        '+ [Check the kitchen] -> kitchen',
+        '+ {not visited_garden} [Go out to the garden] -> garden',
+        '+ {found_letter} [Confront your mother] -> confrontation',
+        '+ {forgave_mother} [Say goodbye to the house] -> ending_peace',
+        '',
+        '=== old_room ===',
+        '# TYPE: exploration',
+        '# DISPLAY_NAME: Your Old Room',
+        'Your room is mostly empty now. A few boxes remain. Your childhood drawings are still taped to the closet door.',
+        '',
+        '* [Open the closet] -> find_letter',
+        '* [Look through the boxes] -> boxes',
+        '+ [Go back downstairs] -> front_hall',
+        '',
+        '=== boxes ===',
+        '# TYPE: plot',
+        'Old textbooks, a broken walkman, and a photo album. You flip through it — birthdays, holidays, that summer at the lake.',
+        '',
+        '* [Remember the lake] -> flashback_lake',
+        '+ [Go back downstairs] -> front_hall',
+        '',
+        '=== flashback_lake ===',
+        '# TYPE: flashback',
+        '# DISPLAY_NAME: The Lake (Memory)',
+        'You were eight. The water was cold and clear. Mom held your hand as you waded in.',
+        '',
+        '"Don\'t be scared," she said. "I won\'t let go."',
+        '',
+        'But she did, eventually. She always did.',
+        '',
+        '* [Come back to the present] -> old_room',
+        '',
+        '=== find_letter ===',
+        '# TYPE: exploration',
+        '~ found_letter = true',
+        'Behind your old jacket, wedged in the back of the closet, is an envelope addressed to you. Your mother\'s handwriting. It was never mailed.',
+        '',
+        'You open it. It\'s dated three years ago. She wrote about regret, about the things she wished she\'d said.',
+        '',
+        '* [Read the whole letter] -> letter_detail',
+        '* [Put it away — too much right now] -> front_hall',
+        '',
+        '=== letter_detail ===',
+        '# TYPE: subplot',
+        '# DISPLAY_NAME: The Unsent Letter',
+        '"I know I wasn\'t the mother you needed. I was dealing with things I didn\'t know how to name. That\'s not an excuse. I just want you to know: I tried."',
+        '',
+        'The ink is smudged in places. She was crying when she wrote this.',
+        '',
+        '* [Go find her] -> confrontation',
+        '* [Go back downstairs] -> front_hall',
+        '',
+        '=== garden ===',
+        '# TYPE: exploration',
+        '~ visited_garden = true',
+        '# DISPLAY_NAME: The Garden',
+        'The garden is wild now, but you can still see the bones of what it was. Mom\'s rose bushes. The stone bench Dad built.',
+        '',
+        'Your sister is sitting on the bench, scrolling her phone.',
+        '',
+        '* [Sit with her] -> sister_talk',
+        '+ [Go inside] -> front_hall',
+        '',
+        '=== sister_talk ===',
+        '# TYPE: character',
+        '# CHARACTER: Sister',
+        '"You actually came," she says, not looking up. Then she puts her phone away. "She asks about you, you know. Every week."',
+        '',
+        '* ["She could have called."] -> sister_defend',
+        '* ["I know. I\'m sorry."] -> sister_soft',
+        '',
+        '=== sister_defend ===',
+        '# TYPE: subplot',
+        '"She\'s scared," your sister says. "Same as you." She stands up. "I\'m not getting in the middle of this. But she\'s in the kitchen if you want to talk."',
+        '',
+        '+ [Go inside] -> front_hall',
+        '',
+        '=== sister_soft ===',
+        '# TYPE: subplot',
+        'Your sister squeezes your hand. "It\'s not too late. That\'s all I\'m saying."',
+        '',
+        '+ [Go inside] -> front_hall',
+        '',
+        '=== kitchen ===',
+        '# TYPE: character',
+        '# CHARACTER: Mother',
+        '# DISPLAY_NAME: The Kitchen',
+        'Mom is wrapping dishes in newspaper. She looks older. She startles when she sees you.',
+        '',
+        '"Oh. You\'re here." A pause. "There\'s coffee if you want."',
+        '',
+        '* ["We need to talk."] -> confrontation',
+        '* ["Just here for my things."] -> front_hall',
+        '',
+        '=== confrontation ===',
+        '# TYPE: decision',
+        '# DISPLAY_NAME: The Conversation',
+        'She sets down the newspaper. Her hands are shaking.',
+        '',
+        '* {found_letter} [Hold up the letter] -> confrontation_letter',
+        '* {not found_letter} ["Why didn\'t you ever just... say something?"] -> confrontation_talk',
+        '',
+        '=== confrontation_letter ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: The Letter',
+        'You hold up the letter. "When were you going to send this?"',
+        '',
+        '"I wrote that letter a hundred times," she says. "I just never knew if you\'d want to hear it."',
+        '',
+        '* ["I\'m here now. I\'m listening."] -> forgive',
+        '* ["It\'s too late for this."] -> ending_leave',
+        '* ["The letter said enough. Thank you."] -> ending_letter',
+        '',
+        '=== confrontation_talk ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Speaking Up',
+        '"Why didn\'t you ever just... say something?"',
+        '',
+        '"I wrote that letter a hundred times," she says. "I just never knew if you\'d want to hear it."',
+        '',
+        '* ["I\'m here now. I\'m listening."] -> forgive',
+        '* ["It\'s too late for this."] -> ending_leave',
+        '',
+        '=== forgive ===',
+        '# TYPE: plot',
+        '~ forgave_mother = true',
+        'You talk for an hour. Then two. The coffee goes cold. Neither of you fixes everything — but something cracks open that had been sealed shut.',
+        '',
+        '* [Help her finish packing] -> ending_peace',
+        '',
+        '=== ending_peace ===',
+        '# ENDING: RECONCILIATION',
+        '# DISPLAY_NAME: Something Repaired',
+        'You spend the afternoon packing boxes together. Your sister joins. Someone orders pizza. It feels almost normal.',
+        '',
+        'When you leave, your mother hugs you at the door. "Come back sometime," she says. "Not for your things. Just to visit."',
+        '',
+        '"I will," you say. And this time, you mean it.',
+        '',
+        '-> END',
+        '',
+        '=== ending_leave ===',
+        '# ENDING: DISTANCE',
+        '# DISPLAY_NAME: Walking Away',
+        'You grab your box of things and walk to the car. The house gets smaller in the rearview mirror, just like it always does.',
+        '',
+        'Some doors close quietly. This is one of them.',
+        '',
+        '-> END',
+        '',
+        '=== ending_letter ===',
+        '# ENDING: LETTER',
+        '# DISPLAY_NAME: The Letter Was Enough',
+        'You keep the letter. You don\'t need to say anything else — she already said it, even if she never sent it.',
+        '',
+        'On the drive home, you read it one more time at a red light. Then you fold it carefully and put it in your pocket.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    rpg: {
+      name: 'Dungeon Crawl',
+      description: 'A short RPG with combat, exploration, and loot. Showcases combat and gate mechanics.',
+      difficulty: 'advanced',
+      features: ['variables', 'conditions', 'combat', 'exploration', 'gates', 'multiple endings'],
+      stats: { scenes: 17, variables: 4, choices: 18, endings: 3 },
+      source: [
+        'VAR health = 3',
+        'VAR has_sword = false',
+        'VAR has_shield = false',
+        'VAR defeated_troll = false',
+        '',
+        '-> dungeon_entrance',
+        '',
+        '=== dungeon_entrance ===',
+        '# TYPE: intro',
+        '# DISPLAY_NAME: Dungeon Entrance',
+        'Torchlight flickers across wet stone walls. The dungeon yawns before you — dark, cold, and full of danger. You can hear dripping water and something else... breathing.',
+        '',
+        'You carry nothing but a torch and your wits.',
+        '',
+        '* [Enter the first chamber] -> first_chamber',
+        '',
+        '=== first_chamber ===',
+        '# TYPE: hub',
+        '# DISPLAY_NAME: Chamber of Three Doors',
+        'Three passages lead deeper. A faded mural on the wall shows a knight, a treasure chest, and a beast.',
+        '',
+        '+ [Left passage — narrow and dark] -> armory',
+        '+ [Center passage — wide and echoing] -> troll_lair',
+        '+ [Right passage — warm glow ahead] -> treasure_room',
+        '+ {defeated_troll} [The passage behind the troll is now clear] -> deep_vault',
+        '',
+        '=== armory ===',
+        '# TYPE: exploration',
+        '# DISPLAY_NAME: The Armory',
+        'Rusty weapons line the walls. Most are useless, but two items catch your eye: a short sword with a leather grip, and a battered wooden shield.',
+        '',
+        '+ {not has_sword} [Take the sword] -> take_sword',
+        '+ {not has_shield} [Take the shield] -> take_shield',
+        '+ [Return to the chamber] -> first_chamber',
+        '',
+        '=== take_sword ===',
+        '# TYPE: plot',
+        '~ has_sword = true',
+        'The sword is lighter than it looks. The blade still has an edge. This will do.',
+        '',
+        '+ {not has_shield} [Take the shield too] -> take_shield',
+        '+ [Return to the chamber] -> first_chamber',
+        '',
+        '=== take_shield ===',
+        '# TYPE: plot',
+        '~ has_shield = true',
+        'The shield is dented but solid. You strap it to your arm.',
+        '',
+        '+ {not has_sword} [Take the sword too] -> take_sword',
+        '+ [Return to the chamber] -> first_chamber',
+        '',
+        '=== troll_lair ===',
+        '# TYPE: gate',
+        '# DISPLAY_NAME: The Troll',
+        'A massive troll blocks the passage, gnawing on a bone. It sees you and rises to its full height.',
+        '',
+        '+ {has_sword and has_shield} [Fight with sword and shield!] -> troll_shielded',
+        '+ {has_sword and not has_shield} [Fight with just your sword!] -> troll_unshielded',
+        '+ {not has_sword} [You have no weapon — retreat!] -> first_chamber',
+        '+ [Try to sneak past] -> sneak_past',
+        '',
+        '=== troll_shielded ===',
+        '# TYPE: combat',
+        '# DISPLAY_NAME: Troll Fight (Shielded)',
+        '~ defeated_troll = true',
+        'You charge the troll. It swings a massive fist — but your shield absorbs the blow. You counter-strike with the sword, a clean hit!',
+        '',
+        'The troll staggers and collapses with a ground-shaking thud. Victory!',
+        '',
+        '* [Continue deeper into the passage] -> deep_vault',
+        '',
+        '=== troll_unshielded ===',
+        '# TYPE: combat',
+        '# DISPLAY_NAME: Troll Fight (No Shield)',
+        '~ defeated_troll = true',
+        '~ health = health - 1',
+        'You charge the troll. It swings a massive fist — the blow catches your shoulder. Pain flares through you. But you swing the sword and land a hit.',
+        '',
+        'The troll collapses. But the fight took its toll.',
+        '',
+        '* {health > 0} [Continue deeper, wounded] -> deep_vault',
+        '* {health <= 0} [The wound is too much...] -> ending_fallen',
+        '',
+        '=== sneak_past ===',
+        '# TYPE: combat',
+        '~ health = health - 1',
+        'You try to slip past, but the troll is faster than it looks. It catches you with a backhand that sends you flying into the wall.',
+        '',
+        '* {health > 0} [Scramble back to the chamber] -> first_chamber',
+        '* {health <= 0} [You can\'t get up...] -> ending_fallen',
+        '',
+        '=== treasure_room ===',
+        '# TYPE: exploration',
+        '# DISPLAY_NAME: Treasure Room',
+        'A warm glow comes from a pile of gold coins surrounding a stone pedestal. On the pedestal sits a single red gem, pulsing with light.',
+        '',
+        'A carved warning reads: "TAKE ONLY WHAT YOU NEED."',
+        '',
+        '* [Take the red gem] -> take_gem',
+        '* [Take a handful of gold] -> take_gold',
+        '* [Leave it alone] -> first_chamber',
+        '',
+        '=== take_gem ===',
+        '# TYPE: plot',
+        'The gem is warm in your hand. The moment you lift it, the glow fades. Was that all it was — just light?',
+        '',
+        '* [Return to the chamber] -> first_chamber',
+        '',
+        '=== take_gold ===',
+        '# TYPE: plot',
+        '~ health = health - 1',
+        'As you scoop up the coins, the floor shifts. A dart fires from the wall and nicks your arm. A trap!',
+        '',
+        '* {health > 0} [Stumble back to the chamber] -> first_chamber',
+        '* {health <= 0} [The poison takes hold...] -> ending_fallen',
+        '',
+        '=== deep_vault ===',
+        '# TYPE: exploration',
+        '# DISPLAY_NAME: The Deep Vault',
+        'Beyond the troll\'s lair, the passage opens into an ancient vault. Runes glow on the walls. At the center stands a door made of light.',
+        '',
+        'This is what you came for.',
+        '',
+        '* [Step through the door of light] -> ending_victory',
+        '* [Turn back — you\'ve pushed your luck far enough] -> ending_escape',
+        '',
+        '=== ending_victory ===',
+        '# ENDING: VICTORY',
+        '# DISPLAY_NAME: Beyond the Door',
+        'You step through. The light envelops you — warm, vast, infinite. The dungeon was a test, and you passed.',
+        '',
+        'Whatever lies on the other side, you face it as a conqueror.',
+        '',
+        '-> END',
+        '',
+        '=== ending_escape ===',
+        '# ENDING: ESCAPE',
+        '# DISPLAY_NAME: Discretion is Valor',
+        'You retrace your steps and emerge into daylight. The dungeon holds its secrets for another day.',
+        '',
+        'But you walked in with nothing and walked out alive. That\'s its own kind of victory.',
+        '',
+        '-> END',
+        '',
+        '=== ending_fallen ===',
+        '# ENDING: FALLEN',
+        '# DISPLAY_NAME: Fallen',
+        'Your vision fades. The torch sputters and dies. The dungeon claims another adventurer.',
+        '',
+        'Perhaps the next one will fare better.',
         '',
         '-> END'
       ].join('\n')
@@ -635,7 +1017,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '-> intro',
         '',
         '=== intro ===',
-        '# TYPE: plot',
+        '# TYPE: intro',
         '# DISPLAY_NAME: Introduction',
         'Welcome the reader and introduce the central location.',
         '',
@@ -652,14 +1034,14 @@ console.log('[TellStory] editor.js v4 loaded');
         '+ [Ready to finish] -> finale',
         '',
         '=== location_a ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Location A',
         'What does the reader find here?',
         '',
         '+ [Return to hub] -> hub',
         '',
         '=== location_b ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Location B',
         'What does the reader discover here?',
         '',
@@ -700,7 +1082,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Look around] -> search_area',
         '',
         '=== evidence ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Examine Evidence',
         '~ clue_count = clue_count + 1',
         'What does the evidence reveal?',
@@ -716,7 +1098,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '* [Continue investigating] -> crime_scene',
         '',
         '=== search_area ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Search the Area',
         '~ clue_count = clue_count + 1',
         'What do you find?',
@@ -760,12 +1142,35 @@ console.log('[TellStory] editor.js v4 loaded');
         '-> loop_start',
         '',
         '=== loop_start ===',
-        '# TYPE: hub',
-        '# DISPLAY_NAME: Loop Begins',
+        '# TYPE: gate',
+        '# DISPLAY_NAME: Loop Gate',
         '~ loop_count = loop_count + 1',
-        '{loop_count == 1: You wake up. Everything feels normal.}',
-        '{loop_count == 2: You wake up. Wait... didn\'t this already happen?}',
-        '{loop_count >= 3: Again. You know the drill by now.}',
+        '',
+        '* {loop_count == 1} [Wake up] -> loop_first',
+        '* {loop_count == 2} [Wake up again] -> loop_second',
+        '* {loop_count >= 3} [Here we go again] -> loop_veteran',
+        '',
+        '=== loop_first ===',
+        '# TYPE: intro',
+        '# DISPLAY_NAME: First Loop',
+        'You wake up. Everything feels normal.',
+        '',
+        '+ [Go left] -> path_left',
+        '+ [Go right] -> path_right',
+        '',
+        '=== loop_second ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Second Loop',
+        'You wake up. Wait... didn\'t this already happen?',
+        '',
+        '+ [Go left] -> path_left',
+        '+ [Go right] -> path_right',
+        '+ {discovered_secret} [Try the hidden door] -> hidden_path',
+        '',
+        '=== loop_veteran ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Loop Again',
+        'Again. You know the drill by now.',
         '',
         '+ [Go left] -> path_left',
         '+ [Go right] -> path_right',
@@ -779,7 +1184,7 @@ console.log('[TellStory] editor.js v4 loaded');
         '+ [Continue] -> loop_event',
         '',
         '=== path_right ===',
-        '# TYPE: investigation',
+        '# TYPE: exploration',
         '# DISPLAY_NAME: Right Path',
         '~ discovered_secret = true',
         'What does the reader discover going right?',
@@ -819,33 +1224,24 @@ console.log('[TellStory] editor.js v4 loaded');
     '#FF6B6B', '#48C9B0', '#F39C12', '#8E44AD', '#1ABC9C'
   ];
 
-  // --- Type display names (writer-friendly labels) ---
-  var TYPE_DISPLAY_NAMES = {
-    plot: 'Plot',
-    morning: 'Morning',
-    evening: 'Evening',
-    hub: 'Hub',
-    ending: 'Ending',
-    utility: 'System',
-    character: 'Character',
-    decision: 'Decision',
-    investigation: 'Investigation',
-    transition: 'Transition',
-    trigger: 'Event Trigger',
-    merge: 'Path Join',
-    gate: 'Condition Gate'
-  };
+  // --- Type display names (derived from core.js registry) ---
+  var TYPE_DISPLAY_NAMES = window.TSCore.TYPE_DISPLAY_NAMES;
 
   var NODE_TYPE_TEMPLATES = {
+    plot: {
+      narrative: 'The story continues...',
+      choices: [],
+      hint: 'Plot scenes advance the main narrative.'
+    },
+    subplot: {
+      narrative: 'Meanwhile, a side thread unfolds...',
+      choices: ['Follow the lead', 'Ignore it'],
+      hint: 'Subplot scenes are optional side stories or B-plots.'
+    },
     decision: {
       narrative: 'The reader faces a choice here...',
       choices: ['Option A', 'Option B'],
       hint: 'Decision scenes give readers 2 or more options to choose from.'
-    },
-    gate: {
-      narrative: 'This scene checks a condition before letting the reader proceed...',
-      choices: ['Continue'],
-      hint: 'Gate scenes use variables to control access. Add a condition to the choice below.'
     },
     hub: {
       narrative: 'From here, several paths are available...',
@@ -862,15 +1258,25 @@ console.log('[TellStory] editor.js v4 loaded');
       choices: ['Talk to them', 'Walk away'],
       hint: 'Character scenes focus on interaction with a specific character.'
     },
-    investigation: {
-      narrative: 'You search for clues...',
+    exploration: {
+      narrative: 'You search the area for clues...',
       choices: ['Examine the desk', 'Check the window', 'Look under the rug'],
-      hint: 'Investigation scenes let readers explore and discover information.'
+      hint: 'Exploration scenes let readers investigate and discover information.'
     },
-    plot: {
-      narrative: 'The story continues...',
+    combat: {
+      narrative: 'Conflict erupts...',
+      choices: ['Fight', 'Flee', 'Negotiate'],
+      hint: 'Combat scenes involve confrontation or action sequences.'
+    },
+    flashback: {
+      narrative: 'The memory surfaces...',
       choices: [],
-      hint: 'Plot scenes advance the main narrative.'
+      hint: 'Flashback scenes show past events, dreams, or memories.'
+    },
+    intro: {
+      narrative: 'The story begins...',
+      choices: [],
+      hint: 'Intro scenes set the stage \u2014 prologues, openings, and setup.'
     }
   };
 
@@ -882,8 +1288,8 @@ console.log('[TellStory] editor.js v4 loaded');
   var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
   var KNOWN_TAG_PREFIXES = [
     'TYPE', 'DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'DAY', 'GROUP',
-    'CHARACTER', 'ENDING', 'DECISION', 'INVESTIGATION', 'TRANSITION', 'TRIGGER',
-    'MERGE', 'GATE', 'FACT_CHECK', 'FACT_CHECK_DONE'
+    'CHARACTER', 'ENDING', 'DECISION', 'SUBPLOT', 'FLASHBACK', 'INTRO',
+    'EXPLORATION', 'COMBAT', 'TRANSITION', 'MERGE', 'GATE'
   ];
   // Expose for validator.js
   window.KNOWN_TAG_PREFIXES = KNOWN_TAG_PREFIXES;
@@ -1342,8 +1748,7 @@ console.log('[TellStory] editor.js v4 loaded');
   var state = window.TSCore ? window.TSCore.state : {
     parsedData: null, validationResults: null, rawSource: '', fileName: '',
     selectedKnot: null, knotListFilter: '', tagFilter: '',
-    activeTypes: new Set(['plot', 'morning', 'evening', 'hub', 'ending', 'utility',
-      'character', 'decision', 'investigation', 'transition', 'trigger', 'merge', 'gate']),
+    activeTypes: new Set(window.TSCore ? window.TSCore.ALL_KNOT_TYPES : ['plot', 'subplot', 'character', 'flashback', 'decision', 'gate', 'ending', 'hub', 'utility', 'transition', 'merge', 'exploration', 'combat', 'intro']),
     characters: [], heatmapActive: false, heatmapCharacter: null, editingCharacterIdx: -1
   };
 
@@ -1535,6 +1940,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
   function init() {
     cacheDom();
+    populateTypeLists();
     bindEvents();
     bindEditingEvents();
     bindMenuEvents();
@@ -1549,6 +1955,48 @@ console.log('[TellStory] editor.js v4 loaded');
     initInspectorCollapse();
     if (window.aiPanel && window.aiPanel.init) window.aiPanel.init();
     checkFirstRun();
+  }
+
+  // Populate all type dropdowns/checkboxes/menus from the registry
+  function populateTypeLists() {
+    var registry = window.TSCore.KNOT_TYPE_REGISTRY;
+    var types = window.TSCore.ALL_KNOT_TYPES;
+    var displayNames = window.TSCore.TYPE_DISPLAY_NAMES;
+
+    // 1. Filter checkboxes (View > Filter Types)
+    var filterList = document.getElementById('filter-type-list');
+    if (filterList) {
+      filterList.innerHTML = types.map(function (t) {
+        return '<label class="filter-item"><input type="checkbox" data-type="' + t + '" checked>' +
+          '<span class="filter-dot" style="background:var(--type-' + t + ')"></span>' +
+          displayNames[t] + '</label>';
+      }).join('');
+    }
+
+    // 2. Type select options (shared by multiple dropdowns)
+    var optionsHtml = types.map(function (t) {
+      return '<option value="' + t + '">' + displayNames[t] + '</option>';
+    }).join('');
+
+    // Multi-select type dropdown
+    var multiSel = document.getElementById('multi-type-select');
+    if (multiSel) multiSel.innerHTML = '<option value="">—</option>' + optionsHtml;
+
+    // Inspector type override
+    var inspSel = document.getElementById('inspector-type-override');
+    if (inspSel) inspSel.innerHTML = '<option value="">(auto)</option>' + optionsHtml;
+
+    // Add knot type dropdown
+    var addSel = document.getElementById('add-knot-type');
+    if (addSel) addSel.innerHTML = '<option value="">(auto-detect)</option>' + optionsHtml;
+
+    // 3. Context menu type items
+    var ctxSubmenu = document.getElementById('ctx-type-submenu');
+    if (ctxSubmenu) {
+      ctxSubmenu.innerHTML = types.map(function (t) {
+        return '<div class="context-menu-subitem" data-type="' + t + '">' + displayNames[t] + '</div>';
+      }).join('');
+    }
   }
 
   function initInspectorCollapse() {
@@ -1772,8 +2220,8 @@ console.log('[TellStory] editor.js v4 loaded');
         dom.tabCharacters.hidden = (tabName !== 'characters');
         var tabVariables = document.getElementById('tab-variables');
         if (tabVariables) tabVariables.hidden = (tabName !== 'variables');
-        var tabSystems = document.getElementById('tab-systems');
-        if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
+        var tabEvents = document.getElementById('tab-events');
+        if (tabEvents) tabEvents.hidden = (tabName !== 'events');
         if (tabName === 'variables') renderVariablesPanel();
       });
     });
@@ -2013,7 +2461,8 @@ console.log('[TellStory] editor.js v4 loaded');
   var projectConfig = {
     storyPath: null,        // e.g. '../story.ink'
     charactersPath: null,   // e.g. '../characters.js'
-    systemPaths: {}         // e.g. { messages: '../messages.js', events: '../events.js' }
+    eventsPath: null,       // e.g. '../story-events.json'
+    systemPaths: {}         // legacy compat
   };
 
   function loadFromProject() {
@@ -2030,7 +2479,9 @@ console.log('[TellStory] editor.js v4 loaded');
       .then(function (text) {
         state.fileName = projectConfig.storyPath.split('/').pop();
         processSource(text, !!projectConfig.charactersPath);
-        if (window.systemsEditor && window.systemsEditor.loadFromProject) {
+        if (window.storyEvents && projectConfig.eventsPath) {
+          window.storyEvents.loadEvents(projectConfig.eventsPath);
+        } else if (window.systemsEditor && window.systemsEditor.loadFromProject && projectConfig.systemPaths) {
           window.systemsEditor.loadFromProject(projectConfig.systemPaths);
         }
       })
@@ -2287,17 +2738,16 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     });
 
-    // Detect types from names/tags
+    // Detect types from tags (simple fallback — full parser handles classification)
     Object.keys(knots).forEach(function (name) {
       var knot = knots[name];
-      if (knot.tags.some(function (t) { return t.match(/ENDING/i); })) {
+      var typeTag = knot.tags.find(function (t) { return t.match(/^TYPE:\s*\w+/i); });
+      if (typeTag) {
+        knot.type = typeTag.replace(/^TYPE:\s*/i, '').toLowerCase();
+      } else if (knot.tags.some(function (t) { return t.match(/ENDING/i); })) {
         knot.type = 'ending';
-      } else if (name.match(/morning/i)) {
-        knot.type = 'morning';
-      } else if (name.match(/evening/i)) {
-        knot.type = 'evening';
-      } else if (name.match(/hub/i)) {
-        knot.type = 'hub';
+      } else if (name.match(/^ending_/)) {
+        knot.type = 'ending';
       } else {
         knot.type = 'plot';
       }
@@ -2367,11 +2817,10 @@ console.log('[TellStory] editor.js v4 loaded');
     if (empty) empty.style.display = 'none';
 
     var html = '<table class="variables-table">' +
-      '<thead><tr><th>Name</th><th>Type</th><th>Initial</th><th>Used in</th></tr></thead><tbody>';
+      '<thead><tr><th>Name</th><th>Type</th><th>Initial</th><th>Used in</th><th></th></tr></thead><tbody>';
 
     names.forEach(function (name) {
       var v = vars[name];
-      // Find which knots use this variable
       var usedIn = [];
       var knots = state.parsedData.knots || {};
       Object.keys(knots).forEach(function (kn) {
@@ -2386,41 +2835,167 @@ console.log('[TellStory] editor.js v4 loaded');
       html += '<td><span class="var-type-badge var-type-' + (v.type || 'string') + '">' + escapeHtml(v.type || '?') + '</span></td>';
       html += '<td>' + escapeHtml(v.initial || '') + '</td>';
       html += '<td class="var-used-in">' + (usedIn.length > 0 ? usedIn.length + ' knot' + (usedIn.length !== 1 ? 's' : '') : '<em>unused</em>') + '</td>';
+      html += '<td class="var-actions">' +
+        '<button class="btn btn-icon btn-var-edit" data-var="' + escapeHtml(name) + '" title="Edit"><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M9.5.8L11.2 2.5l-7.8 7.8L1 11l.7-2.4L9.5.8zM9.5 2.2L3.1 8.6l-.4 1.3 1.3-.4L10.4 3.1 9.5 2.2z"/></svg></button>' +
+        '<button class="btn btn-icon btn-var-delete" data-var="' + escapeHtml(name) + '" title="Delete" style="color:var(--error)">&times;</button>' +
+        '</td>';
       html += '</tr>';
     });
 
     html += '</tbody></table>';
     list.innerHTML = html;
+
+    // Bind edit buttons
+    list.querySelectorAll('.btn-var-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var varName = btn.getAttribute('data-var');
+        var v = vars[varName];
+        if (v) showVariableForm(varName, v.type || 'string', v.initial || '');
+      });
+    });
+
+    // Bind delete buttons
+    list.querySelectorAll('.btn-var-delete').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var varName = btn.getAttribute('data-var');
+        if (!confirm('Delete variable "' + varName + '"? This removes the VAR declaration but not references in knots.')) return;
+        pushUndo('delete variable "' + varName + '"');
+        // Remove VAR line from source
+        var re = new RegExp('^VAR\\s+' + varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=.*$', 'm');
+        state.rawSource = state.rawSource.replace(re, '').replace(/^\n/, '');
+        reprocessKeepTab();
+        renderVariablesPanel();
+        showToast('Deleted variable "' + varName + '"');
+      });
+    });
+  }
+
+  // Lightweight reprocess that doesn't switch the active panel tab.
+  // Used when editing variables so the Variables tab stays visible.
+  function reprocessKeepTab() {
+    rebuildSource();
+    if (typeof window.parseInk === 'function') {
+      state.parsedData = window.parseInk(state.rawSource);
+    }
+    if (typeof window.validateStory === 'function') {
+      state.validationResults = window.validateStory(state.parsedData);
+    }
+    if (window.refreshOutputProblems) window.refreshOutputProblems();
+    if (window.storyGraph) {
+      window.storyGraph.render(state.parsedData, state.validationResults);
+    }
+    renderKnotList();
+    renderValidation();
+    isDirty = true;
+    autoSave();
+    if (window.TSCore) window.TSCore.emit('story:edited', state.selectedKnot);
+  }
+
+  // --- Variable form (replaces prompt() dialogs) ---
+  var editingVarName = null; // null = creating, string = editing
+
+  function showVariableForm(name, type, value) {
+    var form = document.getElementById('variable-form');
+    var nameInput = document.getElementById('var-form-name');
+    var typeSelect = document.getElementById('var-form-type');
+    var valueInput = document.getElementById('var-form-value');
+    var errorEl = document.getElementById('var-form-error');
+    if (!form) return;
+
+    editingVarName = name || null;
+    nameInput.value = name || '';
+    nameInput.disabled = !!name; // can't rename when editing
+    typeSelect.value = type || 'bool';
+    valueInput.value = value || '';
+    valueInput.placeholder = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    errorEl.hidden = true;
+    form.hidden = false;
+    if (!name) nameInput.focus();
+    else valueInput.focus();
+  }
+
+  function hideVariableForm() {
+    var form = document.getElementById('variable-form');
+    if (form) form.hidden = true;
+    editingVarName = null;
+  }
+
+  function saveVariableForm() {
+    var nameInput = document.getElementById('var-form-name');
+    var typeSelect = document.getElementById('var-form-type');
+    var valueInput = document.getElementById('var-form-value');
+    var errorEl = document.getElementById('var-form-error');
+
+    var name = nameInput.value.trim();
+    var type = typeSelect.value;
+    var value = valueInput.value.trim();
+
+    // Validate name
+    if (!name || !name.match(/^\w+$/)) {
+      errorEl.textContent = 'Name must be letters, numbers, and underscores only.';
+      errorEl.hidden = false;
+      return;
+    }
+
+    // Default values
+    if (!value) {
+      value = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    }
+
+    if (editingVarName) {
+      // Editing: replace the VAR line in source
+      var re = new RegExp('^(VAR\\s+' + editingVarName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*=\\s*).*$', 'm');
+      if (state.rawSource.match(re)) {
+        pushUndo('edit variable "' + editingVarName + '"');
+        state.rawSource = state.rawSource.replace(re, '$1' + value);
+        reprocessKeepTab();
+        renderVariablesPanel();
+        showToast('Updated variable "' + editingVarName + '"');
+      }
+    } else {
+      // Creating: check for duplicates
+      if (state.parsedData && state.parsedData.variables && state.parsedData.variables[name]) {
+        errorEl.textContent = 'Variable "' + name + '" already exists.';
+        errorEl.hidden = false;
+        return;
+      }
+      pushUndo('add variable "' + name + '"');
+      state.rawSource = 'VAR ' + name + ' = ' + value + '\n' + state.rawSource;
+      reprocessKeepTab();
+      renderVariablesPanel();
+      showToast('Added variable "' + name + '"');
+    }
+    hideVariableForm();
   }
 
   function initAddVariable() {
     var btn = document.getElementById('btn-add-variable');
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      if (!state.parsedData) {
-        showToast('Load a story first');
-        return;
-      }
-      var name = prompt('Variable name (letters, numbers, underscores):');
-      if (!name || !name.match(/^\w+$/)) {
-        if (name !== null) showToast('Invalid variable name');
-        return;
-      }
-      if (state.parsedData.variables && state.parsedData.variables[name]) {
-        showToast('Variable "' + name + '" already exists');
-        return;
-      }
-      var type = prompt('Type: bool, number, or string', 'bool');
-      if (!type) return;
-      var initial = type === 'bool' ? 'false' : type === 'number' ? '0' : '""';
+    if (btn) {
+      btn.addEventListener('click', function () {
+        if (!state.parsedData) {
+          showToast('Load a story first');
+          return;
+        }
+        showVariableForm('', 'bool', '');
+      });
+    }
 
-      pushUndo('add variable "' + name + '"');
-      // Prepend VAR declaration to source
-      state.rawSource = 'VAR ' + name + ' = ' + initial + '\n' + state.rawSource;
-      reprocessAfterEdit();
-      renderVariablesPanel();
-      showToast('Added variable "' + name + '"');
-    });
+    var cancelBtn = document.getElementById('var-form-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', hideVariableForm);
+
+    var saveBtn = document.getElementById('var-form-save');
+    if (saveBtn) saveBtn.addEventListener('click', saveVariableForm);
+
+    // Update placeholder when type changes
+    var typeSelect = document.getElementById('var-form-type');
+    if (typeSelect) {
+      typeSelect.addEventListener('change', function () {
+        var valueInput = document.getElementById('var-form-value');
+        if (valueInput) {
+          valueInput.placeholder = typeSelect.value === 'bool' ? 'false' : typeSelect.value === 'number' ? '0' : '""';
+        }
+      });
+    }
   }
 
   // ============================================================
@@ -2583,16 +3158,16 @@ console.log('[TellStory] editor.js v4 loaded');
     hexagon: '<polygon points="7,2 21,2 27,14 21,26 7,26 1,14" fill="currentColor"/>',
     octagon: '<polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="currentColor"/>',
     rectangle: '<rect x="2" y="5" width="24" height="18" fill="currentColor"/>',
+    ellipse: '<ellipse cx="14" cy="14" rx="12" ry="9" fill="currentColor"/>',
+    barrel: '<path d="M4,6 Q14,2 24,6 L24,22 Q14,26 4,22 Z" fill="currentColor"/>',
     tag: '<polygon points="2,4 20,4 26,14 20,24 2,24" fill="currentColor"/>'
   };
 
-  // Type → shape mapping (mirrors graph.js TYPE_SHAPES)
-  var STENCIL_TYPE_SHAPES = {
-    plot: 'roundrectangle', morning: 'roundrectangle', evening: 'roundrectangle',
-    hub: 'octagon', ending: 'hexagon', utility: 'rectangle',
-    character: 'roundrectangle', decision: 'diamond', investigation: 'roundrectangle',
-    transition: 'roundrectangle', trigger: 'tag', merge: 'roundrectangle', gate: 'diamond'
-  };
+  // Type → shape mapping (derived from core.js registry)
+  var STENCIL_TYPE_SHAPES = {};
+  Object.keys(window.TSCore.KNOT_TYPE_REGISTRY).forEach(function (k) {
+    STENCIL_TYPE_SHAPES[k] = window.TSCore.KNOT_TYPE_REGISTRY[k].shape;
+  });
 
   function initStencilTray() {
     var grid = document.getElementById('stencil-grid');
@@ -4117,11 +4692,16 @@ console.log('[TellStory] editor.js v4 loaded');
       narrative.pop();
     }
 
+    // Detect inline conditionals in narrative
+    var narrativeText = narrative.join('\n');
+    var hasConditionals = /\{[^}]*:/.test(narrativeText) || /^\s*\{[^}]*$/m.test(narrativeText);
+
     return {
-      narrative: narrative.join('\n'),
+      narrative: narrativeText,
       tags: tags,
       choices: choices,
-      varMutations: varMutations
+      varMutations: varMutations,
+      hasConditionals: hasConditionals
     };
   }
 
@@ -4212,7 +4792,20 @@ console.log('[TellStory] editor.js v4 loaded');
     var seVarsList = document.getElementById('se-vars-list');
     var seChoiceCount = document.getElementById('se-choice-count');
 
-    if (seNarrative) seNarrative.value = parsed.narrative;
+    if (seNarrative) {
+      seNarrative.value = parsed.narrative;
+      // Show warning if narrative contains inline conditionals
+      var existingWarning = seNarrative.parentNode.querySelector('.se-conditional-warning');
+      if (existingWarning) existingWarning.remove();
+      if (parsed.hasConditionals) {
+        var warning = document.createElement('div');
+        warning.className = 'se-conditional-warning';
+        warning.innerHTML = '<strong>Tip:</strong> This scene contains conditional text (<code>{variable: text}</code>). ' +
+          'Consider splitting into separate scenes using gates or choice conditions. ' +
+          'Switch to <em>Advanced (Ink)</em> mode to edit conditionals directly.';
+        seNarrative.parentNode.insertBefore(warning, seNarrative.nextSibling);
+      }
+    }
     if (seTagsChips) {
       seTagsChips.innerHTML = parsed.tags.filter(function(t) { return !isMetadataTag(t); }).sort().map(function (t) {
         return '<span class="tag-chip" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) +
@@ -4588,11 +5181,24 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     });
 
-    function closeModal() { modal.hidden = true; }
+    function closeModal() {
+      modal.hidden = true;
+      var dialog = modal.querySelector('.node-editor-dialog');
+      if (dialog) dialog.classList.remove('node-editor-fullscreen');
+    }
 
     btnCancel && btnCancel.addEventListener('click', closeModal);
     btnClose && btnClose.addEventListener('click', closeModal);
     backdrop && backdrop.addEventListener('click', closeModal);
+
+    // Fullscreen toggle
+    var btnFullscreen = document.getElementById('node-editor-fullscreen');
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener('click', function () {
+        var dialog = modal.querySelector('.node-editor-dialog');
+        if (dialog) dialog.classList.toggle('node-editor-fullscreen');
+      });
+    }
 
     // Live syntax preview on raw input
     textarea && textarea.addEventListener('input', function () {
@@ -6575,11 +7181,13 @@ console.log('[TellStory] editor.js v4 loaded');
      * @param {object} config
      * @param {string} config.storyPath - Path to the .ink file (e.g. '../story.ink')
      * @param {string} config.charactersPath - Path to characters.js (e.g. '../characters.js')
-     * @param {object} config.systemPaths - { messages, events, screecher } paths
+     * @param {string} config.eventsPath - Path to story-events.json
+     * @param {object} config.systemPaths - Legacy: { messages, events, screecher } paths
      */
     configure: function (config) {
       if (config.storyPath) projectConfig.storyPath = config.storyPath;
       if (config.charactersPath) projectConfig.charactersPath = config.charactersPath;
+      if (config.eventsPath) projectConfig.eventsPath = config.eventsPath;
       if (config.systemPaths) projectConfig.systemPaths = config.systemPaths;
     },
     editor: window.editor

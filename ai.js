@@ -534,7 +534,7 @@
     }
     var toneHints = [];
     if (types.decision > 2) toneHints.push('choice-heavy');
-    if (types.investigation > 1) toneHints.push('exploratory');
+    if (types.exploration > 1) toneHints.push('exploratory');
     if (types.ending > 3) toneHints.push('many endings');
     if (types.hub > 1) toneHints.push('hub-based exploration');
 
