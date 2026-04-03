@@ -108,6 +108,14 @@
     if (dom.stopBtn) dom.stopBtn.addEventListener('click', function () {
       window.aiProviders.abort();
       setStreaming(false);
+      // Finalize any in-progress streaming message
+      var streaming = dom.chatMessages && dom.chatMessages.querySelector('.ai-msg-streaming');
+      if (streaming) {
+        var contentEl = streaming.querySelector('.ai-msg-content');
+        var partialText = contentEl ? contentEl.textContent : '';
+        finalizeStreamingMessage(streaming, partialText);
+        appendSystemMessage('Response stopped.');
+      }
     });
 
     // Clear chat
@@ -314,6 +322,7 @@
     // Show action label in chat
     var action = window.ai.PREDEFINED_ACTIONS[actionId];
     appendMessage('user', action ? action.icon + ' ' + action.label : prompt);
+    if (window.outputLog) window.outputLog('AI: ' + (action ? action.label : actionId) + (cachedSettings ? ' [' + cachedSettings.model + ']' : ''), 'info', 'debug');
 
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
@@ -349,6 +358,7 @@
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
         appendSystemMessage('Error: ' + err.message);
+        if (window.outputLog) window.outputLog('AI error: ' + err.message, 'error', 'debug');
         setStreaming(false);
       }
     });
@@ -1125,9 +1135,11 @@
     if (!window.TSCore) return;
     window.TSCore.on('inspector:shown', function (name) {
       updateDeadEndBanner(name);
+      renderActions(); // Refresh action grid for new knot context (e.g. Fix Errors visibility)
     });
     window.TSCore.on('inspector:cleared', function () {
       hideDeadEndBanner();
+      renderActions();
     });
   }
 
@@ -1437,6 +1449,7 @@
     }
 
     if (editor.reprocessAfterEdit) editor.reprocessAfterEdit(knotName);
+    if (window.outputLog) window.outputLog('AI applied to "' + knotName + '"', 'info');
     var msg = 'Applied AI changes to ' + knotName;
     if (parsed.length > 1) msg += ' + inserted ' + (parsed.length - 1) + ' new knot(s)';
     if (editor.showToast) editor.showToast(msg);

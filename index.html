@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=9">
+  <link rel="stylesheet" href="editor.css?v=10">
 </head>
 <body>
   <div id="app-layout">
@@ -132,6 +132,12 @@
       </button>
     </div>
     <div class="toolbar-right">
+      <button class="btn btn-secondary btn-small" id="btn-output-toggle" title="Toggle Output Panel" style="gap:4px">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 3h12v1H2V3zm0 3h8v1H2V6zm0 3h10v1H2V9zm0 3h6v1H2v-1z"/>
+        </svg>
+        Output
+      </button>
       <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 1l1.5 3L13 4.5l-2 2.5.5 3L8 8.5 4.5 10l.5-3-2-2.5L6.5 4 8 1z"/>
@@ -188,25 +194,51 @@
       </div>
     </aside>
 
-    <!-- CENTER: Graph Canvas -->
-    <main id="graph-container" role="main" aria-label="Story graph">
-      <div id="cy"></div>
-      <div id="lane-labels"></div>
-      <div id="graph-loading" class="loading-overlay" hidden>
-        <div class="spinner"></div>
-        <p>Rendering graph...</p>
-      </div>
-      <div id="graph-empty" class="empty-state">
-        <h2>No story loaded</h2>
-        <p>Load an .ink file or start a new story to begin editing.</p>
-        <div class="empty-actions">
-          <button class="btn btn-primary" id="btn-empty-load">Load .ink file</button>
-          <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
+    <!-- CENTER: Graph + Output Panel -->
+    <div id="center-column">
+      <main id="graph-container" role="main" aria-label="Story graph">
+        <div id="cy"></div>
+        <div id="lane-labels"></div>
+        <div id="graph-loading" class="loading-overlay" hidden>
+          <div class="spinner"></div>
+          <p>Rendering graph...</p>
         </div>
-        <div id="recent-files-list" class="recent-files" hidden></div>
-        <p class="empty-hint">You can also drag and drop an .ink file here</p>
+        <div id="graph-empty" class="empty-state">
+          <h2>No story loaded</h2>
+          <p>Load an .ink file or start a new story to begin editing.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="btn-empty-load">Load .ink file</button>
+            <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
+          </div>
+          <div id="recent-files-list" class="recent-files" hidden></div>
+          <p class="empty-hint">You can also drag and drop an .ink file here</p>
+        </div>
+      </main>
+
+      <!-- Output Panel (VS Code-style bottom panel) -->
+      <div id="output-panel" class="output-panel" hidden>
+        <div class="output-panel-header">
+          <div class="output-panel-tabs">
+            <button class="output-tab active" data-output-tab="problems">Problems <span id="output-problem-count" class="badge">0</span></button>
+            <button class="output-tab" data-output-tab="output">Output</button>
+            <button class="output-tab" data-output-tab="debug">Debug</button>
+          </div>
+          <div class="output-panel-actions">
+            <button class="btn btn-icon" id="output-clear" title="Clear">&times;</button>
+            <button class="btn btn-icon" id="output-close" title="Close panel">&minus;</button>
+          </div>
+        </div>
+        <div id="output-tab-problems" class="output-tab-content active">
+          <div id="output-problems-list" class="output-log"></div>
+        </div>
+        <div id="output-tab-output" class="output-tab-content">
+          <div id="output-log" class="output-log"></div>
+        </div>
+        <div id="output-tab-debug" class="output-tab-content">
+          <div id="output-debug-log" class="output-log"></div>
+        </div>
       </div>
-    </main>
+    </div>
   </div>
 
   <!-- RIGHT SIDEBAR: Inspector + Characters (full-height, grid column 2) -->
@@ -1083,27 +1115,27 @@
   </div>
 
   <!-- Scripts -->
-  <script src="core.js?v=9"></script>
+  <script src="core.js?v=10"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=9"></script>
-  <script src="validator.js?v=9"></script>
-  <script src="graph.js?v=9"></script>
-  <script src="patterns.js?v=9"></script>
-  <script src="editor.js?v=9"></script>
-  <script src="inspector.js?v=9"></script>
-  <script src="preview.js?v=9"></script>
-  <script src="viewmodes.js?v=9"></script>
-  <script src="characters.js?v=9"></script>
-  <script src="conditions.js?v=9"></script>
-  <script src="systems.js?v=9"></script>
-  <script src="export.js?v=9"></script>
-  <script src="ink-full.js?v=9"></script>
-  <script src="ai-store.js?v=9"></script>
-  <script src="ai-providers.js?v=9"></script>
-  <script src="ai.js?v=9"></script>
-  <script src="ai-panel.js?v=9"></script>
+  <script src="parser.js?v=10"></script>
+  <script src="validator.js?v=10"></script>
+  <script src="graph.js?v=10"></script>
+  <script src="patterns.js?v=10"></script>
+  <script src="editor.js?v=10"></script>
+  <script src="inspector.js?v=10"></script>
+  <script src="preview.js?v=10"></script>
+  <script src="viewmodes.js?v=10"></script>
+  <script src="characters.js?v=10"></script>
+  <script src="conditions.js?v=10"></script>
+  <script src="systems.js?v=10"></script>
+  <script src="export.js?v=10"></script>
+  <script src="ink-full.js?v=10"></script>
+  <script src="ai-store.js?v=10"></script>
+  <script src="ai-providers.js?v=10"></script>
+  <script src="ai.js?v=10"></script>
+  <script src="ai-panel.js?v=10"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

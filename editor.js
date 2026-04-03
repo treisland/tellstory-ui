@@ -1797,6 +1797,102 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // Output panel toggle + logic
+    var outputToggleBtn = document.getElementById('btn-output-toggle');
+    var outputPanel = document.getElementById('output-panel');
+    var outputCloseBtn = document.getElementById('output-close');
+    var outputClearBtn = document.getElementById('output-clear');
+    if (outputToggleBtn && outputPanel) {
+      outputToggleBtn.addEventListener('click', function () {
+        outputPanel.hidden = !outputPanel.hidden;
+        outputToggleBtn.classList.toggle('active', !outputPanel.hidden);
+        if (!outputPanel.hidden) refreshOutputProblems();
+      });
+      if (outputCloseBtn) outputCloseBtn.addEventListener('click', function () {
+        outputPanel.hidden = true;
+        outputToggleBtn.classList.remove('active');
+      });
+      if (outputClearBtn) outputClearBtn.addEventListener('click', function () {
+        var activeTab = outputPanel.querySelector('.output-tab-content.active');
+        if (activeTab) {
+          var log = activeTab.querySelector('.output-log');
+          if (log) log.innerHTML = '';
+        }
+      });
+      // Tab switching
+      outputPanel.querySelectorAll('.output-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          outputPanel.querySelectorAll('.output-tab').forEach(function (t) { t.classList.remove('active'); });
+          outputPanel.querySelectorAll('.output-tab-content').forEach(function (c) { c.classList.remove('active'); });
+          tab.classList.add('active');
+          var target = document.getElementById('output-tab-' + tab.getAttribute('data-output-tab'));
+          if (target) target.classList.add('active');
+        });
+      });
+    }
+
+    // Output panel: refresh problems tab from validation results
+    function refreshOutputProblems() {
+      var list = document.getElementById('output-problems-list');
+      var countBadge = document.getElementById('output-problem-count');
+      if (!list) return;
+      var errors = (state.validationResults && state.validationResults.errors) || [];
+      var warnings = (state.validationResults && state.validationResults.warnings) || [];
+      var total = errors.length + warnings.length;
+      if (countBadge) countBadge.textContent = total;
+
+      var html = '';
+      errors.forEach(function (err) {
+        html += '<div class="output-problem-item log-error" data-knot="' + escapeHtml(err.knot || '') + '">' +
+          '<span class="output-log-icon">\u2716</span>' +
+          '<span class="output-problem-knot">' + escapeHtml(err.knot || 'global') + '</span>' +
+          '<span class="output-problem-msg">' + escapeHtml(err.friendlyMessage || err.message || err.type) + '</span>' +
+          '</div>';
+      });
+      warnings.forEach(function (w) {
+        html += '<div class="output-problem-item log-warning" data-knot="' + escapeHtml(w.knot || '') + '">' +
+          '<span class="output-log-icon">\u26A0</span>' +
+          '<span class="output-problem-knot">' + escapeHtml(w.knot || 'global') + '</span>' +
+          '<span class="output-problem-msg">' + escapeHtml(w.friendlyMessage || w.message || w.type) + '</span>' +
+          '</div>';
+      });
+      if (total === 0) {
+        html = '<div class="output-log-entry log-success"><span class="output-log-icon">\u2713</span><span class="output-log-msg">No problems found</span></div>';
+      }
+      list.innerHTML = html;
+
+      // Click to navigate
+      list.querySelectorAll('.output-problem-item[data-knot]').forEach(function (item) {
+        item.addEventListener('click', function () {
+          var knot = item.getAttribute('data-knot');
+          if (knot) selectKnot(knot);
+        });
+      });
+    }
+
+    // Output log helper: append a timestamped entry to the output/debug tab
+    function outputLog(message, level, tab) {
+      var targetId = tab === 'debug' ? 'output-debug-log' : 'output-log';
+      var log = document.getElementById(targetId);
+      if (!log) return;
+      var now = new Date();
+      var time = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+      var cls = 'output-log-entry' + (level ? ' log-' + level : '');
+      var icons = { error: '\u2716', warning: '\u26A0', info: '\u2139', success: '\u2713' };
+      var icon = icons[level] || '\u2022';
+      var entry = document.createElement('div');
+      entry.className = cls;
+      entry.innerHTML = '<span class="output-log-time">' + time + '</span>' +
+        '<span class="output-log-icon">' + icon + '</span>' +
+        '<span class="output-log-msg">' + escapeHtml(message) + '</span>';
+      log.appendChild(entry);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // Expose output functions globally
+    window.outputLog = outputLog;
+    window.refreshOutputProblems = refreshOutputProblems;
+
     // Validation toggle
     dom.validationToggle.addEventListener('click', function () {
       dom.validationPanel.classList.toggle('collapsed');
@@ -2078,6 +2174,20 @@ console.log('[TellStory] editor.js v4 loaded');
     } else {
       state.validationResults = { errors: [], warnings: [] };
     }
+
+    // Log to output panel
+    var knotCount = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots).length : 0;
+    if (window.outputLog) {
+      window.outputLog('Parsed story: ' + knotCount + ' knot(s), ' + (state.parsedData && state.parsedData.stats ? state.parsedData.stats.totalWords + ' words' : ''), 'info');
+      var pErrors = (state.validationResults.errors || []).length;
+      var pWarns = (state.validationResults.warnings || []).length;
+      if (pErrors > 0 || pWarns > 0) {
+        window.outputLog('Validation: ' + pErrors + ' error(s), ' + pWarns + ' warning(s)', pErrors > 0 ? 'error' : 'warning');
+      } else {
+        window.outputLog('Validation: no issues', 'success');
+      }
+    }
+    if (window.refreshOutputProblems) window.refreshOutputProblems();
 
     // Render graph
     if (window.storyGraph) {
@@ -3219,6 +3329,14 @@ console.log('[TellStory] editor.js v4 loaded');
     if (typeof window.validateStory === 'function') {
       state.validationResults = window.validateStory(state.parsedData);
     }
+
+    // Log validation results to output panel
+    var errs = (state.validationResults && state.validationResults.errors) || [];
+    var warns = (state.validationResults && state.validationResults.warnings) || [];
+    if (errs.length > 0 || warns.length > 0) {
+      if (window.outputLog) window.outputLog('Validation: ' + errs.length + ' error(s), ' + warns.length + ' warning(s)', errs.length > 0 ? 'error' : 'warning');
+    }
+    if (window.refreshOutputProblems) window.refreshOutputProblems();
 
     // Re-render graph (preserve positions)
     if (window.storyGraph) {
