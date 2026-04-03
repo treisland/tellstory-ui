@@ -318,6 +318,10 @@
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
 
+    // Store prompt metadata for regeneration
+    msgEl.setAttribute('data-action-id', actionId || '');
+    msgEl.setAttribute('data-prompt', prompt);
+
     // Use sendChat with the resolved+modified prompt (not executeAction,
     // which would re-resolve and lose the word count suffix)
     window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
@@ -393,6 +397,31 @@
     scrollChatToBottom();
   }
 
+  // Mark an action button as applied and show an undo button alongside it
+  function markApplied(btn, actionsDiv) {
+    var originalLabel = btn.textContent;
+    btn.textContent = 'Applied!';
+    btn.disabled = true;
+
+    // Add undo button if not already present
+    if (actionsDiv && !actionsDiv.querySelector('.ai-undo-btn')) {
+      var undoBtn = document.createElement('button');
+      undoBtn.className = 'ai-msg-action-btn ai-undo-btn';
+      undoBtn.textContent = 'Undo';
+      undoBtn.addEventListener('click', function () {
+        if (window.editor && window.editor.undo) {
+          window.editor.undo();
+          undoBtn.textContent = 'Undone!';
+          undoBtn.disabled = true;
+          // Re-enable the apply button so they can re-apply if needed
+          btn.textContent = originalLabel;
+          btn.disabled = false;
+        }
+      });
+      actionsDiv.appendChild(undoBtn);
+    }
+  }
+
   function finalizeStreamingMessage(el, fullText) {
     if (!el) return;
     el.classList.remove('ai-msg-streaming');
@@ -401,9 +430,34 @@
     // Extract ink code from the response
     var inkCode = extractInkCode(fullText);
 
+    // Run pre-apply validation on the extracted ink
+    var validation = inkCode ? validateAiOutput(inkCode) : null;
+
     var actionsDiv = document.createElement('div');
     actionsDiv.className = 'ai-msg-actions';
     var hasButtons = false;
+    var hasBlockingErrors = validation && validation.errors.length > 0;
+
+    // Show validation banner if issues found
+    if (validation && (validation.errors.length > 0 || validation.warnings.length > 0)) {
+      var bannerDiv = document.createElement('div');
+      bannerDiv.className = 'ai-validation-banner';
+      if (validation.errors.length > 0) bannerDiv.classList.add('ai-validation-errors');
+      else bannerDiv.classList.add('ai-validation-warnings');
+
+      var bannerHtml = '';
+      if (validation.errors.length > 0) {
+        bannerHtml += '<strong>Errors:</strong> ';
+        bannerHtml += validation.errors.map(function (e) { return escapeHtml(e); }).join('; ');
+      }
+      if (validation.warnings.length > 0) {
+        if (bannerHtml) bannerHtml += '<br>';
+        bannerHtml += '<strong>Warnings:</strong> ';
+        bannerHtml += validation.warnings.map(function (w) { return escapeHtml(w); }).join('; ');
+      }
+      bannerDiv.innerHTML = bannerHtml;
+      actionsDiv.appendChild(bannerDiv);
+    }
 
     // Apply to selected knot (single knot responses) — with diff preview
     var selectedKnot = window.editor && window.editor.state && window.editor.state.selectedKnot;
@@ -415,8 +469,7 @@
         // Shift+click bypasses diff preview (power user shortcut)
         if (e.shiftKey) {
           applyToKnot(selectedKnot, inkCode);
-          applyBtn.textContent = 'Applied!';
-          applyBtn.disabled = true;
+          markApplied(applyBtn, actionsDiv);
           return;
         }
         // Show diff preview
@@ -425,8 +478,7 @@
         var newSource = '=== ' + selectedKnot + ' ===\n' + newInk;
         showDiffModal(selectedKnot, oldSource, newSource, function () {
           applyToKnot(selectedKnot, inkCode);
-          applyBtn.textContent = 'Applied!';
-          applyBtn.disabled = true;
+          markApplied(applyBtn, actionsDiv);
         });
       });
       actionsDiv.appendChild(applyBtn);
@@ -451,13 +503,11 @@
             // Filter to only existing knots for the partial apply modal
             showPartialApplyModal(parsed, function (selectedSource) {
               replaceExistingKnots(selectedSource);
-              updateBtn.textContent = 'Updated!';
-              updateBtn.disabled = true;
+              markApplied(updateBtn, actionsDiv);
             });
           } else {
             replaceExistingKnots(inkCode);
-            updateBtn.textContent = 'Updated!';
-            updateBtn.disabled = true;
+            markApplied(updateBtn, actionsDiv);
           }
         });
         actionsDiv.appendChild(updateBtn);
@@ -473,8 +523,7 @@
         insertBtn.textContent = 'Insert ' + newOnly.length + ' new knot' + (newOnly.length !== 1 ? 's' : '');
         insertBtn.addEventListener('click', function () {
           insertAsNewKnots(newSource);
-          insertBtn.textContent = 'Inserted!';
-          insertBtn.disabled = true;
+          markApplied(insertBtn, actionsDiv);
         });
         actionsDiv.appendChild(insertBtn);
         hasButtons = true;
@@ -494,8 +543,7 @@
           window.editor.processSource(cleanedSource);
           if (window.editor.showToast) window.editor.showToast('Story loaded from AI response');
         }
-        replaceBtn.textContent = 'Loaded!';
-        replaceBtn.disabled = true;
+        markApplied(replaceBtn, actionsDiv);
       });
       actionsDiv.appendChild(replaceBtn);
       hasButtons = true;
@@ -526,6 +574,74 @@
       });
       actionsDiv.appendChild(copyBtn);
       hasButtons = true;
+    }
+
+    // Regenerate button — always available for assistant messages with a stored prompt
+    var storedPrompt = el.getAttribute('data-prompt');
+    if (storedPrompt) {
+      var regenBtn = document.createElement('button');
+      regenBtn.className = 'ai-msg-action-btn ai-regen-btn';
+      regenBtn.textContent = 'Regenerate';
+      regenBtn.addEventListener('click', function () {
+        if (isStreaming) return;
+        var actionId = el.getAttribute('data-action-id') || '';
+        // Remove current assistant message + its user message from DOM
+        var userMsg = el.previousElementSibling;
+        if (userMsg && userMsg.classList.contains('ai-msg-user') && userMsg.parentNode) {
+          userMsg.parentNode.removeChild(userMsg);
+        }
+        if (el.parentNode) el.parentNode.removeChild(el);
+        // Re-send (both paths go through executeActionWithPrompt or manual replay)
+        if (actionId) {
+          executeActionWithPrompt(actionId, storedPrompt);
+        } else {
+          appendMessage('user', storedPrompt.length > 100 ? storedPrompt.substring(0, 100) + '...' : storedPrompt);
+          setStreaming(true);
+          var newMsgEl = appendMessage('assistant', '', true);
+          newMsgEl.setAttribute('data-prompt', storedPrompt);
+          window.ai.sendChat(currentStoryName, storedPrompt, cachedSettings, cachedBible, {
+            onChunk: function (chunk) {
+              if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
+            },
+            onDone: function (result) {
+              finalizeStreamingMessage(newMsgEl, result.text);
+              setStreaming(false);
+            },
+            onError: function (err) {
+              finalizeStreamingMessage(newMsgEl, '');
+              appendSystemMessage('Error: ' + err.message);
+              setStreaming(false);
+            }
+          });
+        }
+      });
+      actionsDiv.appendChild(regenBtn);
+      hasButtons = true;
+    }
+
+    // If there are blocking errors, disable apply/update/insert buttons and add override
+    if (hasBlockingErrors && hasButtons) {
+      var applyBtns = actionsDiv.querySelectorAll('.ai-msg-action-btn:not(.ai-regen-btn)');
+      for (var bi = 0; bi < applyBtns.length; bi++) {
+        var btnText = applyBtns[bi].textContent.toLowerCase();
+        if (btnText.indexOf('copy') === -1 && btnText.indexOf('view') === -1 && btnText.indexOf('regenerate') === -1) {
+          applyBtns[bi].disabled = true;
+          applyBtns[bi].title = 'Disabled due to validation errors';
+        }
+      }
+      var overrideBtn = document.createElement('button');
+      overrideBtn.className = 'ai-msg-action-btn ai-override-btn';
+      overrideBtn.textContent = 'Apply anyway';
+      overrideBtn.addEventListener('click', function () {
+        // Re-enable all disabled apply buttons and remove the override
+        var disabled = actionsDiv.querySelectorAll('.ai-msg-action-btn:disabled');
+        for (var di = 0; di < disabled.length; di++) {
+          disabled[di].disabled = false;
+          disabled[di].title = '';
+        }
+        overrideBtn.remove();
+      });
+      actionsDiv.appendChild(overrideBtn);
     }
 
     if (hasButtons) {
@@ -615,8 +731,9 @@
       }
 
       // Fix: # TYPE: tag concatenated with prose
-      // e.g., "# TYPE: plotKael equips the weapon"
-      var typeMatch = line.match(/^(#\s*TYPE:\s*\w+)\s*([A-Z].+)$/);
+      // Use known type values so we can split reliably regardless of prose case
+      var knownTypes = /^(#\s*TYPE:\s*(?:plot|decision|character|hub|ending|transition|flashback|exploration|combat|puzzle|dialogue|intro|outro|cutscene))\s*(.+)$/i;
+      var typeMatch = line.match(knownTypes);
       if (typeMatch) {
         result.push(typeMatch[1]);
         result.push('');
@@ -646,6 +763,186 @@
     return result.join('\n');
   }
 
+  // ── Pre-apply Validation ─────────────────────────────────
+
+  // Simple Levenshtein distance for fuzzy knot name matching
+  function levenshtein(a, b) {
+    if (a.length === 0) return b.length;
+    if (b.length === 0) return a.length;
+    var matrix = [];
+    for (var i = 0; i <= b.length; i++) matrix[i] = [i];
+    for (var j = 0; j <= a.length; j++) matrix[0][j] = j;
+    for (var i = 1; i <= b.length; i++) {
+      for (var j = 1; j <= a.length; j++) {
+        var cost = b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1;
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j - 1] + cost
+        );
+      }
+    }
+    return matrix[b.length][a.length];
+  }
+
+  function findClosestKnot(name, knotNames) {
+    var bestDist = Infinity;
+    var bestName = null;
+    for (var i = 0; i < knotNames.length; i++) {
+      var dist = levenshtein(name.toLowerCase(), knotNames[i].toLowerCase());
+      // Only suggest if distance is reasonable (< 40% of name length and <= 3)
+      if (dist < bestDist && dist <= 3 && dist < name.length * 0.4) {
+        bestDist = dist;
+        bestName = knotNames[i];
+      }
+    }
+    return bestName;
+  }
+
+  /**
+   * Validates AI-generated Ink source before applying.
+   * Returns { errors: [...], warnings: [...] } — errors block apply, warnings don't.
+   */
+  function validateAiOutput(inkSource, targetKnotName) {
+    var errors = [];
+    var warnings = [];
+    var lines = inkSource.split('\n');
+
+    // 1. Check mismatched braces per knot
+    var braceDepth = 0;
+    var currentKnot = targetKnotName || '(unknown)';
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var headerMatch = line.match(/^===\s*(\w+)\s*===/);
+      if (headerMatch) {
+        if (braceDepth !== 0) {
+          errors.push('Mismatched braces in "' + currentKnot + '" (depth ' + braceDepth + ' at end)');
+        }
+        braceDepth = 0;
+        currentKnot = headerMatch[1];
+        continue;
+      }
+      // Skip comments and tags
+      if (/^\s*\/\//.test(line) || /^\s*#/.test(line)) continue;
+      // Count braces (skip braces inside strings — rough heuristic)
+      var cleaned = line.replace(/"[^"]*"/g, '').replace(/'[^']*'/g, '');
+      for (var j = 0; j < cleaned.length; j++) {
+        if (cleaned[j] === '{') braceDepth++;
+        if (cleaned[j] === '}') braceDepth--;
+      }
+      if (braceDepth < 0) {
+        errors.push('Extra closing brace in "' + currentKnot + '" at line ' + (i + 1));
+        braceDepth = 0;
+      }
+    }
+    if (braceDepth !== 0) {
+      errors.push('Mismatched braces in "' + currentKnot + '" (depth ' + braceDepth + ' at end)');
+    }
+
+    // 2. Check for broken diverts — targets that don't exist in story or AI output
+    var existingKnots = {};
+    if (window.editor && window.editor.state && window.editor.state.parsedData) {
+      existingKnots = window.editor.state.parsedData.knots;
+    }
+    var aiKnotNames = {};
+    var headerMatches = inkSource.match(/^===\s*(\w+)\s*===/gm);
+    if (headerMatches) {
+      headerMatches.forEach(function (h) {
+        var m = h.match(/^===\s*(\w+)\s*===/);
+        if (m) aiKnotNames[m[1]] = true;
+      });
+    }
+    // Collect all known knot names for fuzzy matching
+    var allKnownNames = Object.keys(existingKnots).concat(Object.keys(aiKnotNames));
+
+    var divertPattern = /->\s*(\w+)/g;
+    var match;
+    var seenDiverts = {};
+    while ((match = divertPattern.exec(inkSource)) !== null) {
+      var target = match[1];
+      if (target === 'END' || target === 'DONE') continue;
+      if (seenDiverts[target]) continue; // Don't warn twice for same target
+      seenDiverts[target] = true;
+      if (!existingKnots[target] && !aiKnotNames[target]) {
+        var suggestion = findClosestKnot(target, allKnownNames);
+        var msg = 'Divert "-> ' + target + '" points to unknown knot';
+        if (suggestion) msg += ' (did you mean "' + suggestion + '"?)';
+        warnings.push(msg);
+      }
+    }
+
+    // 3. Check variable declarations and mutations
+    var existingVars = {};
+    var aiDeclaredVars = {};
+    if (window.editor && window.editor.state && window.editor.state.parsedData &&
+        window.editor.state.parsedData.variables) {
+      var vars = window.editor.state.parsedData.variables;
+      for (var v in vars) {
+        if (vars.hasOwnProperty(v)) existingVars[v] = true;
+      }
+    }
+    // Collect AI-declared VARs
+    var varDeclPattern = /^\s*VAR\s+(\w+)\s*=/gm;
+    while ((match = varDeclPattern.exec(inkSource)) !== null) {
+      aiDeclaredVars[match[1]] = true;
+      if (existingVars[match[1]]) {
+        warnings.push('Duplicate VAR declaration: "' + match[1] + '" already exists');
+      }
+    }
+    // Check for mutations of undeclared variables (~ varName = ...)
+    var varMutPattern = /^\s*~\s*(\w+)\s*=/gm;
+    while ((match = varMutPattern.exec(inkSource)) !== null) {
+      var varName = match[1];
+      if (!existingVars[varName] && !aiDeclaredVars[varName]) {
+        warnings.push('Variable "' + varName + '" is set but never declared with VAR');
+      }
+    }
+
+    // 4. Try inkjs Compiler if available (full syntax check)
+    if (window.inkjs && window.inkjs.Compiler) {
+      try {
+        // Build a compilable source: prepend existing VARs, then AI ink, then knot stubs
+        var varStubs = '';
+        var knotStubs = '';
+        // Add existing VAR declarations (before any knots, as Ink requires)
+        if (window.editor && window.editor.state && window.editor.state.parsedData) {
+          var storyVars = window.editor.state.parsedData.variables || {};
+          for (var varName in storyVars) {
+            if (storyVars.hasOwnProperty(varName) && !aiDeclaredVars[varName]) {
+              var val = storyVars[varName].value;
+              // Handle string values properly
+              if (typeof val === 'string') {
+                varStubs += 'VAR ' + varName + ' = "' + val.replace(/"/g, '\\"') + '"\n';
+              } else if (typeof val === 'boolean') {
+                varStubs += 'VAR ' + varName + ' = ' + val + '\n';
+              } else {
+                varStubs += 'VAR ' + varName + ' = ' + (val || 0) + '\n';
+              }
+            }
+          }
+        }
+        // Add stub knots for existing divert targets (so compiler doesn't complain about external refs)
+        for (var knotName in existingKnots) {
+          if (existingKnots.hasOwnProperty(knotName) && !aiKnotNames[knotName]) {
+            knotStubs += '=== ' + knotName + ' ===\n-> END\n';
+          }
+        }
+        // VARs first, then entry point + AI code, then knot stubs
+        var fullSource = varStubs + '-> _ai_validate_entry_\n=== _ai_validate_entry_ ===\n' + inkSource + '\n' + knotStubs;
+        var compiler = new window.inkjs.Compiler(fullSource);
+        compiler.Compile();
+      } catch (e) {
+        var errMsg = (e.message || e.toString()).replace(/_ai_validate_entry_/g, '').trim();
+        // Only add if it's a meaningful error (not from our stubs)
+        if (errMsg && errMsg.length > 5) {
+          errors.push('Ink compile error: ' + errMsg.substring(0, 200));
+        }
+      }
+    }
+
+    return { errors: errors, warnings: warnings };
+  }
+
   // ── Source Viewer Modal ──────────────────────────────────
 
   function openSourceViewer(inkCode) {
@@ -667,6 +964,7 @@
           '</div>' +
           '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
             '<button class="btn btn-secondary" id="ai-source-copy">Copy</button>' +
+            '<button class="btn btn-accent" id="ai-source-apply">Apply Edited</button>' +
             '<button class="btn btn-accent" id="ai-source-load">Load as Story</button>' +
             '<button class="btn btn-secondary" id="ai-source-close2">Close</button>' +
           '</div>' +
@@ -690,6 +988,42 @@
           copyBtn.textContent = 'Copied!';
           setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
         });
+      });
+
+      // Apply Edited — apply edited source to selected knot or as replacement
+      var applyEditedBtn = document.getElementById('ai-source-apply');
+      if (applyEditedBtn) applyEditedBtn.addEventListener('click', function () {
+        var ta = document.getElementById('ai-source-textarea');
+        if (!ta || !window.editor) return;
+        var editedInk = postProcessInk(ta.value);
+        var selectedKnot = window.editor.state && window.editor.state.selectedKnot;
+        var parsed = parseKnotsFromSource(editedInk);
+        var existingKnots = window.editor.state && window.editor.state.parsedData
+          ? window.editor.state.parsedData.knots : {};
+
+        if (parsed.length === 1 && selectedKnot) {
+          // Single knot — show diff and apply to selected knot
+          var oldSource = window.editor.getKnotSource(selectedKnot) || '';
+          var newInk = editedInk.replace(/^===\s*\w+\s*===\s*\n?/, '');
+          var newSource = '=== ' + selectedKnot + ' ===\n' + newInk;
+          modal.hidden = true;
+          showDiffModal(selectedKnot, oldSource, newSource, function () {
+            applyToKnot(selectedKnot, editedInk);
+          });
+        } else if (parsed.length > 0) {
+          // Multi-knot — use smart routing
+          var hasExisting = parsed.some(function (k) { return !!existingKnots[k.name]; });
+          if (hasExisting) {
+            replaceExistingKnots(editedInk);
+          } else {
+            insertAsNewKnots(editedInk);
+          }
+          modal.hidden = true;
+        } else if (selectedKnot) {
+          // No knot headers detected — apply as-is to selected knot
+          applyToKnot(selectedKnot, editedInk);
+          modal.hidden = true;
+        }
       });
 
       // Load
@@ -1160,22 +1494,50 @@
     var editor = window.editor;
     if (!editor || !editor.state) return;
 
-    if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
+    // Check for duplicate knot names before inserting
+    var parsed = parseKnotsFromSource(inkSource);
+    var existingKnots = editor.state.parsedData ? editor.state.parsedData.knots : {};
+    var dupes = parsed.filter(function (k) { return !!existingKnots[k.name]; });
+    var newOnly = parsed.filter(function (k) { return !existingKnots[k.name]; });
 
-    // Append to raw source (post-process first)
-    var processed = postProcessInk(inkSource);
-    editor.state.rawSource += '\n\n' + processed;
-
-    if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
-    if (editor.showToast) editor.showToast('Inserted new knots from AI');
+    // If some knots already exist, handle inline (single undo entry)
+    if (dupes.length > 0 && newOnly.length > 0) {
+      // Mixed: replace existing in-place, then append new
+      if (editor.pushUndo) editor.pushUndo('AI: insert + update knots');
+      for (var di = 0; di < dupes.length; di++) {
+        var dupeKnot = existingKnots[dupes[di].name];
+        if (dupeKnot) {
+          dupeKnot.rawSource = dupes[di].source;
+          dupeKnot._modified = true;
+        }
+      }
+      var newSource = postProcessInk(newOnly.map(function (k) { return k.source; }).join('\n\n'));
+      editor.state.rawSource += '\n\n' + newSource;
+      if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+      if (editor.showToast) editor.showToast('Updated ' + dupes.length + ' existing + inserted ' + newOnly.length + ' new knot(s)');
+    } else if (dupes.length > 0 && newOnly.length === 0) {
+      // All duplicates — redirect entirely to replace
+      replaceExistingKnots(inkSource);
+      return;
+    } else {
+      // All new — normal insert
+      if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
+      var processed = postProcessInk(inkSource);
+      editor.state.rawSource += '\n\n' + processed;
+      if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+      if (editor.showToast) editor.showToast('Inserted ' + newOnly.length + ' new knot(s) from AI');
+    }
 
     // Log
-    var knotCount = (processed.match(/^===\s*\w+\s*===/gm) || []).length;
+    var totalCount = parsed.length;
     if (window.aiStore) {
+      var summary = dupes.length > 0
+        ? 'Updated ' + dupes.length + ' + inserted ' + newOnly.length + ' knot(s) from AI'
+        : 'Inserted ' + totalCount + ' new knot(s) from AI';
       window.aiStore.addDecisionLog({
         storyName: currentStoryName,
         type: 'insert',
-        summary: 'Inserted ' + knotCount + ' new knot(s) from AI'
+        summary: summary
       }).catch(function () {});
     }
   }
@@ -1200,6 +1562,9 @@
     appendMessage('user', text);
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
+
+    // Store prompt metadata for regeneration
+    msgEl.setAttribute('data-prompt', text);
 
     window.ai.sendChat(currentStoryName, text, cachedSettings, cachedBible, {
       onChunk: function (chunk) {
@@ -1879,6 +2244,8 @@
     appendMessage('user', '\uD83D\uDD27 Fix: ' + issueMessage);
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
+    msgEl.setAttribute('data-prompt', prompt);
+    msgEl.setAttribute('data-action-id', 'fix_issues');
 
     window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
       onChunk: function (chunk) {

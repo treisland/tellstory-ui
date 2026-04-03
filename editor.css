@@ -4780,6 +4780,60 @@ body.mode-fullscreen .ai-panel {
   cursor: default;
 }
 
+.ai-undo-btn {
+  color: var(--warning, #e6a700);
+  border-color: var(--warning, #e6a700);
+}
+
+.ai-undo-btn:hover:not(:disabled) {
+  background: var(--warning, #e6a700);
+  color: var(--bg);
+}
+
+.ai-regen-btn {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+.ai-regen-btn:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+  border-style: solid;
+}
+
+.ai-validation-banner {
+  font-size: 10px;
+  line-height: 1.4;
+  padding: 4px 8px;
+  border-radius: 3px;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.ai-validation-errors {
+  background: rgba(220, 50, 50, 0.12);
+  border: 1px solid rgba(220, 50, 50, 0.3);
+  color: var(--error, #dc3232);
+}
+
+.ai-validation-warnings {
+  background: rgba(230, 167, 0, 0.12);
+  border: 1px solid rgba(230, 167, 0, 0.3);
+  color: var(--warning, #e6a700);
+}
+
+.ai-override-btn {
+  color: var(--error, #dc3232);
+  border-color: var(--error, #dc3232);
+  border-style: dashed;
+}
+
+.ai-override-btn:hover {
+  background: var(--error, #dc3232);
+  color: var(--bg);
+  border-style: solid;
+}
+
 /* Input bar */
 .ai-input-bar {
   display: flex;
