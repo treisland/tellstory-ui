@@ -1580,7 +1580,26 @@ console.log('[TellStory] editor.js v4 loaded');
     bindPatternLibrary();
     bindSuggestions();
     initStencilTray();
+    initInspectorCollapse();
     checkFirstRun();
+  }
+
+  function initInspectorCollapse() {
+    var key = 'tellstory-inspector-collapse';
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+    var ids = ['inspector-metadata-details', 'inspector-content-details', 'inspector-structure-details', 'inspector-connections-details'];
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (saved[id] !== undefined) el.open = saved[id];
+      el.addEventListener('toggle', function () {
+        var state = {};
+        try { state = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+        state[id] = el.open;
+        localStorage.setItem(key, JSON.stringify(state));
+      });
+    });
   }
 
   function cacheDom() {
@@ -3867,7 +3886,9 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    var issuesDetails = document.getElementById('inspector-issues-details');
     if (issues.length > 0) {
+      if (issuesDetails) { issuesDetails.style.display = ''; issuesDetails.open = true; }
       dom.inspectorIssuesSection.style.display = '';
       dom.inspectorIssues.innerHTML = issues.map(function (issue) {
         var cls = issue.type === 'error' ? 'issue-error' : 'issue-warning';
@@ -3878,6 +3899,7 @@ console.log('[TellStory] editor.js v4 loaded');
           '</li>';
       }).join('');
     } else {
+      if (issuesDetails) issuesDetails.style.display = 'none';
       dom.inspectorIssuesSection.style.display = 'none';
     }
 

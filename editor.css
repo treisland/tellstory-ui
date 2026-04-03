@@ -646,7 +646,7 @@ textarea:focus-visible {
 .toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   flex-wrap: wrap;
 }
 
@@ -657,6 +657,18 @@ textarea:focus-visible {
 
 .toolbar-actions .btn-icon {
   padding: 4px;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  border-right: 1px solid var(--border);
+}
+
+.toolbar-group:last-child {
+  border-right: none;
 }
 
 .toolbar-divider {
@@ -3708,6 +3720,74 @@ body.validation-open #main-layout {
   color: var(--text-muted);
 }
 
+/* --- Inspector collapsible sections --- */
+.inspector-details {
+  border-bottom: 1px solid var(--border);
+}
+
+.inspector-details[open] > .inspector-summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.inspector-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.inspector-summary::-webkit-details-marker {
+  display: none;
+}
+
+.inspector-summary::before {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid currentColor;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.inspector-details[open] > .inspector-summary::before {
+  transform: rotate(90deg);
+}
+
+.inspector-summary:hover {
+  color: var(--text);
+  background: rgba(255,255,255,0.03);
+}
+
+.inspector-summary .badge {
+  margin-left: auto;
+}
+
+/* --- Inspector metadata 2-column grid --- */
+.inspector-metadata-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  padding: 8px 12px;
+  align-items: center;
+}
+
+.inspector-paths-row {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px 8px;
+}
+
 .inspector-compact {
   display: flex;
   align-items: center;
@@ -3719,7 +3799,6 @@ body.validation-open #main-layout {
   font-size: 11px;
   color: var(--text-secondary);
   white-space: nowrap;
-  min-width: 72px;
 }
 
 .form-input-sm {

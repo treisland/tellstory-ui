@@ -15,128 +15,137 @@
       <span class="toolbar-subtitle">Visual Ink Editor</span>
     </div>
     <div class="toolbar-actions">
-      <label class="btn btn-primary" id="btn-load">
-        <input type="file" id="file-input" accept=".ink,.txt" hidden>
-        Load .ink
-      </label>
-      <button class="btn btn-secondary" id="btn-load-game">Load from project</button>
-      <button class="btn btn-secondary" id="btn-new">New Story</button>
-      <button class="btn btn-secondary" id="btn-export">Export .ink</button>
-      <button class="btn btn-secondary" id="btn-version-history" title="Version history">History</button>
-      <button id="btn-patterns" class="btn btn-secondary" title="Pattern Library" data-glossary="pattern">Patterns</button>
-      <button class="btn btn-accent" id="btn-validate">Validate</button>
-      <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
-      <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
-      <div class="toolbar-divider"></div>
-      <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
-        </svg>
-      </button>
-      <div class="toolbar-divider"></div>
-      <select id="layout-select" class="layout-select" title="Graph layout">
-        <option value="dagre">Dagre (L→R)</option>
-        <option value="dagre-tb">Dagre (T→B)</option>
-        <option value="breadthfirst">Breadthfirst</option>
-        <option value="cose">Force-directed</option>
-        <option value="circle">Circle</option>
-        <option value="concentric">Concentric</option>
-        <option value="grid">Grid</option>
-        <option value="timeline">Timeline (by day)</option>
-        <option value="character-lanes">Character lanes</option>
-      </select>
-      <button class="btn btn-icon" id="btn-auto-layout" title="Re-run layout">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 2h4v4H2V2zm8 0h4v4h-4V2zM2 10h4v4H2v-4zm8 0h4v4h-4v-4zM7 4h2v1H7V4zm0 7h2v1H7v-1zM4 7v2H3V7h1zm9 0v2h-1V7h1z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-zoom-in" title="Zoom in">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M7 3v4H3v2h4v4h2V9h4V7H9V3H7z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-zoom-out" title="Zoom out">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M3 7h10v2H3V7z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-zoom-fit" title="Fit to view">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-reading-view" title="Linear reading view">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 2h12v1H2V2zm0 3h10v1H2V5zm0 3h12v1H2V8zm0 3h8v1H2v-1zm0 3h10v1H2v-1z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-export-png" title="Export graph as image">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-stats" title="Story statistics">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 14V8h3v6H2zm4.5 0V4h3v10h-3zM11 14V2h3v12h-3z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-font-down" title="Decrease font size">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 4h6l-3 9H2L5 4zm7 4h5v2H9V8z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-font-up" title="Increase font size">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M2 4h6l-3 9H2L5 4zm9 3h2v2h2v2h-2v2H11v-2H9V9h2V7z"/>
-        </svg>
-      </button>
-      <div class="toolbar-divider"></div>
-      <select id="view-mode-select" class="layout-select" title="View mode">
-        <option value="standard">Standard</option>
-        <option value="zen">Zen</option>
-        <option value="fullscreen">Fullscreen</option>
-        <option value="reading">Reading</option>
-      </select>
-      <div class="theme-picker-wrapper">
-        <button class="btn btn-icon" id="btn-theme" title="Choose theme">
+      <div class="toolbar-group" data-group="file">
+        <label class="btn btn-primary" id="btn-load">
+          <input type="file" id="file-input" accept=".ink,.txt" hidden>
+          Load .ink
+        </label>
+        <button class="btn btn-secondary" id="btn-load-game">Load from project</button>
+        <button class="btn btn-secondary" id="btn-new">New Story</button>
+        <button class="btn btn-secondary" id="btn-export">Export .ink</button>
+        <button class="btn btn-secondary" id="btn-version-history" title="Version history">History</button>
+      </div>
+      <div class="toolbar-group" data-group="story">
+        <button id="btn-patterns" class="btn btn-secondary" title="Pattern Library" data-glossary="pattern">Patterns</button>
+        <button class="btn btn-accent" id="btn-validate">Validate</button>
+        <button class="btn btn-accent" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
+        <button class="btn btn-secondary" id="btn-add-knot">+ Add Knot</button>
+      </div>
+      <div class="toolbar-group" data-group="edit">
+        <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
+            <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
           </svg>
         </button>
-        <div class="theme-picker" id="theme-picker" hidden>
-          <button class="theme-picker-item active" data-theme="dark"><span class="theme-picker-swatch"></span>Dark</button>
-          <button class="theme-picker-item" data-theme="light"><span class="theme-picker-swatch"></span>Light</button>
-          <button class="theme-picker-item" data-theme="midnight"><span class="theme-picker-swatch"></span>Midnight</button>
-          <button class="theme-picker-item" data-theme="solarized"><span class="theme-picker-swatch"></span>Solarized</button>
-          <button class="theme-picker-item" data-theme="high-contrast"><span class="theme-picker-swatch"></span>Hi-Contrast</button>
-        </div>
+        <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
+          </svg>
+        </button>
       </div>
-      <button id="btn-reset-tips" class="btn btn-secondary" title="Reset all tutorial tips">Reset Tips</button>
-      <div class="filter-dropdown" id="filter-dropdown">
-        <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
-        <div class="filter-menu" id="filter-menu">
-          <div class="filter-actions">
-            <button class="btn btn-link btn-small" id="filter-select-all">All</button>
-            <button class="btn btn-link btn-small" id="filter-select-none">None</button>
+      <div class="toolbar-group" data-group="layout">
+        <select id="layout-select" class="layout-select" title="Graph layout">
+          <option value="dagre">Dagre (L→R)</option>
+          <option value="dagre-tb">Dagre (T→B)</option>
+          <option value="breadthfirst">Breadthfirst</option>
+          <option value="cose">Force-directed</option>
+          <option value="circle">Circle</option>
+          <option value="concentric">Concentric</option>
+          <option value="grid">Grid</option>
+          <option value="timeline">Timeline (by day)</option>
+          <option value="character-lanes">Character lanes</option>
+        </select>
+        <button class="btn btn-icon" id="btn-auto-layout" title="Re-run layout">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 2h4v4H2V2zm8 0h4v4h-4V2zM2 10h4v4H2v-4zm8 0h4v4h-4v-4zM7 4h2v1H7V4zm0 7h2v1H7v-1zM4 7v2H3V7h1zm9 0v2h-1V7h1z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-zoom-in" title="Zoom in">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M7 3v4H3v2h4v4h2V9h4V7H9V3H7z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-zoom-out" title="Zoom out">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M3 7h10v2H3V7z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-zoom-fit" title="Fit to view">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 2h4v1H3v3H2V2zm8 0h4v4h-1V3h-3V2zM2 10h1v3h3v1H2v-4zm11 3h-3v1h4v-4h-1v3z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="toolbar-group" data-group="view">
+        <button class="btn btn-icon" id="btn-reading-view" title="Linear reading view">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 2h12v1H2V2zm0 3h10v1H2V5zm0 3h12v1H2V8zm0 3h8v1H2v-1zm0 3h10v1H2v-1z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-export-png" title="Export graph as image">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 1h12v12H2V1zm1 1v10h10V2H3zm2 3l2 3 2-2 3 4H4l3-5z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-stats" title="Story statistics">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 14V8h3v6H2zm4.5 0V4h3v10h-3zM11 14V2h3v12h-3z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-font-down" title="Decrease font size">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 4h6l-3 9H2L5 4zm7 4h5v2H9V8z"/>
+          </svg>
+        </button>
+        <button class="btn btn-icon" id="btn-font-up" title="Increase font size">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 4h6l-3 9H2L5 4zm9 3h2v2h2v2h-2v2H11v-2H9V9h2V7z"/>
+          </svg>
+        </button>
+        <select id="view-mode-select" class="layout-select" title="View mode">
+          <option value="standard">Standard</option>
+          <option value="zen">Zen</option>
+          <option value="fullscreen">Fullscreen</option>
+          <option value="reading">Reading</option>
+        </select>
+        <div class="theme-picker-wrapper">
+          <button class="btn btn-icon" id="btn-theme" title="Choose theme">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 12.5V2.5a5.5 5.5 0 010 11z"/>
+            </svg>
+          </button>
+          <div class="theme-picker" id="theme-picker" hidden>
+            <button class="theme-picker-item active" data-theme="dark"><span class="theme-picker-swatch"></span>Dark</button>
+            <button class="theme-picker-item" data-theme="light"><span class="theme-picker-swatch"></span>Light</button>
+            <button class="theme-picker-item" data-theme="midnight"><span class="theme-picker-swatch"></span>Midnight</button>
+            <button class="theme-picker-item" data-theme="solarized"><span class="theme-picker-swatch"></span>Solarized</button>
+            <button class="theme-picker-item" data-theme="high-contrast"><span class="theme-picker-swatch"></span>Hi-Contrast</button>
           </div>
-          <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:var(--type-plot)"></span>Plot</label>
-          <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:var(--type-morning)"></span>Morning</label>
-          <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:var(--type-evening)"></span>Evening</label>
-          <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:var(--type-hub)"></span>Hub</label>
-          <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:var(--type-ending)"></span>Ending</label>
-          <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:var(--type-utility)"></span>System</label>
-          <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:var(--type-character)"></span>Character</label>
-          <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:var(--type-decision)"></span>Decision</label>
-          <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:var(--type-investigation)"></span>Investigation</label>
-          <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:var(--type-transition)"></span>Transition</label>
-          <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:var(--type-trigger)"></span>Event Trigger</label>
-          <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:var(--type-merge)"></span>Path Join</label>
-          <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:var(--type-gate)"></span>Condition Gate</label>
+        </div>
+        <button id="btn-reset-tips" class="btn btn-secondary" title="Reset all tutorial tips">Reset Tips</button>
+      </div>
+      <div class="toolbar-group" data-group="filter">
+        <div class="filter-dropdown" id="filter-dropdown">
+          <button class="btn btn-secondary btn-small" id="btn-filter">Filter types</button>
+          <div class="filter-menu" id="filter-menu">
+            <div class="filter-actions">
+              <button class="btn btn-link btn-small" id="filter-select-all">All</button>
+              <button class="btn btn-link btn-small" id="filter-select-none">None</button>
+            </div>
+            <label class="filter-item"><input type="checkbox" data-type="plot" checked><span class="filter-dot" style="background:var(--type-plot)"></span>Plot</label>
+            <label class="filter-item"><input type="checkbox" data-type="morning" checked><span class="filter-dot" style="background:var(--type-morning)"></span>Morning</label>
+            <label class="filter-item"><input type="checkbox" data-type="evening" checked><span class="filter-dot" style="background:var(--type-evening)"></span>Evening</label>
+            <label class="filter-item"><input type="checkbox" data-type="hub" checked><span class="filter-dot" style="background:var(--type-hub)"></span>Hub</label>
+            <label class="filter-item"><input type="checkbox" data-type="ending" checked><span class="filter-dot" style="background:var(--type-ending)"></span>Ending</label>
+            <label class="filter-item"><input type="checkbox" data-type="utility" checked><span class="filter-dot" style="background:var(--type-utility)"></span>System</label>
+            <label class="filter-item"><input type="checkbox" data-type="character" checked><span class="filter-dot" style="background:var(--type-character)"></span>Character</label>
+            <label class="filter-item"><input type="checkbox" data-type="decision" checked><span class="filter-dot" style="background:var(--type-decision)"></span>Decision</label>
+            <label class="filter-item"><input type="checkbox" data-type="investigation" checked><span class="filter-dot" style="background:var(--type-investigation)"></span>Investigation</label>
+            <label class="filter-item"><input type="checkbox" data-type="transition" checked><span class="filter-dot" style="background:var(--type-transition)"></span>Transition</label>
+            <label class="filter-item"><input type="checkbox" data-type="trigger" checked><span class="filter-dot" style="background:var(--type-trigger)"></span>Event Trigger</label>
+            <label class="filter-item"><input type="checkbox" data-type="merge" checked><span class="filter-dot" style="background:var(--type-merge)"></span>Path Join</label>
+            <label class="filter-item"><input type="checkbox" data-type="gate" checked><span class="filter-dot" style="background:var(--type-gate)"></span>Condition Gate</label>
+          </div>
         </div>
       </div>
     </div>
@@ -285,72 +294,76 @@
             <span id="inspector-line" class="inspector-line"></span>
             <span id="inspector-word-count" class="inspector-word-count"></span>
           </div>
-          <div class="inspector-section inspector-compact">
-            <label class="form-label-inline">Display Name</label>
-            <input type="text" id="inspector-display-name" class="form-input form-input-sm" placeholder="(auto from knot name)">
-          </div>
-          <div class="inspector-section inspector-compact">
-            <label class="form-label-inline">Status</label>
-            <select id="inspector-status" class="form-input form-input-sm">
-              <option value="">None</option>
-              <option value="draft">Draft</option>
-              <option value="in-progress">In Progress</option>
-              <option value="needs-review">Needs Review</option>
-              <option value="complete">Complete</option>
-            </select>
-          </div>
-          <div class="inspector-section inspector-compact">
-            <label class="form-label-inline">Note</label>
-            <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
-          </div>
-          <div class="inspector-section inspector-compact">
-            <label class="form-label-inline">Mood</label>
-            <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
-          </div>
-          <div class="inspector-section inspector-compact">
-            <label class="form-label-inline">Media</label>
-            <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
-          </div>
-          <div class="inspector-section inspector-compact">
-            <label class="form-label-inline">Group</label>
-            <input type="text" id="inspector-group" class="form-input form-input-sm" placeholder="e.g. Act 1, Chapter 2" list="group-suggestions">
+          <details class="inspector-details" id="inspector-metadata-details" open>
+            <summary class="inspector-summary">Metadata</summary>
+            <div class="inspector-metadata-grid">
+              <label class="form-label-inline">Display Name</label>
+              <input type="text" id="inspector-display-name" class="form-input form-input-sm" placeholder="(auto from knot name)">
+              <label class="form-label-inline">Status</label>
+              <select id="inspector-status" class="form-input form-input-sm">
+                <option value="">None</option>
+                <option value="draft">Draft</option>
+                <option value="in-progress">In Progress</option>
+                <option value="needs-review">Needs Review</option>
+                <option value="complete">Complete</option>
+              </select>
+              <label class="form-label-inline">Note</label>
+              <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
+              <label class="form-label-inline">Mood</label>
+              <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
+              <label class="form-label-inline">Media</label>
+              <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
+              <label class="form-label-inline">Group</label>
+              <input type="text" id="inspector-group" class="form-input form-input-sm" placeholder="e.g. Act 1, Chapter 2" list="group-suggestions">
+            </div>
             <datalist id="group-suggestions"></datalist>
-          </div>
-          <div class="inspector-section inspector-compact">
-            <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
-            <button class="btn btn-small btn-secondary" id="btn-clear-paths">Clear</button>
-          </div>
-          <div class="inspector-section" id="inspector-tags-section">
-            <h4><span data-glossary="tag">Tags</span></h4>
-            <div id="inspector-tags" class="tag-list"></div>
-          </div>
-          <div class="inspector-section">
-            <h4>Content Preview</h4>
-            <pre id="inspector-content" class="inspector-preview"></pre>
-            <button id="inspector-expand" class="btn btn-link" hidden>Show more</button>
-          </div>
-          <div class="inspector-section" id="inspector-choices-section">
-            <h4><span data-glossary="choice">Choices</span> <span id="inspector-choice-count" class="badge"></span></h4>
-            <ul id="inspector-choices" class="choice-list"></ul>
-            <button class="btn btn-link" id="btn-add-choice" style="margin-top:6px">+ Add Choice</button>
-          </div>
-          <div class="inspector-section" id="inspector-vars-set-section">
-            <h4><span data-glossary="variable">Variables Set</span></h4>
-            <ul id="inspector-vars-set" class="var-list"></ul>
-            <button class="btn btn-link" id="btn-add-var-mutation" style="margin-top:6px">+ Add Variable Mutation</button>
-          </div>
-          <div class="inspector-section" id="inspector-vars-read-section">
-            <h4><span data-glossary="condition">Variables Read (Conditions)</span></h4>
-            <ul id="inspector-vars-read" class="var-list"></ul>
-          </div>
-          <div class="inspector-section" id="inspector-incoming-section">
-            <h4><span data-glossary="divert">Incoming Connections</span> <span id="inspector-incoming-count" class="badge"></span></h4>
-            <ul id="inspector-incoming" class="connection-list"></ul>
-          </div>
-          <div class="inspector-section" id="inspector-issues-section">
-            <h4>Validation Issues</h4>
-            <ul id="inspector-issues" class="issue-list"></ul>
-          </div>
+            <div class="inspector-paths-row">
+              <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
+              <button class="btn btn-small btn-secondary" id="btn-clear-paths">Clear</button>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-content-details" open>
+            <summary class="inspector-summary">Content</summary>
+            <div class="inspector-section" id="inspector-tags-section">
+              <h4><span data-glossary="tag">Tags</span></h4>
+              <div id="inspector-tags" class="tag-list"></div>
+            </div>
+            <div class="inspector-section">
+              <h4>Content Preview</h4>
+              <pre id="inspector-content" class="inspector-preview"></pre>
+              <button id="inspector-expand" class="btn btn-link" hidden>Show more</button>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-structure-details">
+            <summary class="inspector-summary">Structure <span id="inspector-choice-count" class="badge"></span></summary>
+            <div class="inspector-section" id="inspector-choices-section">
+              <h4><span data-glossary="choice">Choices</span></h4>
+              <ul id="inspector-choices" class="choice-list"></ul>
+              <button class="btn btn-link" id="btn-add-choice" style="margin-top:6px">+ Add Choice</button>
+            </div>
+            <div class="inspector-section" id="inspector-vars-set-section">
+              <h4><span data-glossary="variable">Variables Set</span></h4>
+              <ul id="inspector-vars-set" class="var-list"></ul>
+              <button class="btn btn-link" id="btn-add-var-mutation" style="margin-top:6px">+ Add Variable Mutation</button>
+            </div>
+            <div class="inspector-section" id="inspector-vars-read-section">
+              <h4><span data-glossary="condition">Variables Read (Conditions)</span></h4>
+              <ul id="inspector-vars-read" class="var-list"></ul>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-connections-details">
+            <summary class="inspector-summary">Connections <span id="inspector-incoming-count" class="badge"></span></summary>
+            <div class="inspector-section" id="inspector-incoming-section">
+              <h4><span data-glossary="divert">Incoming Connections</span></h4>
+              <ul id="inspector-incoming" class="connection-list"></ul>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-issues-details">
+            <summary class="inspector-summary">Issues</summary>
+            <div class="inspector-section" id="inspector-issues-section">
+              <ul id="inspector-issues" class="issue-list"></ul>
+            </div>
+          </details>
         </div>
         <div id="inspector-edge" class="inspector-content" hidden>
           <div class="inspector-header">
