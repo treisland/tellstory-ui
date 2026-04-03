@@ -460,18 +460,14 @@
         <button class="btn btn-icon" id="ai-panel-close" title="Close AI panel">&times;</button>
       </div>
     </div>
-    <div id="ai-empty-state" class="inspector-empty">
-      <p>AI Assistant</p>
-      <p class="inspector-hint">Configure your API key in settings to get started</p>
-    </div>
     <div id="ai-chat-messages" class="ai-chat-messages"></div>
-    <div id="ai-actions" class="ai-action-grid"></div>
     <div class="ai-model-bar" id="ai-model-bar">
       <select id="ai-quick-provider" class="ai-quick-select" title="Provider"></select>
       <select id="ai-quick-model" class="ai-quick-select ai-quick-model" title="Model"></select>
+      <span id="ai-context-indicator" class="ai-context-indicator" title="Estimated context tokens"></span>
     </div>
     <div class="ai-input-bar">
-      <textarea id="ai-input" class="ai-input" placeholder="Ask the AI assistant..." rows="2"></textarea>
+      <textarea id="ai-input" class="ai-input" placeholder="Ask the AI or type / for commands..." rows="2"></textarea>
       <button class="btn btn-primary btn-small" id="ai-send-btn">Send</button>
       <button class="btn btn-secondary btn-small" id="ai-stop-btn" hidden>Stop</button>
     </div>
@@ -979,6 +975,7 @@
   <script src="settings.js?v=12"></script>
   <script src="ai-providers.js?v=12"></script>
   <script src="ai.js?v=12"></script>
+  <script src="ai-markdown.js?v=12"></script>
   <script src="ai-panel.js?v=12"></script>
 
   <!-- Initialize after all modules are loaded -->

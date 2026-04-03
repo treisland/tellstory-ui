@@ -25,6 +25,154 @@
     }
   }
 
+  function updateContextIndicator(tokenEstimate) {
+    if (!dom.contextIndicator) return;
+    if (!tokenEstimate) { dom.contextIndicator.textContent = ''; return; }
+    var label = tokenEstimate >= 1000
+      ? (tokenEstimate / 1000).toFixed(1) + 'K'
+      : String(tokenEstimate);
+    dom.contextIndicator.textContent = '~' + label + ' ctx';
+  }
+
+  // ── Slash Commands ──────────────────────────────────────
+
+  var slashMenuEl = null;
+  var slashMenuVisible = false;
+  var slashMenuItems = [];
+  var slashMenuIndex = -1;
+
+  function getSlashCommands() {
+    var commands = [];
+    var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
+    var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
+
+    // Show ALL predefined actions as slash commands
+    var actionIds = Object.keys(actions);
+    for (var i = 0; i < actionIds.length; i++) {
+      var id = actionIds[i];
+      var action = actions[id];
+      if (!action) continue;
+      var cmd = '/' + id.replace(/_/g, '-');
+      commands.push({
+        command: cmd,
+        label: action.label,
+        icon: action.icon,
+        actionId: id,
+        suggested: suggested.indexOf(id) !== -1
+      });
+    }
+
+    // Custom actions
+    var customs = (cachedSettings && cachedSettings.customActions) || [];
+    for (var j = 0; j < customs.length; j++) {
+      var name = customs[j].name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      commands.push({
+        command: '/' + name,
+        label: customs[j].name,
+        icon: '\u2726',
+        customIdx: j,
+        suggested: false
+      });
+    }
+
+    return commands;
+  }
+
+  function onInputChange() {
+    if (!dom.aiInput) return;
+    var val = dom.aiInput.value;
+
+    // Check if input starts with /
+    if (val.indexOf('/') === 0) {
+      var query = val.substring(1).toLowerCase();
+      var all = getSlashCommands();
+      var filtered = query ? all.filter(function (c) {
+        return c.command.substring(1).indexOf(query) !== -1 || c.label.toLowerCase().indexOf(query) !== -1;
+      }) : all;
+
+      if (filtered.length > 0) {
+        showSlashMenu(filtered);
+        return;
+      }
+    }
+
+    hideSlashMenu();
+  }
+
+  function ensureSlashMenu() {
+    if (slashMenuEl) return slashMenuEl;
+    slashMenuEl = document.createElement('div');
+    slashMenuEl.className = 'ai-slash-menu';
+    slashMenuEl.hidden = true;
+    // Insert before the input bar
+    var inputBar = dom.aiInput ? dom.aiInput.closest('.ai-input-bar') : null;
+    if (inputBar && inputBar.parentNode) {
+      inputBar.parentNode.insertBefore(slashMenuEl, inputBar);
+    }
+    return slashMenuEl;
+  }
+
+  function showSlashMenu(items) {
+    var menu = ensureSlashMenu();
+    slashMenuItems = items;
+    slashMenuIndex = 0;
+    slashMenuVisible = true;
+
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var cls = 'ai-slash-item' + (i === 0 ? ' active' : '') + (items[i].suggested ? ' suggested' : '');
+      html += '<div class="' + cls + '" data-idx="' + i + '">' +
+        '<span class="ai-slash-icon">' + items[i].icon + '</span>' +
+        '<span class="ai-slash-cmd">' + escapeHtml(items[i].command) + '</span>' +
+        '<span class="ai-slash-label">' + escapeHtml(items[i].label) + '</span>' +
+        '</div>';
+    }
+    menu.innerHTML = html;
+    menu.hidden = false;
+
+    // Click handler
+    menu.querySelectorAll('.ai-slash-item').forEach(function (el) {
+      el.addEventListener('mousedown', function (e) {
+        e.preventDefault(); // prevent input blur
+        slashMenuIndex = parseInt(el.getAttribute('data-idx'), 10);
+        slashMenuSelect();
+      });
+    });
+  }
+
+  function hideSlashMenu() {
+    slashMenuVisible = false;
+    slashMenuIndex = -1;
+    if (slashMenuEl) slashMenuEl.hidden = true;
+  }
+
+  function slashMenuMove(delta) {
+    if (!slashMenuItems.length) return;
+    slashMenuIndex = (slashMenuIndex + delta + slashMenuItems.length) % slashMenuItems.length;
+    // Update active class
+    if (slashMenuEl) {
+      var items = slashMenuEl.querySelectorAll('.ai-slash-item');
+      for (var i = 0; i < items.length; i++) {
+        items[i].classList.toggle('active', i === slashMenuIndex);
+      }
+      // Scroll into view
+      if (items[slashMenuIndex]) items[slashMenuIndex].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function slashMenuSelect() {
+    if (slashMenuIndex < 0 || slashMenuIndex >= slashMenuItems.length) return;
+    var item = slashMenuItems[slashMenuIndex];
+    hideSlashMenu();
+    if (dom.aiInput) dom.aiInput.value = '';
+
+    if (item.actionId) {
+      handleAction(item.actionId);
+    } else if (item.customIdx !== undefined) {
+      handleCustomAction(item.customIdx);
+    }
+  }
+
   // ── Init ─────────────────────────────────────────────────
 
   function init() {
@@ -37,8 +185,7 @@
       cachedSettings = settings;
       // Push to settingsManager so the unified modal can read them
       if (window.settingsManager) window.settingsManager.setAISettings(settings);
-      updateEmptyState();
-      renderActions();
+      showWelcomeMessage();
       syncQuickSwitcher();
     }).catch(function (err) {
       console.warn('[AI Panel] Init error:', err);
@@ -48,8 +195,6 @@
     if (window.TSCore) {
       window.TSCore.on('settings:ai-saved', function (settings) {
         cachedSettings = settings;
-        updateEmptyState();
-        renderActions();
         syncQuickSwitcher();
       });
       window.TSCore.on('settings:bible-saved', function (bible) {
@@ -69,9 +214,8 @@
     dom.sendBtn = document.getElementById('ai-send-btn');
     dom.quickProvider = document.getElementById('ai-quick-provider');
     dom.quickModel = document.getElementById('ai-quick-model');
+    dom.contextIndicator = document.getElementById('ai-context-indicator');
     dom.stopBtn = document.getElementById('ai-stop-btn');
-    dom.actionsGrid = document.getElementById('ai-actions');
-    dom.emptyState = document.getElementById('ai-empty-state');
     dom.settingsBtn = document.getElementById('ai-settings-btn');
     dom.bibleBtn = document.getElementById('ai-bible-btn');
     dom.clearBtn = document.getElementById('ai-clear-btn');
@@ -100,12 +244,26 @@
 
     // Send
     if (dom.sendBtn) dom.sendBtn.addEventListener('click', sendUserMessage);
-    if (dom.aiInput) dom.aiInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendUserMessage();
-      }
-    });
+    if (dom.aiInput) {
+      dom.aiInput.addEventListener('keydown', function (e) {
+        // Slash command menu navigation
+        if (slashMenuVisible) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); slashMenuMove(1); return; }
+          if (e.key === 'ArrowUp') { e.preventDefault(); slashMenuMove(-1); return; }
+          if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            slashMenuSelect();
+            return;
+          }
+          if (e.key === 'Escape') { e.preventDefault(); hideSlashMenu(); return; }
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendUserMessage();
+        }
+      });
+      dom.aiInput.addEventListener('input', onInputChange);
+    }
 
     // Stop
     if (dom.stopBtn) dom.stopBtn.addEventListener('click', function () {
@@ -125,6 +283,7 @@
     if (dom.clearBtn) dom.clearBtn.addEventListener('click', function () {
       if (currentStoryName) window.ai.clearConversation(currentStoryName);
       if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+      showWelcomeMessage();
     });
 
     // Settings → unified settings modal (AI section)
@@ -167,56 +326,46 @@
 
   // ── Empty State ──────────────────────────────────────────
 
-  function updateEmptyState() {
-    if (!dom.emptyState) return;
+  // ── Welcome Message ───────────────────────────────────────
+
+  function showWelcomeMessage() {
+    if (!dom.chatMessages) return;
+    // Don't show if there are already messages
+    if (dom.chatMessages.querySelector('.ai-msg')) return;
+
     var hasKey = cachedSettings && cachedSettings.providers &&
       cachedSettings.providers[cachedSettings.provider] &&
       cachedSettings.providers[cachedSettings.provider].apiKey;
-    // Ollama doesn't need a key
     if (cachedSettings && cachedSettings.provider === 'ollama') hasKey = true;
-    dom.emptyState.hidden = !!hasKey;
-  }
 
-  // ── Action Buttons ───────────────────────────────────────
+    var welcome = document.createElement('div');
+    welcome.className = 'ai-welcome';
 
-  function renderActions() {
-    if (!dom.actionsGrid) return;
-    var actionIds = window.ai.getDynamicActions();
-    var html = '';
-    for (var i = 0; i < actionIds.length; i++) {
-      var id = actionIds[i];
-      var action = window.ai.PREDEFINED_ACTIONS[id];
-      if (!action) continue;
-      var cls = action.primary ? 'ai-action-btn ai-action-primary' : 'ai-action-btn';
-      html += '<button class="' + cls + '" data-action="' + id + '" title="' + escapeHtml(action.label) + '">' +
-        '<span class="ai-action-icon">' + action.icon + '</span>' +
-        '<span class="ai-action-label">' + escapeHtml(action.label) + '</span>' +
-        '</button>';
+    if (!hasKey) {
+      welcome.innerHTML =
+        '<div class="ai-welcome-title">AI Assistant</div>' +
+        '<p>Configure your API key to get started.</p>' +
+        '<button class="btn btn-secondary btn-small ai-welcome-settings">Open Settings</button>';
+      var settingsBtn = welcome.querySelector('.ai-welcome-settings');
+      if (settingsBtn) {
+        settingsBtn.addEventListener('click', function () {
+          if (window.settingsManager) window.settingsManager.openModal('ai');
+        });
+      }
+    } else {
+      welcome.innerHTML =
+        '<div class="ai-welcome-title">AI Assistant</div>' +
+        '<p>Type a message or use <strong>/</strong> for commands.</p>' +
+        '<div class="ai-welcome-commands">' +
+          '<span class="ai-welcome-cmd">/generate-story</span>' +
+          '<span class="ai-welcome-cmd">/expand-scene</span>' +
+          '<span class="ai-welcome-cmd">/add-choices</span>' +
+          '<span class="ai-welcome-cmd">/improve</span>' +
+          '<span class="ai-welcome-cmd">/check-continuity</span>' +
+        '</div>';
     }
 
-    // Custom actions
-    var customs = (cachedSettings && cachedSettings.customActions) || [];
-    for (var j = 0; j < customs.length; j++) {
-      html += '<button class="ai-action-btn" data-custom="' + j + '" title="' + escapeHtml(customs[j].name) + '">' +
-        '<span class="ai-action-icon">\u2726</span>' +
-        '<span class="ai-action-label">' + escapeHtml(customs[j].name) + '</span>' +
-        '</button>';
-    }
-
-    dom.actionsGrid.innerHTML = html;
-
-    // Bind clicks
-    dom.actionsGrid.querySelectorAll('.ai-action-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var actionId = btn.getAttribute('data-action');
-        var customIdx = btn.getAttribute('data-custom');
-        if (actionId) {
-          handleAction(actionId);
-        } else if (customIdx !== null) {
-          handleCustomAction(parseInt(customIdx, 10));
-        }
-      });
-    });
+    dom.chatMessages.appendChild(welcome);
   }
 
   function handleCustomAction(idx) {
@@ -250,7 +399,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
       },
       onError: function (err) {
@@ -322,7 +471,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
         // After continuity check, store result and show fix button
         if (actionId === 'check_continuity') {
@@ -331,12 +480,10 @@
           if (lower.indexOf('no continuity issues') === -1 && lower.indexOf('no issues found') === -1) {
             window.ai.setContinuityResult(currentStoryName, result.text);
           }
-          renderActions();
         }
-        // After fix continuity, clear the flag and refresh actions
+        // After fix continuity, clear the flag
         if (actionId === 'fix_continuity') {
           window.ai.clearContinuityResult(currentStoryName);
-          renderActions();
         }
       },
       onError: function (err) {
@@ -350,11 +497,21 @@
 
   // ── Chat Messages ────────────────────────────────────────
 
+  // Streaming markdown state
+  var streamingText = {};   // streamId -> accumulated raw text
+  var streamingTimer = {};  // streamId -> setTimeout handle
+  var streamIdCounter = 0;
+
   function appendMessage(role, content, isStream) {
     if (!dom.chatMessages) return null;
     var div = document.createElement('div');
     div.className = 'ai-msg ai-msg-' + role;
-    if (isStream) div.classList.add('ai-msg-streaming');
+    if (isStream) {
+      div.classList.add('ai-msg-streaming');
+      var sid = ++streamIdCounter;
+      div.setAttribute('data-stream-id', sid);
+      streamingText[sid] = '';
+    }
 
     var avatar = document.createElement('div');
     avatar.className = 'ai-msg-avatar';
@@ -365,7 +522,14 @@
 
     var contentEl = document.createElement('div');
     contentEl.className = 'ai-msg-content';
-    if (content) contentEl.textContent = content;
+    if (content) {
+      // Render markdown for restored assistant messages, plain text for user
+      if (role === 'assistant' && window.aiMarkdown) {
+        contentEl.innerHTML = window.aiMarkdown.render(content);
+      } else {
+        contentEl.textContent = content;
+      }
+    }
 
     body.appendChild(contentEl);
     div.appendChild(avatar);
@@ -386,9 +550,26 @@
 
   function updateStreamingMessage(el, textDelta) {
     if (!el) return;
-    var contentEl = el.querySelector('.ai-msg-content');
-    if (contentEl) contentEl.textContent += textDelta;
-    scrollChatToBottom();
+    var sid = el.getAttribute('data-stream-id');
+    if (sid) {
+      streamingText[sid] = (streamingText[sid] || '') + textDelta;
+      // Throttled markdown render (every 80ms)
+      if (!streamingTimer[sid]) {
+        streamingTimer[sid] = setTimeout(function () {
+          streamingTimer[sid] = null;
+          var contentEl = el.querySelector('.ai-msg-content');
+          if (contentEl && window.aiMarkdown) {
+            contentEl.innerHTML = window.aiMarkdown.render(streamingText[sid]);
+          }
+          scrollChatToBottom();
+        }, 80);
+      }
+    } else {
+      // Fallback: plain text append
+      var contentEl = el.querySelector('.ai-msg-content');
+      if (contentEl) contentEl.textContent += textDelta;
+      scrollChatToBottom();
+    }
   }
 
   // Mark an action button as applied and show an undo button alongside it
@@ -416,10 +597,40 @@
     }
   }
 
-  function finalizeStreamingMessage(el, fullText) {
+  function finalizeStreamingMessage(el, fullText, usage) {
     if (!el) return;
     el.classList.remove('ai-msg-streaming');
+
+    // Clean up streaming state
+    var sid = el.getAttribute('data-stream-id');
+    if (sid) {
+      if (streamingTimer[sid]) {
+        clearTimeout(streamingTimer[sid]);
+        delete streamingTimer[sid];
+      }
+      // Use accumulated text if fullText is empty
+      if (!fullText) fullText = streamingText[sid] || '';
+      delete streamingText[sid];
+    }
+
     if (!fullText) return;
+
+    // Store raw text for code extraction (data attribute)
+    el.setAttribute('data-raw-text', fullText);
+
+    // Final markdown render
+    var contentEl = el.querySelector('.ai-msg-content');
+    if (contentEl && window.aiMarkdown) {
+      contentEl.innerHTML = window.aiMarkdown.render(fullText);
+    }
+
+    // Store usage for token badge
+    if (usage) {
+      el.setAttribute('data-usage-in', usage.input || 0);
+      el.setAttribute('data-usage-out', usage.output || 0);
+      // Update context indicator with input tokens as proxy for context size
+      updateContextIndicator(usage.input || 0);
+    }
 
     // Extract ink code from the response
     var inkCode = extractInkCode(fullText);
@@ -598,7 +809,7 @@
               if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
             },
             onDone: function (result) {
-              finalizeStreamingMessage(newMsgEl, result.text);
+              finalizeStreamingMessage(newMsgEl, result.text, result.usage);
               setStreaming(false);
             },
             onError: function (err) {
@@ -641,6 +852,72 @@
     if (hasButtons) {
       var body = el.querySelector('.ai-msg-body');
       if (body) body.appendChild(actionsDiv);
+    }
+
+    // Refine bar — shown when ink code is detected
+    if (inkCode) {
+      var refineDiv = document.createElement('div');
+      refineDiv.className = 'ai-refine-bar';
+      var refineInput = document.createElement('input');
+      refineInput.type = 'text';
+      refineInput.className = 'ai-refine-input';
+      refineInput.placeholder = 'Refine: "make it darker", "add a choice", "shorter"...';
+      var refineBtn = document.createElement('button');
+      refineBtn.className = 'ai-msg-action-btn';
+      refineBtn.textContent = 'Refine';
+
+      var capturedInk = inkCode; // closure capture
+      function doRefine() {
+        var refinement = refineInput.value.trim();
+        if (!refinement || isStreaming) return;
+        refineInput.value = '';
+        refineDiv.hidden = true;
+
+        var refinePrompt = 'I previously generated this Ink code:\n```ink\n' + capturedInk +
+          '\n```\n\nPlease refine it: ' + refinement +
+          '\n\nReturn the complete updated version as a single ```ink code block.';
+
+        appendMessage('user', 'Refine: ' + refinement);
+        setStreaming(true);
+        var refineMsgEl = appendMessage('assistant', '', true);
+        refineMsgEl.setAttribute('data-prompt', refinePrompt);
+
+        window.ai.sendChat(currentStoryName, refinePrompt, cachedSettings, cachedBible, {
+          onChunk: function (chunk) {
+            if (chunk.type === 'text') updateStreamingMessage(refineMsgEl, chunk.content);
+          },
+          onDone: function (result) {
+            finalizeStreamingMessage(refineMsgEl, result.text, result.usage);
+            setStreaming(false);
+          },
+          onError: function (err) {
+            finalizeStreamingMessage(refineMsgEl, '');
+            appendSystemMessage('Error: ' + err.message);
+            setStreaming(false);
+          }
+        });
+      }
+
+      refineBtn.addEventListener('click', doRefine);
+      refineInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); doRefine(); }
+      });
+
+      refineDiv.appendChild(refineInput);
+      refineDiv.appendChild(refineBtn);
+      var refineBody = el.querySelector('.ai-msg-body');
+      if (refineBody) refineBody.appendChild(refineDiv);
+    }
+
+    // Token usage badge
+    var usageIn = parseInt(el.getAttribute('data-usage-in'), 10) || 0;
+    var usageOut = parseInt(el.getAttribute('data-usage-out'), 10) || 0;
+    if (usageIn > 0 || usageOut > 0) {
+      var tokenBadge = document.createElement('div');
+      tokenBadge.className = 'ai-msg-tokens';
+      tokenBadge.textContent = usageIn.toLocaleString() + ' in \u00b7 ' + usageOut.toLocaleString() + ' out';
+      var msgBody = el.querySelector('.ai-msg-body');
+      if (msgBody) msgBody.appendChild(tokenBadge);
     }
   }
 
@@ -1120,11 +1397,9 @@
     if (!window.TSCore) return;
     window.TSCore.on('inspector:shown', function (name) {
       updateDeadEndBanner(name);
-      renderActions(); // Refresh action grid for new knot context (e.g. Fix Errors visibility)
     });
     window.TSCore.on('inspector:cleared', function () {
       hideDeadEndBanner();
-      renderActions();
     });
   }
 
@@ -1555,6 +1830,31 @@
     if (isStreaming || !dom.aiInput) return;
     var text = dom.aiInput.value.trim();
     if (!text) return;
+
+    // Check if input is a slash command
+    if (text.indexOf('/') === 0) {
+      var cmdText = text.substring(1).toLowerCase().replace(/-/g, '_');
+      var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
+      if (actions[cmdText]) {
+        dom.aiInput.value = '';
+        hideSlashMenu();
+        handleAction(cmdText);
+        return;
+      }
+      // Check custom actions
+      var customs = (cachedSettings && cachedSettings.customActions) || [];
+      for (var ci = 0; ci < customs.length; ci++) {
+        var customCmd = customs[ci].name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+        if (customCmd === cmdText) {
+          dom.aiInput.value = '';
+          hideSlashMenu();
+          handleCustomAction(ci);
+          return;
+        }
+      }
+    }
+
+    hideSlashMenu();
     dom.aiInput.value = '';
 
     if (!cachedSettings) return;
@@ -1578,7 +1878,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
       },
       onError: function (err) {
@@ -2039,7 +2339,7 @@
         console.warn('[AI Panel] Quick save error:', err);
       });
     }
-    updateEmptyState();
+    showWelcomeMessage();
   }
 
   // Story Bible modal functions moved to settings.js
@@ -2071,7 +2371,7 @@
       if (window.settingsManager) window.settingsManager.setStoryBible(cachedBible);
     });
 
-    renderActions();
+    showWelcomeMessage();
   }
 
   function renderConversationHistory() {
@@ -2136,7 +2436,7 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text);
+        finalizeStreamingMessage(msgEl, result.text, result.usage);
         setStreaming(false);
       },
       onError: function (err) {
@@ -2176,7 +2476,7 @@
   window.aiPanel = {
     init: init,
     onStoryLoaded: onStoryLoaded,
-    renderActions: renderActions,
+    showWelcomeMessage: showWelcomeMessage,
     fixIssue: fixIssue,
     triggerAction: triggerAction
   };
