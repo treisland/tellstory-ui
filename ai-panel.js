@@ -323,6 +323,7 @@
 
     // Replace entire story (when response has many knots including start)
     if (inkCode && /===\s*start\s*===/m.test(inkCode)) {
+      var cleanedSource = postProcessInk(inkCode);
       var replaceBtn = document.createElement('button');
       replaceBtn.className = 'ai-msg-action-btn';
       replaceBtn.textContent = 'Load as new story';
@@ -330,13 +331,25 @@
         if (window.editor) {
           if (window.editor.pushUndo) window.editor.pushUndo('AI: load generated story');
           window.editor.state.fileName = 'ai-story.ink';
-          window.editor.processSource(inkCode);
+          window.editor.processSource(cleanedSource);
           if (window.editor.showToast) window.editor.showToast('Story loaded from AI response');
         }
         replaceBtn.textContent = 'Loaded!';
         replaceBtn.disabled = true;
       });
       actionsDiv.appendChild(replaceBtn);
+      hasButtons = true;
+    }
+
+    // View source button — opens editable modal for debugging
+    if (inkCode) {
+      var viewBtn = document.createElement('button');
+      viewBtn.className = 'ai-msg-action-btn';
+      viewBtn.textContent = 'View Source';
+      viewBtn.addEventListener('click', function () {
+        openSourceViewer(inkCode);
+      });
+      actionsDiv.appendChild(viewBtn);
       hasButtons = true;
     }
 
@@ -392,6 +405,113 @@
     return null;
   }
 
+  // ── Post-process AI-generated Ink ────────────────────────
+
+  function postProcessInk(source) {
+    var lines = source.split('\n');
+    var result = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+
+      // Fix: === header === concatenated with content on same line
+      // e.g., "=== knot ===# TYPE: plot" or "=== knot ===The story begins"
+      var headerMatch = line.match(/^(===\s*\w+\s*===)\s*(.+)$/);
+      if (headerMatch) {
+        result.push(headerMatch[1]);
+        result.push(headerMatch[2]);
+        continue;
+      }
+
+      // Fix: # TYPE: tag concatenated with prose
+      // e.g., "# TYPE: plotKael equips the weapon"
+      var typeMatch = line.match(/^(#\s*TYPE:\s*\w+)\s*([A-Z].+)$/);
+      if (typeMatch) {
+        result.push(typeMatch[1]);
+        result.push('');
+        result.push(typeMatch[2]);
+        continue;
+      }
+
+      // Fix: # CHARACTER: tag concatenated with prose
+      var charMatch = line.match(/^(#\s*CHARACTER:\s*[^\n]+?)\s{2,}(.+)$/);
+      if (charMatch) {
+        result.push(charMatch[1]);
+        result.push(charMatch[2]);
+        continue;
+      }
+
+      result.push(line);
+    }
+    return result.join('\n');
+  }
+
+  // ── Source Viewer Modal ──────────────────────────────────
+
+  function openSourceViewer(inkCode) {
+    // Create or reuse the source viewer modal
+    var modal = document.getElementById('ai-source-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ai-source-modal';
+      modal.className = 'node-editor-modal';
+      modal.innerHTML =
+        '<div class="node-editor-backdrop"></div>' +
+        '<div class="node-editor-dialog" style="max-width:700px">' +
+          '<div class="node-editor-header">' +
+            '<h3>Ink Source</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-source-close">&times;</button>' +
+          '</div>' +
+          '<div class="node-editor-body" style="padding:12px">' +
+            '<textarea id="ai-source-textarea" class="form-input" style="width:100%;min-height:400px;font-family:var(--font-mono);font-size:12px;line-height:1.5;resize:vertical"></textarea>' +
+          '</div>' +
+          '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+            '<button class="btn btn-secondary" id="ai-source-copy">Copy</button>' +
+            '<button class="btn btn-accent" id="ai-source-load">Load as Story</button>' +
+            '<button class="btn btn-secondary" id="ai-source-close2">Close</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      // Bind close
+      var close1 = document.getElementById('ai-source-close');
+      var close2 = document.getElementById('ai-source-close2');
+      var backdrop = modal.querySelector('.node-editor-backdrop');
+      function hide() { modal.hidden = true; }
+      if (close1) close1.addEventListener('click', hide);
+      if (close2) close2.addEventListener('click', hide);
+      if (backdrop) backdrop.addEventListener('click', hide);
+
+      // Copy
+      var copyBtn = document.getElementById('ai-source-copy');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        var ta = document.getElementById('ai-source-textarea');
+        if (ta) navigator.clipboard.writeText(ta.value).then(function () {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+        });
+      });
+
+      // Load
+      var loadBtn = document.getElementById('ai-source-load');
+      if (loadBtn) loadBtn.addEventListener('click', function () {
+        var ta = document.getElementById('ai-source-textarea');
+        if (ta && window.editor) {
+          var src = postProcessInk(ta.value);
+          if (window.editor.pushUndo) window.editor.pushUndo('AI: load from source viewer');
+          window.editor.state.fileName = 'ai-story.ink';
+          window.editor.processSource(src);
+          if (window.editor.showToast) window.editor.showToast('Story loaded from source viewer');
+          modal.hidden = true;
+        }
+      });
+    }
+
+    // Show with content
+    var textarea = document.getElementById('ai-source-textarea');
+    if (textarea) textarea.value = postProcessInk(inkCode);
+    modal.hidden = false;
+  }
+
   // ── Apply / Insert ───────────────────────────────────────
 
   function applyToKnot(knotName, inkSource) {
@@ -428,8 +548,8 @@
 
     if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
 
-    // Append to raw source
-    editor.state.rawSource += '\n\n' + inkSource;
+    // Append to raw source (post-process first)
+    editor.state.rawSource += '\n\n' + postProcessInk(inkSource);
 
     if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
     if (editor.showToast) editor.showToast('Inserted new knots from AI');
@@ -848,6 +968,9 @@
           alert('Failed to extract valid Ink source from the response.');
           return;
         }
+
+        // Post-process to fix common AI formatting issues
+        inkSource = postProcessInk(inkSource);
 
         // Load into editor
         dom.wizardModal.hidden = true;
