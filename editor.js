@@ -3133,7 +3133,7 @@ console.log('[TellStory] editor.js v4 loaded');
   var escapeHtml = window.TSCore ? window.TSCore.escapeHtml : function (str) {
     var div = document.createElement('div');
     div.textContent = str;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   };
 
   // ============================================================
