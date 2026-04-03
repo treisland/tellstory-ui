@@ -70,6 +70,15 @@
 
     // Bible modal
     dom.bibleModal = document.getElementById('ai-bible-modal');
+
+    // Wizard modal
+    dom.wizardModal = document.getElementById('ai-wizard-modal');
+    dom.wizBack = document.getElementById('ai-wiz-back');
+    dom.wizNext = document.getElementById('ai-wiz-next');
+    dom.wizGenerate = document.getElementById('ai-wiz-generate');
+    dom.wizOutlineText = document.getElementById('ai-wiz-outline-text');
+    dom.wizOutlineStatus = document.getElementById('ai-wiz-outline-status');
+    dom.wizStatusText = document.getElementById('ai-wiz-status-text');
   }
 
   function bindEvents() {
@@ -118,6 +127,13 @@
     if (bibleSave) bibleSave.addEventListener('click', saveBible);
     var bibleAuto = document.getElementById('ai-bible-auto');
     if (bibleAuto) bibleAuto.addEventListener('click', autoExtractBible);
+
+    // Wizard modal
+    bindModalClose('ai-wizard-modal', 'ai-wizard-close', null);
+    if (dom.wizBack) dom.wizBack.addEventListener('click', wizardBack);
+    if (dom.wizNext) dom.wizNext.addEventListener('click', wizardNext);
+    if (dom.wizGenerate) dom.wizGenerate.addEventListener('click', wizardGenerate);
+    bindWizardChips();
   }
 
   function bindModalClose(modalId, closeId, cancelId) {
@@ -180,6 +196,12 @@
       cachedSettings.providers[cachedSettings.provider].apiKey;
     if (!providerKey && cachedSettings.provider !== 'ollama') {
       openSettingsModal();
+      return;
+    }
+
+    // Story generation opens the wizard instead of chat
+    if (actionId === 'generate_story') {
+      openWizard();
       return;
     }
 
@@ -522,6 +544,320 @@
     }).catch(function (err) {
       alert('Failed to save: ' + err.message);
     });
+  }
+
+  // ── Story Generation Wizard ───────────────────────────────
+
+  var wizardState = {
+    step: 1,
+    premise: '',
+    genres: [],
+    tones: [],
+    length: 'medium',
+    branching: 'moderate',
+    endings: 3,
+    characters: '',
+    outline: ''
+  };
+
+  function bindWizardChips() {
+    var chipGroups = document.querySelectorAll('.ai-wiz-chips');
+    chipGroups.forEach(function (group) {
+      group.querySelectorAll('.ai-wiz-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          chip.classList.toggle('selected');
+        });
+      });
+    });
+  }
+
+  function openWizard() {
+    if (!dom.wizardModal) return;
+    // Reset state
+    wizardState = { step: 1, premise: '', genres: [], tones: [], length: 'medium', branching: 'moderate', endings: 3, characters: '', outline: '' };
+
+    // Reset UI
+    var premise = document.getElementById('ai-wiz-premise');
+    if (premise) premise.value = '';
+    var chars = document.getElementById('ai-wiz-characters');
+    if (chars) chars.value = '';
+    if (dom.wizOutlineText) dom.wizOutlineText.value = '';
+    if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+
+    // Reset chips
+    document.querySelectorAll('.ai-wiz-chip.selected').forEach(function (c) { c.classList.remove('selected'); });
+
+    // Reset dropdowns
+    var len = document.getElementById('ai-wiz-length');
+    if (len) len.value = 'medium';
+    var branch = document.getElementById('ai-wiz-branching');
+    if (branch) branch.value = 'moderate';
+    var endings = document.getElementById('ai-wiz-endings');
+    if (endings) endings.value = '3';
+
+    setWizardStep(1);
+    dom.wizardModal.hidden = false;
+  }
+
+  function setWizardStep(step) {
+    wizardState.step = step;
+
+    // Show/hide pages
+    var pages = dom.wizardModal.querySelectorAll('.ai-wizard-page');
+    pages.forEach(function (p) {
+      p.hidden = parseInt(p.getAttribute('data-step'), 10) !== step;
+    });
+
+    // Update step indicators
+    var steps = dom.wizardModal.querySelectorAll('.ai-wizard-step');
+    steps.forEach(function (s) {
+      var sNum = parseInt(s.getAttribute('data-step'), 10);
+      s.classList.toggle('active', sNum === step);
+      s.classList.toggle('completed', sNum < step);
+    });
+
+    // Show/hide buttons
+    if (dom.wizBack) dom.wizBack.hidden = (step === 1);
+    if (dom.wizNext) dom.wizNext.hidden = (step === 5);
+    if (dom.wizGenerate) dom.wizGenerate.hidden = (step !== 5);
+  }
+
+  function saveWizardStep() {
+    var step = wizardState.step;
+    if (step === 1) {
+      var premise = document.getElementById('ai-wiz-premise');
+      wizardState.premise = premise ? premise.value.trim() : '';
+    } else if (step === 2) {
+      wizardState.genres = getSelectedChips('ai-wiz-genre');
+      wizardState.tones = getSelectedChips('ai-wiz-tone');
+    } else if (step === 3) {
+      var len = document.getElementById('ai-wiz-length');
+      wizardState.length = len ? len.value : 'medium';
+      var branch = document.getElementById('ai-wiz-branching');
+      wizardState.branching = branch ? branch.value : 'moderate';
+      var endings = document.getElementById('ai-wiz-endings');
+      wizardState.endings = endings ? parseInt(endings.value, 10) : 3;
+    } else if (step === 4) {
+      var chars = document.getElementById('ai-wiz-characters');
+      wizardState.characters = chars ? chars.value.trim() : '';
+    }
+  }
+
+  function getSelectedChips(groupId) {
+    var group = document.getElementById(groupId);
+    if (!group) return [];
+    var chips = group.querySelectorAll('.ai-wiz-chip.selected');
+    var values = [];
+    chips.forEach(function (c) { values.push(c.getAttribute('data-value')); });
+    return values;
+  }
+
+  function wizardNext() {
+    saveWizardStep();
+
+    // Validate
+    if (wizardState.step === 1 && !wizardState.premise) {
+      alert('Please describe your story premise.');
+      return;
+    }
+
+    var nextStep = wizardState.step + 1;
+    setWizardStep(nextStep);
+
+    // When reaching step 5, generate the outline
+    if (nextStep === 5) {
+      generateOutline();
+    }
+  }
+
+  function wizardBack() {
+    saveWizardStep();
+    if (wizardState.step > 1) setWizardStep(wizardState.step - 1);
+  }
+
+  function generateOutline() {
+    if (!cachedSettings || !dom.wizOutlineText) return;
+
+    if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
+    if (dom.wizStatusText) dom.wizStatusText.textContent = 'Generating outline...';
+    if (dom.wizGenerate) dom.wizGenerate.disabled = true;
+    dom.wizOutlineText.value = '';
+
+    var prompt = buildOutlinePrompt();
+    var systemPrompt = window.ai.buildSystemPrompt(cachedSettings);
+
+    var providerName = cachedSettings.provider || 'anthropic';
+    var providerConfig = cachedSettings.providers[providerName] || {};
+
+    window.aiProviders.stream(
+      {
+        provider: providerName,
+        apiKey: providerConfig.apiKey,
+        baseUrl: providerConfig.baseUrl,
+        model: cachedSettings.model,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: cachedSettings.temperature,
+        maxTokens: cachedSettings.maxTokens
+      },
+      function onChunk(chunk) {
+        if (chunk.type === 'text') dom.wizOutlineText.value += chunk.content;
+      },
+      function onDone(result) {
+        wizardState.outline = dom.wizOutlineText.value;
+        if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+        if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+      },
+      function onError(err) {
+        if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+        if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        alert('Failed to generate outline: ' + err.message);
+      }
+    );
+  }
+
+  function buildOutlinePrompt() {
+    var parts = [
+      'Generate a story outline for an interactive fiction (Ink format) story.',
+      '',
+      'Premise: ' + wizardState.premise
+    ];
+    if (wizardState.genres.length > 0) parts.push('Genre: ' + wizardState.genres.join(', '));
+    if (wizardState.tones.length > 0) parts.push('Tone: ' + wizardState.tones.join(', '));
+    parts.push('Length: ' + wizardState.length + ' (' + getLengthRange() + ' scenes)');
+    parts.push('Branching: ' + wizardState.branching);
+    parts.push('Endings: ' + wizardState.endings);
+    if (wizardState.characters) parts.push('Characters:\n' + wizardState.characters);
+
+    parts.push('');
+    parts.push('Output the outline in this format, one knot per block:');
+    parts.push('');
+    parts.push('=== knot_name ===');
+    parts.push('Type: plot/decision/character/investigation/hub/ending/transition');
+    parts.push('Description: Brief description of what happens in this scene.');
+    parts.push('Connects to: other_knot_1, other_knot_2');
+    parts.push('');
+    parts.push('Include a "start" knot as the entry point. Use snake_case for knot names.');
+    parts.push('Make sure all connections reference knots defined in the outline.');
+    parts.push('Include exactly ' + wizardState.endings + ' ending knots (connecting to -> END).');
+
+    return parts.join('\n');
+  }
+
+  function getLengthRange() {
+    if (wizardState.length === 'short') return '5-8';
+    if (wizardState.length === 'long') return '20-30';
+    return '10-15';
+  }
+
+  function wizardGenerate() {
+    saveWizardStep();
+    var outline = dom.wizOutlineText ? dom.wizOutlineText.value.trim() : '';
+    if (!outline) {
+      alert('No outline to generate from. Go back and try again.');
+      return;
+    }
+
+    if (dom.wizGenerate) dom.wizGenerate.disabled = true;
+    if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
+    if (dom.wizStatusText) dom.wizStatusText.textContent = 'Generating full story...';
+
+    var prompt = buildGenerationPrompt(outline);
+    var systemPrompt = window.ai.buildSystemPrompt(cachedSettings);
+
+    var providerName = cachedSettings.provider || 'anthropic';
+    var providerConfig = cachedSettings.providers[providerName] || {};
+    var fullSource = '';
+
+    window.aiProviders.stream(
+      {
+        provider: providerName,
+        apiKey: providerConfig.apiKey,
+        baseUrl: providerConfig.baseUrl,
+        model: cachedSettings.model,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: cachedSettings.temperature,
+        maxTokens: Math.max(cachedSettings.maxTokens, 8192) // stories need more tokens
+      },
+      function onChunk(chunk) {
+        if (chunk.type === 'text') {
+          fullSource += chunk.content;
+          if (dom.wizStatusText) {
+            var knotCount = (fullSource.match(/^===\s*\w+\s*===/gm) || []).length;
+            dom.wizStatusText.textContent = 'Generating... (' + knotCount + ' scenes written)';
+          }
+        }
+      },
+      function onDone(result) {
+        // Extract just the Ink code from the response
+        var inkSource = extractInkFromResponse(result.text);
+        if (!inkSource) {
+          if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+          if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+          alert('Failed to extract valid Ink source from the response.');
+          return;
+        }
+
+        // Load into editor
+        dom.wizardModal.hidden = true;
+        if (window.editor && window.editor.state) {
+          window.editor.state.fileName = 'generated-story.ink';
+          window.editor.processSource(inkSource);
+          if (window.editor.showToast) window.editor.showToast('Story generated! ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes created.');
+        }
+
+        // Auto-extract story bible for the new story
+        if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
+      },
+      function onError(err) {
+        if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
+        if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        alert('Story generation failed: ' + err.message);
+      }
+    );
+  }
+
+  function buildGenerationPrompt(outline) {
+    var parts = [
+      'Generate a complete interactive fiction story in Ink format based on this outline.',
+      '',
+      'Outline:',
+      outline,
+      '',
+      'Requirements:',
+      '- Write the FULL Ink source code, not just an outline.',
+      '- Each knot must start with === knot_name ===',
+      '- Add a # TYPE: tag on the line after each knot header matching the type from the outline.',
+      '- Include narrative prose, dialogue, and atmosphere.',
+      '- Add meaningful choices with * [Choice text] -> target_knot syntax.',
+      '- Ending scenes should end with -> END.',
+      '- Declare any needed variables with VAR at the top.',
+      '- Add # CHARACTER: tags when characters speak.',
+      '- Make sure all diverts (-> knot_name) reference knots that exist.',
+      '',
+      'Output ONLY the Ink source code, no explanations or markdown fences.'
+    ];
+    return parts.join('\n');
+  }
+
+  function extractInkFromResponse(text) {
+    // Try to extract from code fences first
+    var match = text.match(/```(?:ink)?\s*\n([\s\S]*?)```/);
+    if (match) return match[1].trim();
+
+    // Look for content starting from first === header
+    var headerIdx = text.indexOf('===');
+    if (headerIdx > -1) {
+      // Include any VAR declarations before the first header
+      var before = text.substring(0, headerIdx);
+      var varLines = before.split('\n').filter(function (l) {
+        return /^\s*VAR\s+/.test(l) || /^\s*\/\//.test(l) || l.trim() === '';
+      });
+      return (varLines.join('\n') + '\n' + text.substring(headerIdx)).trim();
+    }
+
+    return null;
   }
 
   // ── Story Bible Modal ────────────────────────────────────
