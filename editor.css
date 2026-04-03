@@ -5032,6 +5032,54 @@ body.mode-fullscreen .ai-panel {
   font-size: 11px;
 }
 
+/* Co-Write mode */
+.ai-cowrite-banner {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: center;
+  margin: 8px;
+}
+
+.ai-cowrite-editor {
+  width: 100%;
+  min-height: 80px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  color: var(--text);
+  resize: vertical;
+  line-height: 1.4;
+  margin-top: 6px;
+}
+
+.ai-cowrite-editor:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ai-cowrite-editor.applied {
+  opacity: 0.6;
+  border-color: var(--success, #4caf50);
+}
+
+.ai-cowrite-editor.discarded {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.ai-cowrite-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
 .ai-refine-bar {
   display: flex;
   gap: 4px;

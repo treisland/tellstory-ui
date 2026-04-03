@@ -75,6 +75,15 @@
       });
     }
 
+    // Special modes
+    commands.push({
+      command: '/co-write',
+      label: 'Co-Write Mode',
+      icon: '\u270D',
+      mode: 'co-write',
+      suggested: false
+    });
+
     return commands;
   }
 
@@ -166,7 +175,9 @@
     hideSlashMenu();
     if (dom.aiInput) dom.aiInput.value = '';
 
-    if (item.actionId) {
+    if (item.mode === 'co-write') {
+      enterCoWriteMode();
+    } else if (item.actionId) {
       handleAction(item.actionId);
     } else if (item.customIdx !== undefined) {
       handleCustomAction(item.customIdx);
@@ -1841,6 +1852,13 @@
         handleAction(cmdText);
         return;
       }
+      // Check co-write mode
+      if (cmdText === 'co_write' || cmdText === 'co-write') {
+        dom.aiInput.value = '';
+        hideSlashMenu();
+        enterCoWriteMode();
+        return;
+      }
       // Check custom actions
       var customs = (cachedSettings && cachedSettings.customActions) || [];
       for (var ci = 0; ci < customs.length; ci++) {
@@ -2340,6 +2358,199 @@
       });
     }
     showWelcomeMessage();
+  }
+
+  // ── Co-Write Mode ─────────────────────────────────────────
+
+  var coWriteActive = false;
+
+  function enterCoWriteMode() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.selectedKnot) {
+      appendSystemMessage('Select a scene in the graph first to start co-writing.');
+      return;
+    }
+    if (!cachedSettings) return;
+    var providerKey = cachedSettings.providers &&
+      cachedSettings.providers[cachedSettings.provider] &&
+      cachedSettings.providers[cachedSettings.provider].apiKey;
+    if (!providerKey && cachedSettings.provider !== 'ollama') {
+      if (window.settingsManager) window.settingsManager.openModal('ai');
+      return;
+    }
+
+    coWriteActive = true;
+
+    // Show banner
+    var banner = document.createElement('div');
+    banner.className = 'ai-cowrite-banner';
+    banner.id = 'ai-cowrite-banner';
+    banner.innerHTML = '<strong>\u270D Co-Write Mode</strong> \u2014 AI writes, you edit, repeat. Click <em>Done</em> to exit.';
+    if (dom.chatMessages) dom.chatMessages.appendChild(banner);
+    scrollChatToBottom();
+
+    // Trigger first generation
+    coWriteGenerate();
+  }
+
+  function exitCoWriteMode() {
+    coWriteActive = false;
+    var banner = document.getElementById('ai-cowrite-banner');
+    if (banner) banner.remove();
+    appendSystemMessage('Co-write session ended.');
+  }
+
+  function coWriteGenerate() {
+    if (!coWriteActive) return;
+    var editor = window.editor;
+    if (!editor || !editor.state) { exitCoWriteMode(); return; }
+
+    var knotName = editor.state.selectedKnot;
+    if (!knotName) { exitCoWriteMode(); return; }
+
+    var prompt = 'Continue the story from scene "' + knotName + '". Write the next scene as a single knot.\n\n' +
+      'Rules:\n' +
+      '- Use === header, # TYPE tag, prose, and choices or a divert.\n' +
+      '- Connect logically from the current scene.\n' +
+      '- Use snake_case name that describes the scene.\n' +
+      '- Offer meaningful player choices.\n' +
+      '- Return ONLY the ```ink code block.';
+
+    appendMessage('user', '\u270D Co-Write: continue from ' + knotName);
+    setStreaming(true);
+    var msgEl = appendMessage('assistant', '', true);
+    msgEl.setAttribute('data-prompt', prompt);
+    msgEl.setAttribute('data-cowrite', '1');
+
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+      onChunk: function (chunk) {
+        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+      },
+      onDone: function (result) {
+        msgEl.classList.remove('ai-msg-streaming');
+        // Clean up streaming state
+        var sid = msgEl.getAttribute('data-stream-id');
+        if (sid) {
+          if (streamingTimer[sid]) { clearTimeout(streamingTimer[sid]); delete streamingTimer[sid]; }
+          if (!result.text) result.text = streamingText[sid] || '';
+          delete streamingText[sid];
+        }
+        setStreaming(false);
+
+        // Extract ink code
+        var inkCode = extractInkCode(result.text);
+        if (!inkCode) inkCode = result.text;
+
+        // Show editable textarea instead of normal finalize
+        showCoWriteEditor(msgEl, inkCode, result.usage);
+      },
+      onError: function (err) {
+        finalizeStreamingMessage(msgEl, '');
+        appendSystemMessage('Error: ' + err.message);
+        setStreaming(false);
+        exitCoWriteMode();
+      }
+    });
+  }
+
+  function showCoWriteEditor(msgEl, inkCode, usage) {
+    var body = msgEl.querySelector('.ai-msg-body');
+    var contentEl = msgEl.querySelector('.ai-msg-content');
+    if (!body) return;
+
+    // Replace content with editable textarea
+    if (contentEl) contentEl.hidden = true;
+
+    var editorArea = document.createElement('textarea');
+    editorArea.className = 'ai-cowrite-editor';
+    editorArea.value = inkCode;
+    editorArea.rows = Math.min(20, Math.max(6, inkCode.split('\n').length + 2));
+
+    var actions = document.createElement('div');
+    actions.className = 'ai-cowrite-actions';
+
+    var acceptContinueBtn = document.createElement('button');
+    acceptContinueBtn.className = 'btn btn-primary btn-small';
+    acceptContinueBtn.textContent = 'Accept & Continue';
+
+    var acceptDoneBtn = document.createElement('button');
+    acceptDoneBtn.className = 'btn btn-secondary btn-small';
+    acceptDoneBtn.textContent = 'Accept & Done';
+
+    var discardBtn = document.createElement('button');
+    discardBtn.className = 'btn btn-link btn-small';
+    discardBtn.textContent = 'Discard & Done';
+
+    actions.appendChild(acceptContinueBtn);
+    actions.appendChild(acceptDoneBtn);
+    actions.appendChild(discardBtn);
+
+    body.appendChild(editorArea);
+    body.appendChild(actions);
+
+    // Token badge
+    if (usage && (usage.input > 0 || usage.output > 0)) {
+      var tokenBadge = document.createElement('div');
+      tokenBadge.className = 'ai-msg-tokens';
+      tokenBadge.textContent = (usage.input || 0).toLocaleString() + ' in \u00b7 ' + (usage.output || 0).toLocaleString() + ' out';
+      body.appendChild(tokenBadge);
+      updateContextIndicator(usage.input || 0);
+    }
+
+    scrollChatToBottom();
+    editorArea.focus();
+
+    acceptContinueBtn.addEventListener('click', function () {
+      var code = editorArea.value.trim();
+      if (!code) return;
+      applyCoWriteCode(code);
+      // Disable buttons
+      acceptContinueBtn.disabled = true;
+      acceptDoneBtn.disabled = true;
+      discardBtn.disabled = true;
+      editorArea.readOnly = true;
+      editorArea.classList.add('applied');
+      // Auto-continue after a brief pause
+      setTimeout(function () {
+        coWriteGenerate();
+      }, 300);
+    });
+
+    acceptDoneBtn.addEventListener('click', function () {
+      var code = editorArea.value.trim();
+      if (code) applyCoWriteCode(code);
+      acceptContinueBtn.disabled = true;
+      acceptDoneBtn.disabled = true;
+      discardBtn.disabled = true;
+      editorArea.readOnly = true;
+      editorArea.classList.add('applied');
+      exitCoWriteMode();
+    });
+
+    discardBtn.addEventListener('click', function () {
+      acceptContinueBtn.disabled = true;
+      acceptDoneBtn.disabled = true;
+      discardBtn.disabled = true;
+      editorArea.classList.add('discarded');
+      exitCoWriteMode();
+    });
+  }
+
+  function applyCoWriteCode(inkCode) {
+    var editor = window.editor;
+    if (!editor || !editor.state) return;
+
+    var parsed = parseKnotsFromSource(inkCode);
+    if (parsed.length === 0) return;
+
+    // Insert all knots
+    insertAsNewKnots(inkCode);
+
+    // Select the last new knot so the next generation continues from it
+    var lastKnot = parsed[parsed.length - 1];
+    if (lastKnot && lastKnot.name && editor.selectKnot) {
+      editor.selectKnot(lastKnot.name);
+    }
   }
 
   // Story Bible modal functions moved to settings.js
