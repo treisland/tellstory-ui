@@ -18,33 +18,11 @@ console.log('[TellStory] editor.js v4 loaded');
   var STORY_TEMPLATES = {
     blank: {
       name: 'Blank Story',
-      description: 'A minimal starting point with one scene and a choice.',
+      description: 'An empty canvas — start from scratch.',
       difficulty: 'beginner',
-      features: ['variables', 'choices', 'endings'],
-      stats: { scenes: 3, variables: 1, choices: 3, endings: 1 },
-      source: [
-        'VAR example_var = 0',
-        '',
-        '-> start',
-        '',
-        '=== start ===',
-        'Your story begins here.',
-        '',
-        '* [First choice] -> next_scene',
-        '* [Second choice] -> next_scene',
-        '',
-        '=== next_scene ===',
-        'Continue your story...',
-        '',
-        '* [Continue] -> ending',
-        '',
-        '=== ending ===',
-        '# ENDING: MY_ENDING',
-        '',
-        'The end.',
-        '',
-        '-> END'
-      ].join('\n')
+      features: [],
+      stats: { scenes: 0, variables: 0, choices: 0, endings: 0 },
+      source: ''
     },
     mystery: {
       name: 'Mystery Investigation',
