@@ -211,6 +211,7 @@
         <button class="panel-tab" data-tab="characters" title="Characters">Chars</button>
         <button class="panel-tab" data-tab="variables" title="Variables">Vars</button>
         <button class="panel-tab" data-tab="systems" title="Systems">Sys</button>
+        <button class="panel-tab" data-tab="ai" title="AI Assistant">AI</button>
       </div>
 
       <!-- Inspector Tab -->
@@ -427,6 +428,32 @@
         <div id="systems-screecher" class="systems-content" hidden>
           <div id="screecher-day-btns" class="screecher-day-selector"></div>
           <div id="screecher-post-list"></div>
+        </div>
+      </div>
+
+      <!-- AI Assistant Tab -->
+      <div id="tab-ai" class="tab-content" hidden>
+        <div class="ai-toolbar">
+          <button class="btn btn-icon" id="ai-clear-btn" title="Clear chat">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M3 3h8v1H3V3zm1 2v7h6V5H4zm1.5 1h1v5h-1V6zm2 0h1v5h-1V6zM5 1h4v1.5H5V1z"/></svg>
+          </button>
+          <button class="btn btn-icon" id="ai-bible-btn" title="Story Bible">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 1h8a2 2 0 012 2v8a2 2 0 01-2 2H2V1zm1 1v10h7a1 1 0 001-1V3a1 1 0 00-1-1H3zm1 2h6v1H4V4zm0 2h6v1H4V6zm0 2h4v1H4V8z"/></svg>
+          </button>
+          <button class="btn btn-icon" id="ai-settings-btn" title="AI Settings">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M7 0l1.2 2.4 2.6-.4-.6 2.6L12.6 6l-2.4 1.4.6 2.6-2.6-.4L7 12l-1.2-2.4-2.6.4.6-2.6L1.4 6l2.4-1.4-.6-2.6 2.6.4L7 0z"/></svg>
+          </button>
+        </div>
+        <div id="ai-empty-state" class="inspector-empty">
+          <p>AI Assistant</p>
+          <p class="inspector-hint">Configure your API key in settings to get started</p>
+        </div>
+        <div id="ai-actions" class="ai-action-grid"></div>
+        <div id="ai-chat-messages" class="ai-chat-messages"></div>
+        <div class="ai-input-bar">
+          <textarea id="ai-input" class="ai-input" placeholder="Ask the AI assistant..." rows="2"></textarea>
+          <button class="btn btn-primary btn-small" id="ai-send-btn">Send</button>
+          <button class="btn btn-secondary btn-small" id="ai-stop-btn" hidden>Stop</button>
         </div>
       </div>
     </aside>
@@ -821,6 +848,104 @@
     <iframe id="preview-frame" class="preview-frame" sandbox="allow-scripts"></iframe>
   </div>
 
+  <!-- AI Settings Modal -->
+  <div id="ai-settings-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:520px">
+      <div class="node-editor-header">
+        <h3>AI Assistant Settings</h3>
+        <button class="btn btn-icon node-editor-close" id="ai-settings-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <div class="form-group">
+          <label class="form-label">Provider</label>
+          <select id="ai-provider" class="form-input">
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="ollama">Ollama (local)</option>
+            <option value="openrouter">OpenRouter</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">API Key</label>
+          <input type="password" id="ai-api-key" class="form-input" placeholder="Enter your API key...">
+          <p class="form-hint">Your key is stored locally in IndexedDB. Never sent anywhere except the provider API.</p>
+        </div>
+        <div class="form-group" id="ai-base-url-group" style="display:none">
+          <label class="form-label">Ollama Base URL</label>
+          <div style="display:flex;gap:6px">
+            <input type="text" id="ai-base-url" class="form-input" value="http://localhost:11434" style="flex:1">
+            <button class="btn btn-secondary btn-small" id="ai-fetch-models">Fetch Models</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Model</label>
+          <select id="ai-model" class="form-input"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Temperature <span id="ai-temperature-value">0.7</span></label>
+          <input type="range" id="ai-temperature" min="0" max="1" step="0.1" value="0.7" class="form-range">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Max Tokens</label>
+          <input type="number" id="ai-max-tokens" class="form-input" value="4096" min="256" max="16384" step="256">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Custom System Prompt</label>
+          <textarea id="ai-custom-prompt" class="form-input" rows="3" placeholder="Additional instructions for the AI (e.g. story tone, genre conventions)..."></textarea>
+        </div>
+      </div>
+      <div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">
+        <button class="btn btn-secondary" id="ai-settings-cancel">Cancel</button>
+        <button class="btn btn-primary" id="ai-settings-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Story Bible Modal -->
+  <div id="ai-bible-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:600px">
+      <div class="node-editor-header">
+        <h3>Story Bible</h3>
+        <button class="btn btn-icon node-editor-close" id="ai-bible-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <p class="form-hint" style="margin-bottom:12px">Persistent context the AI receives with every request. Auto-populates when you load a story.</p>
+        <div class="form-group">
+          <label class="form-label">Characters</label>
+          <textarea id="ai-bible-characters" class="form-input" rows="3" placeholder="Main characters, their traits, relationships..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Setting</label>
+          <textarea id="ai-bible-setting" class="form-input" rows="2" placeholder="World, time period, locations..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tone & Style</label>
+          <textarea id="ai-bible-tone" class="form-input" rows="2" placeholder="Writing style, mood, genre conventions..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Plot Points</label>
+          <textarea id="ai-bible-plot-points" class="form-input" rows="3" placeholder="Key plot points, story beats..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Conventions</label>
+          <textarea id="ai-bible-conventions" class="form-input" rows="2" placeholder="Naming conventions, Ink patterns used..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Custom Notes</label>
+          <textarea id="ai-bible-custom" class="form-input" rows="2" placeholder="Anything else the AI should know..."></textarea>
+        </div>
+      </div>
+      <div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">
+        <button class="btn btn-secondary" id="ai-bible-cancel">Cancel</button>
+        <button class="btn btn-accent" id="ai-bible-auto">Auto-Extract</button>
+        <button class="btn btn-primary" id="ai-bible-save">Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
@@ -833,6 +958,10 @@
   <script src="conditions.js?v=4"></script>
   <script src="systems.js?v=4"></script>
   <script src="export.js?v=4"></script>
+  <script src="ai-store.js?v=1"></script>
+  <script src="ai-providers.js?v=1"></script>
+  <script src="ai.js?v=1"></script>
+  <script src="ai-panel.js?v=1"></script>
 
   <!-- Pattern Library Modal -->
   <div id="pattern-library-modal" class="node-editor-modal" hidden>

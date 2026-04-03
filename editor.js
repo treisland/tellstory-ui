@@ -1581,6 +1581,7 @@ console.log('[TellStory] editor.js v4 loaded');
     bindSuggestions();
     initStencilTray();
     initInspectorCollapse();
+    if (window.aiPanel && window.aiPanel.init) window.aiPanel.init();
     checkFirstRun();
   }
 
@@ -1801,7 +1802,10 @@ console.log('[TellStory] editor.js v4 loaded');
         if (tabVariables) tabVariables.hidden = (tabName !== 'variables');
         var tabSystems = document.getElementById('tab-systems');
         if (tabSystems) tabSystems.hidden = (tabName !== 'systems');
+        var tabAi = document.getElementById('tab-ai');
+        if (tabAi) tabAi.hidden = (tabName !== 'ai');
         if (tabName === 'variables') renderVariablesPanel();
+        if (tabName === 'ai' && window.aiPanel && window.aiPanel.renderActions) window.aiPanel.renderActions();
       });
     });
 
@@ -2093,6 +2097,9 @@ console.log('[TellStory] editor.js v4 loaded');
     if (isGameStory && projectConfig.charactersPath && typeof loadPortraitsFromProject === 'function') {
       loadPortraitsFromProject();
     }
+
+    // Notify AI panel
+    if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
   }
 
   // --- Fallback minimal parser (if parser.js not loaded) ---
@@ -8042,6 +8049,10 @@ console.log('[TellStory] editor.js v4 loaded');
     redo: redo,
     rebuildSource: rebuildSource,
     getTypeDisplayName: getTypeDisplayName,
+    pushUndo: pushUndo,
+    reprocessAfterEdit: reprocessAfterEdit,
+    processSource: processSource,
+    showToast: showToast,
 
     // Expose state via getters
     get state() { return state; }
