@@ -408,6 +408,23 @@
   // ── Post-process AI-generated Ink ────────────────────────
 
   function postProcessInk(source) {
+    // Normalize smart/curly quotes to straight quotes
+    source = source.replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '"');
+    source = source.replace(/[\u2018\u2019\u201A\u201B\u2032\u2035]/g, "'");
+    // Normalize em/en dashes to regular dashes
+    source = source.replace(/[\u2013\u2014]/g, '--');
+
+    // Remove any BOM or zero-width characters
+    source = source.replace(/[\uFEFF\u200B\u200C\u200D]/g, '');
+
+    // Ensure blank line before each === header (except the first)
+    source = source.replace(/([^\n])\n(===\s*\w+\s*===)/g, '$1\n\n$2');
+
+    // Ensure blank line before first choice in a block
+    // (prose immediately followed by * choice can confuse inkjs)
+    source = source.replace(/([^\n\*\+])\n(\*\s*\[)/g, '$1\n\n$2');
+    source = source.replace(/([^\n\*\+])\n(\+\s*\[)/g, '$1\n\n$2');
+
     var lines = source.split('\n');
     var result = [];
     for (var i = 0; i < lines.length; i++) {
