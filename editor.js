@@ -3188,6 +3188,7 @@ console.log('[TellStory] editor.js v4 loaded');
       source = state.rawSource;
     }
 
+
     modal.hidden = false;
 
     // Pass source to iframe via postMessage after it loads
@@ -3325,13 +3326,9 @@ console.log('[TellStory] editor.js v4 loaded');
       '  storyEl.innerHTML = "";',
       '  var lastSpeaker = null;',
       '  var tagSpeaker = null;',
-      '  var lineCount = 0;',
-      '  var debugLines = [];',
       '',
       '  while (story.canContinue) {',
       '    var text = story.Continue();',
-      '    lineCount++;',
-      '    debugLines.push("L" + lineCount + ": " + JSON.stringify(text.substring(0, 60)) + " choices:" + story.currentChoices.length + " canContinue:" + story.canContinue);',
       '    var tags = story.currentTags;',
       '    var tagInfo = parseTags(tags);',
       '',
@@ -3432,9 +3429,6 @@ console.log('[TellStory] editor.js v4 loaded');
       '    var endDiv = document.createElement("div");',
       '    endDiv.className = "end";',
       '    var endH = document.createElement("h3"); endH.textContent = "THE END"; var endP = document.createElement("p"); endP.textContent = "Story complete."; endDiv.appendChild(endH); endDiv.appendChild(endP);',
-      '    if (lineCount <= 10) {',
-      '      var warnP = document.createElement("p"); warnP.style.cssText = "color:#E7A04C;font-size:12px;margin-top:8px;white-space:pre-wrap;font-family:monospace"; warnP.textContent = "Debug: Story ended after " + lineCount + " line(s).\\n" + debugLines.join("\\n"); endDiv.appendChild(warnP);',
-      '    }',
       '    storyEl.appendChild(endDiv);',
       '  }',
       '}',
