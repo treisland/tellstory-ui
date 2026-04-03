@@ -1658,7 +1658,7 @@ console.log('[TellStory] editor.js v4 loaded');
     // Empty state buttons
     dom.btnEmptyLoad.addEventListener('click', function () { dom.fileInput.click(); });
     dom.btnEmptyNew.addEventListener('click', newStory);
-    dom.btnEmptyGame.addEventListener('click', loadFromProject);
+    if (dom.btnEmptyGame) dom.btnEmptyGame.addEventListener('click', loadFromProject);
 
     // Reset tips button
     var btnResetTips = document.getElementById('btn-reset-tips');
