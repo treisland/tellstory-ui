@@ -3446,34 +3446,71 @@ console.log('[TellStory] editor.js v4 loaded');
   function runInkCompilerCheck(source, results) {
     if (!source || !window.inkjs || !window.inkjs.Compiler) return;
     if (!results) return;
+
+    var compileErrors = [];
+    var compileWarnings = [];
+    var compiler = null;
+
     try {
-      var compileErrors = [];
-      var compileWarnings = [];
-      var opts = new window.inkjs.CompilerOptions(null, [], false, function (msg, type) {
+      // Try with error handler callback
+      var errorHandler = function (msg, type) {
         var clean = (msg || '').replace(/^(ERROR|WARNING):\s*/i, '').trim();
         if (!clean || clean.length < 3) return;
-        // type 2 = error, type 1 = warning
         if (type === 2) {
           compileErrors.push(clean);
         } else if (type === 1) {
           compileWarnings.push(clean);
         }
-      });
-      var compiler = new window.inkjs.Compiler(source, opts);
+      };
+      // inkjs CompilerOptions: (sourceFilename, pluginNames, countAllVisits, errorHandler)
+      // Some versions use positional args, others use a different API
+      if (window.inkjs.CompilerOptions) {
+        var opts = new window.inkjs.CompilerOptions(null, [], false, errorHandler);
+        compiler = new window.inkjs.Compiler(source, opts);
+      } else {
+        compiler = new window.inkjs.Compiler(source);
+      }
       compiler.Compile();
-
-      // Append to results, prefixed with "Ink: " to distinguish from structural validation
-      for (var i = 0; i < compileErrors.length; i++) {
-        results.errors.push({ message: 'Ink: ' + compileErrors[i].substring(0, 300), knot: null, type: 'compile' });
-      }
-      for (var j = 0; j < compileWarnings.length; j++) {
-        results.warnings.push({ message: 'Ink: ' + compileWarnings[j].substring(0, 300), knot: null, type: 'compile' });
-      }
     } catch (e) {
-      var errMsg = (e.message || e.toString()).trim();
-      if (errMsg && errMsg.length > 5 && errMsg !== 'Compilation failed') {
-        results.errors.push({ message: 'Ink compile: ' + errMsg.substring(0, 300), knot: null, type: 'compile' });
+      // Compiler threw — extract detailed errors from the compiler object
+      if (compiler) {
+        var sources = [compiler.errors, compiler._errors, compiler._warnings];
+        for (var si = 0; si < sources.length; si++) {
+          var list = sources[si];
+          if (!list || !list.length) continue;
+          var target = (si === 2) ? compileWarnings : compileErrors;
+          for (var ei = 0; ei < list.length; ei++) {
+            var errStr = String(list[ei]).replace(/^(ERROR|WARNING):\s*/i, '').trim();
+            if (errStr.length > 3 && target.indexOf(errStr) === -1) {
+              target.push(errStr);
+            }
+          }
+        }
       }
+      // If we still have no detailed errors, parse the exception
+      if (compileErrors.length === 0) {
+        var errMsg = (e.message || e.toString()).trim();
+        // Some inkjs versions embed multiple errors separated by newlines
+        var errLines = errMsg.split('\n');
+        for (var eli = 0; eli < errLines.length; eli++) {
+          var line = errLines[eli].replace(/^(ERROR|WARNING):\s*/i, '').trim();
+          if (line.length > 3 && line !== 'Compilation failed') {
+            compileErrors.push(line);
+          }
+        }
+        // Last resort: log the raw exception if nothing was extracted
+        if (compileErrors.length === 0 && errMsg.length > 5) {
+          compileErrors.push(errMsg);
+        }
+      }
+    }
+
+    // Append to results
+    for (var i = 0; i < compileErrors.length; i++) {
+      results.errors.push({ message: 'Ink: ' + compileErrors[i].substring(0, 300), knot: null, type: 'compile' });
+    }
+    for (var j = 0; j < compileWarnings.length; j++) {
+      results.warnings.push({ message: 'Ink: ' + compileWarnings[j].substring(0, 300), knot: null, type: 'compile' });
     }
   }
 
