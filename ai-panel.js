@@ -779,6 +779,50 @@
       }
     }
 
+    // "Apply Fix" — for compilation error fixes that may contain VAR declarations and/or knot updates
+    if (inkCode) {
+      // Detect VAR declarations in the fix
+      var varLines = [];
+      var knotCode = '';
+      var codeLines = inkCode.split('\n');
+      for (var vli = 0; vli < codeLines.length; vli++) {
+        if (/^\s*VAR\s+\w+\s*=/.test(codeLines[vli])) {
+          varLines.push(codeLines[vli].trim());
+        } else {
+          knotCode += codeLines[vli] + '\n';
+        }
+      }
+      var hasVarDecls = varLines.length > 0;
+      var hasKnots = /===\s*\w+\s*===/m.test(knotCode);
+
+      // Show Apply Fix if there are VAR declarations without knots, or if this looks like a compile fix
+      if (hasVarDecls && !hasKnots && !selectedKnot) {
+        var applyFixBtn = document.createElement('button');
+        applyFixBtn.className = 'ai-msg-action-btn';
+        applyFixBtn.textContent = 'Apply Fix (' + varLines.length + ' VAR' + (varLines.length !== 1 ? 's' : '') + ')';
+        applyFixBtn.addEventListener('click', function () {
+          var editor = window.editor;
+          if (!editor || !editor.state) return;
+          if (editor.pushUndo) editor.pushUndo('AI: apply compile fix');
+          // Prepend VAR declarations to story source (before any knots)
+          var src = editor.state.rawSource;
+          var firstKnotIdx = src.search(/^===\s*\w+\s*===/m);
+          if (firstKnotIdx > 0) {
+            editor.state.rawSource = src.substring(0, firstKnotIdx) + varLines.join('\n') + '\n\n' + src.substring(firstKnotIdx);
+          } else if (firstKnotIdx === 0) {
+            editor.state.rawSource = varLines.join('\n') + '\n\n' + src;
+          } else {
+            editor.state.rawSource = src + '\n' + varLines.join('\n');
+          }
+          if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
+          if (editor.showToast) editor.showToast('Added ' + varLines.length + ' VAR declaration(s)');
+          markApplied(applyFixBtn, actionsDiv);
+        });
+        actionsDiv.appendChild(applyFixBtn);
+        hasButtons = true;
+      }
+    }
+
     // Replace entire story (when response has many knots including start)
     if (inkCode && /===\s*start\s*===/m.test(inkCode)) {
       var cleanedSource = postProcessInk(inkCode);
