@@ -27,7 +27,8 @@
       openrouter: { apiKey: '' }
     },
     model: 'claude-sonnet-4-6',
-    customSystemPrompt: '',
+    systemPrompt: '',       // empty = use built-in default from ai.js
+    customSystemPrompt: '', // additional instructions appended after system prompt
     customActions: [],
     temperature: 0.7,
     maxTokens: 4096,

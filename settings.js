@@ -1,0 +1,853 @@
+/* ============================================================
+   TellStory UI — Unified Settings Manager
+   Facade over localStorage (General/Editor) and IndexedDB (AI/Story).
+   Loaded after ai-store.js and before ai-panel.js.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  // ── Keys & Defaults ───────────────────────────────────────
+
+  var LS_PREFIX = 'tellstory_';
+
+  var DEFAULTS = {
+    // General
+    theme:            'dark',
+    fontSize:         13,
+    layout:           'dagre',
+    viewMode:         'standard',
+    autosaveEnabled:  true,
+    restorePanels:    true,
+    // Editor
+    defaultKnotType:  '',
+    showMinimap:      true,
+    graphAnimation:   true,
+    typeFilters:      null  // null = all types active
+  };
+
+  var cache = {};
+  var modalEl = null;
+  var activeCategory = 'general';
+
+  // AI settings loaded from IndexedDB (via aiStore)
+  var aiSettings = null;
+  // Story bible loaded from IndexedDB (per-story)
+  var storyBible = null;
+  var currentStoryName = '';
+
+  // ── localStorage helpers ──────────────────────────────────
+
+  function lsGet(key) {
+    try { return localStorage.getItem(LS_PREFIX + key); } catch (e) { return null; }
+  }
+
+  function lsSet(key, value) {
+    try { localStorage.setItem(LS_PREFIX + key, value); } catch (e) { /* ignore */ }
+  }
+
+  // ── Cache management ──────────────────────────────────────
+
+  function loadCache() {
+    cache.theme = lsGet('theme') || DEFAULTS.theme;
+    cache.fontSize = parseInt(lsGet('font_size'), 10) || DEFAULTS.fontSize;
+    cache.layout = lsGet('layout') || DEFAULTS.layout;
+    cache.viewMode = lsGet('view_mode') || DEFAULTS.viewMode;
+    cache.autosaveEnabled = lsGet('autosave_enabled') !== '0';
+    cache.restorePanels = lsGet('restore_panels') !== '0';
+
+    cache.defaultKnotType = lsGet('default_knot_type') || DEFAULTS.defaultKnotType;
+    cache.showMinimap = lsGet('show_minimap') !== '0';
+    cache.graphAnimation = lsGet('graph_animation') !== '0';
+
+    var savedFilters = lsGet('type_filters');
+    if (savedFilters) {
+      try { cache.typeFilters = JSON.parse(savedFilters); } catch (e) { cache.typeFilters = null; }
+    } else {
+      cache.typeFilters = null;
+    }
+  }
+
+  // ── Public get/set ────────────────────────────────────────
+
+  function get(key) {
+    return cache.hasOwnProperty(key) ? cache[key] : DEFAULTS[key];
+  }
+
+  function set(key, value) {
+    var old = cache[key];
+    cache[key] = value;
+
+    var lsKey = key.replace(/([A-Z])/g, function (m) { return '_' + m.toLowerCase(); });
+    if (typeof value === 'boolean') {
+      lsSet(lsKey, value ? '1' : '0');
+    } else if (typeof value === 'object') {
+      lsSet(lsKey, JSON.stringify(value));
+    } else {
+      lsSet(lsKey, String(value));
+    }
+
+    if (old !== value && window.TSCore) {
+      window.TSCore.emit('settings:changed', { key: key, value: value, old: old });
+    }
+  }
+
+  // ── AI Settings access ────────────────────────────────────
+
+  function getAISettings() { return aiSettings; }
+
+  function setAISettings(s) { aiSettings = s; }
+
+  function getStoryBible() { return storyBible; }
+
+  function setStoryBible(b) { storyBible = b; }
+
+  function setCurrentStoryName(name) { currentStoryName = name || ''; }
+
+  // ── Apply settings to running app ─────────────────────────
+
+  function applyTheme(name) {
+    if (window.editor && window.editor.setTheme) {
+      window.editor.setTheme(name);
+    }
+  }
+
+  function applyFontSize(size) {
+    document.documentElement.style.setProperty('--editor-font-size', size + 'px');
+    lsSet('font_size', size);
+  }
+
+  function applyMinimap(show) {
+    var minimap = document.getElementById('minimap');
+    if (minimap) minimap.style.display = show ? '' : 'none';
+  }
+
+  function applyTypeFilters(filters) {
+    if (!window.TSCore) return;
+    if (filters && Array.isArray(filters)) {
+      window.TSCore.state.activeTypes = new Set(filters);
+    } else {
+      window.TSCore.state.activeTypes = new Set(window.TSCore.ALL_KNOT_TYPES);
+    }
+  }
+
+  // ── HTML Builders ─────────────────────────────────────────
+
+  var CATEGORIES = [
+    { id: 'general', label: 'General',      icon: '\u2699' },
+    { id: 'editor',  label: 'Editor',       icon: '\u270E' },
+    { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
+    { id: 'story',   label: 'Story',        icon: '\uD83D\uDCD6' }
+  ];
+
+  var AVAILABLE_THEMES = [
+    { value: 'dark',           label: 'Dark' },
+    { value: 'light',          label: 'Light' },
+    { value: 'midnight',       label: 'Midnight' },
+    { value: 'solarized',      label: 'Solarized' },
+    { value: 'high-contrast',  label: 'Hi-Contrast' }
+  ];
+
+  var AVAILABLE_LAYOUTS = [
+    { value: 'dagre',           label: 'Dagre (L\u2192R)' },
+    { value: 'dagre-tb',        label: 'Dagre (T\u2192B)' },
+    { value: 'breadthfirst',    label: 'Breadthfirst' },
+    { value: 'cose',            label: 'Force-directed' },
+    { value: 'circle',          label: 'Circle' },
+    { value: 'concentric',      label: 'Concentric' },
+    { value: 'grid',            label: 'Grid' },
+    { value: 'timeline',        label: 'Timeline (by day)' },
+    { value: 'character-lanes', label: 'Character lanes' }
+  ];
+
+  var AVAILABLE_VIEW_MODES = [
+    { value: 'standard',   label: 'Standard' },
+    { value: 'zen',        label: 'Zen' },
+    { value: 'fullscreen', label: 'Fullscreen' }
+  ];
+
+  function esc(str) {
+    return window.TSCore ? window.TSCore.escapeHtml(String(str)) : String(str);
+  }
+
+  function buildSelectOptions(options, selected) {
+    var html = '';
+    for (var i = 0; i < options.length; i++) {
+      var sel = options[i].value === selected ? ' selected' : '';
+      html += '<option value="' + esc(options[i].value) + '"' + sel + '>' + esc(options[i].label) + '</option>';
+    }
+    return html;
+  }
+
+  function buildKnotTypeOptions(selected) {
+    var types = window.TSCore ? window.TSCore.ALL_KNOT_TYPES : [];
+    var registry = window.TSCore ? window.TSCore.KNOT_TYPE_REGISTRY : {};
+    var html = '<option value="">(Auto-detect)</option>';
+    for (var i = 0; i < types.length; i++) {
+      var sel = types[i] === selected ? ' selected' : '';
+      var label = registry[types[i]] ? registry[types[i]].displayName : types[i];
+      html += '<option value="' + esc(types[i]) + '"' + sel + '>' + esc(label) + '</option>';
+    }
+    return html;
+  }
+
+  // ── Section builders ──────────────────────────────────────
+
+  function buildGeneralSection() {
+    return '<section id="settings-general" class="settings-section">' +
+      '<h4>Appearance</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Theme</label>' +
+        '<select id="settings-theme" class="form-input">' + buildSelectOptions(AVAILABLE_THEMES, cache.theme) + '</select>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Font Size <span id="settings-font-value">' + cache.fontSize + 'px</span></label>' +
+        '<input type="range" id="settings-font-size" class="form-range" min="9" max="24" step="1" value="' + cache.fontSize + '">' +
+      '</div>' +
+      '<h4>Layout</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Default Graph Layout</label>' +
+        '<select id="settings-layout" class="form-input">' + buildSelectOptions(AVAILABLE_LAYOUTS, cache.layout) + '</select>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Default View Mode</label>' +
+        '<select id="settings-view-mode" class="form-input">' + buildSelectOptions(AVAILABLE_VIEW_MODES, cache.viewMode) + '</select>' +
+      '</div>' +
+      '<h4>Behavior</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label-check"><input type="checkbox" id="settings-autosave"' + (cache.autosaveEnabled ? ' checked' : '') + '> Enable auto-save</label>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label-check"><input type="checkbox" id="settings-restore-panels"' + (cache.restorePanels ? ' checked' : '') + '> Restore panel state on load</label>' +
+      '</div>' +
+      '<div class="form-group" style="margin-top:16px">' +
+        '<button class="btn btn-secondary btn-small" id="settings-reset-tips">Reset Tips &amp; Tutorials</button>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function buildEditorSection() {
+    return '<section id="settings-editor" class="settings-section" hidden>' +
+      '<h4>Defaults</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Default Knot Type for New Nodes</label>' +
+        '<select id="settings-default-knot-type" class="form-input">' + buildKnotTypeOptions(cache.defaultKnotType) + '</select>' +
+        '<p class="form-hint">Used when adding a new knot. Auto-detect uses parser heuristics.</p>' +
+      '</div>' +
+      '<h4>Graph</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label-check"><input type="checkbox" id="settings-minimap"' + (cache.showMinimap ? ' checked' : '') + '> Show minimap</label>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label-check"><input type="checkbox" id="settings-animation"' + (cache.graphAnimation ? ' checked' : '') + '> Animate graph layout</label>' +
+        '<p class="form-hint">Disable for better performance on large stories.</p>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function getDefaultSystemPrompt() {
+    return (window.ai && window.ai.DEFAULT_SYSTEM_PROMPT) ? window.ai.DEFAULT_SYSTEM_PROMPT : '';
+  }
+
+  function buildAISection() {
+    var s = aiSettings || {};
+    var provider = s.provider || 'anthropic';
+    var providerConfig = (s.providers && s.providers[provider]) || {};
+    var temp = s.temperature !== undefined ? s.temperature : 0.7;
+    var depth = s.contextDepth || 2;
+    // Show stored prompt if set, otherwise show the built-in default
+    var systemPromptValue = s.systemPrompt || getDefaultSystemPrompt();
+
+    return '<section id="settings-ai" class="settings-section" hidden>' +
+      '<h4>Provider</h4>' +
+      '<div class="form-group">' +
+        '<select id="settings-ai-provider" class="form-input">' +
+          '<option value="anthropic"' + (provider === 'anthropic' ? ' selected' : '') + '>Anthropic (Claude)</option>' +
+          '<option value="openai"' + (provider === 'openai' ? ' selected' : '') + '>OpenAI</option>' +
+          '<option value="gemini"' + (provider === 'gemini' ? ' selected' : '') + '>Google Gemini</option>' +
+          '<option value="ollama"' + (provider === 'ollama' ? ' selected' : '') + '>Ollama (local)</option>' +
+          '<option value="openrouter"' + (provider === 'openrouter' ? ' selected' : '') + '>OpenRouter</option>' +
+        '</select>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">API Key</label>' +
+        '<input type="password" id="settings-ai-api-key" class="form-input" placeholder="Enter your API key..." value="' + esc(providerConfig.apiKey || '') + '">' +
+        '<p class="form-hint">Your key is stored locally in IndexedDB. Never sent anywhere except the provider API.</p>' +
+      '</div>' +
+      '<div class="form-group" id="settings-ai-base-url-group" style="display:' + (provider === 'ollama' ? '' : 'none') + '">' +
+        '<label class="form-label">Ollama Base URL</label>' +
+        '<div style="display:flex;gap:6px">' +
+          '<input type="text" id="settings-ai-base-url" class="form-input" value="' + esc(providerConfig.baseUrl || 'http://localhost:11434') + '" style="flex:1">' +
+          '<button class="btn btn-secondary btn-small" id="settings-ai-fetch-models">Fetch Models</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Model</label>' +
+        '<select id="settings-ai-model" class="form-input"></select>' +
+      '</div>' +
+      '<h4>Generation</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Temperature <span id="settings-ai-temp-value">' + temp + '</span></label>' +
+        '<input type="range" id="settings-ai-temperature" min="0" max="1" step="0.1" value="' + temp + '" class="form-range">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Max Tokens</label>' +
+        '<input type="number" id="settings-ai-max-tokens" class="form-input" value="' + (s.maxTokens || 4096) + '" min="256" max="16384" step="256">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Writing Style</label>' +
+        '<select id="settings-ai-tone" class="form-input">' +
+          '<option value=""' + (!(s.tonePreset) ? ' selected' : '') + '>None (default)</option>' +
+          '<option value="noir"' + (s.tonePreset === 'noir' ? ' selected' : '') + '>Noir</option>' +
+          '<option value="whimsical"' + (s.tonePreset === 'whimsical' ? ' selected' : '') + '>Whimsical</option>' +
+          '<option value="horror"' + (s.tonePreset === 'horror' ? ' selected' : '') + '>Horror</option>' +
+          '<option value="literary"' + (s.tonePreset === 'literary' ? ' selected' : '') + '>Literary</option>' +
+          '<option value="gothic"' + (s.tonePreset === 'gothic' ? ' selected' : '') + '>Gothic</option>' +
+          '<option value="minimalist"' + (s.tonePreset === 'minimalist' ? ' selected' : '') + '>Minimalist</option>' +
+          '<option value="pulp"' + (s.tonePreset === 'pulp' ? ' selected' : '') + '>Pulp Adventure</option>' +
+          '<option value="fairy_tale"' + (s.tonePreset === 'fairy_tale' ? ' selected' : '') + '>Fairy Tale</option>' +
+        '</select>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Context Depth <span id="settings-ai-depth-value">' + depth + '</span> hops</label>' +
+        '<input type="range" id="settings-ai-context-depth" min="1" max="3" step="1" value="' + depth + '" class="form-range">' +
+        '<p class="form-hint">How many hops of neighboring scenes to include in AI context.</p>' +
+      '</div>' +
+      '<h4>System Prompt</h4>' +
+      '<div class="form-group">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">' +
+          '<label class="form-label" style="margin-bottom:0">System Prompt</label>' +
+          '<button class="btn btn-link btn-small" id="settings-ai-revert-prompt" title="Revert to default system prompt">Revert to Default</button>' +
+        '</div>' +
+        '<textarea id="settings-ai-system-prompt" class="form-input" rows="12" placeholder="The base system prompt sent with every AI request...">' + esc(systemPromptValue) + '</textarea>' +
+        '<p class="form-hint">The core instructions sent to the AI. Edit to customize behavior, or revert to restore the built-in default.</p>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Additional Instructions</label>' +
+        '<textarea id="settings-ai-custom-prompt" class="form-input" rows="3" placeholder="Extra instructions appended after the system prompt (e.g. story tone, genre conventions)...">' + esc(s.customSystemPrompt || '') + '</textarea>' +
+        '<p class="form-hint">Appended after the system prompt. Use this for project-specific notes without modifying the base prompt.</p>' +
+      '</div>' +
+      '<h4>Custom Actions</h4>' +
+      '<p class="form-hint" style="margin-bottom:8px">Create reusable action buttons. Use {knotName} and {knotSource} as placeholders.</p>' +
+      '<div id="settings-ai-custom-actions-list"></div>' +
+      '<button class="btn btn-link btn-small" id="settings-ai-add-custom-action" style="margin-top:4px">+ Add Action</button>' +
+    '</section>';
+  }
+
+  function buildStorySection() {
+    var b = storyBible || {};
+    return '<section id="settings-story" class="settings-section" hidden>' +
+      '<p class="form-hint" style="margin-bottom:12px">Persistent context the AI receives with every request. Auto-populates when you load a story.</p>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Characters</label>' +
+        '<textarea id="settings-bible-characters" class="form-input" rows="3" placeholder="Main characters, their traits, relationships...">' + esc(b.characters || '') + '</textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Setting</label>' +
+        '<textarea id="settings-bible-setting" class="form-input" rows="2" placeholder="World, time period, locations...">' + esc(b.setting || '') + '</textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Tone & Style</label>' +
+        '<textarea id="settings-bible-tone" class="form-input" rows="2" placeholder="Writing style, mood, genre conventions...">' + esc(b.tone || '') + '</textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Plot Points</label>' +
+        '<textarea id="settings-bible-plot-points" class="form-input" rows="3" placeholder="Key plot points, story beats...">' + esc(b.plotPoints || '') + '</textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Conventions</label>' +
+        '<textarea id="settings-bible-conventions" class="form-input" rows="2" placeholder="Naming conventions, Ink patterns used...">' + esc(b.conventions || '') + '</textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Custom Notes</label>' +
+        '<textarea id="settings-bible-custom" class="form-input" rows="2" placeholder="Anything else the AI should know...">' + esc(b.custom || '') + '</textarea>' +
+      '</div>' +
+      '<div class="form-group" style="margin-top:8px">' +
+        '<button class="btn btn-accent btn-small" id="settings-bible-auto">Auto-Extract from Story</button>' +
+      '</div>' +
+    '</section>';
+  }
+
+  // ── Modal HTML ────────────────────────────────────────────
+
+  function buildModalHTML() {
+    var navHTML = '';
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      var c = CATEGORIES[i];
+      var cls = c.id === activeCategory ? ' active' : '';
+      navHTML += '<button class="settings-nav-item' + cls + '" data-settings-cat="' + c.id + '">' +
+        '<span class="settings-nav-icon">' + c.icon + '</span> ' + c.label + '</button>';
+    }
+
+    return '<div class="node-editor-backdrop"></div>' +
+      '<div class="node-editor-dialog settings-dialog">' +
+        '<div class="node-editor-header">' +
+          '<h3>Settings</h3>' +
+          '<button class="btn btn-icon" id="settings-fullscreen" title="Toggle fullscreen">' +
+            '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 2h3v1.5H3.5V5H2V2zm7 0h3v3h-1.5V3.5H9V2zM2 9h1.5v1.5H5V12H2V9zm8.5 1.5V9H12v3H9v-1.5h1.5z"/></svg>' +
+          '</button>' +
+          '<button class="btn btn-icon node-editor-close" id="settings-close">&times;</button>' +
+        '</div>' +
+        '<div class="settings-layout">' +
+          '<nav class="settings-nav">' + navHTML + '</nav>' +
+          '<div class="settings-content">' +
+            buildGeneralSection() +
+            buildEditorSection() +
+            buildAISection() +
+            buildStorySection() +
+          '</div>' +
+        '</div>' +
+        '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
+          '<button class="btn btn-secondary" id="settings-cancel">Cancel</button>' +
+          '<button class="btn btn-primary" id="settings-save">Save</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  // ── Modal interaction ─────────────────────────────────────
+
+  function ensureModal() {
+    if (modalEl) return modalEl;
+    modalEl = document.getElementById('settings-modal');
+    if (!modalEl) {
+      modalEl = document.createElement('div');
+      modalEl.id = 'settings-modal';
+      modalEl.className = 'node-editor-modal';
+      modalEl.hidden = true;
+      document.body.appendChild(modalEl);
+    }
+    return modalEl;
+  }
+
+  function openModal(category) {
+    var modal = ensureModal();
+    activeCategory = category || 'general';
+
+    // Refresh cache before opening
+    loadCache();
+
+    // Rebuild modal contents (includes AI and Story sections from current state)
+    modal.innerHTML = buildModalHTML();
+    modal.hidden = false;
+
+    switchCategory(activeCategory);
+    bindModalEvents();
+
+    // Post-render: populate model list and custom actions
+    populateModelList(aiSettings ? aiSettings.provider : 'anthropic');
+    renderCustomActionsEditor();
+  }
+
+  function closeModal() {
+    if (modalEl) {
+      modalEl.hidden = true;
+      // Reset fullscreen state
+      var dialog = modalEl.querySelector('.node-editor-dialog');
+      if (dialog) dialog.classList.remove('node-editor-fullscreen');
+    }
+  }
+
+  function switchCategory(catId) {
+    activeCategory = catId;
+    if (!modalEl) return;
+
+    var navItems = modalEl.querySelectorAll('.settings-nav-item');
+    for (var i = 0; i < navItems.length; i++) {
+      navItems[i].classList.toggle('active', navItems[i].getAttribute('data-settings-cat') === catId);
+    }
+
+    var sections = modalEl.querySelectorAll('.settings-section');
+    for (var j = 0; j < sections.length; j++) {
+      sections[j].hidden = sections[j].id !== 'settings-' + catId;
+    }
+  }
+
+  // ── Modal event binding ───────────────────────────────────
+
+  function bindModalEvents() {
+    if (!modalEl) return;
+
+    // Close/cancel
+    var backdrop = modalEl.querySelector('.node-editor-backdrop');
+    if (backdrop) backdrop.addEventListener('click', closeModal);
+    var closeBtn = modalEl.querySelector('#settings-close');
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    var cancelBtn = modalEl.querySelector('#settings-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+    // Fullscreen toggle
+    var fullscreenBtn = modalEl.querySelector('#settings-fullscreen');
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', function () {
+        var dialog = modalEl.querySelector('.node-editor-dialog');
+        if (dialog) dialog.classList.toggle('node-editor-fullscreen');
+      });
+    }
+
+    // Save
+    var saveBtn = modalEl.querySelector('#settings-save');
+    if (saveBtn) saveBtn.addEventListener('click', saveAndClose);
+
+    // Nav switching
+    var navItems = modalEl.querySelectorAll('.settings-nav-item');
+    for (var i = 0; i < navItems.length; i++) {
+      navItems[i].addEventListener('click', function () {
+        switchCategory(this.getAttribute('data-settings-cat'));
+      });
+    }
+
+    // --- General section ---
+
+    var themeSelect = modalEl.querySelector('#settings-theme');
+    if (themeSelect) {
+      themeSelect.addEventListener('change', function () {
+        applyTheme(this.value);
+        document.querySelectorAll('#theme-menu .theme-picker-item').forEach(function (t) {
+          t.classList.toggle('active', t.getAttribute('data-theme') === themeSelect.value);
+        });
+      });
+    }
+
+    var fontRange = modalEl.querySelector('#settings-font-size');
+    var fontValue = modalEl.querySelector('#settings-font-value');
+    if (fontRange) {
+      fontRange.addEventListener('input', function () {
+        if (fontValue) fontValue.textContent = this.value + 'px';
+        applyFontSize(parseInt(this.value, 10));
+      });
+    }
+
+    var resetTipsBtn = modalEl.querySelector('#settings-reset-tips');
+    if (resetTipsBtn) {
+      resetTipsBtn.addEventListener('click', function () {
+        var keys = ['tutorial_done', 'tutorial_graph', 'tutorial_editor',
+                    'tutorial_validation', 'tutorial_templates', 'tutorial_patterns'];
+        for (var k = 0; k < keys.length; k++) {
+          try { localStorage.removeItem(LS_PREFIX + keys[k]); } catch (e) { /* ignore */ }
+        }
+        resetTipsBtn.textContent = 'Tips reset!';
+        setTimeout(function () { resetTipsBtn.textContent = 'Reset Tips & Tutorials'; }, 2000);
+      });
+    }
+
+    // --- AI section ---
+
+    var providerSelect = modalEl.querySelector('#settings-ai-provider');
+    if (providerSelect) providerSelect.addEventListener('change', onProviderChange);
+
+    var tempSlider = modalEl.querySelector('#settings-ai-temperature');
+    var tempValueEl = modalEl.querySelector('#settings-ai-temp-value');
+    if (tempSlider) {
+      tempSlider.addEventListener('input', function () {
+        if (tempValueEl) tempValueEl.textContent = this.value;
+      });
+    }
+
+    var depthSlider = modalEl.querySelector('#settings-ai-context-depth');
+    var depthValueEl = modalEl.querySelector('#settings-ai-depth-value');
+    if (depthSlider) {
+      depthSlider.addEventListener('input', function () {
+        if (depthValueEl) depthValueEl.textContent = this.value;
+      });
+    }
+
+    var fetchModelsBtn = modalEl.querySelector('#settings-ai-fetch-models');
+    if (fetchModelsBtn) fetchModelsBtn.addEventListener('click', fetchOllamaModels);
+
+    // Revert system prompt to default
+    var revertPromptBtn = modalEl.querySelector('#settings-ai-revert-prompt');
+    if (revertPromptBtn) {
+      revertPromptBtn.addEventListener('click', function () {
+        var promptEl = modalEl.querySelector('#settings-ai-system-prompt');
+        if (promptEl) {
+          promptEl.value = getDefaultSystemPrompt();
+          revertPromptBtn.textContent = 'Reverted!';
+          setTimeout(function () { revertPromptBtn.textContent = 'Revert to Default'; }, 1500);
+        }
+      });
+    }
+
+    var addActionBtn = modalEl.querySelector('#settings-ai-add-custom-action');
+    if (addActionBtn) {
+      addActionBtn.addEventListener('click', function () {
+        var list = modalEl.querySelector('#settings-ai-custom-actions-list');
+        if (list) {
+          var idx = list.children.length;
+          list.appendChild(createCustomActionRow({ name: '', prompt: '' }, idx));
+        }
+      });
+    }
+
+    // --- Story section ---
+
+    var autoExtractBtn = modalEl.querySelector('#settings-bible-auto');
+    if (autoExtractBtn) {
+      autoExtractBtn.addEventListener('click', function () {
+        if (!window.ai || !window.ai.autoExtractStoryBible) return;
+        var bible = window.ai.autoExtractStoryBible(currentStoryName);
+        var fields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
+        for (var fi = 0; fi < fields.length; fi++) {
+          var elId = 'settings-bible-' + fields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
+          var el = modalEl.querySelector('#' + elId);
+          if (el && bible[fields[fi]]) el.value = bible[fields[fi]];
+        }
+      });
+    }
+  }
+
+  // ── AI provider logic ─────────────────────────────────────
+
+  function onProviderChange() {
+    if (!modalEl || !aiSettings) return;
+
+    var providerEl = modalEl.querySelector('#settings-ai-provider');
+    var apiKeyEl = modalEl.querySelector('#settings-ai-api-key');
+    var baseUrlGroup = modalEl.querySelector('#settings-ai-base-url-group');
+    var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
+
+    // Save current provider's key before switching
+    var prevProvider = aiSettings.provider || 'anthropic';
+    if (apiKeyEl && aiSettings.providers[prevProvider]) {
+      aiSettings.providers[prevProvider].apiKey = apiKeyEl.value.trim();
+    }
+    if (prevProvider === 'ollama' && baseUrlEl && aiSettings.providers[prevProvider]) {
+      aiSettings.providers[prevProvider].baseUrl = baseUrlEl.value.trim();
+    }
+
+    var provider = providerEl ? providerEl.value : 'anthropic';
+    aiSettings.provider = provider;
+    var providerConfig = aiSettings.providers[provider] || {};
+
+    if (apiKeyEl) apiKeyEl.value = providerConfig.apiKey || '';
+    if (baseUrlGroup) baseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
+    if (baseUrlEl) baseUrlEl.value = providerConfig.baseUrl || 'http://localhost:11434';
+
+    populateModelList(provider, true);
+  }
+
+  function populateModelList(provider, switchedProvider) {
+    if (!modalEl) return;
+    var modelSelect = modalEl.querySelector('#settings-ai-model');
+    if (!modelSelect) return;
+
+    var models = (window.aiProviders && window.aiProviders.PROVIDER_MODELS)
+      ? window.aiProviders.PROVIDER_MODELS[provider] || []
+      : [];
+    var defaults = (window.aiProviders && window.aiProviders.PROVIDER_DEFAULTS) || {};
+    var currentModel = aiSettings ? aiSettings.model : '';
+
+    // When actively switching providers, select that provider's default model
+    var targetModel = switchedProvider ? (defaults[provider] || '') : currentModel;
+
+    modelSelect.innerHTML = '';
+    var foundTarget = false;
+    for (var i = 0; i < models.length; i++) {
+      var opt = document.createElement('option');
+      opt.value = models[i];
+      opt.textContent = models[i];
+      if (models[i] === targetModel) { opt.selected = true; foundTarget = true; }
+      modelSelect.appendChild(opt);
+    }
+    // If target model not in list, add it
+    if (targetModel && !foundTarget) {
+      var opt = document.createElement('option');
+      opt.value = targetModel;
+      opt.textContent = targetModel + (switchedProvider ? '' : ' (current)');
+      opt.selected = true;
+      modelSelect.insertBefore(opt, modelSelect.firstChild);
+    }
+  }
+
+  function fetchOllamaModels() {
+    if (!modalEl) return;
+    var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
+    var fetchBtn = modalEl.querySelector('#settings-ai-fetch-models');
+    var baseUrl = baseUrlEl ? baseUrlEl.value : 'http://localhost:11434';
+
+    if (fetchBtn) fetchBtn.textContent = 'Fetching...';
+
+    window.aiProviders.listOllamaModels(baseUrl).then(function (models) {
+      window.aiProviders.PROVIDER_MODELS.ollama = models;
+      populateModelList('ollama');
+      if (fetchBtn) fetchBtn.textContent = 'Fetch Models';
+    }).catch(function (err) {
+      if (fetchBtn) fetchBtn.textContent = 'Fetch Models';
+      alert('Could not reach Ollama at ' + baseUrl + ': ' + err.message);
+    });
+  }
+
+  // ── Custom Actions editor ─────────────────────────────────
+
+  function renderCustomActionsEditor() {
+    if (!modalEl) return;
+    var list = modalEl.querySelector('#settings-ai-custom-actions-list');
+    if (!list) return;
+    list.innerHTML = '';
+    var actions = (aiSettings && aiSettings.customActions) || [];
+    for (var i = 0; i < actions.length; i++) {
+      list.appendChild(createCustomActionRow(actions[i], i));
+    }
+  }
+
+  function createCustomActionRow(action, idx) {
+    var row = document.createElement('div');
+    row.className = 'ai-custom-action-row';
+    row.setAttribute('data-idx', idx);
+    row.innerHTML =
+      '<input type="text" class="form-input form-input-sm ai-ca-name" placeholder="Action name" value="' + esc(action.name || '') + '">' +
+      '<textarea class="form-input form-input-sm ai-ca-prompt" rows="2" placeholder="Prompt template... use {knotName} and {knotSource}">' + esc(action.prompt || '') + '</textarea>' +
+      '<button class="btn btn-icon ai-ca-remove" title="Remove">&times;</button>';
+    row.querySelector('.ai-ca-remove').addEventListener('click', function () {
+      row.remove();
+    });
+    return row;
+  }
+
+  function readCustomActionsFromEditor() {
+    if (!modalEl) return [];
+    var list = modalEl.querySelector('#settings-ai-custom-actions-list');
+    if (!list) return [];
+    var rows = list.querySelectorAll('.ai-custom-action-row');
+    var actions = [];
+    rows.forEach(function (row) {
+      var name = row.querySelector('.ai-ca-name').value.trim();
+      var prompt = row.querySelector('.ai-ca-prompt').value.trim();
+      if (name && prompt) actions.push({ name: name, prompt: prompt });
+    });
+    return actions;
+  }
+
+  // ── Save ──────────────────────────────────────────────────
+
+  function saveAndClose() {
+    if (!modalEl) return;
+
+    // ── General ──
+    var themeEl = modalEl.querySelector('#settings-theme');
+    var fontEl = modalEl.querySelector('#settings-font-size');
+    var layoutEl = modalEl.querySelector('#settings-layout');
+    var viewModeEl = modalEl.querySelector('#settings-view-mode');
+    var autosaveEl = modalEl.querySelector('#settings-autosave');
+    var restoreEl = modalEl.querySelector('#settings-restore-panels');
+
+    if (themeEl) set('theme', themeEl.value);
+    if (fontEl) set('fontSize', parseInt(fontEl.value, 10));
+    if (layoutEl) set('layout', layoutEl.value);
+    if (viewModeEl) set('viewMode', viewModeEl.value);
+    if (autosaveEl) set('autosaveEnabled', autosaveEl.checked);
+    if (restoreEl) set('restorePanels', restoreEl.checked);
+
+    // ── Editor ──
+    var knotTypeEl = modalEl.querySelector('#settings-default-knot-type');
+    var minimapEl = modalEl.querySelector('#settings-minimap');
+    var animationEl = modalEl.querySelector('#settings-animation');
+
+    if (knotTypeEl) set('defaultKnotType', knotTypeEl.value);
+    if (minimapEl) set('showMinimap', minimapEl.checked);
+    if (animationEl) set('graphAnimation', animationEl.checked);
+
+    // ── AI ──
+    if (aiSettings) {
+      var providerEl = modalEl.querySelector('#settings-ai-provider');
+      var apiKeyEl = modalEl.querySelector('#settings-ai-api-key');
+      var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
+      var modelEl = modalEl.querySelector('#settings-ai-model');
+      var tempEl = modalEl.querySelector('#settings-ai-temperature');
+      var maxTokensEl = modalEl.querySelector('#settings-ai-max-tokens');
+      var toneEl = modalEl.querySelector('#settings-ai-tone');
+      var depthEl = modalEl.querySelector('#settings-ai-context-depth');
+      var promptEl = modalEl.querySelector('#settings-ai-custom-prompt');
+
+      var provider = providerEl ? providerEl.value : aiSettings.provider;
+      if (!aiSettings.providers[provider]) aiSettings.providers[provider] = {};
+      if (apiKeyEl) aiSettings.providers[provider].apiKey = apiKeyEl.value.trim();
+      if (provider === 'ollama' && baseUrlEl) {
+        aiSettings.providers[provider].baseUrl = baseUrlEl.value.trim();
+      }
+
+      var systemPromptEl = modalEl.querySelector('#settings-ai-system-prompt');
+
+      aiSettings.provider = provider;
+      aiSettings.model = modelEl ? modelEl.value : aiSettings.model;
+      aiSettings.temperature = tempEl ? parseFloat(tempEl.value) : 0.7;
+      aiSettings.maxTokens = maxTokensEl ? parseInt(maxTokensEl.value, 10) : 4096;
+      aiSettings.tonePreset = toneEl ? toneEl.value : '';
+      aiSettings.contextDepth = depthEl ? parseInt(depthEl.value, 10) : 2;
+      aiSettings.customSystemPrompt = promptEl ? promptEl.value : '';
+      aiSettings.customActions = readCustomActionsFromEditor();
+
+      // Store system prompt — empty string means "use built-in default"
+      var newPrompt = systemPromptEl ? systemPromptEl.value : '';
+      aiSettings.systemPrompt = (newPrompt === getDefaultSystemPrompt()) ? '' : newPrompt;
+
+      // Persist to IndexedDB
+      if (window.aiStore) {
+        window.aiStore.saveSettings(aiSettings).catch(function (err) {
+          console.error('[Settings] Failed to save AI settings:', err);
+        });
+      }
+    }
+
+    // ── Story Bible ──
+    var bibleFields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
+    var bible = { storyName: currentStoryName };
+    for (var fi = 0; fi < bibleFields.length; fi++) {
+      var elId = 'settings-bible-' + bibleFields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
+      var el = modalEl.querySelector('#' + elId);
+      bible[bibleFields[fi]] = el ? el.value : '';
+    }
+    storyBible = bible;
+
+    if (currentStoryName && window.aiStore) {
+      window.aiStore.saveStoryBible(currentStoryName, bible).catch(function (err) {
+        console.error('[Settings] Failed to save story bible:', err);
+      });
+    }
+
+    // ── Apply ──
+    applyTheme(get('theme'));
+    applyFontSize(get('fontSize'));
+    applyMinimap(get('showMinimap'));
+
+    // Notify AI panel
+    if (window.TSCore) {
+      window.TSCore.emit('settings:ai-saved', aiSettings);
+      window.TSCore.emit('settings:bible-saved', storyBible);
+    }
+
+    closeModal();
+
+    if (window.editor && window.editor.showToast) {
+      window.editor.showToast('Settings saved');
+    }
+  }
+
+  // ── Init ──────────────────────────────────────────────────
+
+  function init() {
+    loadCache();
+    applyMinimap(cache.showMinimap);
+    applyTypeFilters(cache.typeFilters);
+    console.log('[TellStory] settings.js loaded');
+  }
+
+  // ── Public API ────────────────────────────────────────────
+
+  window.settingsManager = {
+    get: get,
+    set: set,
+    openModal: openModal,
+    closeModal: closeModal,
+    init: init,
+    DEFAULTS: DEFAULTS,
+
+    // AI settings (delegated to IndexedDB via aiStore)
+    getAISettings: getAISettings,
+    setAISettings: setAISettings,
+    getStoryBible: getStoryBible,
+    setStoryBible: setStoryBible,
+    setCurrentStoryName: setCurrentStoryName
+  };
+
+  // Auto-init cache on load
+  init();
+})();

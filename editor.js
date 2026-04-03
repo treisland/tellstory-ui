@@ -1836,6 +1836,8 @@ console.log('[TellStory] editor.js v4 loaded');
     if (window.storyGraph && window.storyGraph.applyTheme) {
       window.storyGraph.applyTheme();
     }
+    // Sync to settings manager
+    if (window.settingsManager) window.settingsManager.set('theme', name);
   }
 
   // Backwards-compatible init: migrate 'light' from old toggle
@@ -1862,6 +1864,7 @@ console.log('[TellStory] editor.js v4 loaded');
   function applyFontSize() {
     document.documentElement.style.setProperty('--editor-font-size', fontSize + 'px');
     try { localStorage.setItem(FONT_SIZE_KEY, fontSize); } catch (e) { /* ignore */ }
+    if (window.settingsManager) window.settingsManager.set('fontSize', fontSize);
   }
 
   // --- Undo Stack ---
@@ -1954,7 +1957,32 @@ console.log('[TellStory] editor.js v4 loaded');
     initStencilTray();
     initInspectorCollapse();
     if (window.aiPanel && window.aiPanel.init) window.aiPanel.init();
+    initModalFullscreen();
     checkFirstRun();
+  }
+
+  // Add fullscreen toggle to all modals that use .node-editor-header
+  function initModalFullscreen() {
+    var headers = document.querySelectorAll('.node-editor-modal .node-editor-header');
+    var expandSvg = '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 2h3v1.5H3.5V5H2V2zm7 0h3v3h-1.5V3.5H9V2zM2 9h1.5v1.5H5V12H2V9zm8.5 1.5V9H12v3H9v-1.5h1.5z"/></svg>';
+    for (var i = 0; i < headers.length; i++) {
+      var header = headers[i];
+      // Skip if already has a fullscreen button
+      if (header.querySelector('.modal-fullscreen-btn')) continue;
+      var closeBtn = header.querySelector('.node-editor-close');
+      if (!closeBtn) continue;
+      var btn = document.createElement('button');
+      btn.className = 'btn btn-icon modal-fullscreen-btn';
+      btn.title = 'Toggle fullscreen';
+      btn.innerHTML = expandSvg;
+      header.insertBefore(btn, closeBtn);
+      btn.addEventListener('click', (function (hdr) {
+        return function () {
+          var dialog = hdr.closest('.node-editor-dialog');
+          if (dialog) dialog.classList.toggle('node-editor-fullscreen');
+        };
+      })(header));
+    }
   }
 
   // Populate all type dropdowns/checkboxes/menus from the registry
@@ -2117,6 +2145,14 @@ console.log('[TellStory] editor.js v4 loaded');
         });
         try { localStorage.removeItem(TUTORIAL_KEY); } catch (e) { /* ignore */ }
         showToast('All tips reset — they\'ll appear again as you use each feature');
+      });
+    }
+
+    // Settings button
+    var btnSettings = document.getElementById('btn-settings');
+    if (btnSettings) {
+      btnSettings.addEventListener('click', function () {
+        if (window.settingsManager) window.settingsManager.openModal('general');
       });
     }
 
@@ -3824,7 +3860,15 @@ console.log('[TellStory] editor.js v4 loaded');
   // ============================================================
 
   function onGraphReady() {
-    // Graph has finished rendering — any post-render tasks go here
+    // Apply persisted layout from settings
+    if (window.settingsManager) {
+      var savedLayout = window.settingsManager.get('layout');
+      if (savedLayout && savedLayout !== 'dagre') {
+        var layoutSelect = document.getElementById('layout-select');
+        if (layoutSelect) layoutSelect.value = savedLayout;
+        if (window.storyGraph) window.storyGraph.setLayout(savedLayout);
+      }
+    }
   }
 
   // ============================================================
@@ -4014,6 +4058,7 @@ console.log('[TellStory] editor.js v4 loaded');
           layoutSelect.value = layoutVal;
           layoutSelect.dispatchEvent(new Event('change'));
         }
+        if (window.settingsManager) window.settingsManager.set('layout', layoutVal);
         closeAllMenus();
         return;
       }
@@ -4026,6 +4071,7 @@ console.log('[TellStory] editor.js v4 loaded');
           viewSelect.value = viewMode;
           viewSelect.dispatchEvent(new Event('change'));
         }
+        if (window.settingsManager) window.settingsManager.set('viewMode', viewMode);
         closeAllMenus();
         return;
       }
@@ -4067,6 +4113,12 @@ console.log('[TellStory] editor.js v4 loaded');
     // Ctrl+Z for undo, Ctrl+Y / Ctrl+Shift+Z for redo, ? for shortcuts
     document.addEventListener('keydown', function (e) {
       if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      // Ctrl+, for Settings
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        if (window.settingsManager) window.settingsManager.openModal('general');
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
@@ -5368,6 +5420,8 @@ console.log('[TellStory] editor.js v4 loaded');
     function closeModal() {
       modal.hidden = true;
       errorEl.hidden = true;
+      var dialog = modal.querySelector('.node-editor-dialog');
+      if (dialog) dialog.classList.remove('node-editor-fullscreen');
     }
 
     btnCancel && btnCancel.addEventListener('click', closeModal);
@@ -7169,6 +7223,10 @@ console.log('[TellStory] editor.js v4 loaded');
     deleteChoice: deleteChoice,
     showConfirmDialog: showConfirmDialog,
     deleteVarMutation: deleteVarMutation,
+
+    // Theme & appearance
+    setTheme: setTheme,
+    applyFontSize: function (size) { fontSize = size; applyFontSize(); },
 
     // Expose state via getters
     get state() { return state; }
