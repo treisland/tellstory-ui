@@ -725,9 +725,10 @@
       if (window.refreshOutputProblems) window.refreshOutputProblems();
     }
 
-    // Apply to selected knot (single knot responses) — with diff preview
+    // Apply to selected knot — only for single-knot responses or when no multi-knot buttons will show
     var selectedKnot = window.editor && window.editor.state && window.editor.state.selectedKnot;
-    if (selectedKnot && inkCode) {
+    var parsedKnotCount = inkCode ? (inkCode.match(/^===\s*\w+\s*===/gm) || []).length : 0;
+    if (selectedKnot && inkCode && parsedKnotCount <= 1) {
       var applyBtn = document.createElement('button');
       applyBtn.className = 'ai-msg-action-btn';
       applyBtn.textContent = 'Apply to ' + selectedKnot;
@@ -757,44 +758,44 @@
       hasButtons = true;
     }
 
-    // Multi-knot responses: decide between Update/Insert based on whether knots exist
+    // Multi-knot responses: smart button based on content
     if (inkCode && /===\s*\w+\s*===/m.test(inkCode)) {
       var parsed = window.aiInk.parseKnotsFromSource(inkCode);
       var existingKnots = window.editor && window.editor.state && window.editor.state.parsedData
         ? window.editor.state.parsedData.knots : {};
-      var hasExisting = parsed.some(function (k) { return !!existingKnots[k.name]; });
-      var hasNew = parsed.some(function (k) { return !existingKnots[k.name]; });
+      var existingList = parsed.filter(function (k) { return !!existingKnots[k.name]; });
+      var newList = parsed.filter(function (k) { return !existingKnots[k.name]; });
 
-      // "Update existing knots" — replaces knots that already exist in the story
-      if (hasExisting) {
+      if (existingList.length > 0 && newList.length > 0) {
+        // Mixed: updated existing + new knots — single "Apply All" button
+        var applyAllBtn = document.createElement('button');
+        applyAllBtn.className = 'ai-msg-action-btn ai-msg-action-primary';
+        applyAllBtn.textContent = 'Apply All (' + existingList.length + ' updated, ' + newList.length + ' new)';
+        applyAllBtn.addEventListener('click', function () {
+          replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
+          insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
+          markApplied(applyAllBtn, actionsDiv);
+        });
+        actionsDiv.appendChild(applyAllBtn);
+        hasButtons = true;
+      } else if (existingList.length > 0) {
+        // Only updated existing knots
         var updateBtn = document.createElement('button');
         updateBtn.className = 'ai-msg-action-btn';
-        updateBtn.textContent = 'Update existing knots';
+        updateBtn.textContent = 'Update ' + existingList.length + ' knot' + (existingList.length !== 1 ? 's' : '');
         updateBtn.addEventListener('click', function () {
-          if (parsed.length >= 2) {
-            // Filter to only existing knots for the partial apply modal
-            showPartialApplyModal(parsed, function (selectedSource) {
-              replaceExistingKnots(selectedSource);
-              markApplied(updateBtn, actionsDiv);
-            });
-          } else {
-            replaceExistingKnots(inkCode);
-            markApplied(updateBtn, actionsDiv);
-          }
+          replaceExistingKnots(inkCode);
+          markApplied(updateBtn, actionsDiv);
         });
         actionsDiv.appendChild(updateBtn);
         hasButtons = true;
-      }
-
-      // "Insert as new knots" — only for knots that don't exist yet
-      if (hasNew) {
-        var newOnly = parsed.filter(function (k) { return !existingKnots[k.name]; });
-        var newSource = newOnly.map(function (k) { return k.source; }).join('\n\n');
+      } else if (newList.length > 0) {
+        // Only new knots
         var insertBtn = document.createElement('button');
         insertBtn.className = 'ai-msg-action-btn';
-        insertBtn.textContent = 'Insert ' + newOnly.length + ' new knot' + (newOnly.length !== 1 ? 's' : '');
+        insertBtn.textContent = 'Insert ' + newList.length + ' new knot' + (newList.length !== 1 ? 's' : '');
         insertBtn.addEventListener('click', function () {
-          insertAsNewKnots(newSource);
+          insertAsNewKnots(inkCode);
           markApplied(insertBtn, actionsDiv);
         });
         actionsDiv.appendChild(insertBtn);
