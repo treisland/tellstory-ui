@@ -4257,11 +4257,13 @@ console.log('[TellStory] editor.js v4 loaded');
     if (btnFontUp) {
       btnFontUp.addEventListener('click', function () {
         if (fontSize < 24) { fontSize++; applyFontSize(); }
+        if (window.storyGraph && window.storyGraph.setFontSize) window.storyGraph.setFontSize(1);
       });
     }
     if (btnFontDown) {
       btnFontDown.addEventListener('click', function () {
         if (fontSize > 9) { fontSize--; applyFontSize(); }
+        if (window.storyGraph && window.storyGraph.setFontSize) window.storyGraph.setFontSize(-1);
       });
     }
     applyFontSize();
