@@ -74,15 +74,6 @@
       });
     }
 
-    // Special modes
-    commands.push({
-      command: '/co-write',
-      label: 'Co-Write Mode',
-      icon: '\u270D',
-      mode: 'co-write',
-      suggested: false
-    });
-
     // Sort all commands alphabetically by label
     commands.sort(function (a, b) {
       return a.label.toLowerCase().localeCompare(b.label.toLowerCase());
@@ -179,9 +170,7 @@
     hideSlashMenu();
     if (dom.aiInput) dom.aiInput.value = '';
 
-    if (item.mode === 'co-write') {
-      enterCoWriteMode();
-    } else if (item.actionId) {
+    if (item.actionId) {
       handleAction(item.actionId);
     } else if (item.customIdx !== undefined) {
       handleCustomAction(item.customIdx);
@@ -440,6 +429,12 @@
     // Story generation opens the wizard instead of chat
     if (actionId === 'generate_story') {
       openWizard();
+      return;
+    }
+
+    // Co-write enters a special mode
+    if (actionId === 'cowrite') {
+      enterCoWriteMode();
       return;
     }
 
@@ -1754,11 +1749,11 @@
         handleAction(cmdText);
         return;
       }
-      // Check co-write mode
-      if (cmdText === 'co_write' || cmdText === 'co-write') {
+      // Check co-write mode (alternate spellings)
+      if (cmdText === 'co-write' || cmdText === 'co_write') {
         dom.aiInput.value = '';
         hideSlashMenu();
-        enterCoWriteMode();
+        handleAction('cowrite');
         return;
       }
       // Check custom actions

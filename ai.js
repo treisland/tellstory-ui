@@ -300,7 +300,8 @@
     buildSystemPrompt: function (s) { return window.aiPrompts.buildSystemPrompt(s); },
     getCharacterDialogueSamples: function (n) { return window.aiPrompts.getCharacterDialogueSamples(n); },
     resolveActionPrompt: function (id) {
-      var ctx = window.aiContext.buildPromptContext({});
+      var storyName = (window.editor && window.editor.state) ? window.editor.state.fileName : '';
+      var ctx = window.aiContext.buildPromptContext({ storyName: storyName });
       return window.aiPrompts.resolvePrompt(id, ctx);
     },
     suggestActions: function () { return window.aiPrompts.suggestCommands(buildEditorState()); },
