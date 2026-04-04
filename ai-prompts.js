@@ -633,20 +633,36 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var existingNote = '';
+        if (ctx.allKnotNames && ctx.allKnotNames.length > 0) {
+          existingNote = '\nExisting scenes: ' + ctx.allKnotNames.join(', ') + '.';
+        }
+        if (ctx.compactVarList) {
+          existingNote += '\nDeclared variables: ' + ctx.compactVarList + '.';
+        }
+
+        var selfContainedRule = 'CRITICAL: Every choice in your response MUST divert to either:\n' +
+          '  (a) An existing scene listed above, OR\n' +
+          '  (b) A new scene you INCLUDE in this same response, OR\n' +
+          '  (c) -> END or -> DONE.\n' +
+          'Do NOT create choices pointing to scenes that don\'t exist and aren\'t in your response.';
+
         if (ctx.danglingTargets && ctx.danglingTargets.length > 0) {
           return 'The scene "' + ctx.knotName + '" has choices pointing to scene(s) that don\'t exist yet: ' +
             ctx.danglingTargets.join(', ') + '.\n\n' +
-            'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-            'Write the scene "' + ctx.danglingTargets[0] + '" to continue the story.\n\n' +
+            'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
+            existingNote + '\n\n' +
+            'Write ALL missing scenes: ' + ctx.danglingTargets.join(', ') + '.\n\n' +
             'Rules:\n' +
-            '- The knot MUST be named === ' + ctx.danglingTargets[0] + ' === (exact match).\n' +
-            '- Include # TYPE tag, prose, and choices or a divert to continue the story.\n' +
-            '- Connect logically from what the reader chose to reach this scene.' + (ctx.typeHint || '') + '\n' +
+            '- Each knot MUST use the exact name from the list above.\n' +
+            '- Include # TYPE tag, prose, and choices or a divert.\n' +
+            '- ' + selfContainedRule + (ctx.typeHint || '') + '\n' +
             '- Match the tone and style of the existing story.\n' +
             '- Return ONLY the ```ink code block.';
         }
         return 'Continue the story from scene "' + ctx.knotName + '". Write the next scene.\n\n' +
-          'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
+          existingNote + '\n\n' +
           'IMPORTANT: Return TWO things in a single ```ink code block:\n' +
           '1. The UPDATED version of "' + ctx.knotName + '" with a new choice or divert added that connects to your new scene.\n' +
           '2. The NEW scene that continues the story.\n\n' +
@@ -654,8 +670,9 @@
           '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice/divert.\n' +
           '- The new scene needs === header, # TYPE tag, prose, and choices or a divert.\n' +
           '- Use snake_case name that describes the scene.' + (ctx.typeHint || '') + '\n' +
+          '- ' + selfContainedRule + '\n' +
           '- Match the tone and style of the existing story.\n' +
-          '- Return ONLY the ```ink code block with both knots.';
+          '- Return ONLY the ```ink code block with all knots.';
       }
     },
 
