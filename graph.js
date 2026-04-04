@@ -699,6 +699,9 @@ console.log('[TellStory] graph.js v3 loaded');
     if (loading) loading.hidden = false;
     if (empty) empty.style.display = 'none';
 
+    // Hide any lingering tooltip before re-render
+    hideTooltip();
+
     // Destroy existing
     if (cy) {
       cy.destroy();
@@ -786,15 +789,26 @@ console.log('[TellStory] graph.js v3 loaded');
       });
 
       // Hover tooltip
+      var tooltipTimer = null;
       cy.on('mouseover', 'node', function (evt) {
+        clearTimeout(tooltipTimer);
         var node = evt.target;
         var preview = node.data('contentPreview') || node.id();
         var renderedPos = node.renderedPosition();
         var containerRect = container.getBoundingClientRect();
         showTooltip(preview, containerRect.left + renderedPos.x, containerRect.top + renderedPos.y);
+        // Safety: auto-hide after 4 seconds in case mouseout doesn't fire
+        tooltipTimer = setTimeout(hideTooltip, 4000);
       });
 
       cy.on('mouseout', 'node', function () {
+        clearTimeout(tooltipTimer);
+        hideTooltip();
+      });
+
+      // Hide tooltip on pan, zoom, or tap on background
+      cy.on('pan zoom tap', function () {
+        clearTimeout(tooltipTimer);
         hideTooltip();
       });
 
