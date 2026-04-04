@@ -2265,7 +2265,7 @@ textarea:focus-visible {
 }
 
 .validation-panel.collapsed .validation-chevron {
-  transform: rotate(-90deg);
+  transform: rotate(-180deg);
 }
 
 .validation-body {
