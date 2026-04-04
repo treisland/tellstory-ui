@@ -142,10 +142,18 @@
       }
     }
 
-    // Ensure -> start divert at top of file if story starts with === start ===
-    var trimmed = source.replace(/^\s+/, '');
-    if (/^===\s*start\s*===/.test(trimmed) && !/^->/.test(trimmed)) {
-      source = '-> start\n\n' + source;
+    // Ensure -> start divert if story has a === start === knot
+    // inkjs requires an explicit divert to enter the first knot
+    var hasStartKnot = /^===\s*start\s*===/m.test(source);
+    var hasStartDivert = /^\s*->\s*start\b/m.test(source);
+    if (hasStartKnot && !hasStartDivert) {
+      // Insert -> start before the first === header (after any VAR declarations)
+      var firstHeaderIdx = source.search(/^===\s*\w+\s*===/m);
+      if (firstHeaderIdx > -1) {
+        source = source.substring(0, firstHeaderIdx) + '-> start\n\n' + source.substring(firstHeaderIdx);
+      } else {
+        source = '-> start\n\n' + source;
+      }
     }
 
     // Ensure blank line before each === header (except the first)
