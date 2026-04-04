@@ -66,7 +66,7 @@
     };
     if (system) body.system = system;
 
-    currentAbort = new AbortController();
+    if (!params._signal) { currentAbort = new AbortController(); params._signal = currentAbort.signal; }
 
     fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -77,7 +77,7 @@
         'anthropic-dangerous-direct-browser-access': 'true'
       },
       body: JSON.stringify(body),
-      signal: currentAbort.signal
+      signal: params._signal
     }).then(function (response) {
       if (!response.ok) {
         return response.text().then(function (t) {
@@ -144,7 +144,7 @@
       stream_options: { include_usage: true }
     };
 
-    currentAbort = new AbortController();
+    if (!params._signal) { currentAbort = new AbortController(); params._signal = currentAbort.signal; }
 
     fetch(endpoint, {
       method: 'POST',
@@ -153,7 +153,7 @@
         'Authorization': authHeader
       },
       body: JSON.stringify(body),
-      signal: currentAbort.signal
+      signal: params._signal
     }).then(function (response) {
       if (!response.ok) {
         return response.text().then(function (t) {
@@ -249,13 +249,13 @@
 
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse&key=' + apiKey;
 
-    currentAbort = new AbortController();
+    if (!params._signal) { currentAbort = new AbortController(); params._signal = currentAbort.signal; }
 
     fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: currentAbort.signal
+      signal: params._signal
     }).then(function (response) {
       if (!response.ok) {
         return response.text().then(function (t) {
@@ -321,7 +321,7 @@
     if (system) allMessages.push({ role: 'system', content: system });
     allMessages = allMessages.concat(messages);
 
-    currentAbort = new AbortController();
+    if (!params._signal) { currentAbort = new AbortController(); params._signal = currentAbort.signal; }
 
     fetch(baseUrl + '/api/chat', {
       method: 'POST',
@@ -332,7 +332,7 @@
         stream: true,
         options: { temperature: temperature, num_predict: maxTokens }
       }),
-      signal: currentAbort.signal
+      signal: params._signal
     }).then(function (response) {
       if (!response.ok) {
         return response.text().then(function (t) {
@@ -396,9 +396,14 @@
     var entry = PROVIDERS[provider];
     if (!entry) {
       onError(new Error('Unknown provider: ' + provider));
-      return;
+      return null;
     }
+    // Create per-call abort controller and store as most recent
+    var controller = new AbortController();
+    currentAbort = controller;
+    params._signal = controller.signal;
     entry.stream(params, onChunk, onDone, onError);
+    return { abort: function () { controller.abort(); } };
   }
 
   function abort() {

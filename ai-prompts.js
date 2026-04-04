@@ -1,0 +1,897 @@
+/* ============================================================
+   TellStory AI — Prompt Templates & Command Registry
+   Single source of truth for ALL prompts sent to the AI.
+   Adding a new command = adding one config object to COMMANDS.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  // ── Ink Syntax Reference ────────────────────────────────���─
+
+  var INK_REFERENCE = [
+    'You are an expert AI assistant for TellStory, an interactive fiction editor using Ink (by Inkle).',
+    'Your code MUST compile without errors. Follow this reference exactly.',
+    '',
+    '## Ink Syntax',
+    '',
+    '### Knots (scenes)',
+    '=== knot_name === marks a scene. Names must be snake_case.',
+    '= stitch_name marks a sub-section within a knot.',
+    '',
+    '### Variables (CRITICAL \u2014 #1 error source)',
+    'VAR name = value \u2014 declare at FILE TOP, before any === knot. Supports: 0, true, false, "string".',
+    '~ name = value \u2014 mutate INSIDE a knot body only. Never at file top.',
+    '~ name++ and ~ name-- for increment/decrement.',
+    '{variable_name} prints a variable inline.',
+    'EVERY variable must be declared with VAR before use. Undeclared variables cause compilation failure.',
+    '',
+    '### Choices',
+    '* [Choice text] -> target \u2014 one-time choice (disappears after selection).',
+    '+ [Choice text] -> target \u2014 sticky choice (stays on revisit).',
+    '** [Nested] \u2014 second-level choice (inside a * or + block).',
+    '* {condition} [Guarded choice] -> target \u2014 only shown when condition is true.',
+    '',
+    'IMPORTANT: If a knot can be revisited (via loop, hub, or sticky choices), ALL its choices MUST use + (sticky).',
+    'If all choices are * (one-time) in a revisitable knot, the reader gets stuck after exhausting them.',
+    '',
+    '### Diverts',
+    '-> knot_name \u2014 jump to another knot.',
+    '-> END \u2014 end the story (uppercase required).',
+    '-> DONE \u2014 end current flow (uppercase required).',
+    '',
+    '### Conditionals (CRITICAL \u2014 #2 error source)',
+    '',
+    'Inline (single line, SHORT text only):',
+    '  { condition: text shown when true }',
+    '  { condition: true text | false text }',
+    '',
+    'Multiline block (for ANYTHING complex):',
+    '  { condition:',
+    '      Text when true.',
+    '      ~ variable = new_value',
+    '    - else:',
+    '      Text when false.',
+    '  }',
+    '',
+    'NEVER put ~ mutations inside { } on a single line. This is INVALID:',
+    '  { condition: ~ var = 1 }      // WRONG \u2014 compiler error',
+    'Instead use a multiline block:',
+    '  { condition:',
+    '      ~ var = 1',
+    '  }',
+    '',
+    'NEVER nest { } inside { } on the same line:',
+    '  { a: { b: text } }           // WRONG \u2014 compiler error',
+    '',
+    '### Gather Points',
+    '- (label) \u2014 collects flow after choices. Can be diverted to within the same knot.',
+    '- without a label just merges flow.',
+    '',
+    '### Sequences',
+    '{first|second|third} \u2014 cycles through (shows next each visit).',
+    '{&one|two|three} \u2014 loops back to start.',
+    '{!once|twice|default} \u2014 once-only sequence.',
+    '',
+    '### Other',
+    '# tag \u2014 metadata tag on a line.',
+    '// comment \u2014 not shown to player.',
+    '<> \u2014 glue (joins text across lines without line break).',
+    '',
+    '## TellStory Conventions',
+    '',
+    '# TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge',
+    '# CHARACTER: Name \u2014 tag a knot with a character.',
+    'Knot names use snake_case. Every non-ending knot needs at least one exit (choice or divert).',
+    'Ending knots use # TYPE: ending and end with -> END on its own line.',
+    '',
+    '## Examples of CORRECT Ink',
+    '',
+    '```ink',
+    '=== tavern ===',
+    '# TYPE: decision',
+    '# CHARACTER: Bard',
+    '',
+    '"Care for a song, traveler?" the bard asks.',
+    '',
+    '* [Approach the bard] -> talk_to_bard',
+    '* [Investigate the figure] -> hooded_figure',
+    '* [Order a drink] -> observe_tavern',
+    '```',
+    '',
+    '```ink',
+    '=== gate_check ===',
+    '# TYPE: gate',
+    '',
+    '{ has_key:',
+    '    The door opens with a click.',
+    '    -> treasure_room',
+    '  - else:',
+    '    The door is locked. You need a key.',
+    '    -> hallway',
+    '}',
+    '```',
+    '',
+    '```ink',
+    '=== shop ===',
+    '# TYPE: hub',
+    '',
+    '"Welcome!" the shopkeeper says.',
+    '',
+    '+ {money >= 5} [Buy potion ($5)]',
+    '  ~ money = money - 5',
+    '  ~ has_potion = true',
+    '  "Excellent choice!"',
+    '  -> shop',
+    '+ [Leave] -> town_square',
+    '```',
+    '',
+    '## CRITICAL RULES \u2014 Your code MUST follow these',
+    '',
+    '1. ALL variables must be declared with VAR at file top before any knot.',
+    '2. Never use ~ at file top or VAR inside a knot.',
+    '3. Never put ~ inside single-line { } conditionals.',
+    '4. Use + (sticky) choices in any knot that can be revisited.',
+    '5. -> END and -> DONE must be uppercase.',
+    '6. Use straight quotes " and \' only. Never curly/smart quotes.',
+    '7. Always leave a blank line between tags and prose.',
+    '8. Every choice must have a valid divert target that exists.',
+    '9. Never put content after a -> divert on the same line.',
+    '10. Wrap all Ink output in ```ink code blocks.'
+  ].join('\n');
+
+  // ── Tone Presets ───────────────────────────────────────────
+
+  var TONE_PRESETS = {
+    noir: 'Write in a hard-boiled noir style. Use clipped sentences, world-weary narration, atmospheric descriptions of shadow and light, moral ambiguity, and a cynical but compelling voice.',
+    whimsical: 'Write in a whimsical, lighthearted style. Use playful language, gentle humor, colorful imagery, and a warm, inviting tone. The world should feel magical and wonder-filled.',
+    horror: 'Write in a horror style. Build dread through atmosphere, not gore. Use unsettling details, unreliable perceptions, creeping tension, and moments of genuine terror. Leave things to the imagination.',
+    literary: 'Write in a literary fiction style. Focus on nuanced character interiority, precise imagery, layered metaphor, and prose that rewards re-reading. Prioritize emotional truth over plot mechanics.',
+    gothic: 'Write in a gothic style. Emphasize brooding atmosphere, decaying grandeur, dark secrets, psychological intensity, and the tension between beauty and horror.',
+    minimalist: 'Write in a minimalist style. Use short, declarative sentences. Let subtext do the heavy lifting. Every word must earn its place. Omit needless description.',
+    pulp: 'Write in a pulpy adventure style. Use vivid action, bold characters, snappy dialogue, cliffhangers, and a breakneck pace. Prioritize excitement over subtlety.',
+    fairy_tale: 'Write in a fairy tale style. Use "once upon a time" conventions, archetypal characters, moral lessons, magical transformations, and a storytelling voice that speaks directly to the reader.'
+  };
+
+  // ── Character Dialogue Samples ─────────────────────────────
+
+  function getCharacterDialogueSamples(characterName) {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData || !characterName) return '';
+    var knots = editor.state.parsedData.knots;
+    var samples = [];
+
+    for (var kn in knots) {
+      var knot = knots[kn];
+      var tags = knot.tags || [];
+      var hasCharTag = false;
+      for (var t = 0; t < tags.length; t++) {
+        if (tags[t].toUpperCase().indexOf('CHARACTER:') === 0) {
+          var charVal = tags[t].substring(10).trim();
+          if (charVal.toLowerCase() === characterName.toLowerCase()) {
+            hasCharTag = true;
+            break;
+          }
+        }
+      }
+      if (!hasCharTag) continue;
+
+      var content = Array.isArray(knot.content) ? knot.content.join('\n') : (knot.content || '');
+      var dialogueLines = content.match(/"[^"]{5,}"/g);
+      if (dialogueLines && dialogueLines.length > 0) {
+        samples.push('From ' + kn + ': ' + dialogueLines.slice(0, 3).join(' | '));
+      }
+      if (samples.length >= 3) break;
+    }
+
+    return samples.length > 0
+      ? 'Existing dialogue samples for ' + characterName + ':\n' + samples.join('\n')
+      : '';
+  }
+
+  // ── System Prompt Builder ──────────────────────────────────
+
+  function buildSystemPrompt(settings) {
+    var base = (settings && settings.systemPrompt) ? settings.systemPrompt : INK_REFERENCE;
+    var prompt = base;
+    if (settings && settings.tonePreset && TONE_PRESETS[settings.tonePreset]) {
+      prompt += '\n\n--- Writing Style ---\n' + TONE_PRESETS[settings.tonePreset];
+    }
+    if (settings && settings.customSystemPrompt) {
+      prompt += '\n\n--- Additional Instructions ---\n' + settings.customSystemPrompt;
+    }
+    return prompt;
+  }
+
+  // ── Command Registry ──────────────────────────────────────
+  // Each command defines: label, icon, slug (for /commands),
+  // mode, requirements, outputMode, and a buildPrompt function.
+  //
+  // buildPrompt receives a ctx object assembled by the orchestrator:
+  //   ctx.knotName, ctx.knotSource, ctx.knotCtx,
+  //   ctx.storyOverview, ctx.validationContext, ctx.variableContext,
+  //   ctx.allKnotNames, ctx.allKnots, ctx.issueMessage,
+  //   ctx.wordCountTarget, ctx.outline, ctx.wizardState,
+  //   ctx.refinePreviousInk, ctx.refinement,
+  //   ctx.compileErrors, ctx.inkCode,
+  //   ctx.danglingTargets, ctx.typeHint,
+  //   ctx.varDecls, ctx.knotSummary,
+  //   ctx.lastContinuityResult
+
+  var COMMANDS = {
+    generate_story: {
+      label: 'Generate Story',
+      icon: '\u2728',
+      slug: '/generate',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount === 0 ? 1.0 : 0.1;
+      }
+    },
+
+    expand_scene: {
+      label: 'Expand Scene',
+      icon: '\uD83D\uDD0D',
+      slug: '/expand',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        var prompt = 'Expand the scene "' + ctx.knotName + '" with richer detail, sensory descriptions, and atmosphere.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Rules:\n' +
+          '- Keep ALL existing choices, diverts, tags, and variables exactly as they are.\n' +
+          '- Add prose BEFORE the choices \u2014 do not change the choices themselves.\n' +
+          '- Maintain the same === header and # TYPE tag.\n' +
+          '- Return the complete expanded knot in a ```ink code block.';
+        if (ctx.wordCountTarget) {
+          prompt += '\n- Target approximately ' + ctx.wordCountTarget + ' words of prose.';
+        }
+        return prompt;
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        if (state.wordCount < 20) return 0.8;
+        if (state.wordCount < 50) return 0.4;
+        return 0;
+      }
+    },
+
+    add_choices: {
+      label: 'Add Choices',
+      icon: '\u2194\uFE0F',
+      slug: '/choices',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        return 'Add 2-3 meaningful choices to scene "' + ctx.knotName + '". Each new choice must lead to a new knot.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Example output format:\n```ink\n=== ' + ctx.knotName + ' ===\n# TYPE: decision\n[existing prose preserved]\n* [Existing choice] -> existing_target\n* [New choice one] -> new_scene_a\n* [New choice two] -> new_scene_b\n\n=== new_scene_a ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n\n=== new_scene_b ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n```\n\n' +
+          'Rules:\n' +
+          '- Preserve ALL existing prose, choices, and tags in "' + ctx.knotName + '".\n' +
+          '- Add new choices AFTER existing ones.\n' +
+          '- Each new target knot must have a # TYPE tag, prose, and at least one exit.\n' +
+          '- Use snake_case for new knot names.';
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        if (!state.hasExit) return 0.9;
+        if (state.choiceCount < 2) return 0.5;
+        return 0;
+      }
+    },
+
+    write_dialogue: {
+      label: 'Write Dialogue',
+      icon: '\uD83D\uDCAC',
+      slug: '/dialogue',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        var prompt = 'Write a dialogue scene for "' + ctx.knotName + '" between the characters present.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Example dialogue in Ink:\n```ink\n=== talk_to_guard ===\n# TYPE: character\n# CHARACTER: Guard\n\n"Halt! State your business," the guard demands.\n\n* ["I\'m here to see the mayor."] -> mayor_visit\n* ["Just passing through."] -> pass_through\n* { has_letter } ["I have a letter for the captain."] -> deliver_letter\n```\n\n' +
+          'Rules:\n' +
+          '- Use quoted text for spoken dialogue.\n' +
+          '- Choices should represent different dialogue responses.\n' +
+          '- Include # CHARACTER tags for speakers.\n' +
+          '- Each choice should lead to a meaningful different outcome.';
+
+        // Inject character dialogue samples
+        if (ctx.knotCtx) {
+          var knot = ctx.allKnots && ctx.allKnots[ctx.knotName];
+          if (knot) {
+            var tags = knot.tags || [];
+            var charSamples = [];
+            for (var t = 0; t < tags.length; t++) {
+              if (tags[t].toUpperCase().indexOf('CHARACTER:') === 0) {
+                var charName = tags[t].substring(10).trim();
+                var samples = getCharacterDialogueSamples(charName);
+                if (samples) charSamples.push(samples);
+              }
+            }
+            if (charSamples.length > 0) {
+              prompt += '\n\n' + charSamples.join('\n\n') +
+                '\n\nMaintain each character\'s established voice and speech patterns.';
+            }
+          }
+        }
+        return prompt;
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.choiceCount > 0 ? 0.3 : 0;
+      }
+    },
+
+    improve: {
+      label: 'Improve',
+      icon: '\u2B06\uFE0F',
+      slug: '/improve',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        var prompt = 'Improve the writing quality of scene "' + ctx.knotName + '". Enhance descriptions and tighten prose.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Rules:\n' +
+          '- Keep the SAME structure: same choices, same diverts, same variables, same tags.\n' +
+          '- Only improve the PROSE \u2014 better word choices, clearer imagery, tighter sentences.\n' +
+          '- Do NOT add or remove choices, diverts, or knots.\n' +
+          '- Return the complete improved knot in a ```ink code block.';
+        if (ctx.wordCountTarget) {
+          prompt += '\n- Target approximately ' + ctx.wordCountTarget + ' words of prose.';
+        }
+        return prompt;
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.wordCount > 30 ? 0.3 : 0;
+      }
+    },
+
+    continue_story: {
+      label: 'Continue',
+      icon: '\u27A1\uFE0F',
+      slug: '/continue',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        return 'Continue the story from scene "' + ctx.knotName + '". Write the next 1-3 scenes that follow.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Rules:\n' +
+          '- Each new knot needs === header, # TYPE tag, prose, and choices or a divert.\n' +
+          '- New knots should connect logically from the current scene\'s choices/diverts.\n' +
+          '- Use snake_case names that describe the scene.\n' +
+          '- At least one new knot should offer meaningful player choices.';
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.hasExit ? 0.4 : 0;
+      }
+    },
+
+    summarize: {
+      label: 'Summarize',
+      icon: '\uD83D\uDCCB',
+      slug: '/summarize',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'text',
+      maxRetries: 0,
+      buildPrompt: function (ctx) {
+        return 'Summarize scene "' + ctx.knotName + '" and explain how it connects to the broader story.\n\nCurrent content:\n```ink\n' + ctx.knotSource + '\n```';
+      },
+      suggestWhen: function () { return 0.1; }
+    },
+
+    fix_issues: {
+      label: 'Fix Errors',
+      icon: '\uD83D\uDD27',
+      slug: '/fix',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        var issues = ctx.validationContext || 'No specific issues detected.';
+        return 'Fix the validation issues in scene "' + ctx.knotName + '".\n\n' +
+          'Issues:\n' + issues + '\n\n' +
+          'Current source:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          (ctx.allKnotNames.length > 0 ? 'Existing knots in story: ' + ctx.allKnotNames.join(', ') + '\n\n' : '') +
+          'Example fix for "broken divert to nonexistent knot":\n' +
+          'Before: * [Go to market] -> market_square  (market_square doesn\'t exist)\n' +
+          'Fix A: Change to existing knot: * [Go to market] -> town_center\n' +
+          'Fix B: Create it:\n```ink\n=== market_square ===\n# TYPE: hub\nThe market is bustling.\n* [Return] -> town_center\n```\n\n' +
+          'Rules:\n' +
+          '1. Return ONLY ```ink code \u2014 no explanation.\n' +
+          '2. Make MINIMUM changes to fix the listed issues.\n' +
+          '3. Preserve all existing prose, choices, tags, and variables.\n' +
+          '4. For missing targets, prefer redirecting to an existing knot.\n' +
+          '5. If creating a new knot, keep it minimal.';
+      },
+      suggestWhen: function (state) {
+        return state.knotErrors > 0 ? 1.0 : 0;
+      }
+    },
+
+    check_continuity: {
+      label: 'Check Continuity',
+      icon: '\uD83D\uDD0E',
+      slug: '/continuity',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      maxRetries: 0,
+      buildPrompt: function (ctx) {
+        // Build compact story summary
+        var knotSummaries = [];
+        var allKnots = ctx.allKnots || {};
+        var names = ctx.allKnotNames || [];
+        for (var i = 0; i < names.length && i < 50; i++) {
+          var k = allKnots[names[i]];
+          if (!k) continue;
+          var content = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
+          var firstLines = content.split('\n').slice(0, 3).join(' ').substring(0, 150);
+          var targets = (k.choices || []).map(function (c) { return c.target; }).filter(Boolean).join(', ');
+          knotSummaries.push(names[i] + ' [' + (k.type || '?') + ']' +
+            (targets ? ' -> ' + targets : '') +
+            ': ' + firstLines);
+        }
+
+        return 'Analyze this Ink interactive fiction story for STRUCTURAL continuity issues only.\n\n' +
+          'ONLY report these categories of issues:\n' +
+          '1. Variables declared (VAR) or set (~) but never read in any condition ({var}), or read but never set\n' +
+          '2. Knots that are completely unreachable (no knot diverts or has a choice targeting them)\n' +
+          '3. Non-ending knots that have zero exits (no choices and no diverts) \u2014 true dead ends\n' +
+          '4. Diverts or choice targets pointing to knots that do not exist\n' +
+          '5. Logical contradictions (e.g., a character dies in one path but appears alive in a later scene reachable from that path)\n\n' +
+          'DO NOT report:\n' +
+          '- Prose quality, writing style, sentence completeness, or subjective story criticism\n' +
+          '- One-time choices (*) as bugs \u2014 they are intentional Ink syntax, not errors\n' +
+          '- Knots "not connecting to a hub" \u2014 not all stories use hub architecture\n' +
+          '- Ending knots having no exits \u2014 endings are supposed to have -> END and nothing else\n' +
+          '- Missing features or suggestions for improvement\n' +
+          '- Ink syntax issues (the validator handles those separately)\n\n' +
+          'Story structure:\n' + knotSummaries.join('\n') + '\n\n' +
+          (ctx.variableContext ? 'Variables:\n' + ctx.variableContext + '\n\n' : '') +
+          (ctx.validationContext ? 'Known validation issues:\n' + ctx.validationContext + '\n\n' : '') +
+          'OUTPUT FORMAT:\n' +
+          '- If no issues: say "No continuity issues found."\n' +
+          '- If issues found: one bullet per issue \u2014 "- [knot_or_var_name]: brief factual description"\n' +
+          '- No code blocks, no fixes, no markdown headers. Under 10 lines total.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.3 : 0;
+      }
+    },
+
+    fix_continuity: {
+      label: 'Fix Continuity',
+      icon: '\u2699\uFE0F',
+      slug: '/fix-continuity',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        if (!ctx.lastContinuityResult) return null;
+
+        // Get full source for only the knots mentioned in the issues
+        var mentionedSources = [];
+        var allKnots = ctx.allKnots || {};
+        var names = ctx.allKnotNames || [];
+        for (var i = 0; i < names.length; i++) {
+          if (ctx.lastContinuityResult.indexOf(names[i]) !== -1) {
+            var knot = allKnots[names[i]];
+            if (knot && knot.rawSource) mentionedSources.push(knot.rawSource);
+          }
+        }
+
+        // Build full story structure
+        var allKnotsList = names.map(function (n) {
+          var k = allKnots[n];
+          if (!k) return n;
+          var targets = (k.choices || []).map(function (c) { return c.target; }).filter(Boolean);
+          var divs = (k.diverts || []).filter(function (d) { return d !== 'END'; });
+          var exits = targets.concat(divs);
+          return n + ' [' + (k.type || '?') + ']' + (exits.length > 0 ? ' -> ' + exits.join(', ') : '') +
+            ((k.diverts || []).indexOf('END') > -1 ? ' -> END' : '');
+        }).join('\n');
+
+        return 'Fix ONLY the specific continuity issues listed below. Do not change anything else.\n\n' +
+          'ISSUES TO FIX:\n' + ctx.lastContinuityResult + '\n\n' +
+          'FULL STORY STRUCTURE (do not modify knots not listed in issues):\n' + allKnotsList + '\n\n' +
+          (mentionedSources.length > 0
+            ? 'CURRENT SOURCE for affected knots:\n```ink\n' + mentionedSources.join('\n\n') + '\n```\n\n'
+            : '') +
+          'STRICT RULES:\n' +
+          '1. Output corrected Ink code ONLY for knots explicitly named in the issues list.\n' +
+          '2. Do NOT output knots that are not broken \u2014 they must remain exactly as they are.\n' +
+          '3. Do NOT remove any existing endings (knots with -> END). Endings are intentional.\n' +
+          '4. Do NOT remove any existing choices or diverts unless the issue specifically requires it.\n' +
+          '5. Every non-ending knot MUST have at least one exit (choice or divert). Do NOT create dead ends.\n' +
+          '6. If a fix requires adding a new target knot, include its full definition.\n' +
+          '7. Preserve all existing content, prose, tags, and variables in affected knots.\n' +
+          '8. Only make the MINIMUM change needed to resolve each listed issue.\n' +
+          '9. Wrap output in ```ink code blocks.';
+      },
+      suggestWhen: function (state) {
+        return state.hasContinuityResult ? 0.5 : 0;
+      }
+    },
+
+    // ── Fix commands (from inspector/output panel) ──────────
+
+    fix_issue: {
+      label: 'Fix Issue',
+      icon: '\uD83D\uDD27',
+      slug: null, // not user-invocable via slash
+      mode: 'fix',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        return 'Fix ONLY this one issue in scene "' + ctx.knotName + '".\n\n' +
+          'ISSUE: ' + ctx.issueMessage + '\n\n' +
+          'CURRENT SOURCE:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          (ctx.allKnotNames.length > 0 ? 'EXISTING KNOTS IN STORY: ' + ctx.allKnotNames.join(', ') + '\n\n' : '') +
+          'EXAMPLE \u2014 Fixing a broken divert:\n' +
+          'Issue: Choice points to "tavern" but that scene doesn\'t exist.\n' +
+          'Before:\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> tavern\n* [Go home] -> home\n```\n' +
+          'After (option A \u2014 fix the divert to an existing knot):\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> town_square\n* [Go home] -> home\n```\n' +
+          'After (option B \u2014 create the missing knot):\n```ink\n=== market ===\n# TYPE: plot\nYou browse the stalls.\n* [Visit the tavern] -> tavern\n* [Go home] -> home\n\n=== tavern ===\n# TYPE: hub\nThe tavern is warm and inviting.\n* [Return to market] -> market\n```\n\n' +
+          'RULES:\n' +
+          '1. Return ONLY the corrected ```ink code block \u2014 no explanations before or after.\n' +
+          '2. Include ONLY "' + ctx.knotName + '" unless you must create a missing target knot.\n' +
+          '3. Make the MINIMUM change. Keep all existing prose, choices, tags, and variables.\n' +
+          '4. Do NOT rewrite, rearrange, add, or remove content beyond the fix.\n' +
+          '5. If the issue is a missing target, prefer using an existing knot from the list above.\n' +
+          '6. If you must create a new knot, make it minimal (TYPE tag + 1-2 lines + choices back).';
+      }
+    },
+
+    fix_compile: {
+      label: 'Fix Compile Error',
+      icon: '\uD83D\uDD27',
+      slug: null,
+      mode: 'fix',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        return 'Fix this Ink compilation error in my story.\n\n' +
+          'ERROR: ' + ctx.issueMessage + '\n\n' +
+          (ctx.varDecls ? 'DECLARED VARIABLES:\n```\n' + ctx.varDecls + '```\n\n' : '') +
+          'STORY KNOTS (summarized):\n```ink\n' + ctx.knotSummary + '```\n\n' +
+          'RULES:\n' +
+          '1. Identify what causes the compilation error and provide the fix.\n' +
+          '2. If a variable is used but never declared, provide the VAR declaration.\n' +
+          '3. If a syntax error, show the corrected line(s).\n' +
+          '4. Return the fix as ```ink code blocks I can apply.\n' +
+          '5. Explain briefly what was wrong and what the fix does.';
+      }
+    },
+
+    // ── Refine command ──────────────────────────────────────
+
+    refine: {
+      label: 'Refine',
+      icon: '\u270F\uFE0F',
+      slug: null,
+      mode: 'refine',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        return 'I previously generated this Ink code:\n```ink\n' + ctx.refinePreviousInk +
+          '\n```\n\nPlease refine it: ' + ctx.refinement +
+          '\n\nReturn the complete updated version as a single ```ink code block.';
+      }
+    },
+
+    // ── Co-write command ─��──────────────────────────────────
+
+    cowrite: {
+      label: 'Co-Write',
+      icon: '\u270D',
+      slug: '/cowrite',
+      mode: 'cowrite',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        if (ctx.danglingTargets && ctx.danglingTargets.length > 0) {
+          return 'The scene "' + ctx.knotName + '" has choices pointing to scene(s) that don\'t exist yet: ' +
+            ctx.danglingTargets.join(', ') + '.\n\n' +
+            'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+            'Write the scene "' + ctx.danglingTargets[0] + '" to continue the story.\n\n' +
+            'Rules:\n' +
+            '- The knot MUST be named === ' + ctx.danglingTargets[0] + ' === (exact match).\n' +
+            '- Include # TYPE tag, prose, and choices or a divert to continue the story.\n' +
+            '- Connect logically from what the reader chose to reach this scene.' + (ctx.typeHint || '') + '\n' +
+            '- Match the tone and style of the existing story.\n' +
+            '- Return ONLY the ```ink code block.';
+        }
+        return 'Continue the story from scene "' + ctx.knotName + '". Write the next scene.\n\n' +
+          'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'IMPORTANT: Return TWO things in a single ```ink code block:\n' +
+          '1. The UPDATED version of "' + ctx.knotName + '" with a new choice or divert added that connects to your new scene.\n' +
+          '2. The NEW scene that continues the story.\n\n' +
+          'Rules:\n' +
+          '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice/divert.\n' +
+          '- The new scene needs === header, # TYPE tag, prose, and choices or a divert.\n' +
+          '- Use snake_case name that describes the scene.' + (ctx.typeHint || '') + '\n' +
+          '- Match the tone and style of the existing story.\n' +
+          '- Return ONLY the ```ink code block with both knots.';
+      }
+    },
+
+    // ── Wizard commands ─────────────────────────────────────
+
+    wizard_outline: {
+      label: 'Generate Outline',
+      icon: '\uD83D\uDCDD',
+      slug: null,
+      mode: 'wizard',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      maxRetries: 0,
+      buildPrompt: function (ctx) {
+        var ws = ctx.wizardState;
+        if (!ws || !ws.premise) return null;
+        var parts = [
+          'Generate a story outline for an interactive fiction (Ink format) story.',
+          '',
+          'Premise: ' + ws.premise
+        ];
+        if (ws.genres && ws.genres.length > 0) parts.push('Genre: ' + ws.genres.join(', '));
+        if (ws.tones && ws.tones.length > 0) parts.push('Tone: ' + ws.tones.join(', '));
+        var lengthRange = ws.length === 'short' ? '5-8' : ws.length === 'long' ? '20-30' : '10-15';
+        parts.push('Length: ' + ws.length + ' (' + lengthRange + ' scenes)');
+        parts.push('Branching: ' + ws.branching);
+        parts.push('Endings: ' + ws.endings);
+        if (ws.characters) parts.push('Characters:\n' + ws.characters);
+
+        parts.push('');
+        parts.push('Output the outline in this format, one knot per block:');
+        parts.push('');
+        parts.push('=== knot_name ===');
+        parts.push('Type: plot/decision/character/investigation/hub/ending/transition');
+        parts.push('Description: Brief description of what happens in this scene.');
+        parts.push('Connects to: other_knot_1, other_knot_2');
+        parts.push('');
+        parts.push('Rules:');
+        parts.push('- The first knot MUST be named "start".');
+        parts.push('- Use snake_case for all knot names (e.g., dark_alley, meet_stranger).');
+        parts.push('- Every "Connects to:" must list knots that are defined elsewhere in the outline.');
+        parts.push('- Include exactly ' + ws.endings + ' ending knot(s) with Type: ending.');
+        parts.push('- Every non-ending knot must connect to at least one other knot.');
+        parts.push('- Do NOT include Ink code, just the outline format above.');
+
+        return parts.join('\n');
+      }
+    },
+
+    wizard_generate: {
+      label: 'Generate from Outline',
+      icon: '\u2728',
+      slug: null,
+      mode: 'wizard',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'ink',
+      maxRetries: 1,
+      buildPrompt: function (ctx) {
+        if (!ctx.outline) return null;
+        var parts = [
+          'Generate a complete interactive fiction story in Ink format based on this outline.',
+          '',
+          'Outline:',
+          ctx.outline,
+          '',
+          'Here is an example of CORRECT Ink syntax. Study the formatting carefully:',
+          '',
+          '=== tavern ===',
+          '# TYPE: decision',
+          '',
+          'The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.',
+          '',
+          '# CHARACTER: Bard',
+          '"Care for a song, traveler?" the bard asks with a grin.',
+          '',
+          '* [Approach the bard] -> talk_to_bard',
+          '* [Investigate the hooded figure] -> hooded_figure',
+          '* [Order a drink and observe] -> observe_tavern',
+          '',
+          '=== ending_victory ===',
+          '# TYPE: ending',
+          '',
+          'The crowd erupts in cheers. You have won.',
+          '',
+          '-> END',
+          '',
+          'CRITICAL FORMATTING RULES \u2014 violating ANY of these will break the story:',
+          '',
+          '1. Each === knot_name === MUST be on its own line with NOTHING else on that line.',
+          '2. The line after the header MUST be: # TYPE: typename (and nothing else on that line).',
+          '3. Always put a BLANK LINE after the # TYPE: tag before starting prose.',
+          '4. NEVER concatenate text onto the same line as a # TYPE: tag or === header.',
+          '5. Each # tag (TYPE, CHARACTER) must be on its OWN line \u2014 never combined with prose.',
+          '6. Choices use EXACTLY this syntax: * [Choice text] -> target_knot',
+          '7. Every scene with choices MUST have at least 2 choices using * [...] -> syntax.',
+          '8. Every choice MUST divert to a knot that exists in the outline.',
+          '9. Ending scenes MUST end with -> END on its own line (not a choice).',
+          '10. Scenes without choices MUST end with -> next_knot on its own line.',
+          '11. NEVER leave a scene without either choices or a divert at the end.',
+          '12. Do NOT embed -> knot_name inside prose. Diverts go on their own line.',
+          '13. Declare tracking variables at the very top with VAR name = value.',
+          '',
+          'Output ONLY the raw Ink source code. No markdown fences, no explanations, no commentary.'
+        ];
+        return parts.join('\n');
+      }
+    },
+
+    // ── Internal commands (not user-facing) ─────────────────
+
+    auto_fix: {
+      label: 'Auto Fix',
+      icon: '',
+      slug: null,
+      mode: 'internal',
+      requiresKnot: false,
+      requiresStory: false,
+      temperature: 0.2,
+      outputMode: 'ink',
+      maxRetries: 0,
+      buildPrompt: function (ctx) {
+        return 'Your Ink code has compilation errors. Fix them.\n\n' +
+          'ERRORS:\n' + (ctx.compileErrors || []).map(function (e) { return '- ' + e; }).join('\n') + '\n\n' +
+          'YOUR CODE:\n```ink\n' + ctx.inkCode + '\n```\n\n' +
+          'Return ONLY the corrected ```ink code block. No explanations.';
+      }
+    }
+  };
+
+  // ── Resolve Prompt ────────────────────────────────────────
+
+  function resolvePrompt(commandId, ctx) {
+    var command = COMMANDS[commandId];
+    if (!command) return null;
+
+    // Check requirements
+    if (command.requiresKnot && !ctx.knotName) return null;
+
+    return command.buildPrompt(ctx);
+  }
+
+  // ── Query Commands ────────────────────────────────────────
+
+  function getCommand(commandId) {
+    return COMMANDS[commandId] || null;
+  }
+
+  function getAllCommands() {
+    return COMMANDS;
+  }
+
+  // ── Suggest Commands ──────────────────────────────────────
+
+  function suggestCommands(editorState) {
+    if (!editorState) return ['generate_story'];
+
+    var state = {
+      knotCount: editorState.knotCount || 0,
+      hasKnot: !!editorState.selectedKnot,
+      wordCount: editorState.wordCount || 0,
+      choiceCount: editorState.choiceCount || 0,
+      hasExit: editorState.hasExit || false,
+      knotErrors: editorState.knotErrors || 0,
+      hasContinuityResult: editorState.hasContinuityResult || false
+    };
+
+    if (state.knotCount === 0) return ['generate_story'];
+    if (!state.hasKnot) return ['generate_story', 'check_continuity'];
+
+    var scores = {};
+    for (var id in COMMANDS) {
+      if (!COMMANDS.hasOwnProperty(id)) continue;
+      var cmd = COMMANDS[id];
+      if (!cmd.slug) continue; // skip non-user-facing commands
+      if (typeof cmd.suggestWhen === 'function') {
+        var score = cmd.suggestWhen(state);
+        if (score > 0) scores[id] = score;
+      }
+    }
+
+    var sorted = Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a]; });
+    return sorted.slice(0, 3);
+  }
+
+  // ── Legacy getDynamicActions ───────────────────────────────
+
+  function getDynamicActions() {
+    var editor = window.editor;
+    if (!editor || !editor.state) return ['generate_story'];
+
+    var st = editor.state;
+    var hasStory = st.parsedData && st.parsedData.knots && Object.keys(st.parsedData.knots).length > 0;
+
+    if (!hasStory) return ['generate_story'];
+
+    var actions = [];
+    var knot = st.selectedKnot && st.parsedData.knots[st.selectedKnot];
+
+    if (knot) {
+      var choiceCount = (knot.choices || []).length;
+      var hasDivertEnd = (knot.diverts || []).indexOf('END') > -1;
+      var wordCount = (knot.rawSource || '').split(/\s+/).length;
+
+      if (choiceCount === 0 && !hasDivertEnd) actions.push('add_choices');
+      if (wordCount < 30) actions.push('expand_scene');
+      actions.push('write_dialogue');
+      actions.push('improve');
+      actions.push('continue_story');
+      actions.push('summarize');
+
+      if (st.validationResults) {
+        var hasKnotIssues = (st.validationResults.errors || []).some(function (e) { return e.knot === st.selectedKnot; }) ||
+          (st.validationResults.warnings || []).some(function (w) { return w.knot === st.selectedKnot; });
+        if (hasKnotIssues) actions.push('fix_issues');
+      }
+    }
+
+    var knotCount = Object.keys(st.parsedData.knots).length;
+    if (knotCount >= 3) {
+      actions.push('check_continuity');
+    }
+
+    actions.push('generate_story');
+    return actions;
+  }
+
+  // ── Public API ─────────────────────────────────────────────
+
+  window.aiPrompts = {
+    COMMANDS: COMMANDS,
+    INK_REFERENCE: INK_REFERENCE,
+    TONE_PRESETS: TONE_PRESETS,
+    buildSystemPrompt: buildSystemPrompt,
+    resolvePrompt: resolvePrompt,
+    getCommand: getCommand,
+    getAllCommands: getAllCommands,
+    suggestCommands: suggestCommands,
+    getDynamicActions: getDynamicActions,
+    getCharacterDialogueSamples: getCharacterDialogueSamples
+  };
+
+})();

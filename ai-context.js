@@ -1,0 +1,456 @@
+/* ============================================================
+   TellStory AI — Context Assembly
+   Gathers editor state, story variables, knot neighborhoods,
+   and validation info into context for AI prompts.
+   NEVER bypassed — every AI call goes through this layer.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  // ── Variable Context ──────────────────────────────────
+
+  function getVariableContext() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return '';
+    var knots = editor.state.parsedData.knots;
+    var names = Object.keys(knots);
+    if (names.length === 0) return '';
+
+    var vars = {};
+
+    for (var i = 0; i < names.length; i++) {
+      var knot = knots[names[i]];
+      var kName = names[i];
+
+      var vSet = knot.variablesSet || knot.variables || [];
+      for (var s = 0; s < vSet.length; s++) {
+        var sv = typeof vSet[s] === 'string' ? vSet[s] : (vSet[s].name || '');
+        if (!sv) continue;
+        if (!vars[sv]) vars[sv] = { initial: null, setIn: [], readIn: [] };
+        if (vars[sv].setIn.indexOf(kName) === -1) vars[sv].setIn.push(kName);
+      }
+
+      var vRead = knot.variablesRead || [];
+      for (var r = 0; r < vRead.length; r++) {
+        var rv = typeof vRead[r] === 'string' ? vRead[r] : (vRead[r].name || '');
+        if (!rv) continue;
+        if (!vars[rv]) vars[rv] = { initial: null, setIn: [], readIn: [] };
+        if (vars[rv].readIn.indexOf(kName) === -1) vars[rv].readIn.push(kName);
+      }
+
+      var raw = knot.rawSource || '';
+      var varMatch = raw.match(/^VAR\s+(\w+)\s*=\s*(.+)$/gm);
+      if (varMatch) {
+        for (var v = 0; v < varMatch.length; v++) {
+          var parts = varMatch[v].match(/^VAR\s+(\w+)\s*=\s*(.+)$/);
+          if (parts) {
+            var vn = parts[1];
+            if (!vars[vn]) vars[vn] = { initial: null, setIn: [], readIn: [] };
+            vars[vn].initial = parts[2].trim();
+          }
+        }
+      }
+    }
+
+    var rawSource = editor.state.rawSource || '';
+    var topVars = rawSource.match(/^VAR\s+(\w+)\s*=\s*(.+)$/gm);
+    if (topVars) {
+      for (var tv = 0; tv < topVars.length; tv++) {
+        var tp = topVars[tv].match(/^VAR\s+(\w+)\s*=\s*(.+)$/);
+        if (tp) {
+          var tvn = tp[1];
+          if (!vars[tvn]) vars[tvn] = { initial: null, setIn: [], readIn: [] };
+          if (vars[tvn].initial === null) vars[tvn].initial = tp[2].trim();
+        }
+      }
+    }
+
+    var varNames = Object.keys(vars);
+    if (varNames.length === 0) return '';
+
+    var lines = [];
+    for (var vi = 0; vi < varNames.length; vi++) {
+      var vName = varNames[vi];
+      var vInfo = vars[vName];
+      var line = 'VAR ' + vName;
+      if (vInfo.initial !== null) line += ' = ' + vInfo.initial;
+      var details = [];
+      if (vInfo.setIn.length > 0) details.push('set in: ' + vInfo.setIn.join(', '));
+      if (vInfo.readIn.length > 0) details.push('read in: ' + vInfo.readIn.join(', '));
+      if (details.length > 0) line += ' (' + details.join('; ') + ')';
+      lines.push(line);
+    }
+
+    return lines.join('\n');
+  }
+
+  // ── Validation Context ─────────────────────────────────
+
+  function getValidationContext() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.validationResults) return '';
+    var vr = editor.state.validationResults;
+    var issues = [];
+
+    var errors = vr.errors || [];
+    for (var e = 0; e < errors.length && issues.length < 10; e++) {
+      issues.push('ERROR' + (errors[e].knot ? ' [' + errors[e].knot + ']' : '') + ': ' + (errors[e].message || errors[e].type));
+    }
+    var warnings = vr.warnings || [];
+    for (var w = 0; w < warnings.length && issues.length < 10; w++) {
+      issues.push('WARNING' + (warnings[w].knot ? ' [' + warnings[w].knot + ']' : '') + ': ' + (warnings[w].message || warnings[w].type));
+    }
+
+    return issues.length > 0 ? issues.join('\n') : '';
+  }
+
+  // ── Multi-hop Knot Context (BFS) ────────────────────────
+
+  function getSelectedKnotContext(maxDepth) {
+    var editor = window.editor;
+    if (!editor || !editor.state) return null;
+    var st = editor.state;
+    var name = st.selectedKnot;
+    if (!name || !st.parsedData || !st.parsedData.knots || !st.parsedData.knots[name]) return null;
+
+    var allKnots = st.parsedData.knots;
+    var source = editor.getKnotSource(name);
+    var depth = maxDepth || 2;
+    var MAX_NEIGHBORS = 12;
+
+    var visited = {};
+    visited[name] = 0;
+    var queue = [{ name: name, hop: 0 }];
+    var neighbors = [];
+
+    var reverseAdj = {};
+    for (var kn in allKnots) {
+      var kChoices = allKnots[kn].choices || [];
+      var kDiverts = allKnots[kn].diverts || [];
+      for (var ci = 0; ci < kChoices.length; ci++) {
+        var ct = kChoices[ci].target;
+        if (ct && ct !== 'END') {
+          if (!reverseAdj[ct]) reverseAdj[ct] = [];
+          if (reverseAdj[ct].indexOf(kn) === -1) reverseAdj[ct].push(kn);
+        }
+      }
+      for (var di = 0; di < kDiverts.length; di++) {
+        var dt = kDiverts[di];
+        if (dt !== 'END') {
+          if (!reverseAdj[dt]) reverseAdj[dt] = [];
+          if (reverseAdj[dt].indexOf(kn) === -1) reverseAdj[dt].push(kn);
+        }
+      }
+    }
+
+    while (queue.length > 0 && neighbors.length < MAX_NEIGHBORS) {
+      var current = queue.shift();
+      if (current.hop >= depth) continue;
+
+      var curKnot = allKnots[current.name];
+      if (!curKnot) continue;
+
+      var outgoing = (curKnot.diverts || []).slice();
+      var curChoices = curKnot.choices || [];
+      for (var oi = 0; oi < curChoices.length; oi++) {
+        if (curChoices[oi].target && outgoing.indexOf(curChoices[oi].target) === -1) {
+          outgoing.push(curChoices[oi].target);
+        }
+      }
+
+      var incoming = reverseAdj[current.name] || [];
+      var allAdj = outgoing.concat(incoming);
+      for (var ai = 0; ai < allAdj.length; ai++) {
+        var adjName = allAdj[ai];
+        if (adjName === 'END' || visited[adjName] !== undefined || !allKnots[adjName]) continue;
+        if (neighbors.length >= MAX_NEIGHBORS) break;
+
+        var hopLevel = current.hop + 1;
+        visited[adjName] = hopLevel;
+        queue.push({ name: adjName, hop: hopLevel });
+
+        var adjSource;
+        if (hopLevel === 1) {
+          adjSource = editor.getKnotSource(adjName);
+        } else {
+          var fullSrc = editor.getKnotSource(adjName);
+          var srcLines = fullSrc.split('\n');
+          adjSource = srcLines.length > 5
+            ? srcLines.slice(0, 5).join('\n') + '\n// ... (' + (srcLines.length - 5) + ' more lines)'
+            : fullSrc;
+        }
+
+        neighbors.push({ name: adjName, source: adjSource, depth: hopLevel });
+      }
+    }
+
+    return { knotName: name, knotSource: source, neighbors: neighbors };
+  }
+
+  // ── Story Overview ──────────────────────────────────────
+
+  function getStoryOverview() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return '';
+    var st = editor.state;
+    var knots = st.parsedData.knots;
+    var names = Object.keys(knots);
+    if (names.length === 0) return 'No story loaded.';
+
+    var types = {};
+    for (var i = 0; i < names.length; i++) {
+      var t = knots[names[i]].type || 'unknown';
+      types[t] = (types[t] || 0) + 1;
+    }
+
+    var typeSummary = [];
+    for (var tp in types) typeSummary.push(tp + ': ' + types[tp]);
+
+    var chars = (st.characters || []).map(function (c) { return c.name; }).join(', ');
+
+    return 'Story: ' + (st.fileName || 'untitled') + '\n' +
+      'Knots: ' + names.length + ' (' + typeSummary.join(', ') + ')\n' +
+      (chars ? 'Characters: ' + chars + '\n' : '') +
+      'Knot names: ' + names.slice(0, 30).join(', ') + (names.length > 30 ? '...' : '');
+  }
+
+  // ── Token Estimation ──────────────────────────────────────
+
+  function estimateTokens(text) {
+    if (!text) return 0;
+    return Math.ceil(text.length / 3.5);
+  }
+
+  var MODEL_CONTEXT_LIMITS = {
+    'claude-sonnet-4-6': 200000,
+    'claude-opus-4-6': 200000,
+    'claude-haiku-4-5-20251001': 200000,
+    'gpt-4o': 128000,
+    'gpt-4o-mini': 128000,
+    'gpt-4.1': 1000000,
+    'gpt-4.1-mini': 1000000,
+    'gpt-4.1-nano': 1000000,
+    'gemini-2.5-flash': 1000000,
+    'gemini-2.5-pro': 1000000
+  };
+
+  function getContextLimit(model) {
+    return MODEL_CONTEXT_LIMITS[model] || 32000;
+  }
+
+  // ── Build Context Messages ────────────────────────────────
+
+  function buildContextMessages(storyName, userMessage, storyBible, settings) {
+    var conv = (window.ai && window.ai.getConversationCache) ? window.ai.getConversationCache(storyName) : { messages: [], summary: '' };
+    var model = (settings && settings.model) || '';
+    var contextLimit = getContextLimit(model);
+    var tokenBudget = Math.floor(contextLimit * 0.8);
+
+    var biblePart = '';
+    if (storyBible) {
+      var bibleParts = [];
+      if (storyBible.characters) bibleParts.push('Characters: ' + storyBible.characters);
+      if (storyBible.setting) bibleParts.push('Setting: ' + storyBible.setting);
+      if (storyBible.tone) bibleParts.push('Tone: ' + storyBible.tone);
+      if (storyBible.plotPoints) bibleParts.push('Plot: ' + storyBible.plotPoints);
+      if (storyBible.conventions) bibleParts.push('Conventions: ' + storyBible.conventions);
+      if (storyBible.custom) bibleParts.push('Notes: ' + storyBible.custom);
+      if (bibleParts.length > 0) biblePart = '--- Story Bible ---\n' + bibleParts.join('\n');
+    }
+
+    var overview = getStoryOverview() || '';
+    var varCtx = getVariableContext() || '';
+    var valCtx = getValidationContext() || '';
+
+    var contextDepth = (settings && settings.contextDepth) || 2;
+    var knotCtx = getSelectedKnotContext(contextDepth);
+
+    var knotPart = '';
+    var neighborParts = [];
+    if (knotCtx) {
+      knotPart = '--- Selected Scene: ' + knotCtx.knotName + ' ---\n' + knotCtx.knotSource;
+      for (var ni = 0; ni < knotCtx.neighbors.length; ni++) {
+        var n = knotCtx.neighbors[ni];
+        var label = n.depth === 1 ? 'Connected' : 'Nearby (' + n.depth + ' hops)';
+        neighborParts.push({ text: '--- ' + label + ': ' + n.name + ' ---\n' + n.source, depth: n.depth });
+      }
+    }
+
+    var summaryText = conv.summary || '';
+    var recentMessages = conv.messages.slice(-10);
+
+    function totalTokens() {
+      var total = estimateTokens(userMessage) + estimateTokens(biblePart) +
+        estimateTokens(overview ? '--- Story Overview ---\n' + overview : '') +
+        estimateTokens(varCtx ? '--- Story Variables ---\n' + varCtx : '') +
+        estimateTokens(valCtx ? '--- Validation Issues ---\n' + valCtx : '') +
+        estimateTokens(knotPart) + estimateTokens(summaryText);
+      for (var i = 0; i < neighborParts.length; i++) total += estimateTokens(neighborParts[i].text);
+      for (var j = 0; j < recentMessages.length; j++) total += estimateTokens(recentMessages[j].content);
+      return total;
+    }
+
+    if (totalTokens() > tokenBudget) {
+      neighborParts = neighborParts.filter(function (p) { return p.depth <= 1; });
+    }
+    if (totalTokens() > tokenBudget) {
+      neighborParts = [];
+    }
+    if (totalTokens() > tokenBudget && overview.length > 500) {
+      overview = overview.substring(0, 500) + '...(truncated)';
+    }
+    if (totalTokens() > tokenBudget) {
+      summaryText = '';
+    }
+    if (totalTokens() > tokenBudget && recentMessages.length > 5) {
+      recentMessages = recentMessages.slice(-5);
+    }
+    if (totalTokens() > tokenBudget && recentMessages.length > 2) {
+      recentMessages = recentMessages.slice(-2);
+    }
+    if (totalTokens() > tokenBudget) {
+      varCtx = '';
+    }
+
+    var contextParts = [];
+    if (biblePart) contextParts.push(biblePart);
+    if (overview) contextParts.push('--- Story Overview ---\n' + overview);
+    if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);
+    if (valCtx) contextParts.push('--- Validation Issues ---\n' + valCtx);
+    if (knotPart) contextParts.push(knotPart);
+    if (neighborParts.length > 0) {
+      contextParts.push(neighborParts.map(function (p) { return p.text; }).join('\n'));
+    }
+
+    var messages = [];
+
+    if (contextParts.length > 0 || summaryText) {
+      var contextMsg = '';
+      if (summaryText) contextMsg += 'Previous conversation summary: ' + summaryText + '\n\n';
+      if (contextParts.length > 0) contextMsg += contextParts.join('\n\n');
+      messages.push({ role: 'user', content: contextMsg });
+      messages.push({ role: 'assistant', content: 'I have the story context. How can I help?' });
+    }
+
+    for (var i = 0; i < recentMessages.length; i++) {
+      messages.push({ role: recentMessages[i].role, content: recentMessages[i].content });
+    }
+
+    messages.push({ role: 'user', content: userMessage });
+
+    var estimate = totalTokens();
+    messages.tokenEstimate = estimate;
+    messages.contextLimit = contextLimit;
+
+    return messages;
+  }
+
+  // ── Build Prompt Context ─────────────────────────────────
+  // Assembles the ctx object used by aiPrompts.resolvePrompt()
+
+  function buildPromptContext(opts) {
+    opts = opts || {};
+    var editor = window.editor;
+    var knotCtx = getSelectedKnotContext();
+    var allKnots = {};
+    var allKnotNames = [];
+
+    if (editor && editor.state && editor.state.parsedData) {
+      allKnots = editor.state.parsedData.knots || {};
+      allKnotNames = Object.keys(allKnots);
+    }
+
+    // Build varDecls and knotSummary for fix_compile command
+    var varDecls = '';
+    var knotSummary = '';
+    if (opts.issueMessage && editor && editor.state && editor.state.parsedData) {
+      var pd = editor.state.parsedData;
+      var vars = pd.variables || {};
+      for (var v in vars) {
+        if (vars.hasOwnProperty(v)) {
+          varDecls += 'VAR ' + v + ' = ' + (vars[v].initial || '0') + '\n';
+        }
+      }
+      var kNames = Object.keys(pd.knots || {});
+      for (var ki = 0; ki < kNames.length; ki++) {
+        var k = pd.knots[kNames[ki]];
+        var kLines = (k.rawSource || '').split('\n').slice(0, 5);
+        knotSummary += kLines.join('\n') + '\n...\n\n';
+        if (knotSummary.length > 3000) {
+          knotSummary += '(' + (kNames.length - ki - 1) + ' more knots)\n';
+          break;
+        }
+      }
+    }
+
+    // Build dangling targets and typeHint for co-write
+    var danglingTargets = [];
+    var typeHint = '';
+    if (opts.cowrite && knotCtx) {
+      var knotSource = knotCtx.knotSource || '';
+      var divertRe = /->\s*(\w+)/g;
+      var dm;
+      while ((dm = divertRe.exec(knotSource)) !== null) {
+        var target = dm[1];
+        if (target !== 'END' && target !== 'DONE' && !allKnots[target]) {
+          danglingTargets.push(target);
+        }
+      }
+
+      var typeCounts = {};
+      for (var kn in allKnots) {
+        if (allKnots.hasOwnProperty(kn)) {
+          var t = allKnots[kn].type || 'plot';
+          typeCounts[t] = (typeCounts[t] || 0) + 1;
+        }
+      }
+      var suggestions = [];
+      if (!typeCounts.exploration) suggestions.push('exploration (searching, discovering)');
+      if (!typeCounts.character) suggestions.push('character (dialogue, relationships)');
+      if (!typeCounts.hub) suggestions.push('hub (multiple paths)');
+      if ((typeCounts.decision || 0) > 3) suggestions.push('avoid decision type \u2014 the story already has many');
+      if (suggestions.length > 0) {
+        typeHint = '\n- Consider using: ' + suggestions.join(', ');
+      }
+    }
+
+    return {
+      knotName: (knotCtx && knotCtx.knotName) || opts.knotName || '',
+      knotSource: (knotCtx && knotCtx.knotSource) || (opts.knotName && editor && editor.getKnotSource ? editor.getKnotSource(opts.knotName) : '') || '',
+      knotCtx: knotCtx,
+      storyOverview: getStoryOverview(),
+      validationContext: getValidationContext(),
+      variableContext: getVariableContext(),
+      allKnotNames: allKnotNames,
+      allKnots: allKnots,
+      issueMessage: opts.issueMessage || '',
+      wordCountTarget: opts.wordCountTarget || null,
+      outline: opts.outline || '',
+      wizardState: opts.wizardState || null,
+      refinePreviousInk: opts.refinePreviousInk || '',
+      refinement: opts.refinement || '',
+      compileErrors: opts.compileErrors || [],
+      inkCode: opts.inkCode || '',
+      danglingTargets: danglingTargets,
+      typeHint: typeHint,
+      varDecls: varDecls,
+      knotSummary: knotSummary,
+      lastContinuityResult: (window.ai && window.ai.getContinuityResult) ? window.ai.getContinuityResult(opts.storyName || '') : null
+    };
+  }
+
+  // ── Public API ─────────────────────────────────────────────
+
+  window.aiContext = {
+    getVariableContext: getVariableContext,
+    getValidationContext: getValidationContext,
+    getSelectedKnotContext: getSelectedKnotContext,
+    getStoryOverview: getStoryOverview,
+    buildContextMessages: buildContextMessages,
+    buildPromptContext: buildPromptContext,
+    estimateTokens: estimateTokens,
+    getContextLimit: getContextLimit,
+    MODEL_CONTEXT_LIMITS: MODEL_CONTEXT_LIMITS
+  };
+
+})();

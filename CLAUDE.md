@@ -24,7 +24,7 @@ There are no tests, no linter, and no build tooling. This is a zero-dependency v
 6. `patterns.js` → `window.patternLibrary`
 7. `editor.js` → `window.editor`, `window.TellStory` — Main coordinator (~7K lines, largest file)
 8. Feature modules: `inspector.js`, `preview.js`, `viewmodes.js`, `characters.js`, `conditions.js`, `events.js`, `export.js`
-9. AI suite: `ai-store.js` → `ai-providers.js` → `ai.js` → `ai-panel.js`
+9. AI suite (pipeline pattern): `ai-store.js` → `ai-providers.js` → `ai-ink.js` → `ai-prompts.js` → `ai-context.js` → `ai.js` → `ai-orchestrator.js` → `ai-markdown.js` → `ai-panel.js`
 10. Init: `window._editorInit()` on DOMContentLoaded
 
 **Cross-module communication:**
@@ -39,7 +39,14 @@ There are no tests, no linter, and no build tooling. This is a zero-dependency v
 
 **Theming**: 5 themes via CSS custom properties in `editor.css` (dark, light, midnight, solarized, high-contrast). Each theme defines `--type-*` color variables for all 14 knot types.
 
-**AI system**: BYOK (bring your own key) with 5 provider adapters (Anthropic, OpenAI, Gemini, Ollama, OpenRouter). Settings/conversations stored in IndexedDB via `ai-store.js`.
+**AI system** (pipeline pattern): BYOK with 5 provider adapters. The AI uses a deterministic chain architecture:
+- `ai-ink.js` → `window.aiInk` — Ink extraction, post-processing, compilation, validation pipeline
+- `ai-prompts.js` → `window.aiPrompts` — Command registry (COMMANDS), system prompt builder, all prompt templates. Adding a new AI command = one config object here.
+- `ai-context.js` → `window.aiContext` — Context assembly (variables, validation, BFS knot neighborhood, story overview, token budgeting). Never bypassed.
+- `ai.js` → `window.ai` — Facade with conversation memory and backward-compat shims. Delegates to aiContext/aiPrompts.
+- `ai-orchestrator.js` → `window.aiOrchestrator` — Single `execute(commandId, opts, callbacks)` entry point. Routes all AI calls through: context → prompt → transport → ink pipeline → retry loop.
+- `ai-panel.js` → `window.aiPanel` — Chat UI, streaming, buttons, modals. Display-only layer.
+- Settings/conversations stored in IndexedDB via `ai-store.js`.
 
 ## Key Conventions
 
