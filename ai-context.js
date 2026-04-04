@@ -291,22 +291,22 @@
 
   // ── Build Context Messages ────────────────────────────────
 
-  function buildContextMessages(storyName, userMessage, storyBible, settings) {
+  function buildContextMessages(storyName, userMessage, lore, settings) {
     var conv = (window.ai && window.ai.getConversationCache) ? window.ai.getConversationCache(storyName) : { messages: [], summary: '' };
     var model = (settings && settings.model) || '';
     var contextLimit = getContextLimit(model);
     var tokenBudget = Math.floor(contextLimit * 0.8);
 
-    var biblePart = '';
-    if (storyBible) {
-      var bibleParts = [];
-      if (storyBible.characters) bibleParts.push('Characters: ' + storyBible.characters);
-      if (storyBible.setting) bibleParts.push('Setting: ' + storyBible.setting);
-      if (storyBible.tone) bibleParts.push('Tone: ' + storyBible.tone);
-      if (storyBible.plotPoints) bibleParts.push('Plot: ' + storyBible.plotPoints);
-      if (storyBible.conventions) bibleParts.push('Conventions: ' + storyBible.conventions);
-      if (storyBible.custom) bibleParts.push('Notes: ' + storyBible.custom);
-      if (bibleParts.length > 0) biblePart = '--- Story Bible ---\n' + bibleParts.join('\n');
+    var lorePart = '';
+    if (lore) {
+      var loreParts = [];
+      if (lore.characters) loreParts.push('Characters: ' + lore.characters);
+      if (lore.setting) loreParts.push('Setting: ' + lore.setting);
+      if (lore.tone) loreParts.push('Tone: ' + lore.tone);
+      if (lore.plotPoints) loreParts.push('Plot: ' + lore.plotPoints);
+      if (lore.conventions) loreParts.push('Conventions: ' + lore.conventions);
+      if (lore.custom) loreParts.push('Notes: ' + lore.custom);
+      if (loreParts.length > 0) lorePart = '--- Story Lore ---\n' + loreParts.join('\n');
     }
 
     var overview = getStoryOverview() || '';
@@ -332,7 +332,7 @@
     var recentMessages = conv.messages.slice(-10);
 
     function totalTokens() {
-      var total = estimateTokens(userMessage) + estimateTokens(biblePart) +
+      var total = estimateTokens(userMessage) + estimateTokens(lorePart) +
         estimateTokens(overview ? '--- Story Overview ---\n' + overview : '') +
         estimateTokens(graphMap ? '--- Story Structure ---\n' + graphMap : '') +
         estimateTokens(varCtx ? '--- Story Variables ---\n' + varCtx : '') +
@@ -377,7 +377,7 @@
     }
 
     var contextParts = [];
-    if (biblePart) contextParts.push(biblePart);
+    if (lorePart) contextParts.push(lorePart);
     if (overview) contextParts.push('--- Story Overview ---\n' + overview);
     if (graphMap) contextParts.push('--- Story Structure ---\n' + graphMap);
     if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);

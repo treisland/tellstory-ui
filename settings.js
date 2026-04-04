@@ -31,8 +31,8 @@
 
   // AI settings loaded from IndexedDB (via aiStore)
   var aiSettings = null;
-  // Story bible loaded from IndexedDB (per-story)
-  var storyBible = null;
+  // Story lore loaded from IndexedDB (per-story)
+  var storyLore = null;
   var currentStoryName = '';
 
   // ── localStorage helpers ──────────────────────────────────
@@ -97,9 +97,9 @@
 
   function setAISettings(s) { aiSettings = s; }
 
-  function getStoryBible() { return storyBible; }
+  function getLore() { return storyLore; }
 
-  function setStoryBible(b) { storyBible = b; }
+  function setLore(b) { storyLore = b; }
 
   function setCurrentStoryName(name) { currentStoryName = name || ''; }
 
@@ -136,7 +136,7 @@
     { id: 'general', label: 'General',      icon: '\u2699' },
     { id: 'editor',  label: 'Editor',       icon: '\u270E' },
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
-    { id: 'story',   label: 'Story',        icon: '\uD83D\uDCD6' }
+    { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' }
   ];
 
   var AVAILABLE_THEMES = [
@@ -340,35 +340,40 @@
   }
 
   function buildStorySection() {
-    var b = storyBible || {};
+    var b = storyLore || {};
     return '<section id="settings-story" class="settings-section" hidden>' +
       '<p class="form-hint" style="margin-bottom:12px">Persistent context the AI receives with every request. Auto-populates when you load a story.</p>' +
       '<div class="form-group">' +
         '<label class="form-label">Characters</label>' +
-        '<textarea id="settings-bible-characters" class="form-input" rows="3" placeholder="Main characters, their traits, relationships...">' + esc(b.characters || '') + '</textarea>' +
+        '<textarea id="settings-lore-characters" class="form-input" rows="3" placeholder="Main characters, their traits, relationships...">' + esc(b.characters || '') + '</textarea>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Setting</label>' +
-        '<textarea id="settings-bible-setting" class="form-input" rows="2" placeholder="World, time period, locations...">' + esc(b.setting || '') + '</textarea>' +
+        '<textarea id="settings-lore-setting" class="form-input" rows="2" placeholder="World, time period, locations...">' + esc(b.setting || '') + '</textarea>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Tone & Style</label>' +
-        '<textarea id="settings-bible-tone" class="form-input" rows="2" placeholder="Writing style, mood, genre conventions...">' + esc(b.tone || '') + '</textarea>' +
+        '<textarea id="settings-lore-tone" class="form-input" rows="2" placeholder="Writing style, mood, genre conventions...">' + esc(b.tone || '') + '</textarea>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Plot Points</label>' +
-        '<textarea id="settings-bible-plot-points" class="form-input" rows="3" placeholder="Key plot points, story beats...">' + esc(b.plotPoints || '') + '</textarea>' +
+        '<textarea id="settings-lore-plot-points" class="form-input" rows="3" placeholder="Key plot points, story beats...">' + esc(b.plotPoints || '') + '</textarea>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Conventions</label>' +
-        '<textarea id="settings-bible-conventions" class="form-input" rows="2" placeholder="Naming conventions, Ink patterns used...">' + esc(b.conventions || '') + '</textarea>' +
+        '<textarea id="settings-lore-conventions" class="form-input" rows="2" placeholder="Naming conventions, Ink patterns used...">' + esc(b.conventions || '') + '</textarea>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Custom Notes</label>' +
-        '<textarea id="settings-bible-custom" class="form-input" rows="2" placeholder="Anything else the AI should know...">' + esc(b.custom || '') + '</textarea>' +
+        '<textarea id="settings-lore-custom" class="form-input" rows="2" placeholder="Anything else the AI should know...">' + esc(b.custom || '') + '</textarea>' +
       '</div>' +
-      '<div class="form-group" style="margin-top:8px">' +
-        '<button class="btn btn-accent btn-small" id="settings-bible-auto">Auto-Extract from Story</button>' +
+      '<div class="form-group" style="margin-top:8px;display:flex;gap:8px;align-items:center">' +
+        '<button class="btn btn-accent btn-small" id="settings-lore-auto">Auto-Extract</button>' +
+        '<button class="btn btn-accent btn-small" id="settings-lore-ai">' +
+          '<span id="settings-lore-ai-label">Enhance with AI</span>' +
+          '<span id="settings-lore-ai-spinner" class="settings-lore-spinner" style="display:none"></span>' +
+        '</button>' +
+        '<span id="settings-lore-ai-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
     '</section>';
   }
@@ -585,17 +590,61 @@
 
     // --- Story section ---
 
-    var autoExtractBtn = modalEl.querySelector('#settings-bible-auto');
+    var loreFields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
+
+    function populateLoreFields(lore) {
+      for (var fi = 0; fi < loreFields.length; fi++) {
+        var elId = 'settings-lore-' + loreFields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
+        var el = modalEl.querySelector('#' + elId);
+        if (el && lore[loreFields[fi]]) el.value = lore[loreFields[fi]];
+      }
+    }
+
+    var autoExtractBtn = modalEl.querySelector('#settings-lore-auto');
     if (autoExtractBtn) {
       autoExtractBtn.addEventListener('click', function () {
-        if (!window.ai || !window.ai.autoExtractStoryBible) return;
-        var bible = window.ai.autoExtractStoryBible(currentStoryName);
-        var fields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
-        for (var fi = 0; fi < fields.length; fi++) {
-          var elId = 'settings-bible-' + fields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
-          var el = modalEl.querySelector('#' + elId);
-          if (el && bible[fields[fi]]) el.value = bible[fields[fi]];
+        if (!window.ai || !window.ai.autoExtractLore) return;
+        populateLoreFields(window.ai.autoExtractLore(currentStoryName));
+      });
+    }
+
+    var aiExtractBtn = modalEl.querySelector('#settings-lore-ai');
+    if (aiExtractBtn) {
+      aiExtractBtn.addEventListener('click', function () {
+        if (!window.ai || !window.ai.aiExtractLore) return;
+        // Check for API key
+        var providerName = aiSettings ? (aiSettings.provider || 'anthropic') : 'anthropic';
+        var providerCfg = aiSettings && aiSettings.providers && aiSettings.providers[providerName];
+        if (!providerCfg || !providerCfg.apiKey) {
+          var statusEl = modalEl.querySelector('#settings-lore-ai-status');
+          if (statusEl) statusEl.textContent = 'Configure an API key in the AI tab first.';
+          return;
         }
+
+        var label = modalEl.querySelector('#settings-lore-ai-label');
+        var spinner = modalEl.querySelector('#settings-lore-ai-spinner');
+        var status = modalEl.querySelector('#settings-lore-ai-status');
+        if (label) label.textContent = 'Analyzing...';
+        if (spinner) spinner.style.display = 'inline-block';
+        if (status) status.textContent = '';
+        aiExtractBtn.disabled = true;
+
+        window.ai.aiExtractLore(currentStoryName, aiSettings, {
+          onDone: function (lore) {
+            populateLoreFields(lore);
+            if (label) label.textContent = 'Enhance with AI';
+            if (spinner) spinner.style.display = 'none';
+            if (status) status.textContent = 'Done!';
+            aiExtractBtn.disabled = false;
+            setTimeout(function () { if (status) status.textContent = ''; }, 3000);
+          },
+          onError: function (err) {
+            if (label) label.textContent = 'Enhance with AI';
+            if (spinner) spinner.style.display = 'none';
+            if (status) status.textContent = 'Error: ' + (err.message || 'Failed');
+            aiExtractBtn.disabled = false;
+          }
+        });
       });
     }
   }
@@ -792,19 +841,19 @@
       }
     }
 
-    // ── Story Bible ──
-    var bibleFields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
-    var bible = { storyName: currentStoryName };
-    for (var fi = 0; fi < bibleFields.length; fi++) {
-      var elId = 'settings-bible-' + bibleFields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
+    // ── Story Lore ──
+    var loreFields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
+    var lore = { storyName: currentStoryName };
+    for (var fi = 0; fi < loreFields.length; fi++) {
+      var elId = 'settings-lore-' + loreFields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
       var el = modalEl.querySelector('#' + elId);
-      bible[bibleFields[fi]] = el ? el.value : '';
+      lore[loreFields[fi]] = el ? el.value : '';
     }
-    storyBible = bible;
+    storyLore = lore;
 
     if (currentStoryName && window.aiStore) {
-      window.aiStore.saveStoryBible(currentStoryName, bible).catch(function (err) {
-        console.error('[Settings] Failed to save story bible:', err);
+      window.aiStore.saveLore(currentStoryName, lore).catch(function (err) {
+        console.error('[Settings] Failed to save story lore:', err);
       });
     }
 
@@ -816,7 +865,7 @@
     // Notify AI panel
     if (window.TSCore) {
       window.TSCore.emit('settings:ai-saved', aiSettings);
-      window.TSCore.emit('settings:bible-saved', storyBible);
+      window.TSCore.emit('settings:lore-saved', storyLore);
     }
 
     closeModal();
@@ -848,8 +897,8 @@
     // AI settings (delegated to IndexedDB via aiStore)
     getAISettings: getAISettings,
     setAISettings: setAISettings,
-    getStoryBible: getStoryBible,
-    setStoryBible: setStoryBible,
+    getLore: getLore,
+    setLore: setLore,
     setCurrentStoryName: setCurrentStoryName
   };
 

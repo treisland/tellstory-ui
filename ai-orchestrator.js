@@ -10,7 +10,7 @@
   //
   // commandId: string — key in COMMANDS registry, or 'chat' for free-form
   // opts: {
-  //   storyName, userMessage, settings, storyBible,
+  //   storyName, userMessage, settings, lore,
   //   knotName, issueMessage, wordCountTarget, outline,
   //   wizardState, refinePreviousInk, refinement,
   //   compileErrors, inkCode, cowrite
@@ -54,7 +54,7 @@
       messages.tokenEstimate = window.aiContext.estimateTokens(prompt);
     } else {
       messages = window.aiContext.buildContextMessages(
-        opts.storyName || '', prompt, opts.storyBible, settings
+        opts.storyName || '', prompt, opts.lore, settings
       );
     }
 
@@ -95,6 +95,7 @@
         callbacks.onChunk || function () {},
         function onDone(result) {
           result.tokenEstimate = messages.tokenEstimate || 0;
+          result.contextLimit = messages.contextLimit || 0;
 
           // Record assistant response in memory (skip internal)
           if (commandId !== 'auto_fix' && window.ai && window.ai.addMessage) {

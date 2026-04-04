@@ -4150,7 +4150,7 @@ textarea:focus-visible {
   height: 100px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  cursor: pointer;
+  cursor: crosshair;
   z-index: 10;
   opacity: 0.85;
   transition: opacity var(--transition);
@@ -4158,6 +4158,10 @@ textarea:focus-visible {
 
 .graph-minimap:hover {
   opacity: 1;
+}
+
+.graph-minimap:active {
+  cursor: grabbing;
 }
 
 /* --- Stats table --- */
@@ -5379,8 +5383,16 @@ body.mode-fullscreen .ai-panel {
   line-height: 1.4;
 }
 .ai-msg-assistant .ai-msg-content .ink-code {
-  color: var(--accent);
+  color: var(--text);
 }
+.ink-knot { color: var(--accent); font-weight: 700; }
+.ink-stitch { color: var(--accent); font-weight: 600; opacity: 0.85; }
+.ink-divert { color: var(--success, #3ddc84); }
+.ink-choice { color: #e6a700; font-weight: 600; }
+.ink-tag { color: var(--text-muted); font-style: italic; }
+.ink-logic { color: #c792ea; }
+.ink-comment { color: var(--text-muted); opacity: 0.6; font-style: italic; }
+.ink-condition { color: #89ddff; }
 .ai-msg-assistant .ai-msg-content hr {
   border: none;
   border-top: 1px solid var(--border);
@@ -5703,13 +5715,64 @@ body.mode-fullscreen .ai-panel {
 }
 
 .ai-context-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+.ai-context-bar {
+  width: 40px;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ai-context-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 2px;
+  transition: width 0.3s ease, background 0.3s ease;
+}
+.ai-context-label {
   font-size: 9px;
   color: var(--text-muted);
   font-family: var(--font-mono, monospace);
-  padding: 2px 4px;
-  opacity: 0.7;
   white-space: nowrap;
 }
+.ai-context-warning .ai-context-label {
+  color: var(--error, #dc3232);
+  font-weight: 600;
+}
+
+.ai-suggestion-chips {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+}
+.ai-suggestion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 12px;
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+  font-family: var(--font-sans, sans-serif);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ai-suggestion-chip:hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface));
+  border-color: var(--accent);
+}
+.ai-chip-icon { font-size: 12px; }
+.ai-chip-label { white-space: nowrap; }
 
 .ai-input-bar {
   display: flex;
@@ -6024,6 +6087,18 @@ body.mode-fullscreen .ai-panel {
   to { transform: rotate(360deg); }
 }
 
+.settings-lore-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
 /* ── Dead-end Banner ────────────────────────────────────── */
 
 .ai-dead-end-banner {
@@ -6088,6 +6163,20 @@ body.mode-fullscreen .ai-panel {
 
 .ai-diff-same {
   color: var(--text-muted);
+}
+
+.ai-diff-section-header {
+  padding: 6px 8px;
+  background: var(--bg-surface);
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--accent);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-top: 4px;
+}
+.ai-diff-section-header:first-child {
+  margin-top: 0;
 }
 
 /* ── Partial Apply Modal ────────────────────────────────── */
@@ -6155,16 +6244,13 @@ body.mode-fullscreen .ai-panel {
 .ai-word-count-input {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 8px 12px;
   background: var(--bg-secondary);
   border-top: 1px solid var(--border);
   font-size: 12px;
   color: var(--text-muted);
-}
-
-.ai-word-count-input input {
-  text-align: center;
+  flex-wrap: wrap;
 }
 
 /* ── Fix with AI Button (Inspector) ─────────────────────── */

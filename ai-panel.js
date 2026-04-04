@@ -1,6 +1,6 @@
 /* ============================================================
    TellStory AI — Chat Panel UI
-   Settings & Story Bible managed by settings.js
+   Settings & Story Lore managed by settings.js
    ============================================================ */
 (function () {
   'use strict';
@@ -9,7 +9,7 @@
   var isStreaming = false;
   var currentStoryName = '';
   var cachedSettings = null;
-  var cachedBible = null;
+  var cachedLore = null;
 
   // ── Helpers ──────────────────────────────────────────────
 
@@ -25,13 +25,34 @@
     }
   }
 
-  function updateContextIndicator(tokenEstimate) {
+  function updateContextIndicator(tokenEstimate, contextLimit) {
     if (!dom.contextIndicator) return;
-    if (!tokenEstimate) { dom.contextIndicator.textContent = ''; return; }
+    if (!tokenEstimate) {
+      dom.contextIndicator.title = 'Context window usage';
+      if (dom.contextLabel) dom.contextLabel.textContent = '';
+      if (dom.contextFill) dom.contextFill.style.width = '0%';
+      return;
+    }
+    var limit = contextLimit || 0;
+    if (!limit && cachedSettings && window.aiContext) {
+      limit = window.aiContext.getContextLimit(cachedSettings.model || '');
+    }
+    var pct = limit > 0 ? Math.min(100, Math.round((tokenEstimate / limit) * 100)) : 0;
     var label = tokenEstimate >= 1000
       ? (tokenEstimate / 1000).toFixed(1) + 'K'
       : String(tokenEstimate);
-    dom.contextIndicator.textContent = '~' + label + ' ctx';
+    if (limit > 0) {
+      var limitLabel = limit >= 1000 ? Math.round(limit / 1000) + 'K' : String(limit);
+      label += ' / ' + limitLabel;
+    }
+    if (dom.contextLabel) dom.contextLabel.textContent = label;
+    if (dom.contextFill) {
+      dom.contextFill.style.width = pct + '%';
+      var color = pct < 60 ? 'var(--success, #3ddc84)' : pct < 80 ? 'var(--warning, #e6a700)' : 'var(--error, #dc3232)';
+      dom.contextFill.style.background = color;
+    }
+    dom.contextIndicator.title = 'Context: ~' + label + ' tokens (' + pct + '%)';
+    dom.contextIndicator.classList.toggle('ai-context-warning', pct >= 80);
   }
 
   // ── Slash Commands ──────────────────────────────────────
@@ -201,14 +222,15 @@
         cachedSettings = settings;
         syncQuickSwitcher();
       });
-      window.TSCore.on('settings:bible-saved', function (bible) {
-        cachedBible = bible;
+      window.TSCore.on('settings:lore-saved', function (lore) {
+        cachedLore = lore;
       });
     }
 
     bindEvents();
     initQuickSwitcher();
     initDeadEndBanner();
+    initSuggestionChips();
   }
 
   function cacheDom() {
@@ -219,12 +241,14 @@
     dom.quickProvider = document.getElementById('ai-quick-provider');
     dom.quickModel = document.getElementById('ai-quick-model');
     dom.contextIndicator = document.getElementById('ai-context-indicator');
+    dom.contextFill = document.getElementById('ai-context-fill');
+    dom.contextLabel = document.getElementById('ai-context-label');
     dom.stopBtn = document.getElementById('ai-stop-btn');
     dom.settingsBtn = document.getElementById('ai-settings-btn');
-    dom.bibleBtn = document.getElementById('ai-bible-btn');
+    dom.loreBtn = document.getElementById('ai-lore-btn');
     dom.clearBtn = document.getElementById('ai-clear-btn');
 
-    // Settings and Bible modals are now managed by settings.js
+    // Settings and Lore modals are now managed by settings.js
 
     // Wizard modal
     dom.wizardModal = document.getElementById('ai-wizard-modal');
@@ -283,19 +307,19 @@
       }
     });
 
-    // Clear chat — resets conversation memory, cached bible, and continuity state
+    // Clear chat — resets conversation memory, cached lore, and continuity state
     if (dom.clearBtn) dom.clearBtn.addEventListener('click', function () {
       if (currentStoryName) {
         window.ai.clearConversation(currentStoryName);
         window.ai.clearContinuityResult(currentStoryName);
       }
-      cachedBible = null;
+      cachedLore = null;
       if (dom.chatMessages) dom.chatMessages.innerHTML = '';
       showWelcomeMessage();
-      // Re-extract story bible from current story (if loaded)
-      if (currentStoryName && window.ai && window.ai.autoExtractStoryBible) {
-        window.ai.autoExtractStoryBible(currentStoryName).then(function (bible) {
-          cachedBible = bible;
+      // Re-extract story lore from current story (if loaded)
+      if (currentStoryName && window.ai && window.ai.autoExtractLore) {
+        window.ai.autoExtractLore(currentStoryName).then(function (lore) {
+          cachedLore = lore;
         }).catch(function () {});
       }
     });
@@ -305,8 +329,8 @@
       if (window.settingsManager) window.settingsManager.openModal('ai');
     });
 
-    // Bible → unified settings modal (Story section)
-    if (dom.bibleBtn) dom.bibleBtn.addEventListener('click', function () {
+    // Lore → unified settings modal (Story section)
+    if (dom.loreBtn) dom.loreBtn.addEventListener('click', function () {
       if (window.settingsManager) window.settingsManager.openModal('story');
     });
 
@@ -408,7 +432,7 @@
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -486,7 +510,7 @@
 
     // Use sendChat with the resolved+modified prompt (not executeAction,
     // which would re-resolve and lose the word count suffix)
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -670,8 +694,8 @@
     if (usage) {
       el.setAttribute('data-usage-in', usage.input || 0);
       el.setAttribute('data-usage-out', usage.output || 0);
-      // Update context indicator with input tokens as proxy for context size
-      updateContextIndicator(usage.input || 0);
+      // Update context meter with input tokens as proxy for context size
+      updateContextIndicator(usage.input || 0, usage.contextLimit || 0);
     }
 
     // Extract ink code from the response
@@ -779,25 +803,50 @@
       var newList = parsed.filter(function (k) { return !existingKnots[k.name]; });
 
       if (existingList.length > 0 && newList.length > 0) {
-        // Mixed: updated existing + new knots — single "Apply All" button
+        // Mixed: updated existing + new knots — single "Apply All" button with diff
         var applyAllBtn = document.createElement('button');
         applyAllBtn.className = 'ai-msg-action-btn ai-msg-action-primary';
         applyAllBtn.textContent = 'Apply All (' + existingList.length + ' updated, ' + newList.length + ' new)';
-        applyAllBtn.addEventListener('click', function () {
-          replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
-          insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
-          markApplied(applyAllBtn, actionsDiv);
+        applyAllBtn.addEventListener('click', function (e) {
+          if (e.shiftKey) {
+            replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
+            insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
+            markApplied(applyAllBtn, actionsDiv);
+            return;
+          }
+          var diffs = buildKnotDiffs(existingList, existingKnots);
+          for (var ni = 0; ni < newList.length; ni++) {
+            var newLines = newList[ni].source.split('\n');
+            var newDiff = [];
+            for (var nl = 0; nl < newLines.length; nl++) {
+              newDiff.push({ type: 'add', line: newLines[nl] });
+            }
+            diffs.push({ name: newList[ni].name + ' (new)', diff: newDiff });
+          }
+          showCompoundDiffModal(diffs, function () {
+            replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
+            insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
+            markApplied(applyAllBtn, actionsDiv);
+          });
         });
         actionsDiv.appendChild(applyAllBtn);
         hasButtons = true;
       } else if (existingList.length > 0) {
-        // Only updated existing knots
+        // Only updated existing knots — show diff
         var updateBtn = document.createElement('button');
         updateBtn.className = 'ai-msg-action-btn';
         updateBtn.textContent = 'Update ' + existingList.length + ' knot' + (existingList.length !== 1 ? 's' : '');
-        updateBtn.addEventListener('click', function () {
-          replaceExistingKnots(inkCode);
-          markApplied(updateBtn, actionsDiv);
+        updateBtn.addEventListener('click', function (e) {
+          if (e.shiftKey) {
+            replaceExistingKnots(inkCode);
+            markApplied(updateBtn, actionsDiv);
+            return;
+          }
+          var diffs = buildKnotDiffs(existingList, existingKnots);
+          showCompoundDiffModal(diffs, function () {
+            replaceExistingKnots(inkCode);
+            markApplied(updateBtn, actionsDiv);
+          });
         });
         actionsDiv.appendChild(updateBtn);
         hasButtons = true;
@@ -945,7 +994,7 @@
           setStreaming(true);
           var newMsgEl = appendMessage('assistant', '', true);
           newMsgEl.setAttribute('data-prompt', storedPrompt);
-          window.ai.sendChat(currentStoryName, storedPrompt, cachedSettings, cachedBible, {
+          window.ai.sendChat(currentStoryName, storedPrompt, cachedSettings, cachedLore, {
             onChunk: function (chunk) {
               if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
             },
@@ -1023,7 +1072,7 @@
         var refineMsgEl = appendMessage('assistant', '', true);
         refineMsgEl.setAttribute('data-prompt', refinePrompt);
 
-        window.ai.sendChat(currentStoryName, refinePrompt, cachedSettings, cachedBible, {
+        window.ai.sendChat(currentStoryName, refinePrompt, cachedSettings, cachedLore, {
           onChunk: function (chunk) {
             if (chunk.type === 'text') updateStreamingMessage(refineMsgEl, chunk.content);
           },
@@ -1442,17 +1491,83 @@
     var title = document.getElementById('ai-diff-title');
     if (title) title.textContent = 'Review Changes: ' + knotName;
 
-    // Render diff
+    // Render diff with Ink syntax highlighting
     var diff = computeLineDiff(oldSource, newSource);
     var pre = document.getElementById('ai-diff-content');
     if (pre) {
+      renderDiffLines(pre, diff);
+    }
+
+    // Bind apply button (replace handler each time)
+    var applyBtn = document.getElementById('ai-diff-apply');
+    if (applyBtn) {
+      var newApply = applyBtn.cloneNode(true);
+      applyBtn.parentNode.replaceChild(newApply, applyBtn);
+      newApply.addEventListener('click', function () {
+        modal.hidden = true;
+        onConfirm();
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ── Diff helpers ─────────────────────────────────────────
+
+  function buildKnotDiffs(knotList, existingKnots) {
+    var diffs = [];
+    for (var i = 0; i < knotList.length; i++) {
+      var kName = knotList[i].name;
+      var oldSource = '';
+      if (window.editor && window.editor.getKnotSource) {
+        oldSource = window.editor.getKnotSource(kName) || '';
+      }
+      var newSource = knotList[i].source;
+      diffs.push({ name: kName, diff: computeLineDiff(oldSource, newSource) });
+    }
+    return diffs;
+  }
+
+  // ── Diff rendering helper ────────────────────────────────
+
+  function renderDiffLines(container, diff, sectionHeader) {
+    if (sectionHeader) {
+      var header = document.createElement('div');
+      header.className = 'ai-diff-section-header';
+      header.textContent = sectionHeader;
+      container.appendChild(header);
+    }
+    for (var i = 0; i < diff.length; i++) {
+      var line = document.createElement('div');
+      line.className = 'ai-diff-line ai-diff-' + diff[i].type;
+      var prefix = diff[i].type === 'add' ? '+ ' : diff[i].type === 'remove' ? '- ' : '  ';
+      var escaped = escapeHtml(diff[i].line);
+      if (window.aiMarkdown && window.aiMarkdown.highlightInk) {
+        escaped = window.aiMarkdown.highlightInk(escaped);
+      }
+      line.innerHTML = prefix + escaped;
+      container.appendChild(line);
+    }
+  }
+
+  function showCompoundDiffModal(knotDiffs, onConfirm) {
+    // Reuse the same modal structure as showDiffModal
+    var modal = document.getElementById('ai-diff-modal');
+    if (!modal) {
+      // Create it if first use
+      showDiffModal('', '', '', function () {});
+      modal = document.getElementById('ai-diff-modal');
+      modal.hidden = true;
+    }
+
+    var title = document.getElementById('ai-diff-title');
+    if (title) title.textContent = 'Review Changes: ' + knotDiffs.length + ' knot' + (knotDiffs.length !== 1 ? 's' : '');
+
+    var pre = document.getElementById('ai-diff-content');
+    if (pre) {
       pre.innerHTML = '';
-      for (var i = 0; i < diff.length; i++) {
-        var line = document.createElement('div');
-        line.className = 'ai-diff-line ai-diff-' + diff[i].type;
-        var prefix = diff[i].type === 'add' ? '+ ' : diff[i].type === 'remove' ? '- ' : '  ';
-        line.textContent = prefix + diff[i].line;
-        pre.appendChild(line);
+      for (var d = 0; d < knotDiffs.length; d++) {
+        renderDiffLines(pre, knotDiffs[d].diff, knotDiffs[d].name);
       }
     }
 
@@ -1551,6 +1666,10 @@
   // ── Word Count Target Input ─────────────────────────────
 
   function showWordCountInput(actionId, callback) {
+    // Remove any existing banner to prevent stacking
+    var existing = dom.aiPanel && dom.aiPanel.querySelector('.ai-word-count-input');
+    if (existing) existing.remove();
+
     var editor = window.editor;
     var currentCount = 0;
     if (editor && editor.state && editor.state.parsedData && editor.state.selectedKnot) {
@@ -1558,23 +1677,32 @@
       if (knot) currentCount = window.TSCore.countKnotWords(knot);
     }
 
+    // Compute targets based on current word count
+    var shortTarget = Math.max(30, Math.round(currentCount * 0.7));
+    var mediumTarget = Math.max(50, currentCount || 100);
+    var longTarget = Math.max(100, Math.round((currentCount || 80) * 1.5));
+
     var banner = document.createElement('div');
     banner.className = 'ai-word-count-input';
     banner.innerHTML =
-      '<span>Word target (current: ' + currentCount + '):</span>' +
-      '<input type="number" class="form-input form-input-sm" id="ai-wc-target" placeholder="optional" style="width:80px">' +
-      '<button class="btn btn-sm btn-accent" id="ai-wc-go">Go</button>' +
-      '<button class="btn btn-sm btn-secondary" id="ai-wc-skip">Skip</button>';
+      '<span>Length (current: ' + currentCount + ' words):</span>' +
+      '<button class="btn btn-sm btn-secondary ai-wc-btn" data-target="' + shortTarget + '">Short (~' + shortTarget + ')</button>' +
+      '<button class="btn btn-sm btn-accent ai-wc-btn" data-target="' + mediumTarget + '">Medium (~' + mediumTarget + ')</button>' +
+      '<button class="btn btn-sm btn-secondary ai-wc-btn" data-target="' + longTarget + '">Long (~' + longTarget + ')</button>' +
+      '<button class="btn btn-sm btn-link ai-wc-skip">No preference</button>';
 
     var inputBar = dom.aiPanel && dom.aiPanel.querySelector('.ai-input-bar');
     if (inputBar) inputBar.parentNode.insertBefore(banner, inputBar);
 
-    banner.querySelector('#ai-wc-go').addEventListener('click', function () {
-      var target = parseInt(banner.querySelector('#ai-wc-target').value, 10);
-      banner.remove();
-      callback(target || null, currentCount);
-    });
-    banner.querySelector('#ai-wc-skip').addEventListener('click', function () {
+    var buttons = banner.querySelectorAll('.ai-wc-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () {
+        var target = parseInt(this.getAttribute('data-target'), 10);
+        banner.remove();
+        callback(target || null, currentCount);
+      });
+    }
+    banner.querySelector('.ai-wc-skip').addEventListener('click', function () {
       banner.remove();
       callback(null, currentCount);
     });
@@ -1801,7 +1929,7 @@
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-prompt', text);
 
-    window.ai.sendChat(currentStoryName, text, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, text, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -1817,10 +1945,60 @@
     });
   }
 
+  // ── Suggestion Chips ─────────────────────────────────────
+
+  var suggestionChipsEl = null;
+
+  function initSuggestionChips() {
+    suggestionChipsEl = document.getElementById('ai-suggestion-chips');
+    if (!suggestionChipsEl) return;
+
+    if (window.TSCore) {
+      window.TSCore.on('inspector:shown', function () { updateSuggestionChips(); });
+      window.TSCore.on('inspector:cleared', function () { updateSuggestionChips(); });
+      window.TSCore.on('story:loaded', function () { updateSuggestionChips(); });
+      window.TSCore.on('story:edited', function () { updateSuggestionChips(); });
+    }
+  }
+
+  function updateSuggestionChips() {
+    if (!suggestionChipsEl || isStreaming) return;
+    var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
+    var commands = window.aiPrompts ? window.aiPrompts.COMMANDS : {};
+
+    if (suggested.length === 0) {
+      suggestionChipsEl.hidden = true;
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < suggested.length && i < 3; i++) {
+      var id = suggested[i];
+      var cmd = commands[id];
+      if (!cmd) continue;
+      html += '<button class="ai-suggestion-chip" data-action="' + escapeHtml(id) + '">' +
+        (cmd.icon ? '<span class="ai-chip-icon">' + cmd.icon + '</span>' : '') +
+        '<span class="ai-chip-label">' + escapeHtml(cmd.label) + '</span>' +
+        '</button>';
+    }
+
+    suggestionChipsEl.innerHTML = html;
+    suggestionChipsEl.hidden = !html;
+
+    var chips = suggestionChipsEl.querySelectorAll('.ai-suggestion-chip');
+    for (var j = 0; j < chips.length; j++) {
+      chips[j].addEventListener('click', function () {
+        var actionId = this.getAttribute('data-action');
+        if (actionId) handleAction(actionId);
+      });
+    }
+  }
+
   function setStreaming(val) {
     isStreaming = val;
     if (dom.sendBtn) dom.sendBtn.hidden = val;
     if (dom.stopBtn) dom.stopBtn.hidden = !val;
+    if (!val) updateSuggestionChips();
   }
 
   // Settings modal functions moved to settings.js
@@ -2105,7 +2283,7 @@
           }).catch(function () {});
         }
 
-        // Auto-extract story bible for the new story
+        // Auto-extract story lore for the new story
         if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
       },
       function onError(err) {
@@ -2387,7 +2565,7 @@
     msgEl.setAttribute('data-prompt', prompt);
     msgEl.setAttribute('data-cowrite', '1');
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -2459,7 +2637,7 @@
       tokenBadge.className = 'ai-msg-tokens';
       tokenBadge.textContent = (usage.input || 0).toLocaleString() + ' in \u00b7 ' + (usage.output || 0).toLocaleString() + ' out';
       body.appendChild(tokenBadge);
-      updateContextIndicator(usage.input || 0);
+      updateContextIndicator(usage.input || 0, 0);
     }
 
     scrollChatToBottom();
@@ -2518,7 +2696,7 @@
     }
   }
 
-  // Story Bible modal functions moved to settings.js
+  // Story Lore modal functions moved to settings.js
 
   // ── Story Load Handler ───────────────────────────────────
 
@@ -2535,16 +2713,16 @@
       renderConversationHistory();
     });
 
-    // Load or auto-create story bible
-    window.aiStore.getStoryBible(currentStoryName).then(function (bible) {
-      if (bible && (bible.characters || bible.setting || bible.tone)) {
-        cachedBible = bible;
+    // Load or auto-create story lore
+    window.aiStore.getLore(currentStoryName).then(function (lore) {
+      if (lore && (lore.characters || lore.setting || lore.tone)) {
+        cachedLore = lore;
       } else {
-        cachedBible = window.ai.autoExtractStoryBible(currentStoryName);
-        window.aiStore.saveStoryBible(currentStoryName, cachedBible).catch(function () {});
+        cachedLore = window.ai.autoExtractLore(currentStoryName);
+        window.aiStore.saveLore(currentStoryName, cachedLore).catch(function () {});
       }
       // Push to settingsManager
-      if (window.settingsManager) window.settingsManager.setStoryBible(cachedBible);
+      if (window.settingsManager) window.settingsManager.setLore(cachedLore);
     });
 
     showWelcomeMessage();
@@ -2607,7 +2785,7 @@
     msgEl.setAttribute('data-prompt', prompt);
     msgEl.setAttribute('data-action-id', 'fix_issues');
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -2673,7 +2851,7 @@
     var msgEl = appendMessage('assistant', '', true);
     msgEl.setAttribute('data-prompt', prompt);
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },

@@ -717,6 +717,83 @@
       }
     },
 
+    proofread: {
+      label: 'Proofread',
+      icon: '\uD83D\uDD0D',
+      slug: '/proofread',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 1,
+      temperature: 0.2,
+      buildPrompt: function (ctx) {
+        var prompt = 'Proofread scene "' + ctx.knotName + '". Fix grammar, spelling, punctuation, and awkward phrasing.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Rules:\n' +
+          '- ONLY fix errors and awkward wording. Do NOT rewrite or enhance the prose.\n' +
+          '- Preserve the author\'s voice, style, and vocabulary choices.\n' +
+          '- Keep ALL structure exactly the same: choices, diverts, variables, tags, knot headers.\n' +
+          '- Do NOT add, remove, or reorder anything.\n' +
+          '- If the writing is already clean, return it unchanged.\n' +
+          '- Return the complete proofread knot in a ```ink code block.';
+        return appendStructuralContext(prompt, ctx);
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.wordCount > 20 ? 0.2 : 0;
+      }
+    },
+
+    add_character: {
+      label: 'Add Character',
+      icon: '\uD83D\uDC64',
+      slug: '/character',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        // Gather existing characters for context
+        var existingChars = [];
+        for (var i = 0; i < ctx.allKnotNames.length; i++) {
+          var knot = ctx.allKnots[ctx.allKnotNames[i]];
+          if (!knot) continue;
+          var tags = knot.tags || [];
+          for (var t = 0; t < tags.length; t++) {
+            if (tags[t].toUpperCase().indexOf('CHARACTER:') === 0) {
+              var name = tags[t].substring(10).trim();
+              if (existingChars.indexOf(name) === -1) existingChars.push(name);
+            }
+          }
+        }
+
+        var prompt = 'Introduce a new character into scene "' + ctx.knotName + '".\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n';
+
+        if (existingChars.length > 0) {
+          prompt += 'Existing characters in this story: ' + existingChars.join(', ') + '.\n' +
+            'The new character should be DIFFERENT from these.\n\n';
+        }
+
+        prompt += 'Rules:\n' +
+          '- Add a # CHARACTER: NewName tag to the knot.\n' +
+          '- Write the character\'s entrance naturally into the existing scene.\n' +
+          '- Include dialogue that establishes their personality and role.\n' +
+          '- Add at least one new choice related to interacting with this character.\n' +
+          '- Keep ALL existing content, choices, and diverts \u2014 weave the character in.\n' +
+          '- If the scene already has choices, add the new choice alongside them.\n' +
+          '- Give the character a distinct voice and clear purpose in the scene.\n' +
+          '- Return the complete updated knot in a ```ink code block.';
+        return appendStructuralContext(prompt, ctx);
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.wordCount > 15 ? 0.2 : 0;
+      }
+    },
+
     // ── Wizard commands ─────────────────────────────────────
 
     wizard_outline: {
@@ -826,6 +903,49 @@
 
     // ── Internal commands (not user-facing) ─────────────────
 
+    extract_lore: {
+      label: 'Extract Lore',
+      icon: '',
+      slug: null,
+      mode: 'internal',
+      requiresKnot: false,
+      requiresStory: true,
+      temperature: 0.3,
+      outputMode: 'text',
+      maxRetries: 0,
+      buildPrompt: function (ctx) {
+        // Gather sample content from representative knots (intro, mid, ending)
+        var samples = [];
+        var intro = '', mid = '', ending = '';
+        for (var i = 0; i < ctx.allKnotNames.length; i++) {
+          var name = ctx.allKnotNames[i];
+          var knot = ctx.allKnots[name];
+          if (!knot) continue;
+          var type = knot.type || 'plot';
+          var src = (knot.rawSource || '').substring(0, 500);
+          if (type === 'intro' && !intro) intro = src;
+          else if (type === 'ending' && !ending) ending = src;
+          else if (!mid && type !== 'intro' && type !== 'ending') mid = src;
+        }
+        if (intro) samples.push('--- Intro knot ---\n' + intro);
+        if (mid) samples.push('--- Mid-story knot ---\n' + mid);
+        if (ending) samples.push('--- Ending knot ---\n' + ending);
+
+        return 'Analyze this interactive fiction story and extract structured lore.\n\n' +
+          'STORY OVERVIEW:\n' + (ctx.storyOverview || 'No overview available') + '\n\n' +
+          'STORY STRUCTURE:\n' + (ctx.storyGraphMap || 'No structure available') + '\n\n' +
+          'SAMPLE CONTENT:\n' + (samples.join('\n\n') || 'No content available') + '\n\n' +
+          'Return your analysis in EXACTLY this format with these section headers. ' +
+          'Each section should be 1-3 concise lines. Do not add extra sections.\n\n' +
+          'CHARACTERS:\n(List each character with a brief description of their role and traits)\n\n' +
+          'SETTING:\n(Describe the world, time period, key locations, and atmosphere)\n\n' +
+          'TONE:\n(Describe the writing style, mood, and genre)\n\n' +
+          'PLOT_POINTS:\n(Summarize the main story beats and narrative arc)\n\n' +
+          'CONVENTIONS:\n(Note the POV, tense, structural patterns, and any Ink-specific conventions)\n\n' +
+          'NOTES:\n(Any other observations about themes, motifs, or important details)';
+      }
+    },
+
     auto_fix: {
       label: 'Auto Fix',
       icon: '',
@@ -894,6 +1014,11 @@
         var score = cmd.suggestWhen(state);
         if (score > 0) scores[id] = score;
       }
+    }
+
+    // Boost continue_story when no endings exist
+    if (state.knotCount > 2 && !state.hasEnding) {
+      scores['continue_story'] = Math.max(scores['continue_story'] || 0, 0.7);
     }
 
     var sorted = Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a]; });

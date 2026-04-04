@@ -1156,32 +1156,73 @@ console.log('[TellStory] graph.js v3 loaded');
     container.appendChild(minimapCanvas);
     minimapCtx = minimapCanvas.getContext('2d');
 
-    minimapCanvas.addEventListener('click', function (e) {
-      e.stopPropagation();
-      e.preventDefault();
-      if (!cy) return;
+    // Convert canvas event position to world coordinates
+    function canvasToWorld(e) {
       var rect = minimapCanvas.getBoundingClientRect();
       var w = minimapCanvas.width;
       var h = minimapCanvas.height;
-      // Click position in canvas pixel coordinates
       var canvasX = (e.clientX - rect.left) / rect.width * w;
       var canvasY = (e.clientY - rect.top) / rect.height * h;
       var bb = cy.elements().boundingBox();
-      if (bb.w === 0 || bb.h === 0) return;
-      // Use the same scale/offset as updateMinimap rendering
+      if (bb.w === 0 || bb.h === 0) return null;
       var mmScale = Math.min(w / bb.w, h / bb.h) * 0.9;
       var ox = (w - bb.w * mmScale) / 2 - bb.x1 * mmScale;
       var oy = (h - bb.h * mmScale) / 2 - bb.y1 * mmScale;
-      // Inverse transform: canvas coords -> world coords
-      var worldX = (canvasX - ox) / mmScale;
-      var worldY = (canvasY - oy) / mmScale;
-      // Compute the pan offset to center worldX,worldY on screen
+      return {
+        x: (canvasX - ox) / mmScale,
+        y: (canvasY - oy) / mmScale
+      };
+    }
+
+    function panToWorld(worldX, worldY, animate) {
       var zoom = cy.zoom();
-      var container = cy.container();
-      var panX = container.clientWidth / 2 - worldX * zoom;
-      var panY = container.clientHeight / 2 - worldY * zoom;
-      cy.animate({ pan: { x: panX, y: panY }, duration: 200, easing: 'ease-in-out-cubic' });
+      var ctr = cy.container();
+      var panX = ctr.clientWidth / 2 - worldX * zoom;
+      var panY = ctr.clientHeight / 2 - worldY * zoom;
+      if (animate) {
+        cy.animate({ pan: { x: panX, y: panY }, duration: 200, easing: 'ease-in-out-cubic' });
+      } else {
+        cy.pan({ x: panX, y: panY });
+      }
+    }
+
+    // Drag state
+    var dragging = false;
+
+    minimapCanvas.addEventListener('mousedown', function (e) {
+      e.stopPropagation();
+      e.preventDefault();
+      if (!cy) return;
+      dragging = true;
+      var world = canvasToWorld(e);
+      if (world) panToWorld(world.x, world.y, false);
     });
+
+    minimapCanvas.addEventListener('mousemove', function (e) {
+      if (!dragging || !cy) return;
+      e.stopPropagation();
+      e.preventDefault();
+      var world = canvasToWorld(e);
+      if (world) panToWorld(world.x, world.y, false);
+    });
+
+    document.addEventListener('mouseup', function () {
+      dragging = false;
+    });
+
+    // Scroll to zoom on minimap
+    minimapCanvas.addEventListener('wheel', function (e) {
+      e.stopPropagation();
+      e.preventDefault();
+      if (!cy) return;
+      var world = canvasToWorld(e);
+      if (!world) return;
+      var factor = e.deltaY < 0 ? 1.15 : 0.87;
+      var newZoom = Math.min(2.5, Math.max(0.1, cy.zoom() * factor));
+      cy.zoom({ level: newZoom, renderedPosition: { x: cy.container().clientWidth / 2, y: cy.container().clientHeight / 2 } });
+      panToWorld(world.x, world.y, false);
+      updateMinimap();
+    }, { passive: false });
   }
 
   // Helper: convert hex color to rgba string
