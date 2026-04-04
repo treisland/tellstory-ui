@@ -826,6 +826,49 @@
 
     // ── Internal commands (not user-facing) ─────────────────
 
+    extract_lore: {
+      label: 'Extract Lore',
+      icon: '',
+      slug: null,
+      mode: 'internal',
+      requiresKnot: false,
+      requiresStory: true,
+      temperature: 0.3,
+      outputMode: 'text',
+      maxRetries: 0,
+      buildPrompt: function (ctx) {
+        // Gather sample content from representative knots (intro, mid, ending)
+        var samples = [];
+        var intro = '', mid = '', ending = '';
+        for (var i = 0; i < ctx.allKnotNames.length; i++) {
+          var name = ctx.allKnotNames[i];
+          var knot = ctx.allKnots[name];
+          if (!knot) continue;
+          var type = knot.type || 'plot';
+          var src = (knot.rawSource || '').substring(0, 500);
+          if (type === 'intro' && !intro) intro = src;
+          else if (type === 'ending' && !ending) ending = src;
+          else if (!mid && type !== 'intro' && type !== 'ending') mid = src;
+        }
+        if (intro) samples.push('--- Intro knot ---\n' + intro);
+        if (mid) samples.push('--- Mid-story knot ---\n' + mid);
+        if (ending) samples.push('--- Ending knot ---\n' + ending);
+
+        return 'Analyze this interactive fiction story and extract structured lore.\n\n' +
+          'STORY OVERVIEW:\n' + (ctx.storyOverview || 'No overview available') + '\n\n' +
+          'STORY STRUCTURE:\n' + (ctx.storyGraphMap || 'No structure available') + '\n\n' +
+          'SAMPLE CONTENT:\n' + (samples.join('\n\n') || 'No content available') + '\n\n' +
+          'Return your analysis in EXACTLY this format with these section headers. ' +
+          'Each section should be 1-3 concise lines. Do not add extra sections.\n\n' +
+          'CHARACTERS:\n(List each character with a brief description of their role and traits)\n\n' +
+          'SETTING:\n(Describe the world, time period, key locations, and atmosphere)\n\n' +
+          'TONE:\n(Describe the writing style, mood, and genre)\n\n' +
+          'PLOT_POINTS:\n(Summarize the main story beats and narrative arc)\n\n' +
+          'CONVENTIONS:\n(Note the POV, tense, structural patterns, and any Ink-specific conventions)\n\n' +
+          'NOTES:\n(Any other observations about themes, motifs, or important details)';
+      }
+    },
+
     auto_fix: {
       label: 'Auto Fix',
       icon: '',

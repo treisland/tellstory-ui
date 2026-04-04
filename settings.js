@@ -367,8 +367,13 @@
         '<label class="form-label">Custom Notes</label>' +
         '<textarea id="settings-lore-custom" class="form-input" rows="2" placeholder="Anything else the AI should know...">' + esc(b.custom || '') + '</textarea>' +
       '</div>' +
-      '<div class="form-group" style="margin-top:8px">' +
-        '<button class="btn btn-accent btn-small" id="settings-lore-auto">Auto-Extract from Story</button>' +
+      '<div class="form-group" style="margin-top:8px;display:flex;gap:8px;align-items:center">' +
+        '<button class="btn btn-accent btn-small" id="settings-lore-auto">Auto-Extract</button>' +
+        '<button class="btn btn-accent btn-small" id="settings-lore-ai">' +
+          '<span id="settings-lore-ai-label">Enhance with AI</span>' +
+          '<span id="settings-lore-ai-spinner" class="settings-lore-spinner" style="display:none"></span>' +
+        '</button>' +
+        '<span id="settings-lore-ai-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
     '</section>';
   }
@@ -585,17 +590,61 @@
 
     // --- Story section ---
 
+    var loreFields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
+
+    function populateLoreFields(lore) {
+      for (var fi = 0; fi < loreFields.length; fi++) {
+        var elId = 'settings-lore-' + loreFields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
+        var el = modalEl.querySelector('#' + elId);
+        if (el && lore[loreFields[fi]]) el.value = lore[loreFields[fi]];
+      }
+    }
+
     var autoExtractBtn = modalEl.querySelector('#settings-lore-auto');
     if (autoExtractBtn) {
       autoExtractBtn.addEventListener('click', function () {
         if (!window.ai || !window.ai.autoExtractLore) return;
-        var lore = window.ai.autoExtractLore(currentStoryName);
-        var fields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
-        for (var fi = 0; fi < fields.length; fi++) {
-          var elId = 'settings-lore-' + fields[fi].replace(/([A-Z])/g, '-$1').toLowerCase();
-          var el = modalEl.querySelector('#' + elId);
-          if (el && lore[fields[fi]]) el.value = lore[fields[fi]];
+        populateLoreFields(window.ai.autoExtractLore(currentStoryName));
+      });
+    }
+
+    var aiExtractBtn = modalEl.querySelector('#settings-lore-ai');
+    if (aiExtractBtn) {
+      aiExtractBtn.addEventListener('click', function () {
+        if (!window.ai || !window.ai.aiExtractLore) return;
+        // Check for API key
+        var providerName = aiSettings ? (aiSettings.provider || 'anthropic') : 'anthropic';
+        var providerCfg = aiSettings && aiSettings.providers && aiSettings.providers[providerName];
+        if (!providerCfg || !providerCfg.apiKey) {
+          var statusEl = modalEl.querySelector('#settings-lore-ai-status');
+          if (statusEl) statusEl.textContent = 'Configure an API key in the AI tab first.';
+          return;
         }
+
+        var label = modalEl.querySelector('#settings-lore-ai-label');
+        var spinner = modalEl.querySelector('#settings-lore-ai-spinner');
+        var status = modalEl.querySelector('#settings-lore-ai-status');
+        if (label) label.textContent = 'Analyzing...';
+        if (spinner) spinner.style.display = 'inline-block';
+        if (status) status.textContent = '';
+        aiExtractBtn.disabled = true;
+
+        window.ai.aiExtractLore(currentStoryName, aiSettings, {
+          onDone: function (lore) {
+            populateLoreFields(lore);
+            if (label) label.textContent = 'Enhance with AI';
+            if (spinner) spinner.style.display = 'none';
+            if (status) status.textContent = 'Done!';
+            aiExtractBtn.disabled = false;
+            setTimeout(function () { if (status) status.textContent = ''; }, 3000);
+          },
+          onError: function (err) {
+            if (label) label.textContent = 'Enhance with AI';
+            if (spinner) spinner.style.display = 'none';
+            if (status) status.textContent = 'Error: ' + (err.message || 'Failed');
+            aiExtractBtn.disabled = false;
+          }
+        });
       });
     }
   }

@@ -6083,6 +6083,18 @@ body.mode-fullscreen .ai-panel {
   to { transform: rotate(360deg); }
 }
 
+.settings-lore-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
 /* ── Dead-end Banner ────────────────────────────────────── */
 
 .ai-dead-end-banner {
