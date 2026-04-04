@@ -734,19 +734,14 @@ console.log('[TellStory] graph.js v3 loaded');
         maxZoom: 4,
         wheelSensitivity: 0.3,
         boxSelectionEnabled: true,
-        selectionType: 'additive'
+        selectionType: 'additive',
+        clickThreshold: 8
       });
 
       // Apply hidden types
       applyTypeFilter();
 
       // --- Event handlers ---
-
-      // Track manual positions on drag
-      cy.on('dragfree', 'node', function (evt) {
-        var node = evt.target;
-        manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
-      });
 
       // Node click -> select (with double-click detection)
       var lastTapNode = null;
@@ -824,6 +819,12 @@ console.log('[TellStory] graph.js v3 loaded');
       cy.on('pan zoom tap', function () {
         clearTimeout(tooltipTimer);
         hideTooltip();
+      });
+
+      // Track manual positions on drag
+      cy.on('dragfree', 'node', function (evt) {
+        var node = evt.target;
+        manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
       });
 
     } catch (err) {
