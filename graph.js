@@ -563,8 +563,9 @@ console.log('[TellStory] graph.js v3 loaded');
     return null;
   }
 
-  function getLayoutOptions(layoutName) {
+  function getLayoutOptions(layoutName, opts) {
     var name = layoutName || currentLayout;
+    var shouldFit = !(opts && opts.noFit);
 
     // If dagre requested but not available, fall back to breadthfirst
     if ((name === 'dagre' || name === 'dagre-tb') && !hasDagre()) {
@@ -575,24 +576,24 @@ console.log('[TellStory] graph.js v3 loaded');
       case 'dagre':
         return {
           name: 'dagre', rankDir: 'LR', nodeSep: 40, edgeSep: 15, rankSep: 80,
-          fit: true, padding: 40, animate: false
+          fit: shouldFit, padding: 40, animate: false
         };
 
       case 'dagre-tb':
         return {
           name: 'dagre', rankDir: 'TB', nodeSep: 40, edgeSep: 15, rankSep: 60,
-          fit: true, padding: 40, animate: false
+          fit: shouldFit, padding: 40, animate: false
         };
 
       case 'breadthfirst':
         return {
-          name: 'breadthfirst', directed: true, fit: true, padding: 40,
+          name: 'breadthfirst', directed: true, fit: shouldFit, padding: 40,
           spacingFactor: 1.2, animate: false
         };
 
       case 'cose':
         return {
-          name: 'cose', fit: true, padding: 40, animate: false,
+          name: 'cose', fit: shouldFit, padding: 40, animate: false,
           nodeRepulsion: function () { return 8000; },
           idealEdgeLength: function () { return 80; },
           edgeElasticity: function () { return 100; },
@@ -601,13 +602,13 @@ console.log('[TellStory] graph.js v3 loaded');
 
       case 'circle':
         return {
-          name: 'circle', fit: true, padding: 40, animate: false,
+          name: 'circle', fit: shouldFit, padding: 40, animate: false,
           avoidOverlap: true, spacingFactor: 1.2
         };
 
       case 'concentric':
         return {
-          name: 'concentric', fit: true, padding: 40, animate: false,
+          name: 'concentric', fit: shouldFit, padding: 40, animate: false,
           avoidOverlap: true, minNodeSpacing: 30,
           concentric: function (node) {
             // Center: hubs/start. Middle: plot/character. Outer: endings/utility
@@ -624,13 +625,13 @@ console.log('[TellStory] graph.js v3 loaded');
 
       case 'grid':
         return {
-          name: 'grid', fit: true, padding: 40, animate: false,
+          name: 'grid', fit: shouldFit, padding: 40, animate: false,
           avoidOverlap: true, condense: true, rows: undefined
         };
 
       case 'timeline':
         return {
-          name: 'preset', fit: true, padding: 60, animate: false,
+          name: 'preset', fit: shouldFit, padding: 60, animate: false,
           positions: function (node) {
             var day = inferDay(node.id());
             var knots = parsedData ? parsedData.knots : {};
@@ -647,7 +648,7 @@ console.log('[TellStory] graph.js v3 loaded');
 
       case 'character-lanes':
         return {
-          name: 'preset', fit: true, padding: 60, animate: false,
+          name: 'preset', fit: shouldFit, padding: 60, animate: false,
           positions: function (node) {
             var char = inferCharacterForLayout(node.id());
             var knots = parsedData ? parsedData.knots : {};
@@ -676,7 +677,7 @@ console.log('[TellStory] graph.js v3 loaded');
 
       default:
         return {
-          name: 'breadthfirst', directed: true, fit: true, padding: 40,
+          name: 'breadthfirst', directed: true, fit: shouldFit, padding: 40,
           spacingFactor: 1.2, animate: false
         };
     }
@@ -702,6 +703,15 @@ console.log('[TellStory] graph.js v3 loaded');
     // Hide any lingering tooltip before re-render
     hideTooltip();
 
+    // Save viewport state for re-renders
+    var savedPan = null;
+    var savedZoom = null;
+    var isRerender = !!cy;
+    if (isRerender) {
+      savedPan = cy.pan();
+      savedZoom = cy.zoom();
+    }
+
     // Destroy existing
     if (cy) {
       cy.destroy();
@@ -719,7 +729,7 @@ console.log('[TellStory] graph.js v3 loaded');
         container: container,
         elements: elements,
         style: getStylesheet(),
-        layout: getLayoutOptions(currentLayout),
+        layout: getLayoutOptions(currentLayout, isRerender ? { noFit: true } : null),
         minZoom: 0.1,
         maxZoom: 4,
         wheelSensitivity: 0.3,
@@ -732,7 +742,13 @@ console.log('[TellStory] graph.js v3 loaded');
 
       // --- Event handlers ---
 
-      // Node click -> select (with manual double-click detection)
+      // Track manual positions on drag
+      cy.on('dragfree', 'node', function (evt) {
+        var node = evt.target;
+        manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
+      });
+
+      // Node click -> select (with double-click detection)
       var lastTapNode = null;
       var lastTapTime = 0;
       cy.on('tap', 'node', function (evt) {
@@ -741,7 +757,6 @@ console.log('[TellStory] graph.js v3 loaded');
         var isMulti = originalEvent && (originalEvent.shiftKey || originalEvent.ctrlKey || originalEvent.metaKey);
 
         if (isMulti) {
-          // Toggle selection on this node
           if (node.selected()) {
             node.unselect();
           } else {
@@ -754,7 +769,6 @@ console.log('[TellStory] graph.js v3 loaded');
 
         var now = Date.now();
         if (lastTapNode === node.id() && (now - lastTapTime) < 400) {
-          // Double tap detected
           lastTapNode = null;
           lastTapTime = 0;
           if (typeof window.editor !== 'undefined' && window.editor.openNodeEditor) {
@@ -812,13 +826,14 @@ console.log('[TellStory] graph.js v3 loaded');
         hideTooltip();
       });
 
-      // Track manual positions on drag
-      cy.on('dragfree', 'node', function (evt) {
-        var node = evt.target;
-        manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
-      });
     } catch (err) {
       console.error('Graph render error:', err);
+    }
+
+    // Restore viewport on re-render
+    if (isRerender && cy && savedPan && savedZoom) {
+      cy.zoom(savedZoom);
+      cy.pan(savedPan);
     }
 
     // Hide loading

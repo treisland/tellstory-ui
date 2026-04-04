@@ -1041,11 +1041,35 @@ textarea:focus-visible {
   text-align: left;
   border: none;
   border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .menu-submenu .theme-picker-item.active {
   color: var(--accent);
 }
+
+/* Theme swatch dots in menu */
+.menu-submenu .theme-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.theme-swatch[data-theme="dark"] { background: #1a1a2e; }
+.theme-swatch[data-theme="light"] { background: #f0f2f5; border-color: rgba(0,0,0,0.15); }
+.theme-swatch[data-theme="midnight"] { background: #0f0f1a; }
+.theme-swatch[data-theme="solarized"] { background: #002b36; }
+.theme-swatch[data-theme="high-contrast"] { background: #000000; }
+.theme-swatch[data-theme="dracula"] { background: #282a36; }
+.theme-swatch[data-theme="nord"] { background: #2e3440; }
+.theme-swatch[data-theme="monokai"] { background: #272822; }
+.theme-swatch[data-theme="forest"] { background: #1a2416; }
+.theme-swatch[data-theme="ocean"] { background: #0d1b2a; }
+.theme-swatch[data-theme="sunset"] { background: #1f1020; }
 
 /* --- Buttons --- */
 .btn {
@@ -1120,6 +1144,23 @@ textarea:focus-visible {
   font-size: 11px;
 }
 
+.btn-icon-label {
+  padding: 4px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.btn-danger:hover {
+  background: var(--error);
+  color: #fff;
+}
+
 .btn-link {
   background: none;
   border: none;
@@ -1138,6 +1179,22 @@ textarea:focus-visible {
   display: flex;
   min-height: 0;
   overflow: hidden;
+}
+
+/* --- Panel Resize Handles --- */
+.panel-resize-handle {
+  width: 4px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: var(--border);
+  position: relative;
+  z-index: 3;
+  transition: background var(--transition);
+}
+
+.panel-resize-handle:hover,
+.panel-resize-handle.dragging {
+  background: var(--accent);
 }
 
 /* Center column: graph + output panel stacked vertically */
@@ -1318,7 +1375,6 @@ textarea:focus-visible {
   border-left: none;
   border-top: none;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
-  resize: horizontal;
   overflow: hidden;
   z-index: 2;
   transition: width var(--transition-smooth), min-width var(--transition-smooth), max-width var(--transition-smooth);
@@ -1773,19 +1829,15 @@ textarea:focus-visible {
   width: var(--right-panel-width);
   min-width: 240px;
   max-width: 450px;
-  border-left: 1px solid var(--border);
+  border-left: none;
   box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
-  resize: horizontal;
-  direction: rtl;       /* makes resize handle on left side */
   overflow-y: auto;
   overflow-x: hidden;
   z-index: 2;
   transition: width var(--transition-smooth), min-width var(--transition-smooth), max-width var(--transition-smooth);
 }
 
-#right-panel > * {
-  direction: ltr;
-}
+/* Panel content inherits ltr direction */
 
 /* --- Panel Tabs --- */
 .panel-tabs {
@@ -1853,19 +1905,84 @@ textarea:focus-visible {
 
 .inspector-header {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   gap: 6px;
-  flex-wrap: wrap;
 }
 
-.inspector-header h3,
-.inspector-name-input {
+.inspector-name-row {
+  display: flex;
+  align-items: center;
+}
+
+.inspector-display-input {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 4px;
+  width: 100%;
+  outline: none;
+}
+
+.inspector-display-input:hover {
+  border-color: var(--border);
+}
+
+.inspector-display-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-secondary);
+}
+
+.inspector-display-input::placeholder {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.inspector-id-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspector-id-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.inspector-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspector-buttons-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspector-header h3 {
   font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 700;
   color: var(--text);
+  flex: 1;
+}
+
+.inspector-name-input {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
   flex: 1;
 }
 
@@ -4252,6 +4369,47 @@ textarea:focus-visible {
   background: rgba(255,255,255,0.03);
 }
 
+.inspector-summary-sm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.inspector-summary-sm::-webkit-details-marker {
+  display: none;
+}
+
+.inspector-summary-sm::before {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 3px solid currentColor;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.inspector-more-meta[open] > .inspector-summary-sm::before {
+  transform: rotate(90deg);
+}
+
+.inspector-summary-sm:hover {
+  color: var(--text);
+}
+
+.inspector-more-meta {
+  border-bottom: none;
+}
+
 .inspector-summary .badge {
   margin-left: auto;
 }
@@ -6311,4 +6469,131 @@ body.mode-fullscreen .ai-panel {
 .btn-sm {
   padding: 3px 8px;
   font-size: 12px;
+}
+
+/* ============================================================
+   Firebase Auth & Cloud Saves
+   ============================================================ */
+
+/* Auth status in toolbar */
+.auth-status {
+  display: flex;
+  align-items: center;
+  margin-right: 8px;
+}
+
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--surface-2, rgba(255,255,255,0.06));
+}
+
+.user-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.user-name {
+  font-size: 12px;
+  color: var(--text-secondary);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Login dropdown */
+.login-dropdown {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 9999;
+  min-width: 200px;
+}
+
+.login-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.login-option:hover {
+  background: var(--surface-hover, rgba(255,255,255,0.08));
+}
+
+.login-option svg {
+  flex-shrink: 0;
+}
+
+/* Cloud saves modal list */
+.cloud-saves-loading {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 16px 0;
+  text-align: center;
+}
+
+.cloud-saves-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 8px 0;
+}
+
+.cloud-save-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+
+.cloud-save-item:last-child {
+  border-bottom: none;
+}
+
+.cloud-save-item:hover {
+  background: var(--surface-hover, rgba(255,255,255,0.04));
+}
+
+.cloud-save-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cloud-save-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cloud-save-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.cloud-save-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
 }

@@ -131,12 +131,12 @@
     // Line number
     dom.inspectorLine.textContent = 'Line ' + (knot.line || knot.lineNumber || '?');
 
-    // Display name
+    // Display name — show actual display name, or derive from knot ID
     var displayName = getKnotMeta(knot, 'DISPLAY_NAME');
     var displayNameEl = document.getElementById('inspector-display-name');
     if (displayNameEl) {
-      displayNameEl.value = displayName || '';
-      displayNameEl.placeholder = name;
+      displayNameEl.value = displayName || name.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      displayNameEl.setAttribute('data-original', displayName || '');
     }
 
     // Status

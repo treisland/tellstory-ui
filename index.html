@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=19">
+  <link rel="stylesheet" href="editor.css?v=20">
 </head>
 <body>
   <div id="app-layout">
@@ -27,6 +27,9 @@
           <button class="menu-action" id="btn-export-png">Export as Image</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-version-history">Version History</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action" id="btn-cloud-save" disabled>Save to Cloud</button>
+          <button class="menu-action" id="btn-cloud-saves" disabled>My Cloud Saves</button>
         </div>
       </div>
       <!-- EDIT MENU -->
@@ -86,17 +89,17 @@
           <div class="menu-action menu-has-sub">
             Theme <span class="menu-arrow">&#9656;</span>
             <div class="menu-submenu" id="theme-menu">
-              <button class="menu-action theme-picker-item active" data-theme="dark">Dark</button>
-              <button class="menu-action theme-picker-item" data-theme="light">Light</button>
-              <button class="menu-action theme-picker-item" data-theme="midnight">Midnight</button>
-              <button class="menu-action theme-picker-item" data-theme="solarized">Solarized</button>
-              <button class="menu-action theme-picker-item" data-theme="high-contrast">Hi-Contrast</button>
-              <button class="menu-action theme-picker-item" data-theme="dracula">Dracula</button>
-              <button class="menu-action theme-picker-item" data-theme="nord">Nord</button>
-              <button class="menu-action theme-picker-item" data-theme="monokai">Monokai</button>
-              <button class="menu-action theme-picker-item" data-theme="forest">Forest</button>
-              <button class="menu-action theme-picker-item" data-theme="ocean">Ocean</button>
-              <button class="menu-action theme-picker-item" data-theme="sunset">Sunset</button>
+              <button class="menu-action theme-picker-item active" data-theme="dark"><span class="theme-swatch" data-theme="dark"></span>Dark</button>
+              <button class="menu-action theme-picker-item" data-theme="light"><span class="theme-swatch" data-theme="light"></span>Light</button>
+              <button class="menu-action theme-picker-item" data-theme="midnight"><span class="theme-swatch" data-theme="midnight"></span>Midnight</button>
+              <button class="menu-action theme-picker-item" data-theme="solarized"><span class="theme-swatch" data-theme="solarized"></span>Solarized</button>
+              <button class="menu-action theme-picker-item" data-theme="high-contrast"><span class="theme-swatch" data-theme="high-contrast"></span>Hi-Contrast</button>
+              <button class="menu-action theme-picker-item" data-theme="dracula"><span class="theme-swatch" data-theme="dracula"></span>Dracula</button>
+              <button class="menu-action theme-picker-item" data-theme="nord"><span class="theme-swatch" data-theme="nord"></span>Nord</button>
+              <button class="menu-action theme-picker-item" data-theme="monokai"><span class="theme-swatch" data-theme="monokai"></span>Monokai</button>
+              <button class="menu-action theme-picker-item" data-theme="forest"><span class="theme-swatch" data-theme="forest"></span>Forest</button>
+              <button class="menu-action theme-picker-item" data-theme="ocean"><span class="theme-swatch" data-theme="ocean"></span>Ocean</button>
+              <button class="menu-action theme-picker-item" data-theme="sunset"><span class="theme-swatch" data-theme="sunset"></span>Sunset</button>
               <div class="menu-separator"></div>
               <button class="menu-action" id="btn-browse-themes">Browse Themes...</button>
             </div>
@@ -132,6 +135,16 @@
       </button>
     </div>
     <div class="toolbar-right">
+      <div id="auth-status" class="auth-status">
+        <button class="btn btn-secondary btn-small" id="btn-login" title="Sign in">Sign In</button>
+        <div id="user-badge" class="user-badge" hidden>
+          <img id="user-avatar" class="user-avatar" src="" alt="" hidden>
+          <span id="user-name" class="user-name"></span>
+          <button class="btn btn-icon btn-small" id="btn-logout" title="Sign out">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A1.5 1.5 0 013.5 1h5A1.5 1.5 0 0110 2.5v1a.5.5 0 01-1 0v-1a.5.5 0 00-.5-.5h-5a.5.5 0 00-.5.5v11a.5.5 0 00.5.5h5a.5.5 0 00.5-.5v-1a.5.5 0 011 0v1A1.5 1.5 0 018.5 15h-5A1.5 1.5 0 012 13.5v-11zm10.146 3.146a.5.5 0 01.708 0l2.5 2.5a.5.5 0 010 .708l-2.5 2.5a.5.5 0 01-.708-.708L13.793 8.5H5.5a.5.5 0 010-1h8.293l-1.647-1.646a.5.5 0 010-.708z"/></svg>
+          </button>
+        </div>
+      </div>
       <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 2h12a1 1 0 011 1v8a1 1 0 01-1 1H6l-3 2.5V12H2a1 1 0 01-1-1V3a1 1 0 011-1zm2 3h8v1H4V5zm0 2.5h5v1H4v-1z"/>
@@ -188,6 +201,7 @@
       </div>
     </aside>
 
+    <div class="panel-resize-handle" id="resize-left" title="Drag to resize"></div>
     <!-- CENTER: Graph + Output Panel -->
     <div id="center-column">
       <main id="graph-container" role="main" aria-label="Story graph">
@@ -234,15 +248,16 @@
       </div>
     </div>
 
+  <div class="panel-resize-handle" id="resize-right" title="Drag to resize"></div>
   <!-- RIGHT SIDEBAR: Inspector + Characters -->
   <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
         <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
         </button>
-        <button class="panel-tab active" data-tab="inspector" title="Inspector">Info</button>
-        <button class="panel-tab" data-tab="characters" title="Characters">Chars</button>
-        <button class="panel-tab" data-tab="variables" title="Variables">Vars</button>
+        <button class="panel-tab active" data-tab="inspector" title="Inspector">Inspector</button>
+        <button class="panel-tab" data-tab="characters" title="Characters">Characters</button>
+        <button class="panel-tab" data-tab="variables" title="Variables">Variables</button>
         <button class="panel-tab" data-tab="events" title="Story Events">Events</button>
       </div>
 
@@ -288,24 +303,31 @@
         </div>
         <div id="inspector-knot" class="inspector-content" hidden>
           <div class="inspector-header">
-            <input type="text" id="inspector-name" class="inspector-name-input" title="Click to rename knot">
-            <span id="inspector-type" class="type-badge"></span>
-            <select id="inspector-type-override" class="type-override-select" title="Override knot type">
-              <option value="">(auto)</option>
-            </select>
-            <button class="btn btn-small btn-accent" id="btn-edit-knot" title="Edit knot source">Edit</button>
-            <button class="btn btn-small" id="btn-duplicate-knot" title="Duplicate knot">Dup</button>
-            <button class="btn btn-small" id="btn-delete-knot" title="Delete knot" style="color:var(--error);border-color:var(--error)">Del</button>
+            <div class="inspector-name-row">
+              <input type="text" id="inspector-display-name" class="inspector-display-input" placeholder="Display Name" title="Display name shown on graph">
+            </div>
+            <div class="inspector-id-row">
+              <span class="inspector-id-label">ID</span>
+              <input type="text" id="inspector-name" class="inspector-name-input" title="Click to rename knot">
+              <span id="inspector-type" class="type-badge"></span>
+            </div>
+            <div class="inspector-actions-row">
+              <select id="inspector-type-override" class="type-override-select" title="Override knot type">
+                <option value="">(auto)</option>
+              </select>
+            </div>
+            <div class="inspector-buttons-row">
+              <button class="btn btn-small btn-icon-label btn-accent" id="btn-edit-knot" title="Edit knot source"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+              <button class="btn btn-small btn-icon-label" id="btn-duplicate-knot" title="Duplicate knot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+              <button class="btn btn-small btn-icon-label btn-danger" id="btn-delete-knot" title="Delete knot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            </div>
           </div>
           <div class="inspector-meta-row">
             <span id="inspector-line" class="inspector-line"></span>
-            <span id="inspector-word-count" class="inspector-word-count"></span>
           </div>
           <details class="inspector-details" id="inspector-metadata-details" open>
             <summary class="inspector-summary">Metadata</summary>
             <div class="inspector-metadata-grid">
-              <label class="form-label-inline">Display Name</label>
-              <input type="text" id="inspector-display-name" class="form-input form-input-sm" placeholder="(auto from knot name)">
               <label class="form-label-inline">Status</label>
               <select id="inspector-status" class="form-input form-input-sm">
                 <option value="">None</option>
@@ -314,48 +336,24 @@
                 <option value="needs-review">Needs Review</option>
                 <option value="complete">Complete</option>
               </select>
-              <label class="form-label-inline">Note</label>
-              <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
-              <label class="form-label-inline">Mood</label>
-              <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
-              <label class="form-label-inline">Media</label>
-              <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
               <label class="form-label-inline">Group</label>
               <input type="text" id="inspector-group" class="form-input form-input-sm" placeholder="e.g. Act 1, Chapter 2" list="group-suggestions">
             </div>
             <datalist id="group-suggestions"></datalist>
+            <details class="inspector-details inspector-more-meta">
+              <summary class="inspector-summary-sm">More</summary>
+              <div class="inspector-metadata-grid">
+                <label class="form-label-inline">Note</label>
+                <input type="text" id="inspector-note" class="form-input form-input-sm" placeholder="Writer notes...">
+                <label class="form-label-inline">Mood</label>
+                <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
+                <label class="form-label-inline">Media</label>
+                <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
+              </div>
+            </details>
             <div class="inspector-paths-row">
               <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
               <button class="btn btn-small btn-secondary" id="btn-clear-paths">Clear</button>
-            </div>
-          </details>
-          <details class="inspector-details" id="inspector-content-details" open>
-            <summary class="inspector-summary">Content</summary>
-            <div class="inspector-section" id="inspector-tags-section">
-              <h4><span data-glossary="tag">Tags</span></h4>
-              <div id="inspector-tags" class="tag-list"></div>
-            </div>
-            <div class="inspector-section">
-              <h4>Content Preview</h4>
-              <pre id="inspector-content" class="inspector-preview"></pre>
-              <button id="inspector-expand" class="btn btn-link" hidden>Show more</button>
-            </div>
-          </details>
-          <details class="inspector-details" id="inspector-structure-details">
-            <summary class="inspector-summary">Structure <span id="inspector-choice-count" class="badge"></span></summary>
-            <div class="inspector-section" id="inspector-choices-section">
-              <h4><span data-glossary="choice">Choices</span></h4>
-              <ul id="inspector-choices" class="choice-list"></ul>
-              <button class="btn btn-link" id="btn-add-choice" style="margin-top:6px">+ Add Choice</button>
-            </div>
-            <div class="inspector-section" id="inspector-vars-set-section">
-              <h4><span data-glossary="variable">Variables Set</span></h4>
-              <ul id="inspector-vars-set" class="var-list"></ul>
-              <button class="btn btn-link" id="btn-add-var-mutation" style="margin-top:6px">+ Add Variable Mutation</button>
-            </div>
-            <div class="inspector-section" id="inspector-vars-read-section">
-              <h4><span data-glossary="condition">Variables Read (Conditions)</span></h4>
-              <ul id="inspector-vars-read" class="var-list"></ul>
             </div>
           </details>
           <details class="inspector-details" id="inspector-connections-details">
@@ -530,9 +528,6 @@
           <button class="mode-tab active" data-mode="structured">Visual</button>
           <button class="mode-tab" data-mode="raw">Advanced (Ink)</button>
         </div>
-        <button class="btn btn-icon" id="node-editor-fullscreen" title="Toggle fullscreen">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 2h3v1.5H3.5V5H2V2zm7 0h3v3h-1.5V3.5H9V2zM2 9h1.5v1.5H5V12H2V9zm8.5 1.5V9H12v3H9v-1.5h1.5z"/></svg>
-        </button>
         <button class="btn btn-icon node-editor-close" id="node-editor-close">&times;</button>
       </div>
       <!-- Structured Editor -->
@@ -985,14 +980,22 @@
 
   <!-- Scripts -->
   <script src="core.js?v=18"></script>
+  <!-- Firebase SDK (compat for ES5) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js?v=1"></script>
+  <script src="firebase-auth.js?v=1"></script>
+  <script src="firebase-db.js?v=1"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
   <script src="parser.js?v=18"></script>
   <script src="validator.js?v=18"></script>
-  <script src="graph.js?v=19"></script>
+  <script src="graph.js?v=20"></script>
   <script src="patterns.js?v=18"></script>
-  <script src="editor.js?v=18"></script>
+  <script src="editor.js?v=19"></script>
+  <script src="firebase-save-menu.js?v=1"></script>
   <script src="inspector.js?v=18"></script>
   <script src="preview.js?v=18"></script>
   <script src="viewmodes.js?v=18"></script>
@@ -1035,6 +1038,23 @@
         <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">Insert reusable scene patterns into your story. Each pattern generates named scenes you can customize.</p>
         <div id="pattern-library-tabs" class="pattern-tabs"></div>
         <div id="pattern-library-list" class="pattern-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Saves Modal -->
+  <div id="cloud-saves-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:560px">
+      <div class="node-editor-header">
+        <h3>My Cloud Saves</h3>
+        <button class="btn btn-icon node-editor-close" id="cloud-saves-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn btn-small btn-primary" id="btn-modal-cloud-save">Save Current Story</button>
+        </div>
+        <div id="cloud-saves-list"></div>
       </div>
     </div>
   </div>
