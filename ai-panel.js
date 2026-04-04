@@ -2505,37 +2505,65 @@
     // Get the selected knot's source for context
     var knotSource = editor.getKnotSource ? editor.getKnotSource(knotName) : '';
 
-    // Analyze existing type distribution to suggest variety
-    var typeHint = '';
-    if (editor.state.parsedData && editor.state.parsedData.knots) {
-      var typeCounts = {};
-      var knots = editor.state.parsedData.knots;
-      for (var kn in knots) {
-        if (knots.hasOwnProperty(kn)) {
-          var t = knots[kn].type || 'plot';
-          typeCounts[t] = (typeCounts[t] || 0) + 1;
+    // Find dangling divert targets from the current knot (targets that don't exist yet)
+    var danglingTargets = [];
+    var allKnots = (editor.state.parsedData && editor.state.parsedData.knots) || {};
+    if (knotSource) {
+      var divertRe = /->\s*(\w+)/g;
+      var dm;
+      while ((dm = divertRe.exec(knotSource)) !== null) {
+        var target = dm[1];
+        if (target !== 'END' && target !== 'DONE' && !allKnots[target]) {
+          danglingTargets.push(target);
         }
-      }
-      // Suggest underused types
-      var suggestions = [];
-      if (!typeCounts.exploration) suggestions.push('exploration (searching, discovering)');
-      if (!typeCounts.character) suggestions.push('character (dialogue, relationships)');
-      if (!typeCounts.hub) suggestions.push('hub (multiple paths)');
-      if ((typeCounts.decision || 0) > 3) suggestions.push('avoid decision type \u2014 the story already has many');
-      if (suggestions.length > 0) {
-        typeHint = '\n- Consider using: ' + suggestions.join(', ');
       }
     }
 
-    var prompt = 'Continue the story from scene "' + knotName + '". Write the next scene as a single knot.\n\n' +
-      'Current scene:\n```ink\n' + knotSource + '\n```\n\n' +
-      'Rules:\n' +
-      '- Use === header, # TYPE tag, prose, and choices or a divert.\n' +
-      '- Connect logically from the current scene\u2019s choices and narrative.\n' +
-      '- Use snake_case name that describes the scene.\n' +
-      '- Vary the scene type \u2014 don\u2019t always make decision knots.' + typeHint + '\n' +
-      '- Match the tone and style of the existing story.\n' +
-      '- Return ONLY the ```ink code block.';
+    // Analyze existing type distribution to suggest variety
+    var typeHint = '';
+    var typeCounts = {};
+    for (var kn in allKnots) {
+      if (allKnots.hasOwnProperty(kn)) {
+        var t = allKnots[kn].type || 'plot';
+        typeCounts[t] = (typeCounts[t] || 0) + 1;
+      }
+    }
+    var suggestions = [];
+    if (!typeCounts.exploration) suggestions.push('exploration (searching, discovering)');
+    if (!typeCounts.character) suggestions.push('character (dialogue, relationships)');
+    if (!typeCounts.hub) suggestions.push('hub (multiple paths)');
+    if ((typeCounts.decision || 0) > 3) suggestions.push('avoid decision type \u2014 the story already has many');
+    if (suggestions.length > 0) {
+      typeHint = '\n- Consider using: ' + suggestions.join(', ');
+    }
+
+    var prompt;
+    if (danglingTargets.length > 0) {
+      // Current scene has choices/diverts pointing to knots that don't exist — write those
+      prompt = 'The scene "' + knotName + '" has choices pointing to scene(s) that don\'t exist yet: ' +
+        danglingTargets.join(', ') + '.\n\n' +
+        'Current scene:\n```ink\n' + knotSource + '\n```\n\n' +
+        'Write the scene "' + danglingTargets[0] + '" to continue the story.\n\n' +
+        'Rules:\n' +
+        '- The knot MUST be named === ' + danglingTargets[0] + ' === (exact match).\n' +
+        '- Include # TYPE tag, prose, and choices or a divert to continue the story.\n' +
+        '- Connect logically from what the reader chose to reach this scene.' + typeHint + '\n' +
+        '- Match the tone and style of the existing story.\n' +
+        '- Return ONLY the ```ink code block.';
+    } else {
+      // No dangling targets — generate a new scene AND update the parent to connect to it
+      prompt = 'Continue the story from scene "' + knotName + '". Write the next scene.\n\n' +
+        'Current scene:\n```ink\n' + knotSource + '\n```\n\n' +
+        'IMPORTANT: Return TWO things in a single ```ink code block:\n' +
+        '1. The UPDATED version of "' + knotName + '" with a new choice or divert added that connects to your new scene.\n' +
+        '2. The NEW scene that continues the story.\n\n' +
+        'Rules:\n' +
+        '- Keep ALL existing content in "' + knotName + '" \u2014 only add the new choice/divert.\n' +
+        '- The new scene needs === header, # TYPE tag, prose, and choices or a divert.\n' +
+        '- Use snake_case name that describes the scene.' + typeHint + '\n' +
+        '- Match the tone and style of the existing story.\n' +
+        '- Return ONLY the ```ink code block with both knots.';
+    }
 
     appendMessage('user', '\u270D Co-Write: continue from ' + knotName);
     setStreaming(true);
