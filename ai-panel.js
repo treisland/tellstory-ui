@@ -2502,12 +2502,39 @@
     var knotName = editor.state.selectedKnot;
     if (!knotName) { exitCoWriteMode(); return; }
 
+    // Get the selected knot's source for context
+    var knotSource = editor.getKnotSource ? editor.getKnotSource(knotName) : '';
+
+    // Analyze existing type distribution to suggest variety
+    var typeHint = '';
+    if (editor.state.parsedData && editor.state.parsedData.knots) {
+      var typeCounts = {};
+      var knots = editor.state.parsedData.knots;
+      for (var kn in knots) {
+        if (knots.hasOwnProperty(kn)) {
+          var t = knots[kn].type || 'plot';
+          typeCounts[t] = (typeCounts[t] || 0) + 1;
+        }
+      }
+      // Suggest underused types
+      var suggestions = [];
+      if (!typeCounts.exploration) suggestions.push('exploration (searching, discovering)');
+      if (!typeCounts.character) suggestions.push('character (dialogue, relationships)');
+      if (!typeCounts.hub) suggestions.push('hub (multiple paths)');
+      if ((typeCounts.decision || 0) > 3) suggestions.push('avoid decision type \u2014 the story already has many');
+      if (suggestions.length > 0) {
+        typeHint = '\n- Consider using: ' + suggestions.join(', ');
+      }
+    }
+
     var prompt = 'Continue the story from scene "' + knotName + '". Write the next scene as a single knot.\n\n' +
+      'Current scene:\n```ink\n' + knotSource + '\n```\n\n' +
       'Rules:\n' +
       '- Use === header, # TYPE tag, prose, and choices or a divert.\n' +
-      '- Connect logically from the current scene.\n' +
+      '- Connect logically from the current scene\u2019s choices and narrative.\n' +
       '- Use snake_case name that describes the scene.\n' +
-      '- Offer meaningful player choices.\n' +
+      '- Vary the scene type \u2014 don\u2019t always make decision knots.' + typeHint + '\n' +
+      '- Match the tone and style of the existing story.\n' +
       '- Return ONLY the ```ink code block.';
 
     appendMessage('user', '\u270D Co-Write: continue from ' + knotName);
