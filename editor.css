@@ -4982,6 +4982,17 @@ body.mode-fullscreen .ai-panel {
   padding: 2px 6px;
 }
 
+/* Auto-retry notice */
+.ai-retry-notice {
+  font-size: 10px;
+  color: var(--warning, #e6a700);
+  font-style: italic;
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--warning, #e6a700) 8%, var(--bg-surface));
+  border-radius: 3px;
+}
+
 /* Slash command menu */
 .ai-slash-menu {
   max-height: 200px;

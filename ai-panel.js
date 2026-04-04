@@ -410,8 +410,8 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text, result.usage);
-        setStreaming(false);
+        var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
+        if (!retrying) setStreaming(false);
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
@@ -482,8 +482,8 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text, result.usage);
-        setStreaming(false);
+        var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
+        if (!retrying) setStreaming(false);
         // After continuity check, store result and show fix button
         if (actionId === 'check_continuity') {
           // Only store if issues were found (not "no issues" responses)
@@ -667,6 +667,20 @@
 
     // Extract ink code from the response
     var inkCode = extractInkCode(fullText);
+
+    // Post-process before validation
+    if (inkCode) inkCode = postProcessInk(inkCode);
+
+    // Auto-retry: compile check and retry if errors found (max 2 attempts)
+    if (inkCode && !el.getAttribute('data-retry-done')) {
+      var compiled = compileInkFragment(inkCode);
+      if (!compiled.success && compiled.errors.length > 0) {
+        el.setAttribute('data-retry-done', '1');
+        el.setAttribute('data-auto-retrying', '1');
+        attemptAutoRetry(el, inkCode, compiled.errors, 0);
+        return true; // Signal that retry is in progress — caller should NOT setStreaming(false)
+      }
+    }
 
     // Run pre-apply validation on the extracted ink
     var validation = inkCode ? validateAiOutput(inkCode) : null;
@@ -914,8 +928,8 @@
               if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
             },
             onDone: function (result) {
-              finalizeStreamingMessage(newMsgEl, result.text, result.usage);
-              setStreaming(false);
+              var retrying = finalizeStreamingMessage(newMsgEl, result.text, result.usage);
+              if (!retrying) setStreaming(false);
             },
             onError: function (err) {
               finalizeStreamingMessage(newMsgEl, '');
@@ -992,8 +1006,8 @@
             if (chunk.type === 'text') updateStreamingMessage(refineMsgEl, chunk.content);
           },
           onDone: function (result) {
-            finalizeStreamingMessage(refineMsgEl, result.text, result.usage);
-            setStreaming(false);
+            var retrying = finalizeStreamingMessage(refineMsgEl, result.text, result.usage);
+            if (!retrying) setStreaming(false);
           },
           onError: function (err) {
             finalizeStreamingMessage(refineMsgEl, '');
@@ -1069,6 +1083,43 @@
     // Remove any BOM or zero-width characters
     source = source.replace(/[\uFEFF\u200B\u200C\u200D]/g, '');
 
+    // Fix -> end/done to -> END/DONE (case-sensitive in Ink)
+    source = source.replace(/->\s*end\b/g, '-> END');
+    source = source.replace(/->\s*done\b/g, '-> DONE');
+
+    // Fix missing space before -> in choices: * [Text]-> target => * [Text] -> target
+    source = source.replace(/(\])->\s*/g, '$1 -> ');
+
+    // Collapse 3+ consecutive blank lines to 2
+    source = source.replace(/\n{4,}/g, '\n\n\n');
+
+    // Move misplaced VAR declarations from inside knots to before the first knot
+    var varBlock = [];
+    var bodyLines = source.split('\n');
+    var insideKnot = false;
+    var cleanedLines = [];
+    for (var mvi = 0; mvi < bodyLines.length; mvi++) {
+      var mvLine = bodyLines[mvi];
+      if (/^===\s*\w+\s*===/.test(mvLine)) insideKnot = true;
+      if (insideKnot && /^\s*VAR\s+\w+\s*=/.test(mvLine)) {
+        varBlock.push(mvLine.trim());
+      } else {
+        cleanedLines.push(mvLine);
+      }
+    }
+    if (varBlock.length > 0) {
+      // Find insertion point (before first === or at top)
+      var insertIdx = 0;
+      for (var fi = 0; fi < cleanedLines.length; fi++) {
+        if (/^===\s*\w+\s*===/.test(cleanedLines[fi])) { insertIdx = fi; break; }
+        if (/^\s*VAR\s+|^\s*->/.test(cleanedLines[fi])) insertIdx = fi + 1;
+      }
+      for (var vbi = 0; vbi < varBlock.length; vbi++) {
+        cleanedLines.splice(insertIdx + vbi, 0, varBlock[vbi]);
+      }
+      source = cleanedLines.join('\n');
+    }
+
     // Ensure -> start divert at top of file if story starts with === start ===
     // inkjs requires an explicit divert to enter the first knot; without it
     // the root content is empty and the story ends immediately
@@ -1138,6 +1189,177 @@
       result.push(line);
     }
     return result.join('\n');
+  }
+
+  // ── Ink Fragment Compiler ─────────────────────────────────
+
+  /**
+   * Compile an Ink fragment against the current story context.
+   * Returns { success: boolean, errors: string[] }
+   */
+  function compileInkFragment(inkSource) {
+    var result = { success: true, errors: [] };
+    if (!inkSource || !window.inkjs || !window.inkjs.Compiler) return result;
+
+    try {
+      var existingKnots = {};
+      var varStubs = '';
+      var knotStubs = '';
+
+      if (window.editor && window.editor.state && window.editor.state.parsedData) {
+        existingKnots = window.editor.state.parsedData.knots || {};
+        var storyVars = window.editor.state.parsedData.variables || {};
+        var aiDeclaredVars = {};
+        var varDeclRe = /^\s*VAR\s+(\w+)\s*=/gm;
+        var vm;
+        while ((vm = varDeclRe.exec(inkSource)) !== null) { aiDeclaredVars[vm[1]] = true; }
+
+        for (var sv in storyVars) {
+          if (storyVars.hasOwnProperty(sv) && !aiDeclaredVars[sv]) {
+            varStubs += 'VAR ' + sv + ' = ' + (storyVars[sv].initial || '0') + '\n';
+          }
+        }
+      }
+
+      // Knot stubs for existing targets
+      var aiKnotNames = {};
+      var headers = inkSource.match(/^===\s*(\w+)\s*===/gm);
+      if (headers) {
+        headers.forEach(function (h) {
+          var m = h.match(/^===\s*(\w+)\s*===/);
+          if (m) aiKnotNames[m[1]] = true;
+        });
+      }
+      for (var sk in existingKnots) {
+        if (existingKnots.hasOwnProperty(sk) && !aiKnotNames[sk]) {
+          knotStubs += '=== ' + sk + ' ===\n-> END\n';
+        }
+      }
+
+      var firstKnot = inkSource.match(/^===\s*(\w+)\s*===/m);
+      var entryDivert = firstKnot ? '-> ' + firstKnot[1] + '\n' : '';
+      var fullSource = varStubs + entryDivert + inkSource + '\n' + knotStubs;
+
+      var compileErrors = [];
+      var opts = new window.inkjs.CompilerOptions(null, [], false, function (msg, type) {
+        if (type === 2) {
+          var clean = (msg || '').replace(/^ERROR:\s*/i, '').trim();
+          if (clean.length > 5) compileErrors.push(clean);
+        }
+      });
+      var compiler = new window.inkjs.Compiler(fullSource, opts);
+      compiler.Compile();
+
+      if (compileErrors.length > 0) {
+        result.success = false;
+        result.errors = compileErrors;
+      }
+    } catch (e) {
+      result.success = false;
+      // Try to extract from compiler object
+      if (typeof compiler !== 'undefined' && compiler) {
+        var errList = compiler.errors || compiler._errors || [];
+        for (var ei = 0; ei < errList.length; ei++) {
+          var errStr = String(errList[ei]).replace(/^ERROR:\s*/i, '').trim();
+          if (errStr.length > 5) result.errors.push(errStr);
+        }
+      }
+      if (result.errors.length === 0) {
+        var msg = (e.message || '').trim();
+        if (msg && msg !== 'Compilation failed') result.errors.push(msg);
+      }
+    }
+    return result;
+  }
+
+  // ── Auto-Retry Pipeline ─────────────────────────────────
+
+  function attemptAutoRetry(msgEl, inkCode, compileErrors, retryCount) {
+    if (retryCount >= 2) {
+      // Give up — finalize with current code (errors will show in banner)
+      msgEl.removeAttribute('data-auto-retrying');
+      finalizeStreamingMessage(msgEl, msgEl.getAttribute('data-raw-text') || '', null);
+      setStreaming(false);
+      return;
+    }
+
+    // Show retry indicator
+    var contentEl = msgEl.querySelector('.ai-msg-content');
+    if (contentEl) {
+      var notice = document.createElement('div');
+      notice.className = 'ai-retry-notice';
+      notice.textContent = 'Compilation error detected \u2014 auto-fixing (attempt ' + (retryCount + 1) + '/2)...';
+      contentEl.appendChild(notice);
+      scrollChatToBottom();
+    }
+
+    var fixPrompt = 'Your Ink code has compilation errors. Fix them.\n\n' +
+      'ERRORS:\n' + compileErrors.map(function (e) { return '- ' + e; }).join('\n') + '\n\n' +
+      'YOUR CODE:\n```ink\n' + inkCode + '\n```\n\n' +
+      'Return ONLY the corrected ```ink code block. No explanations.';
+
+    // Send fix request with lower temperature for precision
+    var settings = cachedSettings;
+    if (!settings) { setStreaming(false); return; }
+    var systemPrompt = window.ai.buildSystemPrompt(settings);
+    var providerName = settings.provider || 'anthropic';
+    var providerSettings = settings.providers && settings.providers[providerName] || {};
+
+    var retryText = '';
+    window.aiProviders.stream(
+      {
+        provider: providerName,
+        apiKey: providerSettings.apiKey,
+        baseUrl: providerSettings.baseUrl,
+        model: settings.model,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: fixPrompt }],
+        temperature: 0.2,
+        maxTokens: settings.maxTokens
+      },
+      function onChunk(chunk) {
+        if (chunk.type === 'text') retryText += chunk.content;
+      },
+      function onDone(result) {
+        var fixedText = result.text || retryText;
+        var fixedInk = extractInkCode(fixedText);
+        if (!fixedInk) {
+          // Retry produced no code — show original
+          msgEl.removeAttribute('data-auto-retrying');
+          finalizeStreamingMessage(msgEl, msgEl.getAttribute('data-raw-text') || '', result.usage);
+          setStreaming(false);
+          return;
+        }
+
+        fixedInk = postProcessInk(fixedInk);
+        var compiled = compileInkFragment(fixedInk);
+
+        if (compiled.success) {
+          // Replace message content with fixed version
+          msgEl.setAttribute('data-raw-text', fixedText);
+          if (contentEl && window.aiMarkdown) {
+            contentEl.innerHTML = window.aiMarkdown.render(fixedText);
+          }
+          // Remove retry notices
+          var notices = msgEl.querySelectorAll('.ai-retry-notice');
+          for (var ni = 0; ni < notices.length; ni++) notices[ni].remove();
+
+          msgEl.removeAttribute('data-auto-retrying');
+          msgEl.setAttribute('data-retry-done', '1');
+          finalizeStreamingMessage(msgEl, fixedText, result.usage);
+          setStreaming(false);
+        } else {
+          // Try again
+          attemptAutoRetry(msgEl, fixedInk, compiled.errors, retryCount + 1);
+        }
+      },
+      function onError() {
+        // Network error during retry — show original
+        msgEl.removeAttribute('data-auto-retrying');
+        finalizeStreamingMessage(msgEl, msgEl.getAttribute('data-raw-text') || '', null);
+        setStreaming(false);
+      }
+    );
   }
 
   // ── Pre-apply Validation ─────────────────────────────────
@@ -1990,8 +2212,8 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text, result.usage);
-        setStreaming(false);
+        var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
+        if (!retrying) setStreaming(false);
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
@@ -2796,8 +3018,8 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text, result.usage);
-        setStreaming(false);
+        var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
+        if (!retrying) setStreaming(false);
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
@@ -2862,8 +3084,8 @@
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        finalizeStreamingMessage(msgEl, result.text, result.usage);
-        setStreaming(false);
+        var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
+        if (!retrying) setStreaming(false);
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
