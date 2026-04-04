@@ -6240,16 +6240,13 @@ body.mode-fullscreen .ai-panel {
 .ai-word-count-input {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 8px 12px;
   background: var(--bg-secondary);
   border-top: 1px solid var(--border);
   font-size: 12px;
   color: var(--text-muted);
-}
-
-.ai-word-count-input input {
-  text-align: center;
+  flex-wrap: wrap;
 }
 
 /* ── Fix with AI Button (Inspector) ─────────────────────── */

@@ -1666,6 +1666,10 @@
   // ── Word Count Target Input ─────────────────────────────
 
   function showWordCountInput(actionId, callback) {
+    // Remove any existing banner to prevent stacking
+    var existing = dom.aiPanel && dom.aiPanel.querySelector('.ai-word-count-input');
+    if (existing) existing.remove();
+
     var editor = window.editor;
     var currentCount = 0;
     if (editor && editor.state && editor.state.parsedData && editor.state.selectedKnot) {
@@ -1673,23 +1677,32 @@
       if (knot) currentCount = window.TSCore.countKnotWords(knot);
     }
 
+    // Compute targets based on current word count
+    var shortTarget = Math.max(30, Math.round(currentCount * 0.7));
+    var mediumTarget = Math.max(50, currentCount || 100);
+    var longTarget = Math.max(100, Math.round((currentCount || 80) * 1.5));
+
     var banner = document.createElement('div');
     banner.className = 'ai-word-count-input';
     banner.innerHTML =
-      '<span>Word target (current: ' + currentCount + '):</span>' +
-      '<input type="number" class="form-input form-input-sm" id="ai-wc-target" placeholder="optional" style="width:80px">' +
-      '<button class="btn btn-sm btn-accent" id="ai-wc-go">Go</button>' +
-      '<button class="btn btn-sm btn-secondary" id="ai-wc-skip">Skip</button>';
+      '<span>Length (current: ' + currentCount + ' words):</span>' +
+      '<button class="btn btn-sm btn-secondary ai-wc-btn" data-target="' + shortTarget + '">Short (~' + shortTarget + ')</button>' +
+      '<button class="btn btn-sm btn-accent ai-wc-btn" data-target="' + mediumTarget + '">Medium (~' + mediumTarget + ')</button>' +
+      '<button class="btn btn-sm btn-secondary ai-wc-btn" data-target="' + longTarget + '">Long (~' + longTarget + ')</button>' +
+      '<button class="btn btn-sm btn-link ai-wc-skip">No preference</button>';
 
     var inputBar = dom.aiPanel && dom.aiPanel.querySelector('.ai-input-bar');
     if (inputBar) inputBar.parentNode.insertBefore(banner, inputBar);
 
-    banner.querySelector('#ai-wc-go').addEventListener('click', function () {
-      var target = parseInt(banner.querySelector('#ai-wc-target').value, 10);
-      banner.remove();
-      callback(target || null, currentCount);
-    });
-    banner.querySelector('#ai-wc-skip').addEventListener('click', function () {
+    var buttons = banner.querySelectorAll('.ai-wc-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () {
+        var target = parseInt(this.getAttribute('data-target'), 10);
+        banner.remove();
+        callback(target || null, currentCount);
+      });
+    }
+    banner.querySelector('.ai-wc-skip').addEventListener('click', function () {
       banner.remove();
       callback(null, currentCount);
     });
