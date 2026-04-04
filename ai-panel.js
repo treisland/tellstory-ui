@@ -668,8 +668,11 @@
     var inkCode = window.aiInk.extractInkCode(fullText);
 
     // Post-process before validation
-    // If a story is already loaded, treat AI response as a fragment (don't add -> start or auto-declare VARs)
-    var hasExistingStory = window.editor && window.editor.state && window.editor.state.parsedData &&
+    // Determine if this is a fragment (modifying existing story) or a full story (replacing)
+    // Full story actions like generate_story should always get -> start and auto-declare VARs
+    var actionId = el.getAttribute('data-action-id') || '';
+    var isFullStory = actionId === 'generate_story' || actionId === 'wizard_generate';
+    var hasExistingStory = !isFullStory && window.editor && window.editor.state && window.editor.state.parsedData &&
       Object.keys(window.editor.state.parsedData.knots).length > 0;
     if (inkCode) inkCode = window.aiInk.postProcessInk(inkCode, { isFragment: hasExistingStory });
 

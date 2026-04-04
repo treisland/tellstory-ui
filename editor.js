@@ -2636,6 +2636,16 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function processSource(source, isGameStory) {
+    // Ensure -> start divert exists if story has a start knot
+    if (/^===\s*start\s*===/m.test(source) && !/^\s*->\s*start\b/m.test(source)) {
+      var headerIdx = source.search(/^===\s*\w+\s*===/m);
+      if (headerIdx > -1) {
+        source = source.substring(0, headerIdx) + '-> start\n\n' + source.substring(headerIdx);
+      } else {
+        source = '-> start\n\n' + source;
+      }
+    }
+
     state.rawSource = source;
     state.characters = []; // Reset characters for fresh detection
 

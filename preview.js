@@ -35,6 +35,17 @@
       source = state.rawSource;
     }
 
+    // Safety net: ensure -> start divert exists if story has a start knot
+    // Without this, inkjs has no entry point and ends immediately
+    if (/^===\s*start\s*===/m.test(source) && !/^\s*->\s*start\b/m.test(source)) {
+      var headerIdx = source.search(/^===\s*\w+\s*===/m);
+      if (headerIdx > -1) {
+        source = source.substring(0, headerIdx) + '-> start\n\n' + source.substring(headerIdx);
+      } else {
+        source = '-> start\n\n' + source;
+      }
+    }
+
     modal.hidden = false;
 
     // Pass source to iframe via postMessage after it loads
