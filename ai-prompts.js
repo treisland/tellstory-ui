@@ -486,19 +486,21 @@
         }
 
         return 'Analyze this Ink interactive fiction story for STRUCTURAL continuity issues only.\n\n' +
-          'ONLY report these categories of issues:\n' +
-          '1. Variables declared (VAR) or set (~) but never read in any condition ({var}), or read but never set\n' +
-          '2. Knots that are completely unreachable (no knot diverts or has a choice targeting them)\n' +
-          '3. Non-ending knots that have zero exits (no choices and no diverts) \u2014 true dead ends\n' +
-          '4. Diverts or choice targets pointing to knots that do not exist\n' +
-          '5. Logical contradictions (e.g., a character dies in one path but appears alive in a later scene reachable from that path)\n\n' +
-          'DO NOT report:\n' +
-          '- Prose quality, writing style, sentence completeness, or subjective story criticism\n' +
-          '- One-time choices (*) as bugs \u2014 they are intentional Ink syntax, not errors\n' +
-          '- Knots "not connecting to a hub" \u2014 not all stories use hub architecture\n' +
-          '- Ending knots having no exits \u2014 endings are supposed to have -> END and nothing else\n' +
-          '- Missing features or suggestions for improvement\n' +
-          '- Ink syntax issues (the validator handles those separately)\n\n' +
+          'ONLY report these specific categories:\n' +
+          '1. Knots that are completely unreachable (no knot diverts to them and no choice targets them)\n' +
+          '2. TRUE dead ends: non-ending knots with ZERO choices AND ZERO diverts (a knot with * choices is NOT a dead end)\n' +
+          '3. Diverts or choice targets pointing to knots that do not exist in the story\n' +
+          '4. Logical contradictions (e.g., a character dies in one path but appears alive in a scene reachable from that path)\n\n' +
+          'DO NOT report any of the following \u2014 these are NOT bugs:\n' +
+          '- One-time choices (*) \u2014 they are intentional Ink syntax. A knot with * choices is NOT a dead end.\n' +
+          '- "Zero sticky choices" or "potential dead end" for knots that have ANY choices or diverts. A knot with choices (even *) has exits.\n' +
+          '- Variables that are set but not used in conditions \u2014 authors may use them for future scenes or tracking.\n' +
+          '- Knots "not connecting to a hub" \u2014 not all stories use hub architecture.\n' +
+          '- Ending knots having no exits \u2014 endings are supposed to have -> END and nothing else.\n' +
+          '- Knots being "reachable only from one source" \u2014 linear paths are valid story design.\n' +
+          '- Prose quality, writing style, or subjective story criticism.\n' +
+          '- Missing features or suggestions for improvement.\n' +
+          '- Ink syntax issues (the validator handles those separately).\n\n' +
           'Story structure:\n' + knotSummaries.join('\n') + '\n\n' +
           (ctx.variableContext ? 'Variables:\n' + ctx.variableContext + '\n\n' : '') +
           (ctx.validationContext ? 'Known validation issues:\n' + ctx.validationContext + '\n\n' : '') +
