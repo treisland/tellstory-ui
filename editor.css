@@ -4150,7 +4150,7 @@ textarea:focus-visible {
   height: 100px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  cursor: pointer;
+  cursor: crosshair;
   z-index: 10;
   opacity: 0.85;
   transition: opacity var(--transition);
@@ -4158,6 +4158,10 @@ textarea:focus-visible {
 
 .graph-minimap:hover {
   opacity: 1;
+}
+
+.graph-minimap:active {
+  cursor: grabbing;
 }
 
 /* --- Stats table --- */
