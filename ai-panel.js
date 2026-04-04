@@ -669,7 +669,10 @@
     var inkCode = window.aiInk.extractInkCode(fullText);
 
     // Post-process before validation
-    if (inkCode) inkCode = window.aiInk.postProcessInk(inkCode);
+    // If a story is already loaded, treat AI response as a fragment (don't add -> start or auto-declare VARs)
+    var hasExistingStory = window.editor && window.editor.state && window.editor.state.parsedData &&
+      Object.keys(window.editor.state.parsedData.knots).length > 0;
+    if (inkCode) inkCode = window.aiInk.postProcessInk(inkCode, { isFragment: hasExistingStory });
 
     // Auto-retry: compile check and retry if errors found (max 2 attempts)
     if (inkCode && !el.getAttribute('data-retry-done')) {
@@ -735,9 +738,15 @@
           markApplied(applyBtn, actionsDiv);
           return;
         }
-        // Show diff preview
+        // Show diff preview — strip preamble and extract just the target knot
         var oldSource = window.editor.getKnotSource(selectedKnot) || '';
-        var newInk = inkCode.replace(/^===\s*\w+\s*===\s*\n?/, '');
+        var diffInk = inkCode;
+        // Strip preamble before first knot header
+        var diffHeaderPos = diffInk.search(/^===\s*\w+\s*===/m);
+        if (diffHeaderPos > 0) diffInk = diffInk.substring(diffHeaderPos);
+        // Extract just the first knot for diff preview
+        var diffParsed = window.aiInk.parseKnotsFromSource(diffInk);
+        var newInk = diffParsed.length > 0 ? diffParsed[0].source.replace(/^===\s*\w+\s*===\s*\n?/, '') : diffInk.replace(/^===\s*\w+\s*===\s*\n?/, '');
         var newSource = '=== ' + selectedKnot + ' ===\n' + newInk;
         showDiffModal(selectedKnot, oldSource, newSource, function () {
           applyToKnot(selectedKnot, inkCode);
@@ -1098,7 +1107,9 @@
           return;
         }
 
-        fixedInk = window.aiInk.postProcessInk(fixedInk);
+        var storyLoaded = window.editor && window.editor.state && window.editor.state.parsedData &&
+          Object.keys(window.editor.state.parsedData.knots).length > 0;
+        fixedInk = window.aiInk.postProcessInk(fixedInk, { isFragment: storyLoaded });
         var compiled = window.aiInk.compileInkFragment(fixedInk);
 
         if (compiled.success) {
