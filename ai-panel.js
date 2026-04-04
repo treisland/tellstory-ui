@@ -283,11 +283,21 @@
       }
     });
 
-    // Clear chat
+    // Clear chat — resets conversation memory, cached bible, and continuity state
     if (dom.clearBtn) dom.clearBtn.addEventListener('click', function () {
-      if (currentStoryName) window.ai.clearConversation(currentStoryName);
+      if (currentStoryName) {
+        window.ai.clearConversation(currentStoryName);
+        window.ai.clearContinuityResult(currentStoryName);
+      }
+      cachedBible = null;
       if (dom.chatMessages) dom.chatMessages.innerHTML = '';
       showWelcomeMessage();
+      // Re-extract story bible from current story (if loaded)
+      if (currentStoryName && window.ai && window.ai.autoExtractStoryBible) {
+        window.ai.autoExtractStoryBible(currentStoryName).then(function (bible) {
+          cachedBible = bible;
+        }).catch(function () {});
+      }
     });
 
     // Settings → unified settings modal (AI section)
