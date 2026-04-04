@@ -1810,7 +1810,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
   // --- Theme system ---
   var THEME_KEY = 'tellstory_theme';
-  var AVAILABLE_THEMES = ['dark', 'light', 'midnight', 'solarized', 'high-contrast'];
+  var AVAILABLE_THEMES = ['dark', 'light', 'midnight', 'solarized', 'high-contrast', 'dracula', 'nord', 'monokai', 'forest', 'ocean', 'sunset'];
   var currentTheme = 'dark';
 
   function setTheme(name) {
@@ -4257,11 +4257,13 @@ console.log('[TellStory] editor.js v4 loaded');
     if (btnFontUp) {
       btnFontUp.addEventListener('click', function () {
         if (fontSize < 24) { fontSize++; applyFontSize(); }
+        if (window.storyGraph && window.storyGraph.setFontSize) window.storyGraph.setFontSize(1);
       });
     }
     if (btnFontDown) {
       btnFontDown.addEventListener('click', function () {
         if (fontSize > 9) { fontSize--; applyFontSize(); }
+        if (window.storyGraph && window.storyGraph.setFontSize) window.storyGraph.setFontSize(-1);
       });
     }
     applyFontSize();
@@ -4323,6 +4325,141 @@ console.log('[TellStory] editor.js v4 loaded');
         if (!themePicker.hidden && !btnTheme.contains(e.target) && !themePicker.contains(e.target)) {
           themePicker.hidden = true;
         }
+      });
+    }
+
+    // Theme preview panel
+    var THEME_META = {
+      dark:            { label: 'Dark',         group: 'Standard', bg: '#1a1a2e', panel: '#16213e', surface: '#1e2a45', text: '#e0e0e0', textMuted: '#8892a8', accent: '#4A90D9', border: '#2a2a4a', types: { plot: '#4A90D9', decision: '#FFD700', character: '#00BCD4', ending: '#E74C3C', hub: '#50C878' } },
+      light:           { label: 'Light',        group: 'Standard', bg: '#f0f2f5', panel: '#ffffff', surface: '#f7f8fa', text: '#1a1a2e', textMuted: '#4a5568', accent: '#2b6cb0', border: '#d0d5dd', types: { plot: '#2563EB', decision: '#CA8A04', character: '#0891B2', ending: '#DC2626', hub: '#059669' } },
+      midnight:        { label: 'Midnight',     group: 'Standard', bg: '#0f0f1a', panel: '#141425', surface: '#1a1a30', text: '#d4d4e8', textMuted: '#8888b0', accent: '#8B5CF6', border: '#252545', types: { plot: '#818CF8', decision: '#FCD34D', character: '#22D3EE', ending: '#F87171', hub: '#34D399' } },
+      solarized:       { label: 'Solarized',    group: 'Standard', bg: '#002b36', panel: '#073642', surface: '#0a3d4a', text: '#93a1a1', textMuted: '#586e75', accent: '#268bd2', border: '#1a5468', types: { plot: '#268bd2', decision: '#b58900', character: '#2aa198', ending: '#dc322f', hub: '#859900' } },
+      'high-contrast': { label: 'Hi-Contrast',  group: 'Standard', bg: '#000000', panel: '#0a0a0a', surface: '#141414', text: '#ffffff', textMuted: '#888888', accent: '#00BFFF', border: '#404040', types: { plot: '#00BFFF', decision: '#FFD700', character: '#00FFFF', ending: '#FF4444', hub: '#00FF7F' } },
+      dracula:         { label: 'Dracula',       group: 'Dark',    bg: '#282a36', panel: '#21222c', surface: '#2d2f3e', text: '#f8f8f2', textMuted: '#6272a4', accent: '#bd93f9', border: '#44475a', types: { plot: '#8be9fd', decision: '#f1fa8c', character: '#50fa7b', ending: '#ff79c6', hub: '#50fa7b' } },
+      nord:            { label: 'Nord',          group: 'Dark',    bg: '#2e3440', panel: '#2b3039', surface: '#3b4252', text: '#eceff4', textMuted: '#7b88a1', accent: '#88c0d0', border: '#4c566a', types: { plot: '#88c0d0', decision: '#ebcb8b', character: '#8fbcbb', ending: '#bf616a', hub: '#a3be8c' } },
+      monokai:         { label: 'Monokai',       group: 'Dark',    bg: '#272822', panel: '#222318', surface: '#2d2e27', text: '#f8f8f2', textMuted: '#75715e', accent: '#a6e22e', border: '#49483e', types: { plot: '#66d9ef', decision: '#e6db74', character: '#a6e22e', ending: '#f92672', hub: '#a6e22e' } },
+      forest:          { label: 'Forest',        group: 'Creative', bg: '#1a2416', panel: '#1e2b18', surface: '#243420', text: '#d4ddd0', textMuted: '#5f7358', accent: '#7bc96a', border: '#3a5232', types: { plot: '#5b9bd5', decision: '#d4a840', character: '#6bbd8a', ending: '#d45050', hub: '#7bc96a' } },
+      ocean:           { label: 'Ocean',         group: 'Creative', bg: '#0d1b2a', panel: '#112233', surface: '#162b3e', text: '#c9d6e3', textMuted: '#4a6a8a', accent: '#00b4d8', border: '#1e3a56', types: { plot: '#00b4d8', decision: '#f0b429', character: '#48bb78', ending: '#e5574f', hub: '#48bb78' } },
+      sunset:          { label: 'Sunset',        group: 'Creative', bg: '#1f1020', panel: '#281428', surface: '#2e1a30', text: '#e8d8e8', textMuted: '#6d5570', accent: '#f97316', border: '#4a2d52', types: { plot: '#f97316', decision: '#fbbf24', character: '#ec4899', ending: '#ef4444', hub: '#fb923c' } }
+    };
+
+    var previewModal = document.getElementById('theme-preview-modal');
+    var previewList = document.getElementById('theme-preview-list');
+    var previewCanvas = document.getElementById('theme-preview-canvas');
+    var previewApply = document.getElementById('theme-preview-apply');
+    var previewCancel = document.getElementById('theme-preview-cancel');
+    var previewClose = document.getElementById('theme-preview-close');
+    var previewSelected = currentTheme;
+
+    function buildPreviewMockup(themeId) {
+      var t = THEME_META[themeId];
+      if (!t) return '';
+      var types = t.types;
+      return '<div class="tp-mockup" style="background:' + t.bg + '">' +
+        '<div class="tp-mockup-toolbar" style="background:' + t.panel + ';color:' + t.textMuted + '">' +
+          '<span class="tp-dot" style="background:#ff5f57"></span>' +
+          '<span class="tp-dot" style="background:#febc2e"></span>' +
+          '<span class="tp-dot" style="background:#28c840"></span>' +
+          '<span style="margin-left:8px">' + t.label + '</span>' +
+        '</div>' +
+        '<div class="tp-mockup-body">' +
+          '<div class="tp-mockup-sidebar" style="background:' + t.panel + ';border-right:1px solid ' + t.border + '">' +
+            '<div class="tp-mockup-sidebar-item" style="background:' + t.surface + ';color:' + t.accent + '">start</div>' +
+            '<div class="tp-mockup-sidebar-item" style="color:' + t.text + '">tavern</div>' +
+            '<div class="tp-mockup-sidebar-item" style="color:' + t.text + '">forest</div>' +
+            '<div class="tp-mockup-sidebar-item" style="color:' + t.textMuted + '">ending</div>' +
+          '</div>' +
+          '<div class="tp-mockup-graph" style="background:' + t.bg + '">' +
+            '<div class="tp-mockup-node" style="background:' + types.plot + ';color:' + t.bg + '"><span>Start</span></div>' +
+            '<div class="tp-mockup-node" style="background:' + types.character + ';color:' + t.bg + '"><span>Tavern</span></div>' +
+            '<div class="tp-mockup-node diamond" style="background:' + types.decision + ';color:' + t.bg + '"><span>Choice</span></div>' +
+            '<div class="tp-mockup-node" style="background:' + types.hub + ';color:' + t.bg + '"><span>Hub</span></div>' +
+            '<div class="tp-mockup-node" style="background:' + types.plot + ';color:' + t.bg + '"><span>Forest</span></div>' +
+            '<div class="tp-mockup-node" style="background:' + types.ending + ';color:' + t.bg + '"><span>End</span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        Object.keys(types).map(function (k) {
+          return '<span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:' + t.textMuted + '">' +
+            '<span style="width:10px;height:10px;border-radius:2px;background:' + types[k] + '"></span>' + k +
+          '</span>';
+        }).join('') +
+      '</div>';
+    }
+
+    function renderPreviewList() {
+      if (!previewList) return;
+      var groups = {};
+      AVAILABLE_THEMES.forEach(function (id) {
+        var meta = THEME_META[id];
+        if (!meta) return;
+        var g = meta.group || 'Other';
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(id);
+      });
+      var html = '';
+      Object.keys(groups).forEach(function (g) {
+        html += '<div style="padding:4px 16px 2px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted)">' + g + '</div>';
+        groups[g].forEach(function (id) {
+          var meta = THEME_META[id];
+          html += '<button class="theme-preview-option' + (id === previewSelected ? ' active' : '') + '" data-theme="' + id + '">' +
+            '<span class="tp-swatch"></span>' + meta.label +
+          '</button>';
+        });
+      });
+      previewList.innerHTML = html;
+    }
+
+    function openThemePreview() {
+      if (!previewModal) return;
+      previewSelected = currentTheme;
+      renderPreviewList();
+      previewCanvas.innerHTML = buildPreviewMockup(previewSelected);
+      previewModal.hidden = false;
+    }
+
+    function closeThemePreview() {
+      if (previewModal) previewModal.hidden = true;
+    }
+
+    if (previewList) {
+      previewList.addEventListener('click', function (e) {
+        var btn = e.target.closest('.theme-preview-option');
+        if (!btn) return;
+        previewSelected = btn.getAttribute('data-theme');
+        previewList.querySelectorAll('.theme-preview-option').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-theme') === previewSelected);
+        });
+        previewCanvas.innerHTML = buildPreviewMockup(previewSelected);
+      });
+    }
+
+    if (previewApply) {
+      previewApply.addEventListener('click', function () {
+        setTheme(previewSelected);
+        // Update menu active states
+        document.querySelectorAll('#theme-menu .theme-picker-item').forEach(function (t) {
+          t.classList.toggle('active', t.getAttribute('data-theme') === previewSelected);
+        });
+        closeThemePreview();
+        showToast('Theme changed to ' + (THEME_META[previewSelected] ? THEME_META[previewSelected].label : previewSelected));
+      });
+    }
+    if (previewCancel) previewCancel.addEventListener('click', closeThemePreview);
+    if (previewClose) previewClose.addEventListener('click', closeThemePreview);
+    if (previewModal) {
+      previewModal.addEventListener('click', function (e) {
+        if (e.target === previewModal) closeThemePreview();
+      });
+    }
+
+    var btnBrowseThemes = document.getElementById('btn-browse-themes');
+    if (btnBrowseThemes) {
+      btnBrowseThemes.addEventListener('click', function () {
+        // Close any open menus
+        document.querySelectorAll('.menu-item.open').forEach(function (m) { m.classList.remove('open'); });
+        openThemePreview();
       });
     }
 

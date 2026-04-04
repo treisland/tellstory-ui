@@ -50,6 +50,14 @@ console.log('[TellStory] graph.js v3 loaded');
     };
   }
 
+  // Graph font size — adjustable via setFontSize()
+  var GRAPH_FONT_SIZE_KEY = 'tellstory_graph_font_size';
+  var graphFontSize = 8;
+  try {
+    var savedGFS = localStorage.getItem(GRAPH_FONT_SIZE_KEY);
+    if (savedGFS) graphFontSize = parseInt(savedGFS, 10) || 8;
+  } catch (e) { /* ignore */ }
+
   // Portrait map — populated dynamically from editor state.characters
   var CHAR_PORTRAITS = {};
 
@@ -218,11 +226,25 @@ console.log('[TellStory] graph.js v3 loaded');
       var hasError = errorKnots.has(name);
       var size = nodeSize(knot);
 
+      // Use DISPLAY_NAME if available, otherwise humanize the snake_case name
+      var nodeLabel = name;
+      var tags = knot.tags || [];
+      for (var ti = 0; ti < tags.length; ti++) {
+        if (tags[ti].toUpperCase().indexOf('DISPLAY_NAME:') === 0) {
+          nodeLabel = tags[ti].substring(13).trim();
+          break;
+        }
+      }
+      if (nodeLabel === name) {
+        // Humanize snake_case: replace underscores with spaces, title-case each word
+        nodeLabel = name.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      }
+
       elements.push({
         group: 'nodes',
         data: {
           id: name,
-          label: name,
+          label: nodeLabel,
           type: type,
           color: TYPE_COLORS[type] || TYPE_COLORS.utility,
           shape: TYPE_SHAPES[type] || 'roundrectangle',
@@ -320,11 +342,11 @@ console.log('[TellStory] graph.js v3 loaded');
           'color': getThemeColor('--text', '#e0e0e0'),
           'text-valign': 'center',
           'text-halign': 'center',
-          'font-size': 9,
-          'font-family': "'Source Code Pro', monospace",
+          'font-size': graphFontSize,
+          'font-family': "'Libre Franklin', 'Segoe UI', sans-serif",
           'font-weight': 600,
-          'text-wrap': 'ellipsis',
-          'text-max-width': function (ele) { return ele.data('size') - 8; },
+          'text-wrap': 'wrap',
+          'text-max-width': function (ele) { return ele.data('size') - 4; },
           'text-outline-width': 1,
           'text-outline-color': getThemeColor('--bg-body', '#000000'),
           'text-outline-opacity': 0.7,
@@ -399,7 +421,7 @@ console.log('[TellStory] graph.js v3 loaded');
           'arrow-scale': 0.8,
           'curve-style': 'bezier',
           'label': 'data(label)',
-          'font-size': 8,
+          'font-size': Math.max(6, graphFontSize - 1),
           'font-family': "'Source Code Pro', monospace",
           'color': getThemeColor('--text-secondary', '#8892a8'),
           'text-rotation': 'autorotate',
@@ -677,6 +699,9 @@ console.log('[TellStory] graph.js v3 loaded');
     if (loading) loading.hidden = false;
     if (empty) empty.style.display = 'none';
 
+    // Hide any lingering tooltip before re-render
+    hideTooltip();
+
     // Destroy existing
     if (cy) {
       cy.destroy();
@@ -764,15 +789,26 @@ console.log('[TellStory] graph.js v3 loaded');
       });
 
       // Hover tooltip
+      var tooltipTimer = null;
       cy.on('mouseover', 'node', function (evt) {
+        clearTimeout(tooltipTimer);
         var node = evt.target;
         var preview = node.data('contentPreview') || node.id();
         var renderedPos = node.renderedPosition();
         var containerRect = container.getBoundingClientRect();
         showTooltip(preview, containerRect.left + renderedPos.x, containerRect.top + renderedPos.y);
+        // Safety: auto-hide after 4 seconds in case mouseout doesn't fire
+        tooltipTimer = setTimeout(hideTooltip, 4000);
       });
 
       cy.on('mouseout', 'node', function () {
+        clearTimeout(tooltipTimer);
+        hideTooltip();
+      });
+
+      // Hide tooltip on pan, zoom, or tap on background
+      cy.on('pan zoom tap', function () {
+        clearTimeout(tooltipTimer);
         hideTooltip();
       });
 
@@ -1282,6 +1318,15 @@ console.log('[TellStory] graph.js v3 loaded');
     manualPositions[nodeId] = pos;
   }
 
+  function setFontSize(delta) {
+    graphFontSize = Math.max(6, Math.min(14, graphFontSize + delta));
+    try { localStorage.setItem(GRAPH_FONT_SIZE_KEY, graphFontSize); } catch (e) { /* ignore */ }
+    if (cy) {
+      cy.style().selector('node').style('font-size', graphFontSize).update();
+      cy.style().selector('edge').style('font-size', Math.max(6, graphFontSize - 1)).update();
+    }
+  }
+
   window.storyGraph = {
     render: render,
     centerOnKnot: centerOnKnot,
@@ -1301,7 +1346,8 @@ console.log('[TellStory] graph.js v3 loaded');
     updateMinimap: updateMinimap,
     getStoryStats: getStoryStats,
     applyTheme: applyTheme,
-    setNodePosition: setNodePosition
+    setNodePosition: setNodePosition,
+    setFontSize: setFontSize
   };
 
 })();
