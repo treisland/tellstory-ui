@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=15">
+  <link rel="stylesheet" href="editor.css?v=16">
 </head>
 <body>
   <div id="app-layout">
@@ -472,8 +472,12 @@
     <div class="ai-model-bar" id="ai-model-bar">
       <select id="ai-quick-provider" class="ai-quick-select" title="Provider"></select>
       <select id="ai-quick-model" class="ai-quick-select ai-quick-model" title="Model"></select>
-      <span id="ai-context-indicator" class="ai-context-indicator" title="Estimated context tokens"></span>
+      <span id="ai-context-indicator" class="ai-context-indicator" title="Context window usage">
+        <span class="ai-context-bar"><span class="ai-context-fill" id="ai-context-fill"></span></span>
+        <span class="ai-context-label" id="ai-context-label"></span>
+      </span>
     </div>
+    <div id="ai-suggestion-chips" class="ai-suggestion-chips" hidden></div>
     <div class="ai-input-bar">
       <textarea id="ai-input" class="ai-input" placeholder="Ask the AI or type / for commands..." rows="2"></textarea>
       <button class="btn btn-primary btn-small" id="ai-send-btn">Send</button>
@@ -980,33 +984,33 @@
   </div>
 
   <!-- Scripts -->
-  <script src="core.js?v=15"></script>
+  <script src="core.js?v=16"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=15"></script>
-  <script src="validator.js?v=15"></script>
-  <script src="graph.js?v=15"></script>
-  <script src="patterns.js?v=15"></script>
-  <script src="editor.js?v=15"></script>
-  <script src="inspector.js?v=15"></script>
-  <script src="preview.js?v=15"></script>
-  <script src="viewmodes.js?v=15"></script>
-  <script src="characters.js?v=15"></script>
-  <script src="conditions.js?v=15"></script>
-  <script src="events.js?v=15"></script>
-  <script src="export.js?v=15"></script>
-  <script src="ink-full.js?v=15"></script>
-  <script src="ai-store.js?v=15"></script>
-  <script src="settings.js?v=15"></script>
-  <script src="ai-providers.js?v=15"></script>
-  <script src="ai-ink.js?v=15"></script>
-  <script src="ai-prompts.js?v=15"></script>
-  <script src="ai-context.js?v=15"></script>
-  <script src="ai.js?v=15"></script>
-  <script src="ai-orchestrator.js?v=15"></script>
-  <script src="ai-markdown.js?v=15"></script>
-  <script src="ai-panel.js?v=15"></script>
+  <script src="parser.js?v=16"></script>
+  <script src="validator.js?v=16"></script>
+  <script src="graph.js?v=16"></script>
+  <script src="patterns.js?v=16"></script>
+  <script src="editor.js?v=16"></script>
+  <script src="inspector.js?v=16"></script>
+  <script src="preview.js?v=16"></script>
+  <script src="viewmodes.js?v=16"></script>
+  <script src="characters.js?v=16"></script>
+  <script src="conditions.js?v=16"></script>
+  <script src="events.js?v=16"></script>
+  <script src="export.js?v=16"></script>
+  <script src="ink-full.js?v=16"></script>
+  <script src="ai-store.js?v=16"></script>
+  <script src="settings.js?v=16"></script>
+  <script src="ai-providers.js?v=16"></script>
+  <script src="ai-ink.js?v=16"></script>
+  <script src="ai-prompts.js?v=16"></script>
+  <script src="ai-context.js?v=16"></script>
+  <script src="ai.js?v=16"></script>
+  <script src="ai-orchestrator.js?v=16"></script>
+  <script src="ai-markdown.js?v=16"></script>
+  <script src="ai-panel.js?v=16"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

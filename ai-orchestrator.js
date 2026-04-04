@@ -95,6 +95,7 @@
         callbacks.onChunk || function () {},
         function onDone(result) {
           result.tokenEstimate = messages.tokenEstimate || 0;
+          result.contextLimit = messages.contextLimit || 0;
 
           // Record assistant response in memory (skip internal)
           if (commandId !== 'auto_fix' && window.ai && window.ai.addMessage) {

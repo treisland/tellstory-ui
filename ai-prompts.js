@@ -896,6 +896,11 @@
       }
     }
 
+    // Boost continue_story when no endings exist
+    if (state.knotCount > 2 && !state.hasEnding) {
+      scores['continue_story'] = Math.max(scores['continue_story'] || 0, 0.7);
+    }
+
     var sorted = Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a]; });
     return sorted.slice(0, 3);
   }

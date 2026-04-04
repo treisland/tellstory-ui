@@ -17,6 +17,42 @@
       .replace(/'/g, '&#39;');
   }
 
+  // ── Ink syntax highlighting ───────────────────────────────
+  // Colorizes Ink language tokens in already-escaped code.
+  // Note: HTML is already escaped, so -> appears as -&gt;
+
+  function highlightInk(code) {
+    var lines = code.split('\n');
+    var result = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      // Full-line comment (// ...)
+      if (/^\s*\/\//.test(line)) {
+        result.push('<span class="ink-comment">' + line + '</span>');
+        continue;
+      }
+      // Knot headers (=== name ===)
+      line = line.replace(/(===\s*\w+\s*===)/g, '<span class="ink-knot">$1</span>');
+      // Stitch headers (= name)
+      line = line.replace(/^(=\s+\w+)/g, '<span class="ink-stitch">$1</span>');
+      // Tags (# TYPE:, # CHARACTER:, # DISPLAY_NAME:, etc.)
+      line = line.replace(/(#\s*(?:TYPE|CHARACTER|DISPLAY_NAME|AUTHOR|TITLE|THEME|DAY|MOOD|GROUP|MEDIA)[^<\n]*)/gi,
+        '<span class="ink-tag">$1</span>');
+      // VAR / CONST / temp declarations
+      line = line.replace(/^(\s*(?:VAR|CONST|temp)\s+.*)$/g, '<span class="ink-logic">$1</span>');
+      // Logic lines: ~ var = value
+      line = line.replace(/^(\s*~\s+.*)$/g, '<span class="ink-logic">$1</span>');
+      // Choices: * and + markers
+      line = line.replace(/^(\s*[*+]+)(\s)/g, '<span class="ink-choice">$1</span>$2');
+      // Diverts: -&gt; target (escaped ->)
+      line = line.replace(/(-&gt;\s*\w+)/g, '<span class="ink-divert">$1</span>');
+      // Conditional braces { ... }
+      line = line.replace(/(\{[^}]*\})/g, '<span class="ink-condition">$1</span>');
+      result.push(line);
+    }
+    return result.join('\n');
+  }
+
   // ── Fenced code block extraction ──────────────────────────
   // Pull out ```...``` blocks before inline processing to protect them.
 
@@ -26,8 +62,11 @@
     CODE_BLOCKS = [];
     return text.replace(/```(\w*)\n([\s\S]*?)```/g, function (match, lang, code) {
       var idx = CODE_BLOCKS.length;
-      var cls = lang === 'ink' ? ' class="ink-code"' : '';
-      CODE_BLOCKS.push('<pre><code' + cls + '>' + code + '</code></pre>');
+      if (lang === 'ink') {
+        CODE_BLOCKS.push('<pre><code class="ink-code">' + highlightInk(code) + '</code></pre>');
+      } else {
+        CODE_BLOCKS.push('<pre><code>' + code + '</code></pre>');
+      }
       return '\x00CODEBLOCK' + idx + '\x00';
     });
   }
@@ -199,7 +238,8 @@
 
   window.aiMarkdown = {
     render: render,
-    renderInline: renderInline
+    renderInline: renderInline,
+    highlightInk: highlightInk
   };
 
   console.log('[TellStory] ai-markdown.js loaded');

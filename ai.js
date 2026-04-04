@@ -324,6 +324,11 @@
     var valResults = st.validationResults || { errors: [], warnings: [] };
     var knotErrors = st.selectedKnot ? (valResults.errors || []).filter(function (e) { return e.knot === st.selectedKnot; }).length : 0;
 
+    var hasEnding = false;
+    for (var kn in knots) {
+      if (knots.hasOwnProperty(kn) && knots[kn].type === 'ending') { hasEnding = true; break; }
+    }
+
     return {
       knotCount: Object.keys(knots).length,
       selectedKnot: st.selectedKnot,
@@ -331,7 +336,8 @@
       choiceCount: knot ? (knot.choices || []).length : 0,
       hasExit: knot ? ((knot.choices || []).length > 0 || (knot.diverts || []).length > 0) : false,
       knotErrors: knotErrors,
-      hasContinuityResult: !!lastContinuityResult[st.fileName]
+      hasContinuityResult: !!lastContinuityResult[st.fileName],
+      hasEnding: hasEnding
     };
   }
 

@@ -25,13 +25,34 @@
     }
   }
 
-  function updateContextIndicator(tokenEstimate) {
+  function updateContextIndicator(tokenEstimate, contextLimit) {
     if (!dom.contextIndicator) return;
-    if (!tokenEstimate) { dom.contextIndicator.textContent = ''; return; }
+    if (!tokenEstimate) {
+      dom.contextIndicator.title = 'Context window usage';
+      if (dom.contextLabel) dom.contextLabel.textContent = '';
+      if (dom.contextFill) dom.contextFill.style.width = '0%';
+      return;
+    }
+    var limit = contextLimit || 0;
+    if (!limit && cachedSettings && window.aiContext) {
+      limit = window.aiContext.getContextLimit(cachedSettings.model || '');
+    }
+    var pct = limit > 0 ? Math.min(100, Math.round((tokenEstimate / limit) * 100)) : 0;
     var label = tokenEstimate >= 1000
       ? (tokenEstimate / 1000).toFixed(1) + 'K'
       : String(tokenEstimate);
-    dom.contextIndicator.textContent = '~' + label + ' ctx';
+    if (limit > 0) {
+      var limitLabel = limit >= 1000 ? Math.round(limit / 1000) + 'K' : String(limit);
+      label += ' / ' + limitLabel;
+    }
+    if (dom.contextLabel) dom.contextLabel.textContent = label;
+    if (dom.contextFill) {
+      dom.contextFill.style.width = pct + '%';
+      var color = pct < 60 ? 'var(--success, #3ddc84)' : pct < 80 ? 'var(--warning, #e6a700)' : 'var(--error, #dc3232)';
+      dom.contextFill.style.background = color;
+    }
+    dom.contextIndicator.title = 'Context: ~' + label + ' tokens (' + pct + '%)';
+    dom.contextIndicator.classList.toggle('ai-context-warning', pct >= 80);
   }
 
   // ── Slash Commands ──────────────────────────────────────
@@ -209,6 +230,7 @@
     bindEvents();
     initQuickSwitcher();
     initDeadEndBanner();
+    initSuggestionChips();
   }
 
   function cacheDom() {
@@ -219,6 +241,8 @@
     dom.quickProvider = document.getElementById('ai-quick-provider');
     dom.quickModel = document.getElementById('ai-quick-model');
     dom.contextIndicator = document.getElementById('ai-context-indicator');
+    dom.contextFill = document.getElementById('ai-context-fill');
+    dom.contextLabel = document.getElementById('ai-context-label');
     dom.stopBtn = document.getElementById('ai-stop-btn');
     dom.settingsBtn = document.getElementById('ai-settings-btn');
     dom.bibleBtn = document.getElementById('ai-bible-btn');
@@ -670,8 +694,8 @@
     if (usage) {
       el.setAttribute('data-usage-in', usage.input || 0);
       el.setAttribute('data-usage-out', usage.output || 0);
-      // Update context indicator with input tokens as proxy for context size
-      updateContextIndicator(usage.input || 0);
+      // Update context meter with input tokens as proxy for context size
+      updateContextIndicator(usage.input || 0, usage.contextLimit || 0);
     }
 
     // Extract ink code from the response
@@ -779,25 +803,50 @@
       var newList = parsed.filter(function (k) { return !existingKnots[k.name]; });
 
       if (existingList.length > 0 && newList.length > 0) {
-        // Mixed: updated existing + new knots — single "Apply All" button
+        // Mixed: updated existing + new knots — single "Apply All" button with diff
         var applyAllBtn = document.createElement('button');
         applyAllBtn.className = 'ai-msg-action-btn ai-msg-action-primary';
         applyAllBtn.textContent = 'Apply All (' + existingList.length + ' updated, ' + newList.length + ' new)';
-        applyAllBtn.addEventListener('click', function () {
-          replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
-          insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
-          markApplied(applyAllBtn, actionsDiv);
+        applyAllBtn.addEventListener('click', function (e) {
+          if (e.shiftKey) {
+            replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
+            insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
+            markApplied(applyAllBtn, actionsDiv);
+            return;
+          }
+          var diffs = buildKnotDiffs(existingList, existingKnots);
+          for (var ni = 0; ni < newList.length; ni++) {
+            var newLines = newList[ni].source.split('\n');
+            var newDiff = [];
+            for (var nl = 0; nl < newLines.length; nl++) {
+              newDiff.push({ type: 'add', line: newLines[nl] });
+            }
+            diffs.push({ name: newList[ni].name + ' (new)', diff: newDiff });
+          }
+          showCompoundDiffModal(diffs, function () {
+            replaceExistingKnots(existingList.map(function (k) { return k.source; }).join('\n\n'));
+            insertAsNewKnots(newList.map(function (k) { return k.source; }).join('\n\n'));
+            markApplied(applyAllBtn, actionsDiv);
+          });
         });
         actionsDiv.appendChild(applyAllBtn);
         hasButtons = true;
       } else if (existingList.length > 0) {
-        // Only updated existing knots
+        // Only updated existing knots — show diff
         var updateBtn = document.createElement('button');
         updateBtn.className = 'ai-msg-action-btn';
         updateBtn.textContent = 'Update ' + existingList.length + ' knot' + (existingList.length !== 1 ? 's' : '');
-        updateBtn.addEventListener('click', function () {
-          replaceExistingKnots(inkCode);
-          markApplied(updateBtn, actionsDiv);
+        updateBtn.addEventListener('click', function (e) {
+          if (e.shiftKey) {
+            replaceExistingKnots(inkCode);
+            markApplied(updateBtn, actionsDiv);
+            return;
+          }
+          var diffs = buildKnotDiffs(existingList, existingKnots);
+          showCompoundDiffModal(diffs, function () {
+            replaceExistingKnots(inkCode);
+            markApplied(updateBtn, actionsDiv);
+          });
         });
         actionsDiv.appendChild(updateBtn);
         hasButtons = true;
@@ -1442,17 +1491,83 @@
     var title = document.getElementById('ai-diff-title');
     if (title) title.textContent = 'Review Changes: ' + knotName;
 
-    // Render diff
+    // Render diff with Ink syntax highlighting
     var diff = computeLineDiff(oldSource, newSource);
     var pre = document.getElementById('ai-diff-content');
     if (pre) {
+      renderDiffLines(pre, diff);
+    }
+
+    // Bind apply button (replace handler each time)
+    var applyBtn = document.getElementById('ai-diff-apply');
+    if (applyBtn) {
+      var newApply = applyBtn.cloneNode(true);
+      applyBtn.parentNode.replaceChild(newApply, applyBtn);
+      newApply.addEventListener('click', function () {
+        modal.hidden = true;
+        onConfirm();
+      });
+    }
+
+    modal.hidden = false;
+  }
+
+  // ── Diff helpers ─────────────────────────────────────────
+
+  function buildKnotDiffs(knotList, existingKnots) {
+    var diffs = [];
+    for (var i = 0; i < knotList.length; i++) {
+      var kName = knotList[i].name;
+      var oldSource = '';
+      if (window.editor && window.editor.getKnotSource) {
+        oldSource = window.editor.getKnotSource(kName) || '';
+      }
+      var newSource = knotList[i].source;
+      diffs.push({ name: kName, diff: computeLineDiff(oldSource, newSource) });
+    }
+    return diffs;
+  }
+
+  // ── Diff rendering helper ────────────────────────────────
+
+  function renderDiffLines(container, diff, sectionHeader) {
+    if (sectionHeader) {
+      var header = document.createElement('div');
+      header.className = 'ai-diff-section-header';
+      header.textContent = sectionHeader;
+      container.appendChild(header);
+    }
+    for (var i = 0; i < diff.length; i++) {
+      var line = document.createElement('div');
+      line.className = 'ai-diff-line ai-diff-' + diff[i].type;
+      var prefix = diff[i].type === 'add' ? '+ ' : diff[i].type === 'remove' ? '- ' : '  ';
+      var escaped = escapeHtml(diff[i].line);
+      if (window.aiMarkdown && window.aiMarkdown.highlightInk) {
+        escaped = window.aiMarkdown.highlightInk(escaped);
+      }
+      line.innerHTML = prefix + escaped;
+      container.appendChild(line);
+    }
+  }
+
+  function showCompoundDiffModal(knotDiffs, onConfirm) {
+    // Reuse the same modal structure as showDiffModal
+    var modal = document.getElementById('ai-diff-modal');
+    if (!modal) {
+      // Create it if first use
+      showDiffModal('', '', '', function () {});
+      modal = document.getElementById('ai-diff-modal');
+      modal.hidden = true;
+    }
+
+    var title = document.getElementById('ai-diff-title');
+    if (title) title.textContent = 'Review Changes: ' + knotDiffs.length + ' knot' + (knotDiffs.length !== 1 ? 's' : '');
+
+    var pre = document.getElementById('ai-diff-content');
+    if (pre) {
       pre.innerHTML = '';
-      for (var i = 0; i < diff.length; i++) {
-        var line = document.createElement('div');
-        line.className = 'ai-diff-line ai-diff-' + diff[i].type;
-        var prefix = diff[i].type === 'add' ? '+ ' : diff[i].type === 'remove' ? '- ' : '  ';
-        line.textContent = prefix + diff[i].line;
-        pre.appendChild(line);
+      for (var d = 0; d < knotDiffs.length; d++) {
+        renderDiffLines(pre, knotDiffs[d].diff, knotDiffs[d].name);
       }
     }
 
@@ -1817,10 +1932,60 @@
     });
   }
 
+  // ── Suggestion Chips ─────────────────────────────────────
+
+  var suggestionChipsEl = null;
+
+  function initSuggestionChips() {
+    suggestionChipsEl = document.getElementById('ai-suggestion-chips');
+    if (!suggestionChipsEl) return;
+
+    if (window.TSCore) {
+      window.TSCore.on('inspector:shown', function () { updateSuggestionChips(); });
+      window.TSCore.on('inspector:cleared', function () { updateSuggestionChips(); });
+      window.TSCore.on('story:loaded', function () { updateSuggestionChips(); });
+      window.TSCore.on('story:edited', function () { updateSuggestionChips(); });
+    }
+  }
+
+  function updateSuggestionChips() {
+    if (!suggestionChipsEl || isStreaming) return;
+    var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
+    var commands = window.aiPrompts ? window.aiPrompts.COMMANDS : {};
+
+    if (suggested.length === 0) {
+      suggestionChipsEl.hidden = true;
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < suggested.length && i < 3; i++) {
+      var id = suggested[i];
+      var cmd = commands[id];
+      if (!cmd) continue;
+      html += '<button class="ai-suggestion-chip" data-action="' + escapeHtml(id) + '">' +
+        (cmd.icon ? '<span class="ai-chip-icon">' + cmd.icon + '</span>' : '') +
+        '<span class="ai-chip-label">' + escapeHtml(cmd.label) + '</span>' +
+        '</button>';
+    }
+
+    suggestionChipsEl.innerHTML = html;
+    suggestionChipsEl.hidden = !html;
+
+    var chips = suggestionChipsEl.querySelectorAll('.ai-suggestion-chip');
+    for (var j = 0; j < chips.length; j++) {
+      chips[j].addEventListener('click', function () {
+        var actionId = this.getAttribute('data-action');
+        if (actionId) handleAction(actionId);
+      });
+    }
+  }
+
   function setStreaming(val) {
     isStreaming = val;
     if (dom.sendBtn) dom.sendBtn.hidden = val;
     if (dom.stopBtn) dom.stopBtn.hidden = !val;
+    if (!val) updateSuggestionChips();
   }
 
   // Settings modal functions moved to settings.js
@@ -2459,7 +2624,7 @@
       tokenBadge.className = 'ai-msg-tokens';
       tokenBadge.textContent = (usage.input || 0).toLocaleString() + ' in \u00b7 ' + (usage.output || 0).toLocaleString() + ' out';
       body.appendChild(tokenBadge);
-      updateContextIndicator(usage.input || 0);
+      updateContextIndicator(usage.input || 0, 0);
     }
 
     scrollChatToBottom();
