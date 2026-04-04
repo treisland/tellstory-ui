@@ -186,88 +186,100 @@
 
     // Tags — filter out metadata tags, show as interactive chips
     var tags = (knot.tags || []).filter(function (t) { return !isMetadataTag(t); }).sort();
-    if (tags.length > 0) {
-      dom.inspectorTagsSection.style.display = '';
-      dom.inspectorTags.innerHTML = tags.map(function (t) {
-        return '<span class="tag-chip">' + escapeHtml(t) +
-          '<button class="tag-remove" data-tag="' + escapeHtml(t) + '" title="Remove tag">&times;</button></span>';
-      }).join('');
-      dom.inspectorTags.querySelectorAll('.tag-remove').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (window.editor && window.editor.pushUndo) window.editor.pushUndo('remove tag "' + btn.getAttribute('data-tag') + '"');
-          if (window.editor && window.editor.removeTagFromKnot) window.editor.removeTagFromKnot(state.selectedKnot, btn.getAttribute('data-tag'));
-          if (window.editor && window.editor.reprocessAfterEdit) window.editor.reprocessAfterEdit(state.selectedKnot);
+    if (dom.inspectorTagsSection && dom.inspectorTags) {
+      if (tags.length > 0) {
+        dom.inspectorTagsSection.style.display = '';
+        dom.inspectorTags.innerHTML = tags.map(function (t) {
+          return '<span class="tag-chip">' + escapeHtml(t) +
+            '<button class="tag-remove" data-tag="' + escapeHtml(t) + '" title="Remove tag">&times;</button></span>';
+        }).join('');
+        dom.inspectorTags.querySelectorAll('.tag-remove').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (window.editor && window.editor.pushUndo) window.editor.pushUndo('remove tag "' + btn.getAttribute('data-tag') + '"');
+            if (window.editor && window.editor.removeTagFromKnot) window.editor.removeTagFromKnot(state.selectedKnot, btn.getAttribute('data-tag'));
+            if (window.editor && window.editor.reprocessAfterEdit) window.editor.reprocessAfterEdit(state.selectedKnot);
+          });
         });
-      });
-    } else {
-      dom.inspectorTagsSection.style.display = 'none';
+      } else {
+        dom.inspectorTagsSection.style.display = 'none';
+      }
     }
 
     // Content preview
-    var content = Array.isArray(knot.content) ? knot.content.join('\n').trim() : (knot.content || '').trim();
-    dom.inspectorContent.textContent = content.substring(0, 200);
-    dom.inspectorContent.classList.remove('expanded');
-    if (content.length > 200) {
-      dom.inspectorExpand.hidden = false;
-      dom.inspectorExpand.textContent = 'Show more';
-      dom.inspectorContent.setAttribute('data-full', content);
-    } else {
-      dom.inspectorExpand.hidden = true;
+    if (dom.inspectorContent) {
+      var content = Array.isArray(knot.content) ? knot.content.join('\n').trim() : (knot.content || '').trim();
+      dom.inspectorContent.textContent = content.substring(0, 200);
+      dom.inspectorContent.classList.remove('expanded');
+      if (dom.inspectorExpand) {
+        if (content.length > 200) {
+          dom.inspectorExpand.hidden = false;
+          dom.inspectorExpand.textContent = 'Show more';
+          dom.inspectorContent.setAttribute('data-full', content);
+        } else {
+          dom.inspectorExpand.hidden = true;
+        }
+      }
     }
 
     // Choices
-    var choices = knot.choices || [];
-    if (choices.length > 0) {
-      dom.inspectorChoicesSection.style.display = '';
-      dom.inspectorChoiceCount.textContent = choices.length;
-      dom.inspectorChoices.innerHTML = choices.map(function (c) {
-        var html = '<li class="choice-item">';
-        html += '<span class="choice-text">' + escapeHtml(c.text || '(no text)') + '</span>';
-        if (c.target) {
-          html += '<span class="choice-target" data-target="' + escapeHtml(c.target) + '">&rarr; ' + escapeHtml(c.target) + '</span>';
-        }
-        if (c.condition) {
-          html += '<span class="choice-condition">if: ' + escapeHtml(c.condition) + '</span>';
-        }
-        html += '</li>';
-        return html;
-      }).join('');
+    if (dom.inspectorChoicesSection && dom.inspectorChoices) {
+      var choices = knot.choices || [];
+      if (choices.length > 0) {
+        dom.inspectorChoicesSection.style.display = '';
+        if (dom.inspectorChoiceCount) dom.inspectorChoiceCount.textContent = choices.length;
+        dom.inspectorChoices.innerHTML = choices.map(function (c) {
+          var html = '<li class="choice-item">';
+          html += '<span class="choice-text">' + escapeHtml(c.text || '(no text)') + '</span>';
+          if (c.target) {
+            html += '<span class="choice-target" data-target="' + escapeHtml(c.target) + '">&rarr; ' + escapeHtml(c.target) + '</span>';
+          }
+          if (c.condition) {
+            html += '<span class="choice-condition">if: ' + escapeHtml(c.condition) + '</span>';
+          }
+          html += '</li>';
+          return html;
+        }).join('');
 
-      dom.inspectorChoices.querySelectorAll('.choice-target').forEach(function (el) {
-        el.addEventListener('click', function () {
-          var target = el.getAttribute('data-target');
-          if (target) selectKnot(target);
+        dom.inspectorChoices.querySelectorAll('.choice-target').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var target = el.getAttribute('data-target');
+            if (target) selectKnot(target);
+          });
         });
-      });
-    } else {
-      dom.inspectorChoicesSection.style.display = '';
-      dom.inspectorChoiceCount.textContent = '0';
-      dom.inspectorChoices.innerHTML = '<li class="choice-item" style="color:var(--text-muted);font-style:italic">No choices</li>';
+      } else {
+        dom.inspectorChoicesSection.style.display = '';
+        if (dom.inspectorChoiceCount) dom.inspectorChoiceCount.textContent = '0';
+        dom.inspectorChoices.innerHTML = '<li class="choice-item" style="color:var(--text-muted);font-style:italic">No choices</li>';
+      }
     }
 
     // Variables set
-    var varsSet = knot.variables_set || [];
-    if (varsSet.length > 0) {
-      dom.inspectorVarsSetSection.style.display = '';
-      dom.inspectorVarsSet.innerHTML = varsSet.map(function (v) {
-        var varName = typeof v === 'string' ? v : (v.name || v);
-        return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
-      }).join('');
-    } else {
-      dom.inspectorVarsSetSection.style.display = 'none';
+    if (dom.inspectorVarsSetSection && dom.inspectorVarsSet) {
+      var varsSet = knot.variables_set || [];
+      if (varsSet.length > 0) {
+        dom.inspectorVarsSetSection.style.display = '';
+        dom.inspectorVarsSet.innerHTML = varsSet.map(function (v) {
+          var varName = typeof v === 'string' ? v : (v.name || v);
+          return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
+        }).join('');
+      } else {
+        dom.inspectorVarsSetSection.style.display = 'none';
+      }
     }
 
     // Variables read
-    var varsRead = knot.variables_read || [];
-    if (varsRead.length > 0) {
-      dom.inspectorVarsReadSection.style.display = '';
-      dom.inspectorVarsRead.innerHTML = varsRead.map(function (v) {
-        var varName = typeof v === 'string' ? v : (v.name || v);
-        return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
-      }).join('');
-    } else {
-      dom.inspectorVarsReadSection.style.display = 'none';
+    if (dom.inspectorVarsReadSection && dom.inspectorVarsRead) {
+      var varsRead = knot.variables_read || [];
+      if (varsRead.length > 0) {
+        dom.inspectorVarsReadSection.style.display = '';
+        dom.inspectorVarsRead.innerHTML = varsRead.map(function (v) {
+          var varName = typeof v === 'string' ? v : (v.name || v);
+          return '<li class="var-item"><span class="var-name">' + escapeHtml(String(varName)) + '</span></li>';
+        }).join('');
+      } else {
+        dom.inspectorVarsReadSection.style.display = 'none';
+      }
     }
 
     // Incoming connections
