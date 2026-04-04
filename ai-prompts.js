@@ -641,13 +641,8 @@
           existingNote += '\nDeclared variables: ' + ctx.compactVarList + '.';
         }
 
-        var selfContainedRule = 'CRITICAL: Every choice in your response MUST divert to either:\n' +
-          '  (a) An existing scene listed above, OR\n' +
-          '  (b) A new scene you INCLUDE in this same response, OR\n' +
-          '  (c) -> END or -> DONE.\n' +
-          'Do NOT create choices pointing to scenes that don\'t exist and aren\'t in your response.';
-
         if (ctx.danglingTargets && ctx.danglingTargets.length > 0) {
+          // Write missing scenes for existing dangling choices
           return 'The scene "' + ctx.knotName + '" has choices pointing to scene(s) that don\'t exist yet: ' +
             ctx.danglingTargets.join(', ') + '.\n\n' +
             'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
@@ -655,24 +650,60 @@
             'Write ALL missing scenes: ' + ctx.danglingTargets.join(', ') + '.\n\n' +
             'Rules:\n' +
             '- Each knot MUST use the exact name from the list above.\n' +
-            '- Include # TYPE tag, prose, and choices or a divert.\n' +
-            '- ' + selfContainedRule + (ctx.typeHint || '') + '\n' +
+            '- Include # TYPE tag and prose.\n' +
+            '- End each scene with -> END (the author will add choices later using the editor).\n' +
+            '- Do NOT add choices to these scenes \u2014 just write the narrative and end with -> END.' + (ctx.typeHint || '') + '\n' +
             '- Match the tone and style of the existing story.\n' +
             '- Return ONLY the ```ink code block.';
         }
+
+        // No dangling targets — write a new continuation scene
         return 'Continue the story from scene "' + ctx.knotName + '". Write the next scene.\n\n' +
           'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
           existingNote + '\n\n' +
           'IMPORTANT: Return TWO things in a single ```ink code block:\n' +
           '1. The UPDATED version of "' + ctx.knotName + '" with a new choice or divert added that connects to your new scene.\n' +
-          '2. The NEW scene that continues the story.\n\n' +
+          '2. The NEW scene with narrative prose.\n\n' +
           'Rules:\n' +
           '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice/divert.\n' +
-          '- The new scene needs === header, # TYPE tag, prose, and choices or a divert.\n' +
+          '- The new scene needs === header, # TYPE tag, and narrative prose.\n' +
+          '- End the new scene with -> END (the author will add choices later).\n' +
+          '- Do NOT add choices to the new scene \u2014 just write the narrative and end with -> END.\n' +
           '- Use snake_case name that describes the scene.' + (ctx.typeHint || '') + '\n' +
-          '- ' + selfContainedRule + '\n' +
           '- Match the tone and style of the existing story.\n' +
-          '- Return ONLY the ```ink code block with all knots.';
+          '- Return ONLY the ```ink code block with both knots.';
+      }
+    },
+
+    // ── Create Ending command ────────────────────────────────
+
+    create_ending: {
+      label: 'Create Ending',
+      icon: '\uD83C\uDFC1',
+      slug: '/ending',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        var prompt = 'Create an ending scene that concludes the story branch from "' + ctx.knotName + '".\n\n' +
+          'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Return TWO things in a single ```ink code block:\n' +
+          '1. The UPDATED version of "' + ctx.knotName + '" with a new choice or divert leading to the ending.\n' +
+          '2. A NEW ending scene.\n\n' +
+          'Rules:\n' +
+          '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice/divert.\n' +
+          '- The ending knot needs === header, # TYPE: ending tag, and a satisfying conclusion.\n' +
+          '- The ending MUST end with -> END on its own line.\n' +
+          '- No choices in the ending \u2014 it is a terminal scene.\n' +
+          '- Use a descriptive snake_case name like ending_victory, ending_escape, ending_betrayal.\n' +
+          '- Match the tone and style of the existing story.';
+        return appendStructuralContext(prompt, ctx);
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.knotCount >= 3 ? 0.3 : 0;
       }
     },
 
