@@ -3975,8 +3975,22 @@ console.log('[TellStory] editor.js v4 loaded');
     var modifiedKnots = [];
     knotNames.forEach(function (name) {
       var knot = knots[name];
-      if (knot._modified && knot.line) {
-        modifiedKnots.push(knot);
+      if (knot._modified) {
+        if (knot.line) {
+          modifiedKnots.push(knot);
+        } else {
+          // Knot has no line number (e.g., AI-inserted) — find it by name in source
+          var headerRe = new RegExp('^===\\s*' + name + '\\s*===', 'm');
+          var match = headerRe.exec(state.rawSource);
+          if (match) {
+            var lineNum = state.rawSource.substring(0, match.index).split('\n').length;
+            knot.line = lineNum;
+            modifiedKnots.push(knot);
+          } else {
+            // Knot not in source yet — append it
+            state.rawSource += '\n\n' + knot.rawSource;
+          }
+        }
       }
     });
 
