@@ -21,8 +21,8 @@ console.log('[TellStory] editor.js v4 loaded');
       description: 'An empty canvas — start from scratch.',
       difficulty: 'beginner',
       features: [],
-      stats: { scenes: 0, variables: 0, choices: 0, endings: 0 },
-      source: ''
+      stats: { scenes: 1, variables: 0, choices: 0, endings: 0 },
+      source: '-> start\n\n=== start ===\n# TYPE: intro\n\nYour story begins here...\n\n-> END\n'
     },
     mystery: {
       name: 'Mystery Investigation',
@@ -2636,13 +2636,15 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function processSource(source, isGameStory) {
-    // Ensure -> start divert exists if story has a start knot
-    if (/^===\s*start\s*===/m.test(source) && !/^\s*->\s*start\b/m.test(source)) {
-      var headerIdx = source.search(/^===\s*\w+\s*===/m);
-      if (headerIdx > -1) {
-        source = source.substring(0, headerIdx) + '-> start\n\n' + source.substring(headerIdx);
-      } else {
-        source = '-> start\n\n' + source;
+    // Ensure top-level divert exists if story has knots but no entry divert.
+    // Detect which knot to target: look for a top-level -> divert or default to first knot.
+    var hasTopDivert = /^\s*->\s*\w+/m.test(source);
+    if (!hasTopDivert) {
+      var firstHeaderMatch = source.match(/^===\s*(\w+)\s*===/m);
+      if (firstHeaderMatch) {
+        var entryKnot = firstHeaderMatch[1];
+        var headerIdx = firstHeaderMatch.index;
+        source = source.substring(0, headerIdx) + '-> ' + entryKnot + '\n\n' + source.substring(headerIdx);
       }
     }
 
@@ -2711,9 +2713,10 @@ console.log('[TellStory] editor.js v4 loaded');
       setTimeout(function () { showContextTutorial('validation'); }, 800);
     }
 
-    // Auto-select start knot
-    if (state.parsedData.knots && state.parsedData.knots.start) {
-      selectKnot('start');
+    // Auto-select the entry knot (startKnot from parser, defaults to 'start')
+    var entryKnot = state.parsedData.startKnot || 'start';
+    if (state.parsedData.knots && state.parsedData.knots[entryKnot]) {
+      selectKnot(entryKnot);
     }
 
     // Track recent file and mark dirty
@@ -5671,6 +5674,13 @@ console.log('[TellStory] editor.js v4 loaded');
 
       if (!state.parsedData) {
         state.parsedData = { knots: {}, variables: {}, startKnot: 'start', metadata: {} };
+      }
+
+      // If this is the first knot (no knots exist yet), add a top-level divert
+      var existingKnots = (state.parsedData && state.parsedData.knots) ? Object.keys(state.parsedData.knots) : [];
+      var hasTopDivert = /^\s*->\s*\w+/m.test(state.rawSource);
+      if (existingKnots.length === 0 && !hasTopDivert) {
+        state.rawSource = '-> ' + name + '\n\n' + state.rawSource.trimStart();
       }
 
       var separator = state.rawSource.trimEnd().length > 0 ? '\n\n' : '';

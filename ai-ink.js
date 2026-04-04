@@ -147,17 +147,26 @@
     }
     } // end auto-declare block (skipped for fragments)
 
-    // Ensure -> start divert if story has a === start === knot
-    // Only for full stories, not fragments being applied to individual knots
+    // For full stories (not fragments): ensure first knot is named "start" and has a top divert
     if (!opts.isFragment) {
+      // If no knot named "start" exists, rename the first knot to "start"
       var hasStartKnot = /^===\s*start\s*===/m.test(source);
-      var hasStartDivert = /^\s*->\s*start\b/m.test(source);
-      if (hasStartKnot && !hasStartDivert) {
-        var firstHeaderIdx = source.search(/^===\s*\w+\s*===/m);
-        if (firstHeaderIdx > -1) {
-          source = source.substring(0, firstHeaderIdx) + '-> start\n\n' + source.substring(firstHeaderIdx);
-        } else {
-          source = '-> start\n\n' + source;
+      if (!hasStartKnot) {
+        var firstKnotMatch = source.match(/^===\s*(\w+)\s*===/m);
+        if (firstKnotMatch) {
+          var oldName = firstKnotMatch[1];
+          // Rename the header
+          source = source.replace(new RegExp('^(===\\s*)' + oldName + '(\\s*===)', 'm'), '$1start$2');
+          // Update any diverts pointing to the old name
+          source = source.replace(new RegExp('->\\s*' + oldName + '\\b', 'g'), '-> start');
+        }
+      }
+      // Ensure top-level -> start divert exists
+      var hasTopDivert = /^\s*->\s*\w+/m.test(source);
+      if (!hasTopDivert) {
+        var firstHeaderMatch = source.match(/^===\s*(\w+)\s*===/m);
+        if (firstHeaderMatch) {
+          source = source.substring(0, firstHeaderMatch.index) + '-> ' + firstHeaderMatch[1] + '\n\n' + source.substring(firstHeaderMatch.index);
         }
       }
     }

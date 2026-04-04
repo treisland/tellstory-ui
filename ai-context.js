@@ -479,10 +479,13 @@
       }
     }
 
+    var startKnot = (editor && editor.state && editor.state.parsedData) ? (editor.state.parsedData.startKnot || 'start') : 'start';
+
     return {
       knotName: (knotCtx && knotCtx.knotName) || opts.knotName || '',
       knotSource: (knotCtx && knotCtx.knotSource) || (opts.knotName && editor && editor.getKnotSource ? editor.getKnotSource(opts.knotName) : '') || '',
       knotCtx: knotCtx,
+      startKnot: startKnot,
       storyOverview: getStoryOverview(),
       storyGraphMap: getStoryGraphMap(),
       compactVarList: getCompactVarList(),
