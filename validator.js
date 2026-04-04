@@ -48,7 +48,7 @@
       var knot = knots[name];
       var targets = knot.diverts || [];
       targets.forEach(function (target) {
-        if (target === 'END') return; // special terminal
+        if (target === 'END' || target === 'DONE') return; // special terminal
         if (!graph[name]) graph[name] = [];
         graph[name].push(target);
         if (!incomingEdges[target]) incomingEdges[target] = [];
@@ -61,7 +61,7 @@
       var knot = knots[name];
       var targets = knot.diverts || [];
       targets.forEach(function (target) {
-        if (target === 'END') return;
+        if (target === 'END' || target === 'DONE') return;
         if (!knots[target]) {
           errors.push({
             type: 'broken_divert',
@@ -76,7 +76,7 @@
 
       // Also check choice targets specifically
       (knot.choices || []).forEach(function (choice) {
-        if (choice.target && choice.target !== 'END' && !knots[choice.target]) {
+        if (choice.target && choice.target !== 'END' && choice.target !== 'DONE' && !knots[choice.target]) {
           errors.push({
             type: 'missing_target',
             knot: name,

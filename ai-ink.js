@@ -88,6 +88,60 @@
       source = cleanedLines.join('\n');
     }
 
+    // Auto-declare undeclared variables used in {varName} or conditionals
+    // This catches the #1 AI error: using variables without declaring them
+    var declaredVars = {};
+    var varDeclRe = /^\s*VAR\s+(\w+)\s*=/gm;
+    var vdm;
+    while ((vdm = varDeclRe.exec(source)) !== null) { declaredVars[vdm[1]] = true; }
+
+    // Find variables used in {varName} inline printing and { varName: ... } conditionals
+    var usedVars = {};
+    var inkKeywords = { 'true': 1, 'false': 1, 'not': 1, 'and': 1, 'or': 1, 'mod': 1,
+      'END': 1, 'DONE': 1, 'else': 1, 'CHOICE_COUNT': 1, 'TURNS': 1, 'TURNS_SINCE': 1 };
+    // Match { word } or { word: ... } or { word > ... } etc. but NOT {&...|...} or {!...|...} or {~...}
+    var varUseRe = /\{\s*([a-zA-Z_]\w*)\s*(?:[><=!:]|[|}\)])/g;
+    var vum;
+    while ((vum = varUseRe.exec(source)) !== null) {
+      var varName = vum[1];
+      if (!inkKeywords[varName] && !declaredVars[varName]) {
+        usedVars[varName] = true;
+      }
+    }
+    // Also match simple { word } on its own (inline printing)
+    var simplePrintRe = /\{\s*([a-zA-Z_]\w*)\s*\}/g;
+    while ((vum = simplePrintRe.exec(source)) !== null) {
+      var spVar = vum[1];
+      if (!inkKeywords[spVar] && !declaredVars[spVar]) {
+        usedVars[spVar] = true;
+      }
+    }
+    // Also match ~ word = (mutations of undeclared vars)
+    var mutRe = /^\s*~\s+(\w+)\s*=/gm;
+    while ((vum = mutRe.exec(source)) !== null) {
+      if (!declaredVars[vum[1]]) usedVars[vum[1]] = true;
+    }
+
+    var undeclared = Object.keys(usedVars);
+    if (undeclared.length > 0) {
+      var newDecls = undeclared.map(function (v) {
+        // Guess type from usage context
+        var stringTest = new RegExp('~\\s+' + v + '\\s*=\\s*"');
+        var isString = stringTest.test(source);
+        // Variable names containing name/title/text/label are likely strings
+        if (!isString && /name|title|text|label|desc|message|greeting/i.test(v)) isString = true;
+        return 'VAR ' + v + ' = ' + (isString ? '""' : '0');
+      }).join('\n');
+
+      // Insert before first === or at top
+      var firstHeader = source.indexOf('===');
+      if (firstHeader > -1) {
+        source = source.substring(0, firstHeader) + newDecls + '\n\n' + source.substring(firstHeader);
+      } else {
+        source = newDecls + '\n\n' + source;
+      }
+    }
+
     // Ensure -> start divert at top of file if story starts with === start ===
     var trimmed = source.replace(/^\s+/, '');
     if (/^===\s*start\s*===/.test(trimmed) && !/^->/.test(trimmed)) {
