@@ -129,14 +129,14 @@
       var kDiverts = allKnots[kn].diverts || [];
       for (var ci = 0; ci < kChoices.length; ci++) {
         var ct = kChoices[ci].target;
-        if (ct && ct !== 'END') {
+        if (ct && ct !== 'END' && ct !== 'DONE') {
           if (!reverseAdj[ct]) reverseAdj[ct] = [];
           if (reverseAdj[ct].indexOf(kn) === -1) reverseAdj[ct].push(kn);
         }
       }
       for (var di = 0; di < kDiverts.length; di++) {
         var dt = kDiverts[di];
-        if (dt !== 'END') {
+        if (dt !== 'END' && dt !== 'DONE') {
           if (!reverseAdj[dt]) reverseAdj[dt] = [];
           if (reverseAdj[dt].indexOf(kn) === -1) reverseAdj[dt].push(kn);
         }
@@ -162,7 +162,7 @@
       var allAdj = outgoing.concat(incoming);
       for (var ai = 0; ai < allAdj.length; ai++) {
         var adjName = allAdj[ai];
-        if (adjName === 'END' || visited[adjName] !== undefined || !allKnots[adjName]) continue;
+        if (adjName === 'END' || adjName === 'DONE' || visited[adjName] !== undefined || !allKnots[adjName]) continue;
         if (neighbors.length >= MAX_NEIGHBORS) break;
 
         var hopLevel = current.hop + 1;

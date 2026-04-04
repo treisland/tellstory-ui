@@ -7105,7 +7105,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     // Story has no endings
     var hasEnding = knotNames.some(function (n) {
-      return knots[n].type === 'ending' || (knots[n].diverts || []).indexOf('END') !== -1;
+      return knots[n].type === 'ending' || (knots[n].diverts || []).indexOf('END') !== -1 || (knots[n].diverts || []).indexOf('DONE') !== -1;
     });
     if (!hasEnding && knotNames.length > 1) {
       suggestions.push({

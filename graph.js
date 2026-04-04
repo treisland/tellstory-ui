@@ -248,7 +248,7 @@ console.log('[TellStory] graph.js v3 loaded');
 
       // Edges from choices
       (knot.choices || []).forEach(function (choice, idx) {
-        if (choice.target && knots[choice.target]) {
+        if (choice.target && choice.target !== 'END' && choice.target !== 'DONE' && knots[choice.target]) {
           var isConditional = !!(choice.condition);
           elements.push({
             group: 'edges',
@@ -268,7 +268,7 @@ console.log('[TellStory] graph.js v3 loaded');
 
       // Edges from diverts (non-choice connections)
       (knot.diverts || []).forEach(function (divertTarget) {
-        if (divertTarget && knots[divertTarget]) {
+        if (divertTarget && divertTarget !== 'END' && divertTarget !== 'DONE' && knots[divertTarget]) {
           // avoid duplicating edges already created by choices
           var alreadyHasEdge = (knot.choices || []).some(function (c) {
             return c.target === divertTarget;

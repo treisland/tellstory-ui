@@ -190,9 +190,11 @@
             if (nextTrimmed === '' || nextTrimmed.match(/^\/\//)) continue;
             // If next meaningful line is indented and has a divert
             if (bodyLines[j].match(/^\s{2,}/) || bodyLines[j].match(/^\t/)) {
-              var inlineDivert = nextTrimmed.match(/->\s*(\w+)\s*$/);
+              var inlineDivert = nextTrimmed.match(/->\s*([\w.]+)\s*$/);
               if (inlineDivert) {
-                choice.target = inlineDivert[1];
+                var idt = inlineDivert[1];
+                var idtDot = idt.indexOf('.');
+                choice.target = idtDot > -1 ? idt.substring(0, idtDot) : idt;
                 break;
               }
               // Check for variable assignments inside choice content
@@ -218,19 +220,26 @@
         continue;
       }
 
-      // Inline diverts (standalone): -> target
-      var inlineDivertMatch = trimmed.match(/^->\s*(\w+)\s*$/);
+      // Inline diverts (standalone): -> target or -> knot.stitch
+      var inlineDivertMatch = trimmed.match(/^->\s*([\w.]+)\s*$/);
       if (inlineDivertMatch) {
-        addDivert(inlineDivertMatch[1]);
+        // For knot.stitch diverts, extract just the knot name for graph edges
+        var divertTarget = inlineDivertMatch[1];
+        var dotIdx = divertTarget.indexOf('.');
+        addDivert(dotIdx > -1 ? divertTarget.substring(0, dotIdx) : divertTarget);
         continue;
       }
 
       // Diverts embedded in text: ... -> target
-      var embeddedDiverts = trimmed.match(/->\s*(\w+)/g);
+      var embeddedDiverts = trimmed.match(/->\s*([\w.]+)/g);
       if (embeddedDiverts) {
         embeddedDiverts.forEach(function (d) {
-          var m = d.match(/->\s*(\w+)/);
-          if (m) addDivert(m[1]);
+          var m = d.match(/->\s*([\w.]+)/);
+          if (m) {
+            var dt = m[1];
+            var di = dt.indexOf('.');
+            addDivert(di > -1 ? dt.substring(0, di) : dt);
+          }
         });
       }
 
@@ -279,10 +288,12 @@
       text = rest.trim();
     }
 
-    // Extract divert target: -> target
-    var divertMatch = rest.match(/->\s*(\w+)/);
+    // Extract divert target: -> target or -> knot.stitch
+    var divertMatch = rest.match(/->\s*([\w.]+)/);
     if (divertMatch) {
-      target = divertMatch[1];
+      var dt = divertMatch[1];
+      var dotIdx = dt.indexOf('.');
+      target = dotIdx > -1 ? dt.substring(0, dotIdx) : dt;
     }
 
     return {

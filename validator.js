@@ -93,8 +93,8 @@
     knotNames.forEach(function (name) {
       var knot = knots[name];
       var targets = knot.diverts || [];
-      var hasEnd = targets.indexOf('END') !== -1;
-      var hasOutgoing = targets.some(function (t) { return t !== 'END'; });
+      var hasEnd = targets.indexOf('END') !== -1 || targets.indexOf('DONE') !== -1;
+      var hasOutgoing = targets.some(function (t) { return t !== 'END' && t !== 'DONE'; });
 
       if (!hasEnd && !hasOutgoing && knot.choices.length === 0) {
         // No diverts at all and no choices — true dead end
@@ -455,8 +455,9 @@
       if (knots[name].type === 'ending') {
         endingKnots[name] = true;
       }
-      // Also count knots that divert to END
-      if ((knots[name].diverts || []).indexOf('END') !== -1) {
+      // Also count knots that divert to END or DONE
+      if ((knots[name].diverts || []).indexOf('END') !== -1 ||
+          (knots[name].diverts || []).indexOf('DONE') !== -1) {
         endingKnots[name] = true;
       }
     });

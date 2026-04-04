@@ -15,21 +15,21 @@
     if (fenceMatch && fenceMatch[1].trim()) return fenceMatch[1].trim();
 
     // Fallback: extract everything from first === header onward
-    // Include any VAR declarations that appear before the first header
+    // Include any VAR declarations and top-level diverts before the first header
     var lines = text.split('\n');
     var inkLines = [];
     var inInk = false;
-    var varLines = [];
+    var preambleLines = [];
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
-      if (!inInk && /^\s*VAR\s+/.test(line)) {
-        varLines.push(line);
+      if (!inInk && (/^\s*VAR\s+/.test(line) || /^\s*->\s*\w+/.test(line))) {
+        preambleLines.push(line);
       }
       if (/===\s*\w+\s*===/.test(line)) inInk = true;
       if (inInk) inkLines.push(line);
     }
     if (inkLines.length > 0) {
-      var result = varLines.length > 0 ? varLines.join('\n') + '\n\n' + inkLines.join('\n') : inkLines.join('\n');
+      var result = preambleLines.length > 0 ? preambleLines.join('\n') + '\n\n' + inkLines.join('\n') : inkLines.join('\n');
       return result.trim();
     }
 
@@ -384,11 +384,14 @@
     var aiKnotNames = scaffolding.aiKnotNames;
     var allKnownNames = Object.keys(existingKnots).concat(Object.keys(aiKnotNames));
 
-    var divertPattern = /->\s*(\w+)/g;
+    var divertPattern = /->\s*([\w.]+)/g;
     var match;
     var seenDiverts = {};
     while ((match = divertPattern.exec(inkSource)) !== null) {
       var target = match[1];
+      // For knot.stitch diverts, check just the knot part
+      var dotIdx = target.indexOf('.');
+      if (dotIdx > -1) target = target.substring(0, dotIdx);
       if (target === 'END' || target === 'DONE') continue;
       if (seenDiverts[target]) continue;
       seenDiverts[target] = true;
