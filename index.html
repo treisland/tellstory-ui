@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=14">
+  <link rel="stylesheet" href="editor.css?v=15">
 </head>
 <body>
   <div id="app-layout">
@@ -91,6 +91,14 @@
               <button class="menu-action theme-picker-item" data-theme="midnight">Midnight</button>
               <button class="menu-action theme-picker-item" data-theme="solarized">Solarized</button>
               <button class="menu-action theme-picker-item" data-theme="high-contrast">Hi-Contrast</button>
+              <button class="menu-action theme-picker-item" data-theme="dracula">Dracula</button>
+              <button class="menu-action theme-picker-item" data-theme="nord">Nord</button>
+              <button class="menu-action theme-picker-item" data-theme="monokai">Monokai</button>
+              <button class="menu-action theme-picker-item" data-theme="forest">Forest</button>
+              <button class="menu-action theme-picker-item" data-theme="ocean">Ocean</button>
+              <button class="menu-action theme-picker-item" data-theme="sunset">Sunset</button>
+              <div class="menu-separator"></div>
+              <button class="menu-action" id="btn-browse-themes">Browse Themes...</button>
             </div>
           </div>
           <button class="menu-action" id="btn-reset-tips">Reset Tips</button>
@@ -953,34 +961,52 @@
 
   <!-- AI Settings and Story Bible modals have been unified into #settings-modal (managed by settings.js) -->
 
+  <!-- Theme Preview Modal -->
+  <div id="theme-preview-modal" class="theme-preview-modal" hidden>
+    <div class="theme-preview-dialog">
+      <div class="theme-preview-header">
+        <h3>Choose Theme</h3>
+        <button class="btn btn-icon" id="theme-preview-close" title="Close">&times;</button>
+      </div>
+      <div class="theme-preview-body">
+        <div class="theme-preview-list" id="theme-preview-list"></div>
+        <div class="theme-preview-canvas" id="theme-preview-canvas"></div>
+      </div>
+      <div class="theme-preview-footer">
+        <button class="btn" id="theme-preview-cancel">Cancel</button>
+        <button class="btn btn-primary" id="theme-preview-apply">Apply Theme</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
-  <script src="core.js?v=14"></script>
+  <script src="core.js?v=15"></script>
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=14"></script>
-  <script src="validator.js?v=14"></script>
-  <script src="graph.js?v=14"></script>
-  <script src="patterns.js?v=14"></script>
-  <script src="editor.js?v=14"></script>
-  <script src="inspector.js?v=14"></script>
-  <script src="preview.js?v=14"></script>
-  <script src="viewmodes.js?v=14"></script>
-  <script src="characters.js?v=14"></script>
-  <script src="conditions.js?v=14"></script>
-  <script src="events.js?v=14"></script>
-  <script src="export.js?v=14"></script>
-  <script src="ink-full.js?v=14"></script>
-  <script src="ai-store.js?v=14"></script>
-  <script src="settings.js?v=14"></script>
-  <script src="ai-providers.js?v=14"></script>
-  <script src="ai-ink.js?v=14"></script>
-  <script src="ai-prompts.js?v=14"></script>
-  <script src="ai-context.js?v=14"></script>
-  <script src="ai.js?v=14"></script>
-  <script src="ai-orchestrator.js?v=14"></script>
-  <script src="ai-markdown.js?v=14"></script>
-  <script src="ai-panel.js?v=14"></script>
+  <script src="parser.js?v=15"></script>
+  <script src="validator.js?v=15"></script>
+  <script src="graph.js?v=15"></script>
+  <script src="patterns.js?v=15"></script>
+  <script src="editor.js?v=15"></script>
+  <script src="inspector.js?v=15"></script>
+  <script src="preview.js?v=15"></script>
+  <script src="viewmodes.js?v=15"></script>
+  <script src="characters.js?v=15"></script>
+  <script src="conditions.js?v=15"></script>
+  <script src="events.js?v=15"></script>
+  <script src="export.js?v=15"></script>
+  <script src="ink-full.js?v=15"></script>
+  <script src="ai-store.js?v=15"></script>
+  <script src="settings.js?v=15"></script>
+  <script src="ai-providers.js?v=15"></script>
+  <script src="ai-ink.js?v=15"></script>
+  <script src="ai-prompts.js?v=15"></script>
+  <script src="ai-context.js?v=15"></script>
+  <script src="ai.js?v=15"></script>
+  <script src="ai-orchestrator.js?v=15"></script>
+  <script src="ai-markdown.js?v=15"></script>
+  <script src="ai-panel.js?v=15"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

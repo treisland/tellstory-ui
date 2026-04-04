@@ -144,7 +144,13 @@
     { value: 'light',          label: 'Light' },
     { value: 'midnight',       label: 'Midnight' },
     { value: 'solarized',      label: 'Solarized' },
-    { value: 'high-contrast',  label: 'Hi-Contrast' }
+    { value: 'high-contrast',  label: 'Hi-Contrast' },
+    { value: 'dracula',        label: 'Dracula' },
+    { value: 'nord',           label: 'Nord' },
+    { value: 'monokai',        label: 'Monokai' },
+    { value: 'forest',         label: 'Forest' },
+    { value: 'ocean',          label: 'Ocean' },
+    { value: 'sunset',         label: 'Sunset' }
   ];
 
   var AVAILABLE_LAYOUTS = [
