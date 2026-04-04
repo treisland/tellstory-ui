@@ -717,6 +717,83 @@
       }
     },
 
+    proofread: {
+      label: 'Proofread',
+      icon: '\uD83D\uDD0D',
+      slug: '/proofread',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 1,
+      temperature: 0.2,
+      buildPrompt: function (ctx) {
+        var prompt = 'Proofread scene "' + ctx.knotName + '". Fix grammar, spelling, punctuation, and awkward phrasing.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Rules:\n' +
+          '- ONLY fix errors and awkward wording. Do NOT rewrite or enhance the prose.\n' +
+          '- Preserve the author\'s voice, style, and vocabulary choices.\n' +
+          '- Keep ALL structure exactly the same: choices, diverts, variables, tags, knot headers.\n' +
+          '- Do NOT add, remove, or reorder anything.\n' +
+          '- If the writing is already clean, return it unchanged.\n' +
+          '- Return the complete proofread knot in a ```ink code block.';
+        return appendStructuralContext(prompt, ctx);
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.wordCount > 20 ? 0.2 : 0;
+      }
+    },
+
+    add_character: {
+      label: 'Add Character',
+      icon: '\uD83D\uDC64',
+      slug: '/character',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'ink',
+      maxRetries: 2,
+      buildPrompt: function (ctx) {
+        // Gather existing characters for context
+        var existingChars = [];
+        for (var i = 0; i < ctx.allKnotNames.length; i++) {
+          var knot = ctx.allKnots[ctx.allKnotNames[i]];
+          if (!knot) continue;
+          var tags = knot.tags || [];
+          for (var t = 0; t < tags.length; t++) {
+            if (tags[t].toUpperCase().indexOf('CHARACTER:') === 0) {
+              var name = tags[t].substring(10).trim();
+              if (existingChars.indexOf(name) === -1) existingChars.push(name);
+            }
+          }
+        }
+
+        var prompt = 'Introduce a new character into scene "' + ctx.knotName + '".\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n';
+
+        if (existingChars.length > 0) {
+          prompt += 'Existing characters in this story: ' + existingChars.join(', ') + '.\n' +
+            'The new character should be DIFFERENT from these.\n\n';
+        }
+
+        prompt += 'Rules:\n' +
+          '- Add a # CHARACTER: NewName tag to the knot.\n' +
+          '- Write the character\'s entrance naturally into the existing scene.\n' +
+          '- Include dialogue that establishes their personality and role.\n' +
+          '- Add at least one new choice related to interacting with this character.\n' +
+          '- Keep ALL existing content, choices, and diverts \u2014 weave the character in.\n' +
+          '- If the scene already has choices, add the new choice alongside them.\n' +
+          '- Give the character a distinct voice and clear purpose in the scene.\n' +
+          '- Return the complete updated knot in a ```ink code block.';
+        return appendStructuralContext(prompt, ctx);
+      },
+      suggestWhen: function (state) {
+        if (!state.hasKnot) return 0;
+        return state.wordCount > 15 ? 0.2 : 0;
+      }
+    },
+
     // ── Wizard commands ─────────────────────────────────────
 
     wizard_outline: {
