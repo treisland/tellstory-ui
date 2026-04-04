@@ -41,7 +41,8 @@
 
   // ── Post-process AI-generated Ink ──────────────────────────
 
-  function postProcessInk(source) {
+  function postProcessInk(source, opts) {
+    opts = opts || {};
     // Normalize smart/curly quotes to straight quotes
     source = source.replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '"');
     source = source.replace(/[\u2018\u2019\u201A\u201B\u2032\u2035]/g, "'");
@@ -89,6 +90,9 @@
     }
 
     // Auto-declare undeclared variables used in {varName} or conditionals
+    // Only for full stories, not fragments (fragments inherit VARs from the story)
+    if (opts.isFragment) { /* skip auto-declaration for fragments */ }
+    else {
     // This catches the #1 AI error: using variables without declaring them
     var declaredVars = {};
     var varDeclRe = /^\s*VAR\s+(\w+)\s*=/gm;
@@ -141,18 +145,20 @@
         source = newDecls + '\n\n' + source;
       }
     }
+    } // end auto-declare block (skipped for fragments)
 
     // Ensure -> start divert if story has a === start === knot
-    // inkjs requires an explicit divert to enter the first knot
-    var hasStartKnot = /^===\s*start\s*===/m.test(source);
-    var hasStartDivert = /^\s*->\s*start\b/m.test(source);
-    if (hasStartKnot && !hasStartDivert) {
-      // Insert -> start before the first === header (after any VAR declarations)
-      var firstHeaderIdx = source.search(/^===\s*\w+\s*===/m);
-      if (firstHeaderIdx > -1) {
-        source = source.substring(0, firstHeaderIdx) + '-> start\n\n' + source.substring(firstHeaderIdx);
-      } else {
-        source = '-> start\n\n' + source;
+    // Only for full stories, not fragments being applied to individual knots
+    if (!opts.isFragment) {
+      var hasStartKnot = /^===\s*start\s*===/m.test(source);
+      var hasStartDivert = /^\s*->\s*start\b/m.test(source);
+      if (hasStartKnot && !hasStartDivert) {
+        var firstHeaderIdx = source.search(/^===\s*\w+\s*===/m);
+        if (firstHeaderIdx > -1) {
+          source = source.substring(0, firstHeaderIdx) + '-> start\n\n' + source.substring(firstHeaderIdx);
+        } else {
+          source = '-> start\n\n' + source;
+        }
       }
     }
 

@@ -312,19 +312,19 @@
         '<input type="range" id="settings-ai-context-depth" min="1" max="3" step="1" value="' + depth + '" class="form-range">' +
         '<p class="form-hint">How many hops of neighboring scenes to include in AI context.</p>' +
       '</div>' +
-      '<h4>System Prompt</h4>' +
+      '<h4>Custom Instructions</h4>' +
       '<div class="form-group">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">' +
-          '<label class="form-label" style="margin-bottom:0">System Prompt</label>' +
-          '<button class="btn btn-link btn-small" id="settings-ai-revert-prompt" title="Revert to default system prompt">Revert to Default</button>' +
+          '<label class="form-label" style="margin-bottom:0">Custom Instructions</label>' +
+          '<button class="btn btn-link btn-small" id="settings-ai-revert-prompt" title="Clear custom instructions">Clear</button>' +
         '</div>' +
-        '<textarea id="settings-ai-system-prompt" class="form-input" rows="12" placeholder="The base system prompt sent with every AI request...">' + esc(systemPromptValue) + '</textarea>' +
-        '<p class="form-hint">The core instructions sent to the AI. Edit to customize behavior, or revert to restore the built-in default.</p>' +
+        '<textarea id="settings-ai-system-prompt" class="form-input" rows="6" placeholder="Additional instructions for the AI (e.g. writing style, genre conventions, story rules)...">' + esc(s.systemPrompt || '') + '</textarea>' +
+        '<p class="form-hint">Added on top of the built-in Ink syntax rules. The AI always knows Ink syntax \u2014 use this for story-specific guidance.</p>' +
       '</div>' +
       '<div class="form-group">' +
-        '<label class="form-label">Additional Instructions</label>' +
-        '<textarea id="settings-ai-custom-prompt" class="form-input" rows="3" placeholder="Extra instructions appended after the system prompt (e.g. story tone, genre conventions)...">' + esc(s.customSystemPrompt || '') + '</textarea>' +
-        '<p class="form-hint">Appended after the system prompt. Use this for project-specific notes without modifying the base prompt.</p>' +
+        '<label class="form-label">Extra Notes</label>' +
+        '<textarea id="settings-ai-custom-prompt" class="form-input" rows="3" placeholder="Per-project notes appended to every AI request...">' + esc(s.customSystemPrompt || '') + '</textarea>' +
+        '<p class="form-hint">Short notes appended after custom instructions (e.g. "avoid cliches", "keep scenes under 200 words").</p>' +
       '</div>' +
       '<h4>Custom Actions</h4>' +
       '<p class="form-hint" style="margin-bottom:8px">Create reusable action buttons. Use {knotName} and {knotSource} as placeholders.</p>' +
@@ -553,15 +553,15 @@
     var fetchModelsBtn = modalEl.querySelector('#settings-ai-fetch-models');
     if (fetchModelsBtn) fetchModelsBtn.addEventListener('click', fetchOllamaModels);
 
-    // Revert system prompt to default
+    // Clear custom instructions
     var revertPromptBtn = modalEl.querySelector('#settings-ai-revert-prompt');
     if (revertPromptBtn) {
       revertPromptBtn.addEventListener('click', function () {
         var promptEl = modalEl.querySelector('#settings-ai-system-prompt');
         if (promptEl) {
-          promptEl.value = getDefaultSystemPrompt();
-          revertPromptBtn.textContent = 'Reverted!';
-          setTimeout(function () { revertPromptBtn.textContent = 'Revert to Default'; }, 1500);
+          promptEl.value = '';
+          revertPromptBtn.textContent = 'Cleared!';
+          setTimeout(function () { revertPromptBtn.textContent = 'Clear'; }, 1500);
         }
       });
     }
@@ -775,9 +775,8 @@
       aiSettings.customSystemPrompt = promptEl ? promptEl.value : '';
       aiSettings.customActions = readCustomActionsFromEditor();
 
-      // Store system prompt — empty string means "use built-in default"
-      var newPrompt = systemPromptEl ? systemPromptEl.value : '';
-      aiSettings.systemPrompt = (newPrompt === getDefaultSystemPrompt()) ? '' : newPrompt;
+      // Store custom instructions — empty string means no custom additions
+      aiSettings.systemPrompt = systemPromptEl ? systemPromptEl.value.trim() : '';
 
       // Persist to IndexedDB
       if (window.aiStore) {

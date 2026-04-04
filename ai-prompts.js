@@ -191,13 +191,35 @@
   // ── System Prompt Builder ──────────────────────────────────
 
   function buildSystemPrompt(settings) {
-    var base = (settings && settings.systemPrompt) ? settings.systemPrompt : INK_REFERENCE;
-    var prompt = base;
+    // Base prompt ALWAYS included — Ink syntax rules are non-negotiable
+    var prompt = INK_REFERENCE;
+
+    // User's custom system prompt is ADDITIONAL context, not a replacement
+    if (settings && settings.systemPrompt) {
+      prompt += '\n\n--- Custom Instructions ---\n' + settings.systemPrompt;
+    }
+
     if (settings && settings.tonePreset && TONE_PRESETS[settings.tonePreset]) {
       prompt += '\n\n--- Writing Style ---\n' + TONE_PRESETS[settings.tonePreset];
     }
     if (settings && settings.customSystemPrompt) {
       prompt += '\n\n--- Additional Instructions ---\n' + settings.customSystemPrompt;
+    }
+    return prompt;
+  }
+
+  // ── Structural Context Helpers ─────────────────────────────
+
+  function appendStructuralContext(prompt, ctx) {
+    // Append knot names so AI knows valid divert targets
+    if (ctx.allKnotNames && ctx.allKnotNames.length > 0) {
+      prompt += '\n\nExisting scenes in story: ' + ctx.allKnotNames.join(', ') + '.';
+      prompt += '\nOnly divert to these existing scenes, END, DONE, or new scenes you define in your response.';
+    }
+    // Append compact VAR list so AI knows existing variables
+    if (ctx.compactVarList) {
+      prompt += '\nDeclared variables: ' + ctx.compactVarList + '.';
+      prompt += '\nDo NOT re-declare these with VAR. Use ~ to modify them.';
     }
     return prompt;
   }
@@ -255,7 +277,7 @@
         if (ctx.wordCountTarget) {
           prompt += '\n- Target approximately ' + ctx.wordCountTarget + ' words of prose.';
         }
-        return prompt;
+        return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
         if (!state.hasKnot) return 0;
@@ -275,7 +297,7 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        return 'Add 2-3 meaningful choices to scene "' + ctx.knotName + '". Each new choice must lead to a new knot.\n\n' +
+        var prompt = 'Add 2-3 meaningful choices to scene "' + ctx.knotName + '". Each new choice must lead to a new knot.\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
           'Example output format:\n```ink\n=== ' + ctx.knotName + ' ===\n# TYPE: decision\n[existing prose preserved]\n* [Existing choice] -> existing_target\n* [New choice one] -> new_scene_a\n* [New choice two] -> new_scene_b\n\n=== new_scene_a ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n\n=== new_scene_b ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n```\n\n' +
           'Rules:\n' +
@@ -283,6 +305,7 @@
           '- Add new choices AFTER existing ones.\n' +
           '- Each new target knot must have a # TYPE tag, prose, and at least one exit.\n' +
           '- Use snake_case for new knot names.';
+        return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
         if (!state.hasKnot) return 0;
@@ -330,7 +353,7 @@
             }
           }
         }
-        return prompt;
+        return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
         if (!state.hasKnot) return 0;
@@ -358,7 +381,7 @@
         if (ctx.wordCountTarget) {
           prompt += '\n- Target approximately ' + ctx.wordCountTarget + ' words of prose.';
         }
-        return prompt;
+        return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
         if (!state.hasKnot) return 0;
@@ -376,13 +399,14 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        return 'Continue the story from scene "' + ctx.knotName + '". Write the next 1-3 scenes that follow.\n\n' +
+        var prompt = 'Continue the story from scene "' + ctx.knotName + '". Write the next 1-3 scenes that follow.\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
           'Rules:\n' +
           '- Each new knot needs === header, # TYPE tag, prose, and choices or a divert.\n' +
           '- New knots should connect logically from the current scene\'s choices/diverts.\n' +
           '- Use snake_case names that describe the scene.\n' +
           '- At least one new knot should offer meaningful player choices.';
+        return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
         if (!state.hasKnot) return 0;

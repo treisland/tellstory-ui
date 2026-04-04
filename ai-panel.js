@@ -1564,6 +1564,13 @@
     var knot = editor.state.parsedData.knots[knotName];
     if (!knot) return;
 
+    // Strip preamble: VAR declarations and -> diverts before the first === header
+    // postProcessInk may have added -> start and VARs that don't belong in knot content
+    var firstHeaderPos = inkSource.search(/^===\s*\w+\s*===/m);
+    if (firstHeaderPos > 0) {
+      inkSource = inkSource.substring(firstHeaderPos);
+    }
+
     // Undo checkpoint
     if (editor.pushUndo) editor.pushUndo('AI: apply to ' + knotName);
 
@@ -1577,6 +1584,8 @@
       firstKnotSource = parsed[0].source;
       // Remaining knots are new targets — insert them separately
       extraKnots = parsed.slice(1).map(function (k) { return k.source; }).join('\n\n');
+    } else if (parsed.length === 1) {
+      firstKnotSource = parsed[0].source;
     } else {
       firstKnotSource = inkSource;
     }
@@ -1588,7 +1597,7 @@
 
     // Append extra knots (new targets) to raw source
     if (extraKnots) {
-      var processed = window.aiInk.postProcessInk(extraKnots);
+      var processed = window.aiInk.postProcessInk(extraKnots, { isFragment: true });
       editor.state.rawSource += '\n\n' + processed;
     }
 
@@ -1635,7 +1644,7 @@
         replaced++;
       } else {
         // New knot — append to source
-        var processed = window.aiInk.postProcessInk(parsed[i].source);
+        var processed = window.aiInk.postProcessInk(parsed[i].source, { isFragment: true });
         editor.state.rawSource += '\n\n' + processed;
         inserted++;
       }
@@ -1660,6 +1669,10 @@
     var editor = window.editor;
     if (!editor || !editor.state) return;
 
+    // Strip preamble (VAR declarations, -> diverts) before first knot
+    var headerPos = inkSource.search(/^===\s*\w+\s*===/m);
+    if (headerPos > 0) inkSource = inkSource.substring(headerPos);
+
     // Check for duplicate knot names before inserting
     var parsed = window.aiInk.parseKnotsFromSource(inkSource);
     var existingKnots = editor.state.parsedData ? editor.state.parsedData.knots : {};
@@ -1677,7 +1690,7 @@
           dupeKnot._modified = true;
         }
       }
-      var newSource = window.aiInk.postProcessInk(newOnly.map(function (k) { return k.source; }).join('\n\n'));
+      var newSource = window.aiInk.postProcessInk(newOnly.map(function (k) { return k.source; }).join('\n\n'), { isFragment: true });
       editor.state.rawSource += '\n\n' + newSource;
       if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
       if (editor.showToast) editor.showToast('Updated ' + dupes.length + ' existing + inserted ' + newOnly.length + ' new knot(s)');
@@ -1688,7 +1701,7 @@
     } else {
       // All new — normal insert
       if (editor.pushUndo) editor.pushUndo('AI: insert new knots');
-      var processed = window.aiInk.postProcessInk(inkSource);
+      var processed = window.aiInk.postProcessInk(inkSource, { isFragment: true });
       editor.state.rawSource += '\n\n' + processed;
       if (editor.reprocessAfterEdit) editor.reprocessAfterEdit();
       if (editor.showToast) editor.showToast('Inserted ' + newOnly.length + ' new knot(s) from AI');

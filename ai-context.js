@@ -214,6 +214,57 @@
       'Knot names: ' + names.slice(0, 30).join(', ') + (names.length > 30 ? '...' : '');
   }
 
+  // ── Story Graph Map ──────────────────────────────────────
+  // Compact representation: knot_name [type] -> target1, target2
+
+  function getStoryGraphMap() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return '';
+    var knots = editor.state.parsedData.knots;
+    var names = Object.keys(knots);
+    if (names.length === 0) return '';
+
+    var lines = [];
+    for (var i = 0; i < names.length; i++) {
+      var knot = knots[names[i]];
+      var type = knot.type || 'plot';
+
+      // Collect all exit targets (choices + diverts, deduplicated)
+      var targets = {};
+      var choices = knot.choices || [];
+      for (var ci = 0; ci < choices.length; ci++) {
+        if (choices[ci].target) targets[choices[ci].target] = true;
+      }
+      var diverts = knot.diverts || [];
+      for (var di = 0; di < diverts.length; di++) {
+        targets[diverts[di]] = true;
+      }
+
+      var targetList = Object.keys(targets);
+      var line = names[i] + ' [' + type + ']';
+      if (targetList.length > 0) {
+        line += ' \u2192 ' + targetList.join(', ');
+      }
+      lines.push(line);
+    }
+    return lines.join('\n');
+  }
+
+  // ── Compact VAR List ──────────────────────────────────────
+
+  function getCompactVarList() {
+    var editor = window.editor;
+    if (!editor || !editor.state || !editor.state.parsedData) return '';
+    var vars = editor.state.parsedData.variables || {};
+    var parts = [];
+    for (var v in vars) {
+      if (vars.hasOwnProperty(v)) {
+        parts.push(v + ' = ' + (vars[v].initial || '0'));
+      }
+    }
+    return parts.length > 0 ? parts.join(', ') : '';
+  }
+
   // ── Token Estimation ──────────────────────────────────────
 
   function estimateTokens(text) {
@@ -259,6 +310,7 @@
     }
 
     var overview = getStoryOverview() || '';
+    var graphMap = getStoryGraphMap() || '';
     var varCtx = getVariableContext() || '';
     var valCtx = getValidationContext() || '';
 
@@ -282,6 +334,7 @@
     function totalTokens() {
       var total = estimateTokens(userMessage) + estimateTokens(biblePart) +
         estimateTokens(overview ? '--- Story Overview ---\n' + overview : '') +
+        estimateTokens(graphMap ? '--- Story Structure ---\n' + graphMap : '') +
         estimateTokens(varCtx ? '--- Story Variables ---\n' + varCtx : '') +
         estimateTokens(valCtx ? '--- Validation Issues ---\n' + valCtx : '') +
         estimateTokens(knotPart) + estimateTokens(summaryText);
@@ -290,31 +343,43 @@
       return total;
     }
 
+    // Trim if over budget (lowest-priority first)
+    // 1. Drop depth-2+ neighbors
     if (totalTokens() > tokenBudget) {
       neighborParts = neighborParts.filter(function (p) { return p.depth <= 1; });
     }
+    // 2. Drop all neighbors
     if (totalTokens() > tokenBudget) {
       neighborParts = [];
     }
+    // 3. Truncate overview
     if (totalTokens() > tokenBudget && overview.length > 500) {
       overview = overview.substring(0, 500) + '...(truncated)';
     }
+    // 4. Drop conversation summary
     if (totalTokens() > tokenBudget) {
       summaryText = '';
     }
+    // 5. Reduce recent history
     if (totalTokens() > tokenBudget && recentMessages.length > 5) {
       recentMessages = recentMessages.slice(-5);
     }
     if (totalTokens() > tokenBudget && recentMessages.length > 2) {
       recentMessages = recentMessages.slice(-2);
     }
+    // 6. Drop variable context (graph map stays — it's more useful for valid diverts)
     if (totalTokens() > tokenBudget) {
       varCtx = '';
+    }
+    // 7. Drop graph map (last resort — only for very small context windows)
+    if (totalTokens() > tokenBudget) {
+      graphMap = '';
     }
 
     var contextParts = [];
     if (biblePart) contextParts.push(biblePart);
     if (overview) contextParts.push('--- Story Overview ---\n' + overview);
+    if (graphMap) contextParts.push('--- Story Structure ---\n' + graphMap);
     if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);
     if (valCtx) contextParts.push('--- Validation Issues ---\n' + valCtx);
     if (knotPart) contextParts.push(knotPart);
@@ -419,6 +484,8 @@
       knotSource: (knotCtx && knotCtx.knotSource) || (opts.knotName && editor && editor.getKnotSource ? editor.getKnotSource(opts.knotName) : '') || '',
       knotCtx: knotCtx,
       storyOverview: getStoryOverview(),
+      storyGraphMap: getStoryGraphMap(),
+      compactVarList: getCompactVarList(),
       validationContext: getValidationContext(),
       variableContext: getVariableContext(),
       allKnotNames: allKnotNames,
@@ -446,6 +513,8 @@
     getValidationContext: getValidationContext,
     getSelectedKnotContext: getSelectedKnotContext,
     getStoryOverview: getStoryOverview,
+    getStoryGraphMap: getStoryGraphMap,
+    getCompactVarList: getCompactVarList,
     buildContextMessages: buildContextMessages,
     buildPromptContext: buildPromptContext,
     estimateTokens: estimateTokens,
