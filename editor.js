@@ -3364,7 +3364,11 @@ console.log('[TellStory] editor.js v4 loaded');
   var SNAPSHOTS_KEY = 'tellstory_snapshots';
   var MAX_SNAPSHOTS = 20;
 
-  function getSnapshots() {
+  function useCloudSnapshots() {
+    return window.firebaseDB && window.firebaseDB.isAuthenticated() && state.fileName;
+  }
+
+  function getLocalSnapshots() {
     try {
       var data = localStorage.getItem(SNAPSHOTS_KEY);
       return data ? JSON.parse(data) : [];
@@ -3373,35 +3377,40 @@ console.log('[TellStory] editor.js v4 loaded');
 
   function saveSnapshot(name) {
     if (!state.rawSource) return;
-    try {
-      var snapshots = getSnapshots();
-      snapshots.unshift({
-        name: name || 'Snapshot ' + (snapshots.length + 1),
-        fileName: state.fileName,
-        source: state.rawSource,
-        savedAt: Date.now()
-      });
-      if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
-      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
-      showToast('Snapshot saved: "' + (name || 'Snapshot') + '"');
-    } catch (e) {
-      showToast('Could not save snapshot (storage full?)');
+    var snapName = name || 'Snapshot ' + new Date().toLocaleDateString();
+
+    if (useCloudSnapshots()) {
+      window.firebaseDB.saveCloudSnapshot(state.fileName, snapName, state.rawSource)
+        .then(function () { showToast('Snapshot saved: "' + snapName + '"'); })
+        .catch(function (err) { showToast('Snapshot failed: ' + err.message); });
+    } else {
+      try {
+        var snapshots = getLocalSnapshots();
+        snapshots.unshift({
+          name: snapName,
+          fileName: state.fileName,
+          source: state.rawSource,
+          savedAt: Date.now()
+        });
+        if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
+        localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
+        showToast('Snapshot saved: "' + snapName + '"');
+      } catch (e) {
+        showToast('Could not save snapshot (storage full?)');
+      }
     }
   }
 
-  function showVersionHistory() {
-    var modal = document.getElementById('version-modal');
-    var list = document.getElementById('version-list');
-    if (!modal || !list) return;
-
-    var snapshots = getSnapshots();
+  function renderSnapshotList(modal, list, snapshots, isCloud) {
     if (snapshots.length === 0) {
       list.innerHTML = '<p style="color:var(--text-muted);font-size:12px">No snapshots yet. Click "Save Snapshot" to create one.</p>';
     } else {
       list.innerHTML = snapshots.map(function (s, idx) {
-        var date = new Date(s.savedAt);
+        var ts = s.savedAt;
+        var date = ts && ts.toDate ? ts.toDate() : new Date(ts || 0);
         var dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        return '<div class="version-item" data-idx="' + idx + '">' +
+        var idAttr = isCloud ? ' data-cloud-id="' + escapeHtml(s.id || '') + '"' : ' data-idx="' + idx + '"';
+        return '<div class="version-item"' + idAttr + '>' +
           '<div class="version-item-name">' + escapeHtml(s.name) + '</div>' +
           '<div class="version-item-meta">' + escapeHtml(s.fileName || '') + ' &middot; ' + dateStr + '</div>' +
           '<button class="btn btn-small btn-secondary version-restore">Restore</button>' +
@@ -3411,8 +3420,14 @@ console.log('[TellStory] editor.js v4 loaded');
 
       list.querySelectorAll('.version-restore').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          var idx = parseInt(btn.parentElement.getAttribute('data-idx'), 10);
-          var snap = snapshots[idx];
+          var parent = btn.parentElement;
+          var snap;
+          if (isCloud) {
+            var cloudId = parent.getAttribute('data-cloud-id');
+            snap = snapshots.filter(function (s) { return s.id === cloudId; })[0];
+          } else {
+            snap = snapshots[parseInt(parent.getAttribute('data-idx'), 10)];
+          }
           if (snap) {
             pushUndo('restore snapshot "' + snap.name + '"');
             state.fileName = snap.fileName || 'restored.ink';
@@ -3425,15 +3440,42 @@ console.log('[TellStory] editor.js v4 loaded');
 
       list.querySelectorAll('.version-delete').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          var idx = parseInt(btn.parentElement.getAttribute('data-idx'), 10);
-          snapshots.splice(idx, 1);
-          try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
-          showVersionHistory(); // re-render
+          var parent = btn.parentElement;
+          if (isCloud) {
+            var cloudId = parent.getAttribute('data-cloud-id');
+            window.firebaseDB.deleteCloudSnapshot(state.fileName, cloudId)
+              .then(function () { showVersionHistory(); })
+              .catch(function (err) { showToast('Delete failed: ' + err.message); });
+          } else {
+            var idx = parseInt(parent.getAttribute('data-idx'), 10);
+            snapshots.splice(idx, 1);
+            try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
+            showVersionHistory();
+          }
         });
       });
     }
+  }
+
+  function showVersionHistory() {
+    var modal = document.getElementById('version-modal');
+    var list = document.getElementById('version-list');
+    if (!modal || !list) return;
 
     modal.hidden = false;
+
+    if (useCloudSnapshots()) {
+      list.innerHTML = '<p style="color:var(--text-muted);font-size:12px">Loading snapshots...</p>';
+      window.firebaseDB.listCloudSnapshots(state.fileName)
+        .then(function (snapshots) {
+          renderSnapshotList(modal, list, snapshots, true);
+        })
+        .catch(function (err) {
+          list.innerHTML = '<p style="color:var(--error);font-size:12px">Failed to load: ' + escapeHtml(err.message) + '</p>';
+        });
+    } else {
+      renderSnapshotList(modal, list, getLocalSnapshots(), false);
+    }
   }
 
   // ============================================================

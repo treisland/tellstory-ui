@@ -156,6 +156,65 @@
     });
   }
 
+  // ── Snapshots (per-story) ─────────────────────────────────
+  var MAX_CLOUD_SNAPSHOTS = 20;
+
+  function getSnapshotsRef(storyFileName) {
+    var ref = getUserStoriesRef();
+    if (!ref || !storyFileName) return null;
+    var storyDocId = sanitizeId(storyFileName);
+    return ref.doc(storyDocId).collection('snapshots');
+  }
+
+  function saveCloudSnapshot(storyFileName, name, source) {
+    var snapRef = getSnapshotsRef(storyFileName);
+    if (!snapRef) return Promise.reject(new Error('Not authenticated'));
+
+    return snapRef.add({
+      name: name,
+      fileName: storyFileName,
+      source: source,
+      savedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function (docRef) {
+      // Enforce max snapshots — delete oldest beyond limit
+      return snapRef.orderBy('savedAt', 'desc').get().then(function (snapshot) {
+        var batch = getDb().batch();
+        var count = 0;
+        snapshot.forEach(function (doc) {
+          count++;
+          if (count > MAX_CLOUD_SNAPSHOTS) {
+            batch.delete(doc.ref);
+          }
+        });
+        return batch.commit();
+      }).then(function () {
+        return docRef.id;
+      });
+    });
+  }
+
+  function listCloudSnapshots(storyFileName) {
+    var snapRef = getSnapshotsRef(storyFileName);
+    if (!snapRef) return Promise.reject(new Error('Not authenticated'));
+
+    return snapRef.orderBy('savedAt', 'desc').limit(MAX_CLOUD_SNAPSHOTS).get()
+      .then(function (snapshot) {
+        var results = [];
+        snapshot.forEach(function (doc) {
+          var data = doc.data();
+          data.id = doc.id;
+          results.push(data);
+        });
+        return results;
+      });
+  }
+
+  function deleteCloudSnapshot(storyFileName, snapshotId) {
+    var snapRef = getSnapshotsRef(storyFileName);
+    if (!snapRef) return Promise.reject(new Error('Not authenticated'));
+    return snapRef.doc(snapshotId).delete();
+  }
+
   // ── Public API ──────────────────────────────────────────
   window.firebaseDB = {
     saveStory: saveStory,
@@ -164,6 +223,9 @@
     listStories: listStories,
     deleteStory: deleteStory,
     renameStory: renameStory,
+    saveCloudSnapshot: saveCloudSnapshot,
+    listCloudSnapshots: listCloudSnapshots,
+    deleteCloudSnapshot: deleteCloudSnapshot,
     isAuthenticated: function () {
       return window.firebaseAuth && window.firebaseAuth.isAuthenticated();
     }
