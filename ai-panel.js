@@ -1,6 +1,6 @@
 /* ============================================================
    TellStory AI — Chat Panel UI
-   Settings & Story Bible managed by settings.js
+   Settings & Story Lore managed by settings.js
    ============================================================ */
 (function () {
   'use strict';
@@ -9,7 +9,7 @@
   var isStreaming = false;
   var currentStoryName = '';
   var cachedSettings = null;
-  var cachedBible = null;
+  var cachedLore = null;
 
   // ── Helpers ──────────────────────────────────────────────
 
@@ -222,8 +222,8 @@
         cachedSettings = settings;
         syncQuickSwitcher();
       });
-      window.TSCore.on('settings:bible-saved', function (bible) {
-        cachedBible = bible;
+      window.TSCore.on('settings:lore-saved', function (lore) {
+        cachedLore = lore;
       });
     }
 
@@ -245,10 +245,10 @@
     dom.contextLabel = document.getElementById('ai-context-label');
     dom.stopBtn = document.getElementById('ai-stop-btn');
     dom.settingsBtn = document.getElementById('ai-settings-btn');
-    dom.bibleBtn = document.getElementById('ai-bible-btn');
+    dom.loreBtn = document.getElementById('ai-lore-btn');
     dom.clearBtn = document.getElementById('ai-clear-btn');
 
-    // Settings and Bible modals are now managed by settings.js
+    // Settings and Lore modals are now managed by settings.js
 
     // Wizard modal
     dom.wizardModal = document.getElementById('ai-wizard-modal');
@@ -307,19 +307,19 @@
       }
     });
 
-    // Clear chat — resets conversation memory, cached bible, and continuity state
+    // Clear chat — resets conversation memory, cached lore, and continuity state
     if (dom.clearBtn) dom.clearBtn.addEventListener('click', function () {
       if (currentStoryName) {
         window.ai.clearConversation(currentStoryName);
         window.ai.clearContinuityResult(currentStoryName);
       }
-      cachedBible = null;
+      cachedLore = null;
       if (dom.chatMessages) dom.chatMessages.innerHTML = '';
       showWelcomeMessage();
-      // Re-extract story bible from current story (if loaded)
-      if (currentStoryName && window.ai && window.ai.autoExtractStoryBible) {
-        window.ai.autoExtractStoryBible(currentStoryName).then(function (bible) {
-          cachedBible = bible;
+      // Re-extract story lore from current story (if loaded)
+      if (currentStoryName && window.ai && window.ai.autoExtractLore) {
+        window.ai.autoExtractLore(currentStoryName).then(function (lore) {
+          cachedLore = lore;
         }).catch(function () {});
       }
     });
@@ -329,8 +329,8 @@
       if (window.settingsManager) window.settingsManager.openModal('ai');
     });
 
-    // Bible → unified settings modal (Story section)
-    if (dom.bibleBtn) dom.bibleBtn.addEventListener('click', function () {
+    // Lore → unified settings modal (Story section)
+    if (dom.loreBtn) dom.loreBtn.addEventListener('click', function () {
       if (window.settingsManager) window.settingsManager.openModal('story');
     });
 
@@ -432,7 +432,7 @@
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -510,7 +510,7 @@
 
     // Use sendChat with the resolved+modified prompt (not executeAction,
     // which would re-resolve and lose the word count suffix)
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -994,7 +994,7 @@
           setStreaming(true);
           var newMsgEl = appendMessage('assistant', '', true);
           newMsgEl.setAttribute('data-prompt', storedPrompt);
-          window.ai.sendChat(currentStoryName, storedPrompt, cachedSettings, cachedBible, {
+          window.ai.sendChat(currentStoryName, storedPrompt, cachedSettings, cachedLore, {
             onChunk: function (chunk) {
               if (chunk.type === 'text') updateStreamingMessage(newMsgEl, chunk.content);
             },
@@ -1072,7 +1072,7 @@
         var refineMsgEl = appendMessage('assistant', '', true);
         refineMsgEl.setAttribute('data-prompt', refinePrompt);
 
-        window.ai.sendChat(currentStoryName, refinePrompt, cachedSettings, cachedBible, {
+        window.ai.sendChat(currentStoryName, refinePrompt, cachedSettings, cachedLore, {
           onChunk: function (chunk) {
             if (chunk.type === 'text') updateStreamingMessage(refineMsgEl, chunk.content);
           },
@@ -1916,7 +1916,7 @@
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-prompt', text);
 
-    window.ai.sendChat(currentStoryName, text, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, text, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -2270,7 +2270,7 @@
           }).catch(function () {});
         }
 
-        // Auto-extract story bible for the new story
+        // Auto-extract story lore for the new story
         if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
       },
       function onError(err) {
@@ -2552,7 +2552,7 @@
     msgEl.setAttribute('data-prompt', prompt);
     msgEl.setAttribute('data-cowrite', '1');
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -2683,7 +2683,7 @@
     }
   }
 
-  // Story Bible modal functions moved to settings.js
+  // Story Lore modal functions moved to settings.js
 
   // ── Story Load Handler ───────────────────────────────────
 
@@ -2700,16 +2700,16 @@
       renderConversationHistory();
     });
 
-    // Load or auto-create story bible
-    window.aiStore.getStoryBible(currentStoryName).then(function (bible) {
-      if (bible && (bible.characters || bible.setting || bible.tone)) {
-        cachedBible = bible;
+    // Load or auto-create story lore
+    window.aiStore.getLore(currentStoryName).then(function (lore) {
+      if (lore && (lore.characters || lore.setting || lore.tone)) {
+        cachedLore = lore;
       } else {
-        cachedBible = window.ai.autoExtractStoryBible(currentStoryName);
-        window.aiStore.saveStoryBible(currentStoryName, cachedBible).catch(function () {});
+        cachedLore = window.ai.autoExtractLore(currentStoryName);
+        window.aiStore.saveLore(currentStoryName, cachedLore).catch(function () {});
       }
       // Push to settingsManager
-      if (window.settingsManager) window.settingsManager.setStoryBible(cachedBible);
+      if (window.settingsManager) window.settingsManager.setLore(cachedLore);
     });
 
     showWelcomeMessage();
@@ -2772,7 +2772,7 @@
     msgEl.setAttribute('data-prompt', prompt);
     msgEl.setAttribute('data-action-id', 'fix_issues');
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
@@ -2838,7 +2838,7 @@
     var msgEl = appendMessage('assistant', '', true);
     msgEl.setAttribute('data-prompt', prompt);
 
-    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedBible, {
+    window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
         if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },

@@ -143,9 +143,9 @@
     return put(STORES.conversations, data);
   }
 
-  // ── Story Bibles ─────────────────────────────────────────
+  // ── Story Lore ───────────────────────────────────────────
 
-  function getStoryBible(storyName) {
+  function getLore(storyName) {
     return get(STORES.storyBibles, storyName).then(function (val) {
       return val || {
         storyName: storyName,
@@ -159,7 +159,7 @@
     });
   }
 
-  function saveStoryBible(storyName, data) {
+  function saveLore(storyName, data) {
     data.storyName = storyName;
     return put(STORES.storyBibles, data);
   }
@@ -217,8 +217,8 @@
     open: open,
     getConversation: getConversation,
     saveConversation: saveConversation,
-    getStoryBible: getStoryBible,
-    saveStoryBible: saveStoryBible,
+    getLore: getLore,
+    saveLore: saveLore,
     getSettings: getSettings,
     saveSettings: saveSettings,
     addDecisionLog: addDecisionLog,

@@ -1,7 +1,7 @@
 /* ============================================================
    TellStory AI — Context Builder, Memory & Action Registry
    Provider-agnostic layer that assembles prompts, manages
-   conversation history, story bibles, and action dispatch.
+   conversation history, story lore, and action dispatch.
    ============================================================ */
 (function () {
   'use strict';
@@ -130,9 +130,9 @@
     return conv.messages.slice(-(count || 10));
   }
 
-  // ── Story Bible ──────────────────────────────────────────
+  // ── Story Lore ──────────────────────────────────────────
 
-  function autoExtractStoryBible(storyName) {
+  function autoExtractLore(storyName) {
     var editor = window.editor;
     if (!editor || !editor.state || !editor.state.parsedData) {
       return { storyName: storyName, characters: '', setting: '', tone: '', plotPoints: '', conventions: '', custom: '' };
@@ -190,7 +190,7 @@
   // buildSystemPrompt have all moved to ai-prompts.js.
   // Shims are provided in the public API below for backward compatibility.
 
-  function executeAction(actionId, storyName, settings, storyBible, callbacks) {
+  function executeAction(actionId, storyName, settings, lore, callbacks) {
     var ctx = window.aiContext.buildPromptContext({ storyName: storyName });
     ctx.lastContinuityResult = lastContinuityResult[storyName] || null;
 
@@ -203,7 +203,7 @@
     addMessage(storyName, 'user', prompt);
 
     var systemPrompt = window.aiPrompts.buildSystemPrompt(settings);
-    var messages = window.aiContext.buildContextMessages(storyName, prompt, storyBible, settings);
+    var messages = window.aiContext.buildContextMessages(storyName, prompt, lore, settings);
     var tokenEstimate = messages.tokenEstimate || 0;
 
     var providerName = settings.provider || 'anthropic';
@@ -230,11 +230,11 @@
     );
   }
 
-  function sendChat(storyName, userMessage, settings, storyBible, callbacks) {
+  function sendChat(storyName, userMessage, settings, lore, callbacks) {
     addMessage(storyName, 'user', userMessage);
 
     var systemPrompt = window.aiPrompts.buildSystemPrompt(settings);
-    var messages = window.aiContext.buildContextMessages(storyName, userMessage, storyBible, settings);
+    var messages = window.aiContext.buildContextMessages(storyName, userMessage, lore, settings);
     var tokenEstimate = messages.tokenEstimate || 0;
 
     var providerName = settings.provider || 'anthropic';
@@ -279,8 +279,8 @@
     clearConversation: clearConversation,
     getRecentMessages: getRecentMessages,
 
-    // Story bible
-    autoExtractStoryBible: autoExtractStoryBible,
+    // Story lore
+    autoExtractLore: autoExtractLore,
 
     // Continuity result tracking
     setContinuityResult: function (storyName, result) { lastContinuityResult[storyName] = result; },

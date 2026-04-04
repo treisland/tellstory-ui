@@ -22,7 +22,7 @@ Visual editor for [Ink](https://www.inklestudios.com/ink/) interactive fiction s
 - **Diff preview** — LCS-based visual diff before applying AI changes, with partial apply for multi-knot responses
 - **Undo / Regenerate / Edit** — Undo button on every applied change, regenerate for fresh responses, edit AI output before applying via source viewer
 - **8 tone presets** — Noir, whimsical, horror, literary, gothic, minimalist, pulp, fairy tale
-- **Story bible** — Auto-extracted or manually edited character, setting, tone, and convention notes
+- **Lore** — Auto-extracted or manually edited character, setting, tone, and convention notes
 - **Natural integration** — AI actions available from the action grid, right-click context menu, validation panel fix buttons, and inspector issue buttons
 - **Custom actions** — Define your own prompt templates with `{knotName}` and `{knotSource}` placeholders
 
