@@ -79,6 +79,11 @@
     '',
     '## TellStory Conventions',
     '',
+    '### Entry Point',
+    'Every story MUST have a knot named "start" as its entry point.',
+    'The file must begin with -> start before the first === header.',
+    'The start knot should use # TYPE: intro.',
+    '',
     '# TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge',
     '# CHARACTER: Name \u2014 tag a knot with a character.',
     'Knot names use snake_case. Every non-ending knot needs at least one exit (choice or divert).',
@@ -136,7 +141,8 @@
     '7. Always leave a blank line between tags and prose.',
     '8. Every choice must have a valid divert target that exists.',
     '9. Never put content after a -> divert on the same line.',
-    '10. Wrap all Ink output in ```ink code blocks.'
+    '10. Wrap all Ink output in ```ink code blocks.',
+    '11. The first knot MUST be named "start". The file must begin with -> start.'
   ].join('\n');
 
   // ── Tone Presets ───────────────────────────────────────────
@@ -211,9 +217,13 @@
   // ── Structural Context Helpers ─────────────────────────────
 
   function appendStructuralContext(prompt, ctx) {
+    // Append entry point so AI knows which knot is the story's starting point
+    if (ctx.startKnot) {
+      prompt += '\n\nEntry point: ' + ctx.startKnot;
+    }
     // Append knot names so AI knows valid divert targets
     if (ctx.allKnotNames && ctx.allKnotNames.length > 0) {
-      prompt += '\n\nExisting scenes in story: ' + ctx.allKnotNames.join(', ') + '.';
+      prompt += '\nExisting scenes in story: ' + ctx.allKnotNames.join(', ') + '.';
       prompt += '\nOnly divert to these existing scenes, END, DONE, or new scenes you define in your response.';
     }
     // Append compact VAR list so AI knows existing variables
@@ -250,7 +260,7 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
+        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. The file must begin with -> start. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
       },
       suggestWhen: function (state) {
         return state.knotCount === 0 ? 1.0 : 0.1;
