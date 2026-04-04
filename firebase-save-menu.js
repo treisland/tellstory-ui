@@ -12,6 +12,20 @@
   var listEl = null;
   var isOpen = false;
 
+  // ── Sync status indicator ───────────────────────────────
+  // Driven by: autoSave() in editor.js (sets 'unsaved'),
+  //            cloud:saving/cloud:saved/cloud:error events from firebase-db.js,
+  //            auth:changed from firebase-auth.js
+  function setSyncStatus(newStatus) {
+    var container = document.getElementById('sync-status');
+    var label = document.getElementById('sync-label');
+    if (!container || !label) return;
+    var labels = { local: 'Local', unsaved: 'Unsaved', saving: 'Saving...', saved: 'Saved', error: 'Sync Error', offline: 'Offline' };
+    container.className = 'sync-status sync-' + newStatus;
+    container.title = labels[newStatus] || newStatus;
+    label.textContent = labels[newStatus] || newStatus;
+  }
+
   // ── Formatting helpers ──────────────────────────────────
   function formatDate(ts) {
     if (!ts) return '';
@@ -189,6 +203,7 @@
           '</div>' +
           '<div class="cloud-save-actions">' +
             '<button class="btn btn-small btn-primary cloud-save-load" data-id="' + TSCore.escapeHtml(s.id) + '">Load</button>' +
+            '<button class="btn btn-small btn-secondary cloud-save-export" data-id="' + TSCore.escapeHtml(s.id) + '" data-name="' + TSCore.escapeHtml(s.fileName || s.id) + '">Export</button>' +
             '<button class="btn btn-small btn-secondary cloud-save-rename" data-id="' + TSCore.escapeHtml(s.id) + '" data-name="' + TSCore.escapeHtml(s.fileName || s.id) + '">Rename</button>' +
             '<button class="btn btn-small btn-danger cloud-save-delete" data-id="' + TSCore.escapeHtml(s.id) + '">Delete</button>' +
           '</div>' +
@@ -202,6 +217,13 @@
         btn.addEventListener('click', function () {
           var docId = btn.getAttribute('data-id');
           loadFromCloud(docId);
+        });
+      });
+
+      // Wire export buttons
+      listEl.querySelectorAll('.cloud-save-export').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          exportFromCloud(btn.getAttribute('data-id'), btn.getAttribute('data-name'));
         });
       });
 
@@ -254,6 +276,65 @@
       renderSavesList();
     }).catch(function (err) {
       window.editor.showToast('Rename failed: ' + err.message);
+    });
+  }
+
+  function exportFromCloud(docId, fileName) {
+    window.firebaseDB.loadStory(docId).then(function (data) {
+      var name = fileName || data.fileName || 'story.ink';
+      if (!/\.ink$/i.test(name)) name += '.ink';
+      var blob = new Blob([data.rawSource || ''], { type: 'text/plain' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      window.editor.showToast('Exported "' + name + '"');
+    }).catch(function (err) {
+      window.editor.showToast('Export failed: ' + err.message);
+    });
+  }
+
+  // ── Cloud saves in empty state ──────────────────────────
+  function renderCloudFiles() {
+    var container = document.getElementById('cloud-files-list');
+    if (!container) return;
+
+    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) {
+      container.hidden = true;
+      return;
+    }
+
+    // Don't show if a story is already loaded
+    if (state.rawSource) {
+      container.hidden = true;
+      return;
+    }
+
+    window.firebaseDB.listStories(5).then(function (stories) {
+      if (stories.length === 0) {
+        container.hidden = true;
+        return;
+      }
+      container.hidden = false;
+      container.innerHTML = '<h4 class="recent-files-title">Cloud Saves</h4>' +
+        stories.map(function (s) {
+          var date = formatDate(s.updatedAt);
+          return '<button class="btn btn-link recent-file-item" data-cloud-id="' + TSCore.escapeHtml(s.id) + '">' +
+            TSCore.escapeHtml(s.fileName || s.id) +
+            '<span class="cloud-file-date">' + date + '</span>' +
+          '</button>';
+        }).join('');
+
+      container.querySelectorAll('[data-cloud-id]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          loadFromCloud(btn.getAttribute('data-cloud-id'));
+        });
+      });
+    }).catch(function () {
+      container.hidden = true;
     });
   }
 
@@ -332,17 +413,45 @@
       }
     }
 
+    // ── Sync indicator event listeners ──────────────────────
+    // These events come from firebase-db.js saveStory()
+    TSCore.on('cloud:saving', function () { setSyncStatus('saving'); });
+    TSCore.on('cloud:saved', function () { setSyncStatus('saved'); });
+    TSCore.on('cloud:error', function () { setSyncStatus('error'); });
+
+    // When a story loads from cloud, it's in sync
+    TSCore.on('cloud:loaded', function () { setSyncStatus('saved'); });
+
     // Auth state changes
     TSCore.on('auth:changed', function (data) {
       updateAuthUI(data.user);
+      if (data.user) {
+        renderCloudFiles();
+      } else {
+        setSyncStatus('local');
+        var cloudList = document.getElementById('cloud-files-list');
+        if (cloudList) cloudList.hidden = true;
+      }
     });
 
-    // Show cached user immediately (before Firebase resolves)
-    var cached = window.firebaseAuth && window.firebaseAuth.getCachedUser();
-    if (cached) {
-      updateAuthUI(cached);
+    // ── Firebase availability check ─────────────────────────
+    if (!window.firebase || !window.firebaseConfig || !window.firebaseConfig.isAvailable()) {
+      setSyncStatus('offline');
+      var loginBtnOffline = document.getElementById('btn-login');
+      if (loginBtnOffline) {
+        loginBtnOffline.textContent = 'Cloud Unavailable';
+        loginBtnOffline.disabled = true;
+        loginBtnOffline.title = 'Firebase failed to load';
+      }
     } else {
-      updateAuthUI(null);
+      // Show cached user immediately (before Firebase resolves)
+      var cached = window.firebaseAuth && window.firebaseAuth.getCachedUser();
+      if (cached) {
+        updateAuthUI(cached);
+      } else {
+        updateAuthUI(null);
+      }
+      setSyncStatus('local');
     }
   }
 
@@ -351,7 +460,9 @@
     init: init,
     saveCurrentToCloud: saveCurrentToCloud,
     openSavesModal: openSavesModal,
-    closeSavesModal: closeSavesModal
+    closeSavesModal: closeSavesModal,
+    setSyncStatus: setSyncStatus,
+    renderCloudFiles: renderCloudFiles
   };
 
   console.log('[TellStory] firebase-save-menu.js loaded');
