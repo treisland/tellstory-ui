@@ -470,44 +470,23 @@
       outputMode: 'text',
       maxRetries: 0,
       buildPrompt: function (ctx) {
-        // Build compact story summary
-        var knotSummaries = [];
-        var allKnots = ctx.allKnots || {};
-        var names = ctx.allKnotNames || [];
-        for (var i = 0; i < names.length && i < 50; i++) {
-          var k = allKnots[names[i]];
-          if (!k) continue;
-          var content = Array.isArray(k.content) ? k.content.join('\n') : (k.content || '');
-          var firstLines = content.split('\n').slice(0, 3).join(' ').substring(0, 150);
-          var targets = (k.choices || []).map(function (c) { return c.target; }).filter(Boolean).join(', ');
-          knotSummaries.push(names[i] + ' [' + (k.type || '?') + ']' +
-            (targets ? ' -> ' + targets : '') +
-            ': ' + firstLines);
-        }
+        // Use the story graph map — compact and precise
+        var graphMap = ctx.storyGraphMap || '';
 
-        return 'Analyze this Ink interactive fiction story for STRUCTURAL continuity issues only.\n\n' +
-          'ONLY report these specific categories:\n' +
-          '1. Knots that are completely unreachable (no knot diverts to them and no choice targets them)\n' +
-          '2. TRUE dead ends: non-ending knots with ZERO choices AND ZERO diverts (a knot with * choices is NOT a dead end)\n' +
-          '3. Diverts or choice targets pointing to knots that do not exist in the story\n' +
-          '4. Logical contradictions (e.g., a character dies in one path but appears alive in a scene reachable from that path)\n\n' +
-          'DO NOT report any of the following \u2014 these are NOT bugs:\n' +
-          '- One-time choices (*) \u2014 they are intentional Ink syntax. A knot with * choices is NOT a dead end.\n' +
-          '- "Zero sticky choices" or "potential dead end" for knots that have ANY choices or diverts. A knot with choices (even *) has exits.\n' +
-          '- Variables that are set but not used in conditions \u2014 authors may use them for future scenes or tracking.\n' +
-          '- Knots "not connecting to a hub" \u2014 not all stories use hub architecture.\n' +
-          '- Ending knots having no exits \u2014 endings are supposed to have -> END and nothing else.\n' +
-          '- Knots being "reachable only from one source" \u2014 linear paths are valid story design.\n' +
-          '- Prose quality, writing style, or subjective story criticism.\n' +
-          '- Missing features or suggestions for improvement.\n' +
-          '- Ink syntax issues (the validator handles those separately).\n\n' +
-          'Story structure:\n' + knotSummaries.join('\n') + '\n\n' +
+        return 'Analyze this story graph for STRUCTURAL issues.\n\n' +
+          'STORY GRAPH (each line: knot_name [type] \u2192 targets):\n' +
+          graphMap + '\n\n' +
           (ctx.variableContext ? 'Variables:\n' + ctx.variableContext + '\n\n' : '') +
-          (ctx.validationContext ? 'Known validation issues:\n' + ctx.validationContext + '\n\n' : '') +
-          'OUTPUT FORMAT:\n' +
-          '- If no issues: say "No continuity issues found."\n' +
-          '- If issues found: one bullet per issue \u2014 "- [knot_or_var_name]: brief factual description"\n' +
-          '- No code blocks, no fixes, no markdown headers. Under 10 lines total.';
+          'RULES \u2014 Read the graph above carefully. The \u2192 arrows show ALL connections.\n\n' +
+          'Report ONLY these issues (if any exist):\n' +
+          '1. UNREACHABLE: A knot that NO other knot points to (check every \u2192 arrow in the graph \u2014 if any knot targets it, it IS reachable)\n' +
+          '2. DEAD END: A non-ending knot with zero \u2192 targets (no arrows leaving it). Knots WITH targets are NOT dead ends.\n' +
+          '3. BROKEN DIVERT: A \u2192 target that does not appear as a knot name in the graph\n\n' +
+          'CRITICAL: Before reporting a knot as "unreachable", search EVERY line of the graph for its name after a \u2192 arrow. If ANY line targets it, do NOT report it.\n' +
+          'CRITICAL: Before reporting a knot as a "dead end", check if it has \u2192 targets. If it does, it is NOT a dead end.\n\n' +
+          'If no issues exist, respond: "No continuity issues found."\n' +
+          'If issues exist: one bullet per issue \u2014 "- [knot_name]: description"\n' +
+          'No code blocks, no fixes, no headers. Under 5 lines total.';
       },
       suggestWhen: function (state) {
         return state.knotCount >= 3 ? 0.3 : 0;
