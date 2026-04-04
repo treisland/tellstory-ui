@@ -2036,6 +2036,7 @@ console.log('[TellStory] editor.js v4 loaded');
     }
     // Cloud auto-save (debounced in firebase-db.js)
     if (window.firebaseDB && window.firebaseDB.isAuthenticated()) {
+      if (isDirty && window.firebaseSaveMenu) window.firebaseSaveMenu.setSyncStatus('unsaved');
       var metadata = {
         wordCount: (state.parsedData && state.parsedData.stats) ? state.parsedData.stats.totalWords : 0,
         knotCount: (state.parsedData && state.parsedData.knots) ? Object.keys(state.parsedData.knots).length : 0

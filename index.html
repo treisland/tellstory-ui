@@ -135,6 +135,10 @@
       </button>
     </div>
     <div class="toolbar-right">
+      <div id="sync-status" class="sync-status sync-local" title="Local only">
+        <span id="sync-dot" class="sync-dot"></span>
+        <span id="sync-label" class="sync-label">Local</span>
+      </div>
       <div id="auth-status" class="auth-status">
         <button class="btn btn-secondary btn-small" id="btn-login" title="Sign in">Sign In</button>
         <div id="user-badge" class="user-badge" hidden>
@@ -219,6 +223,7 @@
             <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
           </div>
           <div id="recent-files-list" class="recent-files" hidden></div>
+          <div id="cloud-files-list" class="recent-files" hidden></div>
           <p class="empty-hint">You can also drag and drop an .ink file here</p>
         </div>
       </main>

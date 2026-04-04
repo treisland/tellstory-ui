@@ -53,6 +53,8 @@
       knotCount: (metadata && metadata.knotCount) || 0
     };
 
+    TSCore.emit('cloud:saving', { fileName: fileName });
+
     return ref.doc(docId).set(data, { merge: true }).then(function () {
       // Set createdAt only on first save
       return ref.doc(docId).update({
@@ -63,6 +65,9 @@
     }).then(function () {
       TSCore.emit('cloud:saved', { fileName: fileName, docId: docId });
       return docId;
+    }).catch(function (err) {
+      TSCore.emit('cloud:error', { fileName: fileName, error: err.message });
+      throw err;
     });
   }
 

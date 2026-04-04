@@ -6475,6 +6475,53 @@ body.mode-fullscreen .ai-panel {
    Firebase Auth & Cloud Saves
    ============================================================ */
 
+/* Sync status indicator */
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 10px;
+  cursor: default;
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sync-label {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sync-local .sync-dot { background: var(--text-muted); }
+.sync-local .sync-label { color: var(--text-muted); }
+.sync-unsaved .sync-dot { background: var(--warning, #FFD700); }
+.sync-unsaved .sync-label { color: var(--warning, #FFD700); }
+.sync-saving .sync-dot { background: var(--accent); animation: sync-blink 1s ease-in-out infinite; }
+.sync-saving .sync-label { color: var(--accent); }
+.sync-saved .sync-dot { background: var(--success, #50C878); }
+.sync-saved .sync-label { color: var(--success, #50C878); }
+.sync-error .sync-dot { background: var(--error); }
+.sync-error .sync-label { color: var(--error); }
+.sync-offline .sync-dot { background: var(--error); opacity: 0.5; }
+.sync-offline .sync-label { color: var(--text-muted); }
+
+@keyframes sync-blink {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* Cloud file date in empty state */
+.cloud-file-date {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 /* Auth status in toolbar */
 .auth-status {
   display: flex;
