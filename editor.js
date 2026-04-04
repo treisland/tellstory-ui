@@ -4457,7 +4457,8 @@ console.log('[TellStory] editor.js v4 loaded');
     var btnBrowseThemes = document.getElementById('btn-browse-themes');
     if (btnBrowseThemes) {
       btnBrowseThemes.addEventListener('click', function () {
-        closeAllMenus();
+        // Close any open menus
+        document.querySelectorAll('.menu-item.open').forEach(function (m) { m.classList.remove('open'); });
         openThemePreview();
       });
     }
