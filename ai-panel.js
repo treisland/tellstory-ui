@@ -46,15 +46,14 @@
     var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
     var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
 
-    // Show ALL predefined actions as slash commands
+    // Show user-facing actions as slash commands (those with a slug), sorted by label
     var actionIds = Object.keys(actions);
     for (var i = 0; i < actionIds.length; i++) {
       var id = actionIds[i];
       var action = actions[id];
-      if (!action) continue;
-      var cmd = '/' + id.replace(/_/g, '-');
+      if (!action || !action.slug) continue; // skip internal commands (slug: null)
       commands.push({
-        command: cmd,
+        command: action.slug,
         label: action.label,
         icon: action.icon,
         actionId: id,
@@ -82,6 +81,11 @@
       icon: '\u270D',
       mode: 'co-write',
       suggested: false
+    });
+
+    // Sort all commands alphabetically by label
+    commands.sort(function (a, b) {
+      return a.label.toLowerCase().localeCompare(b.label.toLowerCase());
     });
 
     return commands;
