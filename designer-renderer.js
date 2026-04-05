@@ -172,7 +172,7 @@
     if (style.padding !== undefined && style.padding !== null) el.style.padding = style.padding + 'px';
     if (style.boxShadow) el.style.boxShadow = style.boxShadow;
     if (style.cssClass) el.classList.add(style.cssClass);
-    el.style.overflow = 'hidden';
+    if (!_editMode) el.style.overflow = 'hidden';
     el.style.boxSizing = 'border-box';
   }
 
@@ -404,9 +404,18 @@
     _story = story;
     _editMode = opts.editMode || false;
 
-    // Clear container
+    // Clear container — preserve existing classes (like ds-edit-mode)
     container.innerHTML = '';
-    container.className = 'ds-scene-container';
+    container.classList.add('ds-scene-container');
+    // Remove old template classes but keep non-template classes
+    var keepClasses = [];
+    for (var ci = 0; ci < container.classList.length; ci++) {
+      var cls = container.classList[ci];
+      if (cls.indexOf('ds-template-') !== 0 && cls !== 'ds-fallback') {
+        keepClasses.push(cls);
+      }
+    }
+    container.className = keepClasses.join(' ');
     if (scene.template) {
       var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(scene.template);
       if (tmpl && tmpl.cssClass) container.classList.add(tmpl.cssClass);
@@ -468,7 +477,7 @@
     _story = story;
     _editMode = false;
     container.innerHTML = '';
-    container.className = 'ds-scene-container ds-fallback';
+    container.classList.add('ds-scene-container', 'ds-fallback');
     container.style.position = 'relative';
     container.style.width = '100%';
     container.style.maxWidth = '700px';
