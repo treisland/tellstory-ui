@@ -14,6 +14,75 @@
   // Character colors for auto-discovery
   var CHARACTER_COLORS = ['#4A90D9', '#E74C3C', '#50C878', '#F39C12', '#9B59B6', '#1ABC9C', '#E67E22', '#3498DB', '#E91E63', '#00BCD4'];
   var KNOWN_CHARACTERS = [];
+  var CHAR_STORAGE_PREFIX = 'tellstory_characters_';
+
+  // ── Character Data Persistence ────────────────────────────
+
+  function saveCharacterData() {
+    var fileName = state.fileName;
+    if (!fileName || !state.characters) return;
+    var key = CHAR_STORAGE_PREFIX + fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    var data = {};
+    state.characters.forEach(function (ch) {
+      if (!ch.key) return;
+      var entry = {};
+      if (ch.portraits && Object.keys(ch.portraits).length > 0) entry.portraits = ch.portraits;
+      if (ch.color) entry.color = ch.color;
+      if (ch.shortName) entry.shortName = ch.shortName;
+      if (ch.role) entry.role = ch.role;
+      if (ch.relationship !== undefined && ch.relationship !== null) entry.relationship = ch.relationship;
+      if (Object.keys(entry).length > 0) data[ch.key] = entry;
+    });
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      console.warn('[Characters] localStorage save failed:', e.message);
+    }
+  }
+
+  function restoreCharacterData() {
+    var fileName = state.fileName;
+    if (!fileName || !state.characters) return;
+    var key = CHAR_STORAGE_PREFIX + fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      state.characters.forEach(function (ch) {
+        var saved = data[ch.key];
+        if (!saved) return;
+        if (saved.portraits) {
+          ch.portraits = ch.portraits || {};
+          Object.keys(saved.portraits).forEach(function (tier) {
+            if (!ch.portraits[tier]) ch.portraits[tier] = saved.portraits[tier];
+          });
+        }
+        if (saved.color && !ch.color) ch.color = saved.color;
+        if (saved.shortName && !ch.shortName) ch.shortName = saved.shortName;
+        if (saved.role && !ch.role) ch.role = saved.role;
+        if (saved.relationship !== undefined && ch.relationship === null) ch.relationship = saved.relationship;
+      });
+      // Restore characters that exist in saved data but not in current state
+      // (user-created characters that aren't in Ink tags)
+      Object.keys(data).forEach(function (savedKey) {
+        var exists = state.characters.some(function (c) { return c.key === savedKey; });
+        if (!exists && data[savedKey].portraits) {
+          state.characters.push({
+            key: savedKey,
+            name: savedKey.charAt(0).toUpperCase() + savedKey.slice(1),
+            shortName: data[savedKey].shortName || '',
+            role: data[savedKey].role || '',
+            color: data[savedKey].color || CHARACTER_COLORS[state.characters.length % CHARACTER_COLORS.length],
+            relationship: data[savedKey].relationship !== undefined ? data[savedKey].relationship : null,
+            portraits: data[savedKey].portraits,
+            knots: []
+          });
+        }
+      });
+    } catch (e) {
+      console.warn('[Characters] localStorage restore failed:', e.message);
+    }
+  }
 
 
 function renderCharacters() {
@@ -345,6 +414,7 @@ function saveCharacterForm() {
   }
 
   document.getElementById('character-form-modal').hidden = true;
+  saveCharacterData();
   window.editor.reprocessAfterEdit();
   window.editor.showToast(isEdit ? 'Updated character "' + displayName + '"' : 'Added character "' + displayName + '"');
 }
@@ -704,6 +774,7 @@ function deleteCharacter(charIdx) {
       }
 
       state.characters.splice(charIdx, 1);
+      saveCharacterData();
       window.editor.reprocessAfterEdit();
       window.editor.showToast('Deleted character "' + ch.name + '"');
     }
@@ -782,6 +853,9 @@ renderCharacters = function () {
       state.characters.push(characterMap[key]);
     }
   });
+
+  // Restore saved character data (portraits, colors, etc.) from localStorage
+  restoreCharacterData();
 
   // Scan knots for character mentions
   state.characters.forEach(function (ch) {
