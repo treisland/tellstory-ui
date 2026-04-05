@@ -49,7 +49,7 @@
     html += '<div class="ds-layer-list" id="ds-layer-list">';
     for (var i = 0; i < sorted.length; i++) {
       var w = sorted[i];
-      var typeLabel = getTypeLabel(w.type);
+      var typeLabel = w.label || getTypeLabel(w.type);
       var typeIcon = getTypeIcon(w.type);
       var isSelected = selectedId === w.id;
       html += '<div class="ds-layer-item' + (isSelected ? ' selected' : '') + '" ' +

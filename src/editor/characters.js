@@ -355,9 +355,17 @@ function isDataUrl(str) {
   return str && str.indexOf('data:') === 0;
 }
 
-// Resolve portrait src for display — data URLs used as-is, paths prefixed with ../
+// Resolve portrait src for display — asset refs, data URLs, or file paths
 function portraitSrc(value) {
   if (!value) return '';
+  if (value.indexOf('#asset:') === 0) {
+    // Try synchronous cache first
+    if (window.assetStore) {
+      var cached = window.assetStore.resolveSync(value);
+      if (cached) return cached;
+    }
+    return '';
+  }
   if (isDataUrl(value)) return value;
   return '../' + value;
 }
@@ -384,17 +392,22 @@ function renderPortraitGrid(portraits, charKey) {
   tiers.forEach(function (tier) {
     var value = portraits[tier] || '';
     var isEmbed = isDataUrl(value);
+    var isAssetRef = value && value.indexOf('#asset:') === 0;
     html += '<div class="portrait-row" data-tier="' + escapeHtml(tier) + '">';
     html += '<span class="portrait-tier-name">' + escapeHtml(tier) + '</span>';
 
     if (value) {
-      html += '<img class="portrait-preview" src="' + escapeHtml(portraitSrc(value)) + '" alt="' + escapeHtml(tier) + '" onerror="this.className=\'portrait-preview-empty\';this.innerHTML=\'?\';this.src=\'\'">';
+      var previewSrc = portraitSrc(value);
+      html += '<img class="portrait-preview" data-tier="' + escapeHtml(tier) + '" src="' + escapeHtml(previewSrc) + '" alt="' + escapeHtml(tier) + '" onerror="this.className=\'portrait-preview-empty\';this.innerHTML=\'?\';this.src=\'\'">';
     } else {
       html += '<span class="portrait-preview-empty">+</span>';
     }
 
-    // For embedded images show a truncated label; for paths show editable input
-    if (isEmbed) {
+    // Asset store refs: show label, hidden input with ref
+    if (isAssetRef) {
+      html += '<span class="portrait-embedded-label">Asset store</span>';
+      html += '<input class="portrait-path" type="hidden" value="' + escapeHtml(value) + '" data-tier="' + escapeHtml(tier) + '">';
+    } else if (isEmbed) {
       html += '<span class="portrait-embedded-label">Embedded image</span>';
       html += '<input class="portrait-path" type="hidden" value="' + escapeHtml(value) + '" data-tier="' + escapeHtml(tier) + '">';
     } else {
@@ -413,34 +426,64 @@ function renderPortraitGrid(portraits, charKey) {
 
   grid.innerHTML = html;
 
-  // Bind file inputs — convert to data URL on browse
+  // Resolve #asset: refs async for preview images
+  if (window.assetStore) {
+    tiers.forEach(function (tier) {
+      var value = portraits[tier] || '';
+      if (value.indexOf('#asset:') !== 0) return;
+      window.assetStore.resolve(value, function (err, src) {
+        if (!src) return;
+        var img = grid.querySelector('img.portrait-preview[data-tier="' + tier + '"]');
+        if (img) img.src = src;
+      });
+    });
+  }
+
+  // Bind file inputs — import via asset store
   grid.querySelectorAll('input[type="file"]').forEach(function (fileInput) {
     fileInput.addEventListener('change', function (e) {
       var tier = fileInput.getAttribute('data-tier');
       if (!e.target.files.length) return;
       var file = e.target.files[0];
+      var ck = document.getElementById('char-key').value.trim() || '';
 
-      // Validate size (max 200KB for embedded portraits)
-      if (file.size > 200 * 1024) {
-        alert('Portrait image should be under 200KB for best performance. This image is ' + Math.round(file.size / 1024) + 'KB.\n\nTip: Use a smaller or more compressed image.');
-        return;
+      if (window.assetStore) {
+        // Import into IndexedDB asset store
+        window.assetStore.importFile(file, {
+          tags: ['portrait', ck || 'character'],
+          category: 'image'
+        }, function (err, meta) {
+          if (!meta) return;
+          var ref = '#asset:' + meta.id;
+
+          // Store asset ref in the hidden/text input
+          var pathInput = grid.querySelector('input.portrait-path[data-tier="' + tier + '"]');
+          if (pathInput) pathInput.value = ref;
+
+          // Resolve for display, then re-render
+          window.assetStore.resolve(ref, function (err2, src) {
+            var currentPortraits = collectPortraitData();
+            currentPortraits[tier] = ref;
+            renderPortraitGrid(currentPortraits, ck);
+          });
+        });
+      } else {
+        // Fallback: embed as data URL (legacy)
+        if (file.size > 200 * 1024) {
+          alert('Portrait image should be under 200KB for best performance. This image is ' + Math.round(file.size / 1024) + 'KB.');
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (re) {
+          var dataUrl = re.target.result;
+          var pathInput = grid.querySelector('input.portrait-path[data-tier="' + tier + '"]');
+          if (pathInput) pathInput.value = dataUrl;
+          var currentPortraits = collectPortraitData();
+          currentPortraits[tier] = dataUrl;
+          renderPortraitGrid(currentPortraits, ck);
+        };
+        reader.readAsDataURL(file);
       }
-
-      var reader = new FileReader();
-      reader.onload = function (re) {
-        var dataUrl = re.target.result;
-
-        // Store data URL in the hidden/text input
-        var pathInput = grid.querySelector('input.portrait-path[data-tier="' + tier + '"]');
-        if (pathInput) pathInput.value = dataUrl;
-
-        // Re-render this tier's row with the embedded image
-        var currentPortraits = collectPortraitData();
-        currentPortraits[tier] = dataUrl;
-        var ck = document.getElementById('char-key').value.trim() || '';
-        renderPortraitGrid(currentPortraits, ck);
-      };
-      reader.readAsDataURL(file);
     });
   });
 
@@ -778,11 +821,11 @@ renderCharacters = function () {
 
     html += '<div class="character-card' + (isHeatmapTarget ? ' heatmap-active' : '') + '" data-char-idx="' + actualIdx + '">';
     html += '<div class="character-card-header">';
-    // Portrait thumbnail — supports data URLs and file paths
+    // Portrait thumbnail — supports asset refs, data URLs, and file paths
     var defaultPortrait = ch.portraits && ch.portraits['default'];
     if (defaultPortrait) {
-      var thumbSrc = isDataUrl(defaultPortrait) ? defaultPortrait : ('../' + escapeHtml(defaultPortrait));
-      html += '<img class="character-card-portrait" src="' + thumbSrc + '" alt="" onerror="this.style.display=\'none\'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:2px solid ' + (ch.color || '#4A90D9') + ';flex-shrink:0">';
+      var thumbSrc = portraitSrc(defaultPortrait);
+      html += '<img class="character-card-portrait" data-char-idx="' + actualIdx + '" src="' + escapeHtml(thumbSrc) + '" alt="" onerror="this.style.display=\'none\'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:2px solid ' + (ch.color || '#4A90D9') + ';flex-shrink:0">';
     } else {
       html += '<span class="character-color-dot" style="background:' + (ch.color || '#4A90D9') + '"></span>';
     }
@@ -807,6 +850,19 @@ renderCharacters = function () {
   });
 
   dom.charactersList.innerHTML = html;
+
+  // Resolve #asset: portrait refs async for character cards
+  if (window.assetStore) {
+    state.characters.forEach(function (ch, idx) {
+      var portrait = ch.portraits && ch.portraits['default'];
+      if (!portrait || portrait.indexOf('#asset:') !== 0) return;
+      window.assetStore.resolve(portrait, function (err, src) {
+        if (!src) return;
+        var img = dom.charactersList.querySelector('img.character-card-portrait[data-char-idx="' + idx + '"]');
+        if (img) img.src = src;
+      });
+    });
+  }
 
   // Bind clicks
   dom.charactersList.querySelectorAll('.character-knot-link[data-knot]').forEach(function (el) {

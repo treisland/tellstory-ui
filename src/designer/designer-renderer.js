@@ -101,6 +101,32 @@
     return ref || '';
   }
 
+  // ── Asset Cache Prewarm ─────────────────────────────────────
+
+  // Collect all #asset: refs from a scene for cache prewarming
+  function collectAssetRefs(scene) {
+    var refs = [];
+    if (!scene) return refs;
+    if (scene.canvas && scene.canvas.background) refs.push(scene.canvas.background);
+    if (scene.canvas && scene.canvas.overlayLayers) {
+      scene.canvas.overlayLayers.forEach(function (l) { if (l.src) refs.push(l.src); });
+    }
+    if (scene.widgets) {
+      scene.widgets.forEach(function (w) {
+        if (w.props && w.props.assetRef) refs.push(w.props.assetRef);
+      });
+    }
+    return refs.filter(function (r) { return r && r.indexOf('#asset:') === 0; });
+  }
+
+  // Prewarm the assetStore cache for a scene, then call callback
+  function prewarmScene(scene, callback) {
+    if (!window.assetStore) { callback(); return; }
+    var refs = collectAssetRefs(scene);
+    if (refs.length === 0) { callback(); return; }
+    window.assetStore.prewarm(refs, callback);
+  }
+
   // ── Widget Rendering ───────────────────────────────────────
 
   function renderWidget(widget, content, container) {
@@ -977,9 +1003,14 @@
 
       var scene = window.designerData && window.designerData.getScene(knotName);
       if (scene) {
-        renderScene(container, scene, _story, { editMode: opts.editMode || false });
+        // Prewarm asset cache before rendering so resolveAssetSrc hits cache
+        prewarmScene(scene, function () {
+          renderScene(container, scene, _story, { editMode: opts.editMode || false });
+          if (opts.onRendered) opts.onRendered();
+        });
       } else {
         renderFallback(container, _story);
+        if (opts.onRendered) opts.onRendered();
       }
     } catch (e) {
       container.innerHTML = '<div class="ds-error"><strong>Preview Error</strong><pre>' +
@@ -1011,6 +1042,7 @@
   // ── Public API ─────────────────────────────────────────────
 
   window.designerRenderer = {
+    prewarmScene: prewarmScene,
     renderScene: renderScene,
     renderFallback: renderFallback,
     advanceStory: advanceStory,

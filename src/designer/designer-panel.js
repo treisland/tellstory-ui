@@ -380,14 +380,15 @@
       onChoiceMade: function (idx, text) {
         // In edit mode, choices reload the same knot
         loadKnotScene(_currentKnot);
+      },
+      onRendered: function () {
+        // Activate canvas editor overlay after DOM is ready
+        if (window.designerCanvas && window.designerCanvas.isEditActive()) {
+          window.designerCanvas.refreshOverlay();
+          window.designerCanvas.refreshSelectionVisuals();
+        }
       }
     });
-
-    // Activate canvas editor overlay after render
-    if (window.designerCanvas && window.designerCanvas.isEditActive()) {
-      window.designerCanvas.refreshOverlay();
-      window.designerCanvas.refreshSelectionVisuals();
-    }
   }
 
   function showEmptyState() {
@@ -430,12 +431,14 @@
       html += '<div class="ds-widget-list-header"><span>Scene Widgets (' + scene.widgets.length + ')</span></div>';
       scene.widgets.forEach(function (w) {
         var typeIcon = getWidgetTypeIcon(w.type);
+        var displayName = w.label || getWidgetTypeLabel(w.type);
         var bindingLabel = getBindingLabel(w);
         html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + '" data-widget-id="' + w.id + '">' +
           '<span class="ds-widget-icon">' + typeIcon + '</span>' +
-          '<span class="ds-widget-name">' + getWidgetTypeLabel(w.type) + '</span>' +
+          '<span class="ds-widget-name" data-widget-id="' + w.id + '" title="Double-click to rename">' + TSCore.escapeHtml(displayName) + '</span>' +
           '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
           '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
+          '<span class="ds-widget-delete" data-widget-id="' + w.id + '" title="Delete widget">&times;</span>' +
           '</div>';
       });
       html += '</div>';
@@ -486,6 +489,48 @@
           el.style.opacity = newVisible ? '1' : '0';
           el.style.pointerEvents = newVisible ? '' : 'none';
         }
+      });
+    }
+
+    // Bind delete buttons
+    var delBtns = dom.widgetPanel.querySelectorAll('.ds-widget-delete');
+    for (var d = 0; d < delBtns.length; d++) {
+      delBtns[d].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w) return;
+        if (!confirm('Delete ' + (w.label || getWidgetTypeLabel(w.type)) + '?')) return;
+        window.designerData.removeWidget(_currentKnot, wid);
+        if (window.designerHistory) {
+          window.designerHistory.pushWidgetRemove(_currentKnot, w);
+        }
+        if (state.selectedWidget === wid) {
+          state.selectedWidget = null;
+          TSCore.emit('scene:widget-selected', { widgetId: null });
+        }
+        updateWidgetPanel(window.designerData.getScene(_currentKnot));
+        refreshPreview();
+      });
+    }
+
+    // Bind double-click to rename
+    var nameEls = dom.widgetPanel.querySelectorAll('.ds-widget-name[data-widget-id]');
+    for (var n = 0; n < nameEls.length; n++) {
+      nameEls[n].addEventListener('dblclick', function (e) {
+        e.stopPropagation();
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w) return;
+        var current = w.label || getWidgetTypeLabel(w.type);
+        var newLabel = prompt('Rename widget:', current);
+        if (newLabel === null) return;
+        newLabel = newLabel.trim();
+        // Empty = clear label (revert to type name)
+        window.designerData.updateWidget(_currentKnot, wid, { label: newLabel || null });
+        updateWidgetPanel(window.designerData.getScene(_currentKnot));
       });
     }
   }
@@ -589,7 +634,7 @@
 
     propPanel.style.display = '';
     propPanel.innerHTML = '<div class="ds-prop-header">' +
-      getWidgetTypeLabel(widget.type) + ' Properties' +
+      (widget.label || getWidgetTypeLabel(widget.type)) + ' Properties' +
       '<button class="ds-reset-btn" id="ds-reset-widget" title="Reset to defaults">Reset</button>' +
       '</div>';
 
@@ -630,6 +675,13 @@
       propPanel.appendChild(bubbleDiv);
     }
 
+    // Asset picker for image/media widgets
+    if ((widget.type === 'image' || widget.type === 'media') && window.assetStore) {
+      var assetDiv = document.createElement('div');
+      renderAssetPicker(assetDiv, widget, widgetId);
+      propPanel.appendChild(assetDiv);
+    }
+
     // Typography panel for text-bearing widgets
     if (window.designerTypography && window.designerTypography.isTextWidget(widget.type)) {
       var typoDiv = document.createElement('div');
@@ -652,14 +704,25 @@
       propPanel.appendChild(stylePanel);
     }
 
-    // Binding section (always raw inputs — these are structural, not visual)
+    // Binding section
     var bindingHtml = '';
     if (widget.binding) {
       bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Binding</div>';
       bindingHtml += '<div class="ds-prop-row"><span class="ds-prop-label">Source</span><span class="ds-prop-value">' + TSCore.escapeHtml(widget.binding.source || 'none') + '</span></div>';
-      if (widget.binding.paragraphIndex !== undefined) {
-        bindingHtml += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
+
+      // Passage binding — paragraph mode selector
+      if (widget.binding.source === 'passage') {
+        var mode = (widget.binding.paragraphIndex !== undefined && widget.binding.paragraphIndex !== null) ? 'single' : 'all';
+        bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Paragraphs</label>' +
+          '<select class="ds-prop-input ds-paragraph-mode" data-widget-id="' + widgetId + '">' +
+          '<option value="all"' + (mode === 'all' ? ' selected' : '') + '>All</option>' +
+          '<option value="single"' + (mode === 'single' ? ' selected' : '') + '>Single</option>' +
+          '</select></div>';
+        if (mode === 'single') {
+          bindingHtml += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
+        }
       }
+
       if (widget.binding.choiceIndex !== undefined) {
         bindingHtml += propRow('Choice #', 'binding.choiceIndex', widget.binding.choiceIndex, 'number');
       }
@@ -698,7 +761,34 @@
     var inputs = propPanel.querySelectorAll('.ds-prop-input');
     for (var i = 0; i < inputs.length; i++) {
       inputs[i].addEventListener('change', function () {
+        if (this.classList.contains('ds-paragraph-mode')) return; // handled separately
         applyPropertyChange(widgetId, this.dataset.path, this.type === 'checkbox' ? this.checked : this.value, this.dataset.inputType || 'text');
+      });
+    }
+
+    // Bind paragraph mode selector
+    var paraMode = propPanel.querySelector('.ds-paragraph-mode');
+    if (paraMode) {
+      paraMode.addEventListener('change', function () {
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w || !w.binding) return;
+
+        if (window.designerHistory) {
+          window.designerHistory.pushSceneSnapshot(_currentKnot, 'Change paragraph mode');
+        }
+
+        if (this.value === 'single') {
+          w.binding.paragraphIndex = 0;
+          delete w.binding.paragraphRange;
+        } else {
+          delete w.binding.paragraphIndex;
+          w.binding.paragraphRange = [0, -1];
+        }
+        window.designerData.updateWidget(_currentKnot, wid, { binding: w.binding });
+        refreshPreview();
+        showPropertyInspector(wid);
       });
     }
   }
@@ -823,6 +913,109 @@
     // Refresh
     refreshPreview();
     showPropertyInspector(widgetId);
+  }
+
+  // ── Asset Picker (for image/media widgets) ──────────────────
+
+  function renderAssetPicker(container, widget, widgetId) {
+    var filterCat = widget.type === 'image' ? 'image' : null;
+    var currentRef = (widget.props && widget.props.assetRef) || '';
+
+    window.assetStore.getAll(function (err, allAssets) {
+      var assets = allAssets || [];
+      if (filterCat) {
+        assets = assets.filter(function (a) { return a.category === filterCat; });
+      }
+
+      var html = '<div class="ds-prop-group"><div class="ds-prop-group-title">Asset</div>';
+
+      // Current asset display
+      if (currentRef) {
+        html += '<div class="ds-prop-row"><span class="ds-prop-label">Current</span><span class="ds-prop-value" style="font-size:10px;opacity:0.7">' +
+          TSCore.escapeHtml(currentRef.length > 30 ? '...' + currentRef.slice(-25) : currentRef) + '</span></div>';
+      }
+
+      // Asset select dropdown
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Select</label>';
+      html += '<select class="ds-prop-input ds-asset-picker" data-widget-id="' + widgetId + '">';
+      html += '<option value="">— None —</option>';
+      assets.forEach(function (a) {
+        var selected = currentRef === '#asset:' + a.id ? ' selected' : '';
+        html += '<option value="#asset:' + a.id + '"' + selected + '>' + TSCore.escapeHtml(a.name) + '</option>';
+      });
+      html += '</select></div>';
+
+      // Browse button to import new file
+      html += '<div class="ds-prop-row"><label class="ds-prop-label"></label>';
+      html += '<button class="ds-asset-browse-btn" data-widget-id="' + widgetId + '">Browse...</button></div>';
+
+      // Fit mode for images
+      if (widget.type === 'image') {
+        var fit = (widget.props && widget.props.fit) || 'cover';
+        html += '<div class="ds-prop-row"><label class="ds-prop-label">Fit</label>';
+        html += '<select class="ds-prop-input" data-path="props.fit" data-input-type="text">';
+        ['cover', 'contain', 'fill', 'scale-down'].forEach(function (f) {
+          html += '<option value="' + f + '"' + (fit === f ? ' selected' : '') + '>' + f + '</option>';
+        });
+        html += '</select></div>';
+      }
+
+      html += '</div>';
+      container.innerHTML = html;
+
+      // Bind asset picker change
+      var picker = container.querySelector('.ds-asset-picker');
+      if (picker) {
+        picker.addEventListener('change', function () {
+          var ref = this.value;
+          if (window.designerHistory) {
+            window.designerHistory.pushWidgetChange(_currentKnot, widgetId, 'Change asset',
+              { props: { assetRef: currentRef } }, { props: { assetRef: ref } });
+          }
+          window.designerData.updateWidget(_currentKnot, widgetId, { props: { assetRef: ref } });
+          // Prewarm and refresh
+          if (ref && window.assetStore) {
+            window.assetStore.resolve(ref, function () {
+              refreshPreview();
+            });
+          } else {
+            refreshPreview();
+          }
+        });
+      }
+
+      // Bind browse button
+      var browseBtn = container.querySelector('.ds-asset-browse-btn');
+      if (browseBtn) {
+        browseBtn.addEventListener('click', function () {
+          var accept = widget.type === 'image' ? 'image/*' : 'image/*,audio/*,video/*';
+          var input = document.createElement('input');
+          input.type = 'file';
+          input.accept = accept;
+          input.onchange = function () {
+            if (!input.files.length) return;
+            window.assetStore.importFile(input.files[0], {}, function (err, meta) {
+              if (!meta) return;
+              var ref = '#asset:' + meta.id;
+              window.designerData.updateWidget(_currentKnot, widgetId, { props: { assetRef: ref } });
+              window.assetStore.resolve(ref, function () {
+                refreshPreview();
+                showPropertyInspector(widgetId);
+              });
+            });
+          };
+          input.click();
+        });
+      }
+
+      // Bind fit/other prop inputs
+      var inputs = container.querySelectorAll('.ds-prop-input:not(.ds-asset-picker)');
+      for (var i = 0; i < inputs.length; i++) {
+        inputs[i].addEventListener('change', function () {
+          applyPropertyChange(widgetId, this.dataset.path, this.value, this.dataset.inputType || 'text');
+        });
+      }
+    });
   }
 
   // ── Add Widget ──────────────────────────────────────────────

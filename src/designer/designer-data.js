@@ -308,6 +308,25 @@
       var raw = localStorage.getItem(key);
       if (raw) {
         state.sceneData = JSON.parse(raw);
+
+        // Trigger legacy migration (data URLs -> IndexedDB)
+        if (window.assetStore && state.sceneData.assets) {
+          var hasDataUrls = Object.keys(state.sceneData.assets).some(function (id) {
+            var entry = state.sceneData.assets[id];
+            return entry && entry.src && entry.src.indexOf('data:') === 0;
+          });
+          if (hasDataUrls) {
+            window.assetStore.migrateFromLegacy(state.sceneData, state.characters || [], function (err, result) {
+              if (result) {
+                console.log('[TellStory Designer] Migrated ' + result.scenes + ' scene assets, ' +
+                  result.portraits + ' portraits to IndexedDB' +
+                  (result.broken > 0 ? ' (' + result.broken + ' lost blob URLs)' : ''));
+                scheduleSave(); // Re-save with lean references
+              }
+            });
+          }
+        }
+
         return state.sceneData;
       }
     } catch (e) {
