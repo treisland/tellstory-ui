@@ -105,8 +105,8 @@
       return;
     }
 
-    // Click on empty canvas — deselect
-    if (target === _containerEl || target.classList.contains('ds-scene-container') || target.classList.contains('ds-grid-overlay')) {
+    // Click on empty canvas — deselect (if not clicking a widget)
+    if (!widgetEl) {
       clearSelection();
     }
   }

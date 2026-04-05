@@ -154,6 +154,11 @@
       case 'panel':
         renderPanelWidget(el, widget);
         break;
+      case 'speech-bubble':
+        if (window.designerComic) {
+          window.designerComic.renderSpeechBubble(el, widget, content);
+        }
+        break;
     }
 
     container.appendChild(el);
@@ -414,6 +419,9 @@
 
   function renderPanelWidget(el, widget) {
     el.classList.add('ds-panel-container');
+    if (window.designerComic) {
+      window.designerComic.renderPanelGrid(el, widget);
+    }
   }
 
   // ── Scene Rendering ────────────────────────────────────────
@@ -792,6 +800,31 @@
       // Scene-aware render loop.
       // After each Continue cycle, detect knot name from Ink path.
       // If knot has a designed scene, render it; otherwise use text fallback.
+      var _lastPlaybackKnot = null;
+
+      function renderWithTransition() {
+        // Check if the outgoing scene has a transition, fall back to default
+        var transConfig = null;
+        if (window.designerTransitions) {
+          if (_lastPlaybackKnot) {
+            transConfig = window.designerTransitions.getTransition(_lastPlaybackKnot);
+          }
+          // Fall back to scene file default transition
+          if (!transConfig && window.designerData) {
+            var sf = window.designerData.getSceneFile();
+            if (sf.defaultTransition) transConfig = sf.defaultTransition;
+          }
+        }
+
+        if (transConfig && transConfig.type !== 'none') {
+          window.designerTransitions.executeTransition(container, transConfig, function () {
+            renderPlayback();
+          });
+        } else {
+          renderPlayback();
+        }
+      }
+
       function renderPlayback() {
         // Save state, peek to detect knot, then decide renderer
         var savedState = story.state.ToJson();
@@ -806,6 +839,7 @@
 
         // Restore so the chosen renderer gets full content
         story.state.LoadJson(savedState);
+        _lastPlaybackKnot = detectedKnot;
         _currentKnot = detectedKnot;
 
         // Check for designed scene, or use default template
@@ -848,7 +882,7 @@
                 if (!story.currentChoices || story.currentChoices.length === 0) return;
                 story.ChooseChoiceIndex(idx);
                 if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
-                renderPlayback();
+                renderWithTransition();
               });
             })(choiceBtns[ci], ci);
           }
@@ -878,7 +912,7 @@
               btn.addEventListener('click', function () {
                 story.ChooseChoiceIndex(i);
                 if (_onChoiceCallback) _onChoiceCallback(i, choice.text);
-                renderPlayback();
+                renderWithTransition();
               });
               choicesDiv.appendChild(btn);
             });

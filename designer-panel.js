@@ -154,6 +154,11 @@
       var assetsContent = document.getElementById('ds-assets-tab-content');
       window.designerAssetBrowser.render(assetsContent);
     }
+
+    if (tabName === 'audio' && _currentKnot && window.designerAudio) {
+      var audioContent = document.getElementById('ds-audio-tab-content');
+      window.designerAudio.renderPanel(audioContent, _currentKnot);
+    }
   }
 
   // ── Mode Toggle ────────────────────────────────────────────
@@ -411,6 +416,12 @@
       if (_currentKnot && window.designerBackgrounds) {
         propPanel.style.display = '';
         window.designerBackgrounds.renderEditor(propPanel, _currentKnot);
+        // Add transition picker below background editor
+        if (window.designerTransitions) {
+          var transDiv = document.createElement('div');
+          window.designerTransitions.renderPicker(transDiv, _currentKnot);
+          propPanel.appendChild(transDiv);
+        }
       } else {
         propPanel.innerHTML = '';
         propPanel.style.display = 'none';
@@ -443,6 +454,18 @@
       var choiceDiv = document.createElement('div');
       window.designerChoiceStyle.renderPanel(choiceDiv, widget, _currentKnot, propChangeHandler);
       propPanel.appendChild(choiceDiv);
+    }
+
+    if (widget.type === 'panel' && window.designerComic) {
+      var panelDiv = document.createElement('div');
+      window.designerComic.renderPanelEditor(panelDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(panelDiv);
+    }
+
+    if (widget.type === 'speech-bubble' && window.designerComic) {
+      var bubbleDiv = document.createElement('div');
+      window.designerComic.renderBubbleEditor(bubbleDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(bubbleDiv);
     }
 
     // Typography panel for text-bearing widgets
@@ -619,7 +642,7 @@
       scene = window.designerData.createDefaultScene(_currentKnot, 'blank');
     }
 
-    var types = ['narration', 'choices', 'sprite', 'image', 'hotspot', 'textbox', 'variable-display', 'media', 'panel'];
+    var types = ['narration', 'choices', 'sprite', 'image', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
 
     // Show dropdown menu at button position
     var existing = document.querySelector('.ds-add-widget-dropdown');
@@ -681,7 +704,8 @@
       'textbox': { rect: { x: 10, y: 10, w: 30, h: 10 }, style: { backgroundColor: 'rgba(10,10,30,0.8)', color: '#e0e0e0', padding: 8, borderRadius: 4 }, props: { text: 'Text here' } },
       'variable-display': { rect: { x: 80, y: 5, w: 15, h: 5 }, binding: { source: 'variable', variableName: '' }, style: { color: '#FFD700', fontSize: 14 } },
       'media': { rect: { x: 10, y: 10, w: 40, h: 30 }, props: { controls: true } },
-      'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } }
+      'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } },
+      'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } }
     };
     return defaults[type] || {};
   }
