@@ -847,7 +847,7 @@
     // Detect current knot from Ink path
     var detectedKnot = '';
     var savedState = _story.state.ToJson();
-    var knots = state.parsedData && state.parsedData.knots;
+    var knots = window.TSCore.state.parsedData && window.TSCore.state.parsedData.knots;
 
     var prePath = _story.state.currentPathString || '';
     if (prePath) {
@@ -1160,8 +1160,8 @@
 
       function isKnownKnot(name) {
         if (!name) return false;
-        var knots = state.parsedData && state.parsedData.knots;
-        return !!(knots && knots[name]);
+        var pd = window.TSCore.state.parsedData;
+        return !!(pd && pd.knots && pd.knots[name]);
       }
 
       function renderPlayback() {
@@ -1193,8 +1193,8 @@
         }
 
         // Fallback: use the parsed start knot if detection still failed
-        if (!detectedKnot && state.parsedData) {
-          var startKnot = state.parsedData.startKnot || 'start';
+        if (!detectedKnot && window.TSCore.state.parsedData) {
+          var startKnot = window.TSCore.state.parsedData.startKnot || 'start';
           if (isKnownKnot(startKnot)) detectedKnot = startKnot;
         }
 
