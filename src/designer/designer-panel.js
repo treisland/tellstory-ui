@@ -716,7 +716,7 @@
     html += '<div class="ds-palette">';
     html += '<div class="ds-palette-header">Drag to Add</div>';
     html += '<div class="ds-palette-grid">';
-    var types = ['narration', 'choices', 'sprite', 'image', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
+    var types = ['narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
     types.forEach(function (t) {
       html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
         '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
@@ -862,7 +862,8 @@
     'variable-display': 'Variable',
     'media': 'Media Player',
     'panel': 'Panel Grid',
-    'speech-bubble': 'Speech Bubble'
+    'speech-bubble': 'Speech Bubble',
+    'frame': 'Image Frame'
   };
 
   function getWidgetTypeLabel(type) {
@@ -880,7 +881,8 @@
       'variable-display': '&#35;', // #
       'media': '&#9654;',          // play
       'panel': '&#9638;',          // square
-      'speech-bubble': '&#128488;' // thought balloon
+      'speech-bubble': '&#128488;', // thought balloon
+      'frame': '&#128444;'          // framed picture
     };
     return icons[type] || '&#9632;';
   }
@@ -971,6 +973,12 @@
       var panelDiv = document.createElement('div');
       window.designerComic.renderPanelEditor(panelDiv, widget, _currentKnot, propChangeHandler);
       propPanel.appendChild(panelDiv);
+    }
+
+    if (widget.type === 'frame') {
+      var frameDiv = document.createElement('div');
+      renderFramePanel(frameDiv, widget, propChangeHandler);
+      propPanel.appendChild(frameDiv);
     }
 
     if (widget.type === 'speech-bubble' && window.designerComic) {
@@ -1223,6 +1231,88 @@
     showPropertyInspector(widgetId);
   }
 
+  // ── Frame Property Panel ────────────────────────────────────
+
+  function renderFramePanel(container, widget, onPropertyChange) {
+    var props = widget.props || {};
+    var html = '<div class="ds-prop-group"><div class="ds-prop-group-title">Frame Settings</div>';
+
+    // Fill mode
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Fill Mode</label>';
+    html += '<select class="ds-prop-input" id="ds-frame-fill">';
+    var fills = ['cover', 'contain', 'fill', 'none'];
+    fills.forEach(function (f) {
+      html += '<option value="' + f + '"' + (props.fillMode === f ? ' selected' : '') + '>' + f.charAt(0).toUpperCase() + f.slice(1) + '</option>';
+    });
+    html += '</select></div>';
+
+    // Mask shape
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Shape</label>';
+    html += '<select class="ds-prop-input" id="ds-frame-shape">';
+    var shapes = [
+      { id: 'rectangle', name: 'Rectangle' },
+      { id: 'rounded', name: 'Rounded' },
+      { id: 'circle', name: 'Circle' }
+    ];
+    shapes.forEach(function (s) {
+      html += '<option value="' + s.id + '"' + (props.maskShape === s.id ? ' selected' : '') + '>' + s.name + '</option>';
+    });
+    html += '</select></div>';
+
+    // Corner radius (shown only for rounded)
+    if (props.maskShape === 'rounded') {
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Corner Radius</label>';
+      html += '<input class="ds-prop-input" type="number" id="ds-frame-radius" value="' + (props.cornerRadius || 12) + '" min="0" step="2"></div>';
+    }
+
+    // Focal point
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Focal Point</label>';
+    html += '<select class="ds-prop-input" id="ds-frame-focal">';
+    var focals = ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right'];
+    focals.forEach(function (f) {
+      html += '<option value="' + f + '"' + ((props.focalPoint || 'center') === f ? ' selected' : '') + '>' + f.charAt(0).toUpperCase() + f.slice(1) + '</option>';
+    });
+    html += '</select></div>';
+
+    // Current image
+    if (props.assetRef) {
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Image</label>';
+      html += '<span class="ds-prop-value" style="font-size:11px;opacity:0.7">' + TSCore.escapeHtml(props.assetRef) + '</span></div>';
+      html += '<div class="ds-prop-row"><button class="btn btn-small" id="ds-frame-clear">Clear Image</button></div>';
+    } else {
+      html += '<div class="ds-prop-row"><span class="ds-prop-hint">Drag an image onto this frame to fill it</span></div>';
+    }
+
+    html += '</div>';
+    container.innerHTML = html;
+
+    // Bind events
+    var fillSelect = container.querySelector('#ds-frame-fill');
+    if (fillSelect) fillSelect.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.fillMode', this.value);
+    });
+    var shapeSelect = container.querySelector('#ds-frame-shape');
+    if (shapeSelect) shapeSelect.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.maskShape', this.value);
+      refreshPreview();
+      showPropertyInspector(widget.id); // re-render to show/hide corner radius
+    });
+    var radiusInput = container.querySelector('#ds-frame-radius');
+    if (radiusInput) radiusInput.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.cornerRadius', parseInt(this.value, 10) || 0);
+    });
+    var focalSelect = container.querySelector('#ds-frame-focal');
+    if (focalSelect) focalSelect.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.focalPoint', this.value);
+    });
+    var clearBtn = container.querySelector('#ds-frame-clear');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      onPropertyChange(widget.id, 'props.assetRef', null);
+      refreshPreview();
+      showPropertyInspector(widget.id);
+    });
+  }
+
   // ── Asset Picker (for image/media widgets) ──────────────────
 
   function renderAssetPicker(container, widget, widgetId) {
@@ -1369,7 +1459,8 @@
       'variable-display': { rect: { x: 80, y: 5, w: 15, h: 5 }, binding: { source: 'variable', variableName: '' }, style: { color: '#FFD700', fontSize: 14 } },
       'media': { rect: { x: 10, y: 10, w: 40, h: 30 }, props: { controls: true } },
       'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } },
-      'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } }
+      'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } },
+      'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } }
     };
     return defaults[type] || {};
   }

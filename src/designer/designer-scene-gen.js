@@ -196,9 +196,26 @@
 
         for (var p = 0; p < pCount; p++) {
           var pRect = panelRects[p % panelRects.length] || computePanelRect(p, pCount);
-          widgets.push(createWidget(prefix + 'narration_p' + p, 'speech-bubble', {
+
+          // Frame widget for panel background image (drop target)
+          widgets.push(createWidget(prefix + 'frame_p' + p, 'frame', {
             rect: pRect,
             zIndex: (rules.narration.zIndex || 10) + p,
+            style: { backgroundColor: rules.background.fallbackColor || '#0f1628', border: '2px solid rgba(255,255,255,0.08)', borderRadius: 4 },
+            binding: { source: 'passage', paragraphIndex: p },
+            props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', focalPoint: 'center' }
+          }));
+
+          // Speech bubble overlaid on the frame
+          var bubbleRect = {
+            x: pRect.x + pRect.w * 0.05,
+            y: pRect.y + pRect.h * 0.55,
+            w: pRect.w * 0.9,
+            h: pRect.h * 0.4
+          };
+          widgets.push(createWidget(prefix + 'narration_p' + p, 'speech-bubble', {
+            rect: bubbleRect,
+            zIndex: (rules.narration.zIndex || 10) + pCount + p,
             style: rules.narration.style || {},
             binding: { source: 'passage', paragraphIndex: p },
             props: { shape: 'round', tailDirection: 'bottom-left', text: '' }

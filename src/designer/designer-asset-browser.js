@@ -327,6 +327,13 @@
       // Dropped from asset browser
       if (data && data.indexOf('asset:') === 0) {
         var assetId = data.substring(6);
+        // Check if dropped onto a frame widget — fill it instead of creating new widget
+        var dropTarget = e.target.closest ? e.target.closest('.ds-widget-frame') : null;
+        if (dropTarget && dropTarget.dataset.widgetId) {
+          fillFrameWithAsset(dropTarget.dataset.widgetId, assetId);
+          _dragAssetId = null;
+          return;
+        }
         createWidgetFromAsset(assetId, e, canvasEl);
         _dragAssetId = null;
         return;
@@ -335,18 +342,54 @@
       // Dropped from file system
       var files = e.dataTransfer.files;
       if (files && files.length > 0) {
+        var fileDropTarget = e.target.closest ? e.target.closest('.ds-widget-frame') : null;
         for (var i = 0; i < files.length; i++) {
-          (function (file) {
+          (function (file, frameTarget) {
             window.designerAssets.importFromFile(file, function (err, entry) {
               if (entry) {
-                createWidgetFromAsset(entry.id, e, canvasEl);
+                if (frameTarget && frameTarget.dataset.widgetId && i === 0) {
+                  fillFrameWithAsset(frameTarget.dataset.widgetId, entry.id);
+                } else {
+                  createWidgetFromAsset(entry.id, e, canvasEl);
+                }
                 render(); // Refresh browser
               }
             });
-          })(files[i]);
+          })(files[i], fileDropTarget);
         }
       }
     });
+  }
+
+  function fillFrameWithAsset(widgetId, assetId) {
+    var knotName = window.designerPanel && window.designerPanel._currentKnot;
+    if (!knotName) return;
+
+    var assetRef = '#asset:' + assetId;
+
+    // Prewarm cache then update widget
+    if (window.assetStore) {
+      window.assetStore.resolve(assetRef, function () {
+        _doFillFrame(knotName, widgetId, assetRef);
+      });
+    } else {
+      _doFillFrame(knotName, widgetId, assetRef);
+    }
+  }
+
+  function _doFillFrame(knotName, widgetId, assetRef) {
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(knotName, 'Fill frame');
+    }
+    window.designerData.updateWidget(knotName, widgetId, {
+      props: { assetRef: assetRef }
+    });
+    if (window.designerPanel) {
+      window.designerPanel.refreshPreview();
+      if (window.designerPanel.loadKnotScene) {
+        window.designerPanel.loadKnotScene(knotName);
+      }
+    }
   }
 
   function createWidgetFromAsset(assetId, dropEvent, canvasEl) {

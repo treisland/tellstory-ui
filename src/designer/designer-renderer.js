@@ -209,6 +209,9 @@
           window.designerComic.renderSpeechBubble(el, widget, content);
         }
         break;
+      case 'frame':
+        renderFrameWidget(el, widget, content);
+        break;
     }
 
     container.appendChild(el);
@@ -488,6 +491,72 @@
     el.classList.add('ds-panel-container');
     if (window.designerComic) {
       window.designerComic.renderPanelGrid(el, widget);
+    }
+  }
+
+  function renderFrameWidget(el, widget, content) {
+    var props = widget.props || {};
+    var src = '';
+
+    // Resolve image from assetRef
+    if (props.assetRef) {
+      src = resolveAssetSrc(props.assetRef);
+    }
+
+    // Mask shape via border-radius
+    var shape = props.maskShape || 'rectangle';
+    if (shape === 'circle') {
+      el.style.borderRadius = '50%';
+    } else if (shape === 'rounded') {
+      el.style.borderRadius = (props.cornerRadius || 12) + 'px';
+    }
+
+    el.style.overflow = 'hidden';
+
+    if (src) {
+      var img = document.createElement('img');
+      img.className = 'ds-frame-img';
+      img.src = src;
+      img.alt = '';
+      img.draggable = false;
+
+      // Fill mode
+      var fit = props.fillMode || 'cover';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = fit;
+      img.style.display = 'block';
+
+      // Focal point for cover mode
+      if (fit === 'cover' && props.focalPoint) {
+        img.style.objectPosition = props.focalPoint;
+      }
+
+      img.onerror = function () { this.style.display = 'none'; };
+      el.appendChild(img);
+    } else if (_editMode) {
+      // Empty frame placeholder in edit mode
+      var placeholder = document.createElement('div');
+      placeholder.className = 'ds-frame-placeholder';
+      placeholder.innerHTML = '<span class="ds-frame-placeholder-icon">&#128444;</span>' +
+        '<span class="ds-frame-placeholder-text">Drop image here</span>';
+      el.appendChild(placeholder);
+    }
+
+    // Overlay text — frames can optionally show a paragraph or caption
+    if (widget.binding && widget.binding.source === 'passage' && content && content.paragraphs) {
+      var binding = widget.binding;
+      var text = '';
+      if (binding.paragraphIndex !== undefined && binding.paragraphIndex !== null) {
+        text = content.paragraphs[parseInt(binding.paragraphIndex, 10)] || '';
+      }
+      if (text) {
+        var overlay = document.createElement('div');
+        overlay.className = 'ds-frame-overlay-text';
+        overlay.textContent = text;
+        if (props.overlayStyle) applyWidgetStyle(overlay, props.overlayStyle);
+        el.appendChild(overlay);
+      }
     }
   }
 
