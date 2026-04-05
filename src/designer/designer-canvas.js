@@ -271,8 +271,8 @@
         ? window.designerZones.findZoneAtPoint(_dragging._lastClientX, _dragging._lastClientY, _containerEl)
         : null;
 
-      // Don't reparent zones into zones or widget into itself
-      if (zoneTarget && widget && widget.type !== 'zone' && zoneTarget !== _dragging.widgetId) {
+      // Reparent into zone (designerZones.reparentWidget handles circular nesting check)
+      if (zoneTarget && widget && zoneTarget !== _dragging.widgetId) {
         // Reparent into zone
         window.designerZones.reparentWidget(knotName, _dragging.widgetId, zoneTarget);
         if (window.designerPanel) window.designerPanel.refreshPreview();

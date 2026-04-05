@@ -1559,7 +1559,7 @@
       'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } },
       'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } },
       'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } },
-      'zone': { rect: { x: 2, y: 2, w: 50, h: 40 }, zIndex: 2, style: {} }
+      'zone': { rect: { x: 2, y: 2, w: 50, h: 40 }, zIndex: 10, style: {} }
     };
     return defaults[type] || {};
   }

@@ -475,6 +475,8 @@
 .ds-widget-zone {
   box-sizing: border-box;
   overflow: visible;
+  /* Ensure zone content is visible above other widgets */
+  isolation: isolate;
 }
 
 .ds-zone-inner {
@@ -482,6 +484,8 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
+  position: relative;
+  z-index: 1;
 }
 
 /* Edit mode — visible zone outlines + label */

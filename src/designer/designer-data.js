@@ -86,7 +86,7 @@
   function createZone(overrides) {
     var defaults = {
       rect: { x: 5, y: 5, w: 40, h: 40 },
-      zIndex: 2,
+      zIndex: 10,
       style: { backgroundColor: null, borderRadius: 0, border: null, opacity: 1 },
       props: {},
       layout: { direction: 'column', gap: 2, align: 'stretch', wrap: false },

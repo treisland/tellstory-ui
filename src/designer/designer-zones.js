@@ -12,12 +12,14 @@
   function reparentWidget(knotName, widgetId, zoneId, orderIndex) {
     if (!knotName || !widgetId || !zoneId) return;
 
-    // Don't allow zones inside zones
     var widget = window.designerData.getWidget(knotName, widgetId);
-    if (!widget || widget.type === 'zone') return;
+    if (!widget) return;
 
     // Don't reparent to self
     if (widgetId === zoneId) return;
+
+    // Prevent circular nesting — check if zoneId is a descendant of widgetId
+    if (widget.type === 'zone' && isDescendantOf(knotName, zoneId, widgetId)) return;
 
     if (window.designerHistory) {
       window.designerHistory.pushSceneSnapshot(knotName, 'Move widget into zone');
@@ -77,6 +79,22 @@
         children[i].order = i;
       }
     }
+  }
+
+  // ── Ancestry Check (prevent circular nesting) ──────────────
+
+  function isDescendantOf(knotName, candidateId, ancestorId) {
+    // Walk up from candidateId — if we reach ancestorId, it's a descendant
+    var visited = {};
+    var current = candidateId;
+    while (current) {
+      if (current === ancestorId) return true;
+      if (visited[current]) return false; // cycle guard
+      visited[current] = true;
+      var w = window.designerData.getWidget(knotName, current);
+      current = w ? w.parentId : null;
+    }
+    return false;
   }
 
   // ── Zone Hit Testing ───────────────────────────────────────
