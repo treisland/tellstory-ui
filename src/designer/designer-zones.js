@@ -18,8 +18,12 @@
     // Don't reparent to self
     if (widgetId === zoneId) return;
 
-    // Zones cannot be placed inside zones — only panels and content widgets
+    // Zones cannot be placed inside other containers
     if (widget.type === 'zone') return;
+
+    // Verify target is a zone or panel
+    var target = window.designerData.getWidget(knotName, zoneId);
+    if (!target || (target.type !== 'zone' && target.type !== 'panel')) return;
 
     if (window.designerHistory) {
       window.designerHistory.pushSceneSnapshot(knotName, 'Move widget into zone');
@@ -85,16 +89,23 @@
 
   function findZoneAtPoint(clientX, clientY, canvasEl) {
     if (!canvasEl) return null;
-    var zones = canvasEl.querySelectorAll('.ds-widget-zone');
-    // Iterate back-to-front (highest z-index last in DOM)
-    for (var i = zones.length - 1; i >= 0; i--) {
-      var rect = zones[i].getBoundingClientRect();
+    // Check panels first (more specific/inner targets), then zones
+    var containers = canvasEl.querySelectorAll('.ds-widget-zone, .ds-panel-container');
+    var bestMatch = null;
+    var bestArea = Infinity;
+    for (var i = 0; i < containers.length; i++) {
+      var rect = containers[i].getBoundingClientRect();
       if (clientX >= rect.left && clientX <= rect.right &&
           clientY >= rect.top && clientY <= rect.bottom) {
-        return zones[i].dataset.widgetId || null;
+        // Prefer the smallest container (most specific — panels inside zones)
+        var area = rect.width * rect.height;
+        if (area < bestArea) {
+          bestArea = area;
+          bestMatch = containers[i].dataset.widgetId || null;
+        }
       }
     }
-    return null;
+    return bestMatch;
   }
 
   // ── Zone Rendering ─────────────────────────────────────────

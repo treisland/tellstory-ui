@@ -821,18 +821,43 @@
     } else {
       html += '<div class="ds-widget-list">';
       html += '<div class="ds-widget-list-header"><span>Scene Widgets (' + scene.widgets.length + ')</span></div>';
+
+      // Build hierarchical list: root widgets first, then children indented
+      var rootWidgets = scene.widgets.filter(function (w) { return !w.parentId; });
+      var childMap = {};
       scene.widgets.forEach(function (w) {
+        if (w.parentId) {
+          if (!childMap[w.parentId]) childMap[w.parentId] = [];
+          childMap[w.parentId].push(w);
+        }
+      });
+      // Sort children by order
+      Object.keys(childMap).forEach(function (pid) {
+        childMap[pid].sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+      });
+
+      function renderWidgetItem(w, indent) {
         var typeIcon = getWidgetTypeIcon(w.type);
-        var displayName = w.label || getWidgetTypeLabel(w.type);
+        var displayName = w.label || w.name || getWidgetTypeLabel(w.type);
         var bindingLabel = getBindingLabel(w);
-        html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + '" data-widget-id="' + w.id + '">' +
+        var indentClass = indent ? ' ds-widget-list-child' : '';
+        var containerClass = (w.type === 'zone' || w.type === 'panel') ? ' ds-widget-list-container' : '';
+        html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + indentClass + containerClass + '" data-widget-id="' + w.id + '">' +
           '<span class="ds-widget-icon">' + typeIcon + '</span>' +
           '<span class="ds-widget-name" data-widget-id="' + w.id + '" title="Double-click to rename">' + TSCore.escapeHtml(displayName) + '</span>' +
           '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
-          '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
+          '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible !== false ? '&#128065;' : '&#128064;') + '</span>' +
           '<span class="ds-widget-delete" data-widget-id="' + w.id + '" title="Delete widget">&times;</span>' +
           '</div>';
-      });
+        // Render children
+        if (childMap[w.id]) {
+          childMap[w.id].forEach(function (child) {
+            renderWidgetItem(child, indent + 1);
+          });
+        }
+      }
+
+      rootWidgets.forEach(function (w) { renderWidgetItem(w, 0); });
       html += '</div>';
     }
 

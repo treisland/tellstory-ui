@@ -309,11 +309,11 @@
           var fover = e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom;
           frames[fi].classList.toggle('ds-frame-drag-over', fover);
         }
-        var zones = canvasEl.querySelectorAll('.ds-widget-zone');
-        for (var zi = 0; zi < zones.length; zi++) {
-          var zr = zones[zi].getBoundingClientRect();
+        var containers = canvasEl.querySelectorAll('.ds-widget-zone, .ds-panel-container');
+        for (var zi = 0; zi < containers.length; zi++) {
+          var zr = containers[zi].getBoundingClientRect();
           var zover = e.clientX >= zr.left && e.clientX <= zr.right && e.clientY >= zr.top && e.clientY <= zr.bottom;
-          zones[zi].classList.toggle('ds-zone-drag-over', zover);
+          containers[zi].classList.toggle('ds-zone-drag-over', zover);
         }
       }
     });

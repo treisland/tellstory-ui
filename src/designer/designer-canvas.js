@@ -237,15 +237,14 @@
     _dragging._lastClientX = e.clientX;
     _dragging._lastClientY = e.clientY;
 
-    // Highlight zones under cursor during drag
+    // Highlight zones and panels under cursor during drag
     if (window.designerZones && _containerEl) {
-      var zones = _containerEl.querySelectorAll('.ds-widget-zone');
-      for (var zi = 0; zi < zones.length; zi++) {
-        var zr = zones[zi].getBoundingClientRect();
+      var isDraggingZone = _dragging.el.dataset.widgetType === 'zone';
+      var containers = _containerEl.querySelectorAll('.ds-widget-zone, .ds-panel-container');
+      for (var zi = 0; zi < containers.length; zi++) {
+        var zr = containers[zi].getBoundingClientRect();
         var over = e.clientX >= zr.left && e.clientX <= zr.right && e.clientY >= zr.top && e.clientY <= zr.bottom;
-        // Don't highlight if dragging a zone itself
-        var isDraggingZone = _dragging.el.dataset.widgetType === 'zone';
-        zones[zi].classList.toggle('ds-zone-drag-over', over && !isDraggingZone);
+        containers[zi].classList.toggle('ds-zone-drag-over', over && !isDraggingZone);
       }
     }
   }

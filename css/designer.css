@@ -587,6 +587,12 @@
   min-height: 30px;
 }
 
+.ds-panel-container.ds-zone-drag-over {
+  border-color: var(--accent) !important;
+  background: rgba(74, 144, 217, 0.1) !important;
+  box-shadow: inset 0 0 12px rgba(74, 144, 217, 0.12);
+}
+
 .ds-panel-placeholder {
   display: flex;
   align-items: center;
@@ -1378,6 +1384,24 @@
 
 .ds-widget-list-item.selected {
   background: var(--bg-selected);
+  color: var(--text);
+}
+
+/* Hierarchical indentation for zone/panel children */
+.ds-widget-list-child {
+  padding-left: 22px;
+  border-left: 2px solid rgba(74, 144, 217, 0.15);
+  margin-left: 8px;
+}
+
+.ds-widget-list-child .ds-widget-list-child {
+  padding-left: 20px;
+}
+
+/* Container widgets (zone/panel) get a subtle accent bar */
+.ds-widget-list-container {
+  border-left: 2px solid var(--accent);
+  font-weight: 500;
   color: var(--text);
 }
 
