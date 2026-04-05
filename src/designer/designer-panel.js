@@ -216,9 +216,14 @@
       contents[j].style.display = contents[j].getAttribute('data-ds-ltab-content') === tabName ? '' : 'none';
     }
 
-    // Refresh assets when switching to assets tab
+    // Refresh tab content on switch
     if (tabName === 'assets') {
       refreshLeftPanelSections();
+    } else if (tabName === 'layers') {
+      if (window.designerLayers) {
+        var layersContent = document.getElementById('ds-layers-tab-content');
+        if (layersContent) window.designerLayers.render(layersContent);
+      }
     }
   }
 
@@ -349,6 +354,12 @@
     // Update widget list
     updateWidgetPanel(scene);
 
+    // Update layers tab if visible
+    if (window.designerLayers) {
+      var layersContent = document.getElementById('ds-layers-tab-content');
+      if (layersContent) window.designerLayers.render(layersContent);
+    }
+
     // Update left panel sections (assets, audio)
     refreshLeftPanelSections();
 
@@ -394,36 +405,58 @@
   function updateWidgetPanel(scene) {
     if (!dom.widgetPanel) return;
 
-    if (!scene || !scene.widgets || scene.widgets.length === 0) {
-      dom.widgetPanel.innerHTML = '<div class="ds-widget-empty">' +
-        '<p>No widgets. Apply a template or add widgets manually.</p>' +
-        '<button class="ds-add-widget-btn" id="ds-add-widget-btn">+ Add Widget</button>' +
-        '</div>';
-      bindAddWidgetButton();
-      return;
-    }
+    var html = '';
 
-    var html = '<div class="ds-widget-list">';
-    html += '<div class="ds-widget-list-header">' +
-      '<span>Widgets (' + scene.widgets.length + ')</span>' +
-      '<button class="ds-add-widget-btn" id="ds-add-widget-btn" title="Add Widget">+</button>' +
-      '</div>';
-
-    scene.widgets.forEach(function (w) {
-      var typeIcon = getWidgetTypeIcon(w.type);
-      var bindingLabel = getBindingLabel(w);
-      html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + '" data-widget-id="' + w.id + '">' +
-        '<span class="ds-widget-icon">' + typeIcon + '</span>' +
-        '<span class="ds-widget-name">' + getWidgetTypeLabel(w.type) + '</span>' +
-        '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
-        '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
+    // ── Draggable Widget Palette ──
+    html += '<div class="ds-palette">';
+    html += '<div class="ds-palette-header">Drag to Add</div>';
+    html += '<div class="ds-palette-grid">';
+    var types = ['narration', 'choices', 'sprite', 'image', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
+    types.forEach(function (t) {
+      html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
+        '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
+        '<span class="ds-palette-label">' + getWidgetTypeLabel(t) + '</span>' +
         '</div>';
     });
+    html += '</div></div>';
 
-    html += '</div>';
+    // ── Scene Widget List ──
+    if (!scene || !scene.widgets || scene.widgets.length === 0) {
+      html += '<div class="ds-widget-empty">' +
+        '<p>No widgets in scene. Drag a type above onto the canvas, or apply a template.</p>' +
+        '</div>';
+    } else {
+      html += '<div class="ds-widget-list">';
+      html += '<div class="ds-widget-list-header"><span>Scene Widgets (' + scene.widgets.length + ')</span></div>';
+      scene.widgets.forEach(function (w) {
+        var typeIcon = getWidgetTypeIcon(w.type);
+        var bindingLabel = getBindingLabel(w);
+        html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + '" data-widget-id="' + w.id + '">' +
+          '<span class="ds-widget-icon">' + typeIcon + '</span>' +
+          '<span class="ds-widget-name">' + getWidgetTypeLabel(w.type) + '</span>' +
+          '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
+          '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
+          '</div>';
+      });
+      html += '</div>';
+    }
+
     dom.widgetPanel.innerHTML = html;
 
-    // Bind click handlers
+    // Bind palette drag events
+    var paletteCards = dom.widgetPanel.querySelectorAll('.ds-palette-card');
+    for (var p = 0; p < paletteCards.length; p++) {
+      paletteCards[p].addEventListener('dragstart', function (e) {
+        e.dataTransfer.setData('text/plain', 'widget-type:' + this.dataset.widgetType);
+        e.dataTransfer.effectAllowed = 'copy';
+        this.classList.add('ds-palette-dragging');
+      });
+      paletteCards[p].addEventListener('dragend', function () {
+        this.classList.remove('ds-palette-dragging');
+      });
+    }
+
+    // Bind click handlers for widget list items
     var items = dom.widgetPanel.querySelectorAll('.ds-widget-list-item');
     for (var i = 0; i < items.length; i++) {
       items[i].addEventListener('click', function () {
@@ -447,25 +480,12 @@
             { visible: w.visible }, { visible: newVisible });
         }
         window.designerData.updateWidget(_currentKnot, wid, { visible: newVisible });
-        // Update icon
         this.innerHTML = newVisible ? '&#128065;' : '&#128064;';
-        // Update DOM element
         var el = dom.designerCanvas && dom.designerCanvas.querySelector('[data-widget-id="' + wid + '"]');
         if (el) {
           el.style.opacity = newVisible ? '1' : '0';
           el.style.pointerEvents = newVisible ? '' : 'none';
         }
-      });
-    }
-
-    bindAddWidgetButton();
-  }
-
-  function bindAddWidgetButton() {
-    var btn = document.getElementById('ds-add-widget-btn');
-    if (btn) {
-      btn.addEventListener('click', function () {
-        showAddWidgetMenu();
       });
     }
   }
@@ -805,9 +825,9 @@
     showPropertyInspector(widgetId);
   }
 
-  // ── Add Widget Menu ────────────────────────────────────────
+  // ── Add Widget ──────────────────────────────────────────────
 
-  function showAddWidgetMenu() {
+  function addWidgetOfType(widgetType, dropRect) {
     if (!_currentKnot) return;
 
     // Ensure scene exists
@@ -816,47 +836,13 @@
       scene = window.designerData.createDefaultScene(_currentKnot, 'blank');
     }
 
-    var types = ['narration', 'choices', 'sprite', 'image', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
-
-    // Show dropdown menu at button position
-    var existing = document.querySelector('.ds-add-widget-dropdown');
-    if (existing) { existing.remove(); return; }
-
-    var dropdown = document.createElement('div');
-    dropdown.className = 'ds-add-widget-dropdown';
-    types.forEach(function (t) {
-      var opt = document.createElement('button');
-      opt.className = 'ds-add-widget-option';
-      opt.textContent = getWidgetTypeLabel(t);
-      opt.addEventListener('click', function () {
-        dropdown.remove();
-        addWidgetOfType(t);
-      });
-      dropdown.appendChild(opt);
-    });
-
-    var btn = document.getElementById('ds-add-widget-btn');
-    if (btn) {
-      btn.parentNode.style.position = 'relative';
-      btn.parentNode.appendChild(dropdown);
-    } else {
-      dom.widgetPanel.appendChild(dropdown);
-    }
-
-    // Close on outside click
-    setTimeout(function () {
-      document.addEventListener('click', function closeDropdown(e) {
-        if (!dropdown.contains(e.target)) {
-          dropdown.remove();
-          document.removeEventListener('click', closeDropdown);
-        }
-      });
-    }, 10);
-  }
-
-  function addWidgetOfType(widgetType) {
-    if (!_currentKnot) return;
     var defaults = getWidgetDefaults(widgetType);
+    // Override position if dropped at a specific location
+    if (dropRect) {
+      defaults.rect = defaults.rect || {};
+      defaults.rect.x = dropRect.x;
+      defaults.rect.y = dropRect.y;
+    }
     var widget = window.designerData.createWidget(widgetType, defaults);
     window.designerData.addWidget(_currentKnot, widget);
 
@@ -866,6 +852,9 @@
 
     updateWidgetPanel(window.designerData.getScene(_currentKnot));
     refreshPreview();
+    // Auto-select the new widget
+    selectWidget(widget.id);
+    return widget;
   }
 
   function getWidgetDefaults(type) {
@@ -930,6 +919,9 @@
     startPlayback: startPlayback,
     stopPlayback: stopPlayback,
     selectWidget: selectWidget,
+    addWidgetOfType: addWidgetOfType,
+    getWidgetDefaults: getWidgetDefaults,
+    updateWidgetPanel: function () { updateWidgetPanel(window.designerData.getScene(_currentKnot)); },
     get _currentKnot() { return _currentKnot; }
   };
 

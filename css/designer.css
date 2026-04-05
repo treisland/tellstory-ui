@@ -1827,37 +1827,227 @@
   outline-offset: -4px;
 }
 
-/* ── Add Widget Dropdown ───────────────────────────────────── */
+/* ── Draggable Widget Palette ─���─────────────────────────���──── */
 
-.ds-add-widget-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 1000;
-  background: var(--bg-panel);
+.ds-palette {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-palette-header {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+
+.ds-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.ds-palette-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  min-width: 150px;
-  padding: 4px 0;
+  cursor: grab;
+  user-select: none;
+  transition: border-color 0.15s, background-color 0.15s, transform 0.1s;
 }
 
-.ds-add-widget-option {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 6px 12px;
+.ds-palette-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.ds-palette-card:active {
+  cursor: grabbing;
+  transform: scale(0.96);
+}
+
+.ds-palette-card.ds-palette-dragging {
+  opacity: 0.4;
+  border-color: var(--accent);
+}
+
+.ds-palette-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+}
+
+.ds-palette-label {
+  font-size: 10px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Layer Panel ──────────────────��───────────────────────── */
+
+.ds-layers-empty {
+  text-align: center;
+  padding: 16px 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.ds-layers-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ds-layers-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.ds-layer-action-btn {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.ds-layer-action-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.ds-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 4px 8px;
+}
+
+.ds-layer-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.1s, border-color 0.15s;
+}
+
+.ds-layer-item:hover {
+  background: var(--bg-hover);
+}
+
+.ds-layer-item.selected {
+  background: var(--bg-selected);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ds-layer-item.ds-layer-dragging {
+  opacity: 0.3;
+}
+
+.ds-layer-item.ds-layer-drop-above {
+  border-top: 2px solid var(--accent);
+}
+
+.ds-layer-item.ds-layer-drop-below {
+  border-bottom: 2px solid var(--accent);
+}
+
+.ds-layer-grip {
+  color: var(--text-secondary);
+  font-size: 10px;
+  cursor: grab;
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.ds-layer-grip:hover {
+  opacity: 1;
+}
+
+.ds-layer-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+  width: 16px;
+  text-align: center;
+}
+
+.ds-layer-name {
+  flex: 1;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.ds-layer-z {
+  font-size: 9px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.ds-layer-vis-btn,
+.ds-layer-lock-btn {
   background: none;
   border: none;
-  color: var(--text);
+  color: var(--text-secondary);
   font-size: 12px;
-  font-family: var(--font-sans);
   cursor: pointer;
-  transition: background-color 0.1s ease;
+  padding: 0 2px;
+  border-radius: 2px;
+  opacity: 0.5;
+  flex-shrink: 0;
+  transition: opacity 0.1s;
 }
 
-.ds-add-widget-option:hover {
+.ds-layer-vis-btn:hover,
+.ds-layer-lock-btn:hover {
+  opacity: 1;
   background: var(--bg-hover);
+}
+
+.ds-layer-vis-btn.hidden-layer {
+  opacity: 0.3;
+}
+
+.ds-layer-lock-btn.active {
+  opacity: 0.8;
+  color: #E74C3C;
+}
+
+/* Canvas drop active state */
+.ds-drop-active {
+  outline: 2px dashed var(--accent) !important;
+  outline-offset: -2px;
 }
 
 /* ── Media Queries ─────────────────────────────────────────── */

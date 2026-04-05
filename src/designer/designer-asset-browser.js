@@ -210,7 +210,10 @@
     if (!canvasEl) return;
 
     canvasEl.addEventListener('dragover', function (e) {
-      if (_dragAssetId || (e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1)) {
+      // Accept asset drags, file drops, and widget palette drags
+      var hasData = _dragAssetId ||
+        (e.dataTransfer.types && (e.dataTransfer.types.indexOf('Files') !== -1 || e.dataTransfer.types.indexOf('text/plain') !== -1));
+      if (hasData) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         canvasEl.classList.add('ds-drop-active');
@@ -225,8 +228,19 @@
       e.preventDefault();
       canvasEl.classList.remove('ds-drop-active');
 
-      // Dropped from asset browser
       var data = e.dataTransfer.getData('text/plain');
+
+      // Dropped from widget palette
+      if (data && data.indexOf('widget-type:') === 0) {
+        var widgetType = data.substring(12);
+        createWidgetFromPalette(widgetType, e, canvasEl);
+        return;
+      }
+
+      // Ignore layer reorder drags on canvas
+      if (data && data.indexOf('layer:') === 0) return;
+
+      // Dropped from asset browser
       if (data && data.indexOf('asset:') === 0) {
         var assetId = data.substring(6);
         createWidgetFromAsset(assetId, e, canvasEl);
@@ -293,6 +307,30 @@
         window.designerPanel.loadKnotScene(knotName);
       }
     }
+  }
+
+  // ── Create Widget from Palette Drop ─────────────────────────
+
+  function createWidgetFromPalette(widgetType, dropEvent, canvasEl) {
+    if (!window.designerPanel) return;
+
+    // Calculate drop position as percentage of canvas
+    var sceneEl = canvasEl.classList.contains('ds-scene-container')
+      ? canvasEl
+      : canvasEl.querySelector('.ds-scene-container');
+    var rect = sceneEl ? sceneEl.getBoundingClientRect() : canvasEl.getBoundingClientRect();
+    var dropX = ((dropEvent.clientX - rect.left) / rect.width) * 100;
+    var dropY = ((dropEvent.clientY - rect.top) / rect.height) * 100;
+
+    // Get default size for this type so we can center the widget on the drop point
+    var defaults = window.designerPanel.getWidgetDefaults(widgetType);
+    var defW = (defaults.rect && defaults.rect.w) || 30;
+    var defH = (defaults.rect && defaults.rect.h) || 20;
+
+    var x = Math.max(0, Math.min(100 - defW, dropX - defW / 2));
+    var y = Math.max(0, Math.min(100 - defH, dropY - defH / 2));
+
+    window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y });
   }
 
   // ── Public API ─────────────────────────────────────────────
