@@ -48,6 +48,12 @@
       });
     }
 
+    // Undo/Redo buttons
+    var undoBtn = document.getElementById('ds-undo-btn');
+    var redoBtn = document.getElementById('ds-redo-btn');
+    if (undoBtn) undoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.undo(); });
+    if (redoBtn) redoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.redo(); });
+
     // Play/Stop buttons
     if (dom.playBtn) {
       dom.playBtn.addEventListener('click', function () {
@@ -100,6 +106,11 @@
       window.designerCanvas.init(dom.designerCanvas);
     }
 
+    // Set up drag-and-drop from asset browser onto canvas
+    if (window.designerAssetBrowser && dom.designerCanvas) {
+      window.designerAssetBrowser.setupCanvasDrop(dom.designerCanvas);
+    }
+
     // Tab switching
     var tabs = document.querySelectorAll('.ds-right-tab');
     for (var t = 0; t < tabs.length; t++) {
@@ -126,6 +137,12 @@
     if (tabName === 'director' && _currentKnot && window.designerDirector) {
       var directorContent = document.getElementById('ds-director-tab-content');
       window.designerDirector.renderStepList(directorContent, _currentKnot);
+    }
+
+    // Refresh assets tab when switching to it
+    if (tabName === 'assets' && window.designerAssetBrowser) {
+      var assetsContent = document.getElementById('ds-assets-tab-content');
+      window.designerAssetBrowser.render(assetsContent);
     }
   }
 
@@ -393,72 +410,59 @@
     }
 
     propPanel.style.display = '';
-    var html = '<div class="ds-prop-header">' + widget.type + ' Properties</div>';
+    propPanel.innerHTML = '<div class="ds-prop-header">' + widget.type + ' Properties</div>';
 
-    // Position
-    html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Position</div>';
-    html += propRow('X', 'rect.x', widget.rect.x, 'number', '0-100 %');
-    html += propRow('Y', 'rect.y', widget.rect.y, 'number', '0-100 %');
-    html += propRow('Width', 'rect.w', widget.rect.w, 'number', '0-100 %');
-    html += propRow('Height', 'rect.h', widget.rect.h, 'number', '0-100 %');
-    html += '</div>';
+    // Use visual style editor if available, otherwise fall back to raw inputs
+    if (window.designerStyleEditor) {
+      var stylePanel = window.designerStyleEditor.buildStylePanel(widget, _currentKnot, function (wid, path, value) {
+        applyPropertyChange(wid, path, value, typeof value === 'number' ? 'number' : (typeof value === 'boolean' ? 'checkbox' : 'text'));
+      });
+      propPanel.appendChild(stylePanel);
+    }
 
-    // Style
-    html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Style</div>';
-    html += propRow('Background', 'style.backgroundColor', widget.style.backgroundColor || '', 'text');
-    html += propRow('Border', 'style.border', widget.style.border || '', 'text');
-    html += propRow('Radius', 'style.borderRadius', widget.style.borderRadius || 0, 'number');
-    html += propRow('Opacity', 'style.opacity', widget.style.opacity !== undefined ? widget.style.opacity : 1, 'number', '0-1');
-    html += propRow('Font Size', 'style.fontSize', widget.style.fontSize || '', 'number', 'px');
-    html += propRow('Color', 'style.color', widget.style.color || '', 'color');
-    html += propRow('Padding', 'style.padding', widget.style.padding !== undefined ? widget.style.padding : 0, 'number', 'px');
-    html += '</div>';
-
-    // Display
-    html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Display</div>';
-    html += propCheckbox('Visible', 'visible', widget.visible);
-    html += propCheckbox('Locked', 'locked', widget.locked);
-    html += propRow('Z-Index', 'zIndex', widget.zIndex || 1, 'number');
-    html += '</div>';
-
-    // Binding
+    // Binding section (always raw inputs — these are structural, not visual)
+    var bindingHtml = '';
     if (widget.binding) {
-      html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Binding</div>';
-      html += '<div class="ds-prop-row"><span class="ds-prop-label">Source</span><span class="ds-prop-value">' + TSCore.escapeHtml(widget.binding.source || 'none') + '</span></div>';
+      bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Binding</div>';
+      bindingHtml += '<div class="ds-prop-row"><span class="ds-prop-label">Source</span><span class="ds-prop-value">' + TSCore.escapeHtml(widget.binding.source || 'none') + '</span></div>';
       if (widget.binding.paragraphIndex !== undefined) {
-        html += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
+        bindingHtml += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
       }
       if (widget.binding.choiceIndex !== undefined) {
-        html += propRow('Choice #', 'binding.choiceIndex', widget.binding.choiceIndex, 'number');
+        bindingHtml += propRow('Choice #', 'binding.choiceIndex', widget.binding.choiceIndex, 'number');
       }
       if (widget.binding.variableName !== undefined) {
-        html += propRow('Variable', 'binding.variableName', widget.binding.variableName, 'text');
+        bindingHtml += propRow('Variable', 'binding.variableName', widget.binding.variableName, 'text');
       }
       if (widget.binding.characterKey !== undefined) {
-        html += propRow('Character', 'binding.characterKey', widget.binding.characterKey || '', 'text');
+        bindingHtml += propRow('Character', 'binding.characterKey', widget.binding.characterKey || '', 'text');
       }
-      html += '</div>';
+      bindingHtml += '</div>';
     }
 
     // Type-specific props
     if (widget.props && Object.keys(widget.props).length > 0) {
-      html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Type Settings</div>';
+      bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Type Settings</div>';
       Object.keys(widget.props).forEach(function (key) {
         var val = widget.props[key];
         if (typeof val === 'boolean') {
-          html += propCheckbox(key, 'props.' + key, val);
+          bindingHtml += propCheckbox(key, 'props.' + key, val);
         } else if (typeof val === 'object') {
-          // Skip complex objects for now
+          // Skip complex objects
         } else {
-          html += propRow(key, 'props.' + key, val || '', typeof val === 'number' ? 'number' : 'text');
+          bindingHtml += propRow(key, 'props.' + key, val || '', typeof val === 'number' ? 'number' : 'text');
         }
       });
-      html += '</div>';
+      bindingHtml += '</div>';
     }
 
-    propPanel.innerHTML = html;
+    if (bindingHtml) {
+      var bindingDiv = document.createElement('div');
+      bindingDiv.innerHTML = bindingHtml;
+      propPanel.appendChild(bindingDiv);
+    }
 
-    // Bind change events
+    // Bind change events for raw inputs (binding/props sections)
     var inputs = propPanel.querySelectorAll('.ds-prop-input');
     for (var i = 0; i < inputs.length; i++) {
       inputs[i].addEventListener('change', function () {
@@ -505,6 +509,25 @@
       current = current[parts[i]];
     }
     current[parts[parts.length - 1]] = value;
+
+    // Capture old value for undo
+    if (window.designerHistory) {
+      var widget = window.designerData.getWidget(_currentKnot, widgetId);
+      if (widget) {
+        var oldVal = widget;
+        for (var p = 0; p < parts.length; p++) {
+          oldVal = oldVal && oldVal[parts[p]];
+        }
+        var oldUpdate = {};
+        var oldCurrent = oldUpdate;
+        for (var q = 0; q < parts.length - 1; q++) {
+          oldCurrent[parts[q]] = {};
+          oldCurrent = oldCurrent[parts[q]];
+        }
+        oldCurrent[parts[parts.length - 1]] = oldVal;
+        window.designerHistory.pushWidgetChange(_currentKnot, widgetId, 'Change ' + path, oldUpdate, update);
+      }
+    }
 
     window.designerData.updateWidget(_currentKnot, widgetId, update);
 
@@ -581,6 +604,10 @@
     var defaults = getWidgetDefaults(widgetType);
     var widget = window.designerData.createWidget(widgetType, defaults);
     window.designerData.addWidget(_currentKnot, widget);
+
+    if (window.designerHistory) {
+      window.designerHistory.pushWidgetAdd(_currentKnot, widget);
+    }
 
     updateWidgetPanel(window.designerData.getScene(_currentKnot));
     refreshPreview();

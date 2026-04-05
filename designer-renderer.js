@@ -171,6 +171,12 @@
     if (style.color) el.style.color = style.color;
     if (style.padding !== undefined && style.padding !== null) el.style.padding = style.padding + 'px';
     if (style.boxShadow) el.style.boxShadow = style.boxShadow;
+    if (style.textAlign) el.style.textAlign = style.textAlign;
+    if (style.textShadow) el.style.textShadow = style.textShadow;
+    if (style.lineHeight) el.style.lineHeight = style.lineHeight;
+    if (style.letterSpacing) el.style.letterSpacing = style.letterSpacing;
+    if (style.fontWeight) el.style.fontWeight = style.fontWeight;
+    if (style.textTransform) el.style.textTransform = style.textTransform;
     if (style.cssClass) el.classList.add(style.cssClass);
     if (!_editMode) el.style.overflow = 'hidden';
     el.style.boxSizing = 'border-box';

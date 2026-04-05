@@ -242,9 +242,13 @@
 
     var knotName = getCurrentKnot();
     if (_dragging._finalX !== undefined) {
-      window.designerData.updateWidget(knotName, _dragging.widgetId, {
-        rect: { x: _dragging._finalX, y: _dragging._finalY }
-      });
+      var oldRect = { x: _dragging.startRect.x, y: _dragging.startRect.y };
+      var newRect = { x: _dragging._finalX, y: _dragging._finalY };
+      window.designerData.updateWidget(knotName, _dragging.widgetId, { rect: newRect });
+      if (window.designerHistory) {
+        window.designerHistory.pushWidgetChange(knotName, _dragging.widgetId, 'Move widget',
+          { rect: oldRect }, { rect: newRect });
+      }
     }
 
     _dragging = null;
@@ -326,6 +330,10 @@
       window.designerData.updateWidget(knotName, _resizing.widgetId, {
         rect: _resizing._finalRect
       });
+      if (window.designerHistory) {
+        window.designerHistory.pushWidgetChange(knotName, _resizing.widgetId, 'Resize widget',
+          { rect: _resizing.startRect }, { rect: _resizing._finalRect });
+      }
     }
 
     _resizing = null;
@@ -367,10 +375,13 @@
   function deleteSelected() {
     var knotName = getCurrentKnot();
     _selected.forEach(function (widgetId) {
+      var widget = window.designerData.getWidget(knotName, widgetId);
       window.designerData.removeWidget(knotName, widgetId);
+      if (widget && window.designerHistory) {
+        window.designerHistory.pushWidgetRemove(knotName, widget);
+      }
     });
     clearSelection();
-    // Trigger scene refresh
     if (window.designerPanel) window.designerPanel.refreshPreview();
   }
 
