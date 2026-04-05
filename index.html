@@ -243,10 +243,17 @@
         <div class="designer-content">
           <div id="designer-canvas" class="designer-canvas"></div>
           <div id="designer-right-panel" class="designer-right-panel">
-            <div id="designer-widget-panel" class="designer-widget-panel">
+            <div class="ds-right-tabs">
+              <button class="ds-right-tab active" data-ds-tab="widgets">Widgets</button>
+              <button class="ds-right-tab" data-ds-tab="director">Director</button>
+            </div>
+            <div id="designer-widget-panel" class="designer-widget-panel ds-tab-content" data-ds-tab-content="widgets">
               <div class="ds-widget-empty">
                 <p>Select a knot and apply a template to start designing.</p>
               </div>
+            </div>
+            <div id="ds-director-tab-content" class="ds-tab-content" data-ds-tab-content="director" style="display:none">
+              <div class="ds-director-empty">No steps. Select a knot first.</div>
             </div>
           </div>
         </div>
@@ -1039,7 +1046,8 @@
   <script src="designer-templates.js?v=1"></script>
   <script src="designer-renderer.js?v=1"></script>
   <script src="designer-canvas.js?v=1"></script>
-  <script src="designer-panel.js?v=2"></script>
+  <script src="designer-director.js?v=1"></script>
+  <script src="designer-panel.js?v=3"></script>
   <script src="ai-store.js?v=18"></script>
   <script src="settings.js?v=18"></script>
   <script src="ai-providers.js?v=18"></script>

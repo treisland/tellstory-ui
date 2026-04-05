@@ -373,14 +373,34 @@
       var tmpl = window.designerTemplates.getTemplate(templateId || getSceneFile().defaultTemplate);
       if (tmpl && tmpl.widgets) {
         scene.widgets = JSON.parse(JSON.stringify(tmpl.widgets));
-        // Assign unique IDs to template widgets
+        // Assign unique IDs and build old→new ID map
+        var idMap = {};
         scene.widgets.forEach(function (w) {
           _widgetCounter++;
+          var oldId = w.id;
           w.id = 'w_' + _widgetCounter + '_' + Date.now();
+          idMap[oldId] = w.id;
         });
       }
       if (tmpl && tmpl.director) {
         scene.director = JSON.parse(JSON.stringify(tmpl.director));
+        // Remap widget IDs in director steps to match new widget IDs
+        if (idMap) {
+          scene.director.steps.forEach(function (step) {
+            if (step.trigger && step.trigger.widgetId && idMap[step.trigger.widgetId]) {
+              step.trigger.widgetId = idMap[step.trigger.widgetId];
+            }
+            (step.actions || []).forEach(function (action) {
+              if (action.widgetId && idMap[action.widgetId]) {
+                action.widgetId = idMap[action.widgetId];
+              }
+            });
+            // Remap step IDs too
+            _stepCounter++;
+            var oldStepId = step.id;
+            step.id = 'step_' + _stepCounter + '_' + Date.now();
+          });
+        }
       }
     }
 

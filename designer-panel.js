@@ -99,9 +99,35 @@
     if (window.designerCanvas) {
       window.designerCanvas.init(dom.designerCanvas);
     }
+
+    // Tab switching
+    var tabs = document.querySelectorAll('.ds-right-tab');
+    for (var t = 0; t < tabs.length; t++) {
+      tabs[t].addEventListener('click', function () {
+        var tabName = this.dataset.dsTab;
+        switchRightTab(tabName);
+      });
+    }
   }
 
   var _sceneChangeTimer = null;
+
+  function switchRightTab(tabName) {
+    var tabs = document.querySelectorAll('.ds-right-tab');
+    var contents = document.querySelectorAll('.ds-tab-content');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].dataset.dsTab === tabName);
+    }
+    for (var j = 0; j < contents.length; j++) {
+      contents[j].style.display = contents[j].dataset.dsTabContent === tabName ? '' : 'none';
+    }
+
+    // Refresh director tab when switching to it
+    if (tabName === 'director' && _currentKnot && window.designerDirector) {
+      var directorContent = document.getElementById('ds-director-tab-content');
+      window.designerDirector.renderStepList(directorContent, _currentKnot);
+    }
+  }
 
   // ── Mode Toggle ────────────────────────────────────────────
 
@@ -248,7 +274,7 @@
         '<span class="ds-widget-icon">' + typeIcon + '</span>' +
         '<span class="ds-widget-name">' + w.type + '</span>' +
         '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
-        '<span class="ds-widget-visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
+        '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
         '</div>';
     });
 
@@ -261,6 +287,28 @@
       items[i].addEventListener('click', function () {
         var widgetId = this.dataset.widgetId;
         selectWidget(widgetId);
+      });
+    }
+
+    // Bind visibility toggle
+    var visBtns = dom.widgetPanel.querySelectorAll('.ds-widget-visibility');
+    for (var v = 0; v < visBtns.length; v++) {
+      visBtns[v].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w) return;
+        var newVisible = !w.visible;
+        window.designerData.updateWidget(_currentKnot, wid, { visible: newVisible });
+        // Update icon
+        this.innerHTML = newVisible ? '&#128065;' : '&#128064;';
+        // Update DOM element
+        var el = dom.designerCanvas && dom.designerCanvas.querySelector('[data-widget-id="' + wid + '"]');
+        if (el) {
+          el.style.opacity = newVisible ? '1' : '0';
+          el.style.pointerEvents = newVisible ? '' : 'none';
+        }
       });
     }
 
