@@ -208,6 +208,15 @@
         break;
       case 'panel':
         renderPanelWidget(el, widget, content);
+        // Root panels also render their children
+        if (_currentScene && _currentScene.widgets) {
+          var rpChildren = _currentScene.widgets
+            .filter(function (w) { return w.parentId === widget.id; })
+            .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+          for (var rpc = 0; rpc < rpChildren.length; rpc++) {
+            renderWidget(rpChildren[rpc], content, el);
+          }
+        }
         break;
       case 'speech-bubble':
         if (window.designerComic) {
@@ -499,13 +508,23 @@
 
   function renderPanelWidget(el, widget, content) {
     el.classList.add('ds-panel-container');
+    el.style.display = 'flex';
+    el.style.flexDirection = 'column';
+    el.style.overflow = 'hidden';
 
-    // If panel has children (inside a zone), they're rendered by the zone
-    // If standalone, show placeholder in edit mode
-    if (_editMode && !widget.parentId) {
+    // Check if panel has children
+    var hasChildren = false;
+    if (_currentScene && _currentScene.widgets) {
+      for (var ci = 0; ci < _currentScene.widgets.length; ci++) {
+        if (_currentScene.widgets[ci].parentId === widget.id) { hasChildren = true; break; }
+      }
+    }
+
+    // Show placeholder in edit mode when empty
+    if (_editMode && !hasChildren) {
       var ph = document.createElement('div');
       ph.className = 'ds-panel-placeholder';
-      ph.innerHTML = '<span>Panel — drop into a zone or add content</span>';
+      ph.innerHTML = '<span>Drop widgets here</span>';
       el.appendChild(ph);
     }
   }
@@ -1357,6 +1376,19 @@
       case 'variable-display': renderVariableWidget(el, widget); break;
       case 'media': renderMediaWidget(el, widget); break;
       case 'frame': renderFrameWidget(el, widget, content); break;
+      case 'panel':
+        renderPanelWidget(el, widget, content);
+        // Panels can contain children — render them inside the panel
+        if (_currentScene && _currentScene.widgets) {
+          var panelChildren = _currentScene.widgets
+            .filter(function (w) { return w.parentId === widget.id; })
+            .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+          for (var pc = 0; pc < panelChildren.length; pc++) {
+            var childEl = renderWidgetInZone(panelChildren[pc], content, el, { direction: 'column', gap: 1 });
+            if (childEl) el.appendChild(childEl);
+          }
+        }
+        break;
       case 'speech-bubble':
         if (window.designerComic) window.designerComic.renderSpeechBubble(el, widget, content);
         break;

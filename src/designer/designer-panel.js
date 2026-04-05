@@ -1555,6 +1555,18 @@
       defaults.rect.x = dropRect.x;
       defaults.rect.y = dropRect.y;
     }
+
+    // Set z-index above existing widgets so new ones appear on top
+    var maxZ = 0;
+    if (scene.widgets) {
+      for (var zi = 0; zi < scene.widgets.length; zi++) {
+        if ((scene.widgets[zi].zIndex || 0) > maxZ) maxZ = scene.widgets[zi].zIndex || 0;
+      }
+    }
+    if (!defaults.zIndex || defaults.zIndex <= maxZ) {
+      defaults.zIndex = maxZ + 1;
+    }
+
     var widget = (widgetType === 'zone')
       ? window.designerData.createZone(defaults)
       : window.designerData.createWidget(widgetType, defaults);
