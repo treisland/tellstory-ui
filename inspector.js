@@ -27,6 +27,7 @@
     }
 
     showKnotInspector(name);
+    TSCore.emit('knot:selected', { name: name });
   }
 
   function selectKnotQuiet(name) {
@@ -421,60 +422,64 @@
     var knot = state.parsedData.knots[name];
 
     // Add edit/delete buttons to each choice item
-    var choiceItems = dom.inspectorChoices.querySelectorAll('.choice-item');
-    choiceItems.forEach(function (item, idx) {
-      var actions = document.createElement('span');
-      actions.className = 'choice-item-actions';
-      actions.innerHTML =
-        '<button class="btn btn-link choice-edit-btn" data-idx="' + idx + '" title="Edit">E</button>' +
-        '<button class="btn btn-link choice-del-btn" data-idx="' + idx + '" title="Delete" style="color:var(--error)">X</button>';
-      item.appendChild(actions);
-    });
+    if (dom.inspectorChoices) {
+      var choiceItems = dom.inspectorChoices.querySelectorAll('.choice-item');
+      choiceItems.forEach(function (item, idx) {
+        var actions = document.createElement('span');
+        actions.className = 'choice-item-actions';
+        actions.innerHTML =
+          '<button class="btn btn-link choice-edit-btn" data-idx="' + idx + '" title="Edit">E</button>' +
+          '<button class="btn btn-link choice-del-btn" data-idx="' + idx + '" title="Delete" style="color:var(--error)">X</button>';
+        item.appendChild(actions);
+      });
 
-    dom.inspectorChoices.querySelectorAll('.choice-edit-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (window.editor && window.editor.editChoice) window.editor.editChoice(name, parseInt(btn.getAttribute('data-idx'), 10));
+      dom.inspectorChoices.querySelectorAll('.choice-edit-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (window.editor && window.editor.editChoice) window.editor.editChoice(name, parseInt(btn.getAttribute('data-idx'), 10));
+        });
       });
-    });
-    dom.inspectorChoices.querySelectorAll('.choice-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var idx = parseInt(btn.getAttribute('data-idx'), 10);
-        var choice = knot.choices[idx];
-        if (window.editor && window.editor.showConfirmDialog) {
-          window.editor.showConfirmDialog('Delete Choice', 'Delete choice "' + (choice ? choice.text : '') + '"?', '', function () {
-            if (window.editor.deleteChoice) window.editor.deleteChoice(name, idx);
-          });
-        }
+      dom.inspectorChoices.querySelectorAll('.choice-del-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var idx = parseInt(btn.getAttribute('data-idx'), 10);
+          var choice = knot.choices[idx];
+          if (window.editor && window.editor.showConfirmDialog) {
+            window.editor.showConfirmDialog('Delete Choice', 'Delete choice "' + (choice ? choice.text : '') + '"?', '', function () {
+              if (window.editor.deleteChoice) window.editor.deleteChoice(name, idx);
+            });
+          }
+        });
       });
-    });
+    }
 
     // Add delete buttons to variable items
-    var varItems = dom.inspectorVarsSet.querySelectorAll('.var-item');
-    varItems.forEach(function (item) {
-      var varName = item.querySelector('.var-name');
-      if (varName) {
-        var vn = varName.textContent;
-        var actions = document.createElement('span');
-        actions.className = 'var-item-actions';
-        actions.innerHTML =
-          '<button class="btn btn-link var-del-btn" data-var="' + escapeHtml(vn) + '" title="Delete" style="color:var(--error)">X</button>';
-        item.appendChild(actions);
-      }
-    });
-
-    dom.inspectorVarsSet.querySelectorAll('.var-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var vn = btn.getAttribute('data-var');
-        if (window.editor && window.editor.showConfirmDialog) {
-          window.editor.showConfirmDialog('Delete Variable Mutation', 'Remove "' + vn + '" mutation from this knot?', '', function () {
-            if (window.editor.deleteVarMutation) window.editor.deleteVarMutation(name, vn);
-          });
+    if (dom.inspectorVarsSet) {
+      var varItems = dom.inspectorVarsSet.querySelectorAll('.var-item');
+      varItems.forEach(function (item) {
+        var varName = item.querySelector('.var-name');
+        if (varName) {
+          var vn = varName.textContent;
+          var actions = document.createElement('span');
+          actions.className = 'var-item-actions';
+          actions.innerHTML =
+            '<button class="btn btn-link var-del-btn" data-var="' + escapeHtml(vn) + '" title="Delete" style="color:var(--error)">X</button>';
+          item.appendChild(actions);
         }
       });
-    });
+
+      dom.inspectorVarsSet.querySelectorAll('.var-del-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var vn = btn.getAttribute('data-var');
+          if (window.editor && window.editor.showConfirmDialog) {
+            window.editor.showConfirmDialog('Delete Variable Mutation', 'Remove "' + vn + '" mutation from this knot?', '', function () {
+              if (window.editor.deleteVarMutation) window.editor.deleteVarMutation(name, vn);
+            });
+          }
+        });
+      });
+    }
   });
 
   // ── Public API ───────────────────────────────────────────

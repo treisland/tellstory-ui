@@ -21,7 +21,10 @@
     characters: [],
     heatmapActive: false,
     heatmapCharacter: null,
-    editingCharacterIdx: -1
+    editingCharacterIdx: -1,
+    designerMode: false,
+    sceneData: null,
+    selectedWidget: null
   };
 
   // ── DOM Cache ────────────────────────────────────────────
@@ -102,7 +105,7 @@
     TYPE_DISPLAY_NAMES[k] = KNOT_TYPE_REGISTRY[k].displayName;
   });
 
-  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
+  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP', 'BACKGROUND', 'MUSIC', 'LAYOUT'];
 
   // ── Shared Helpers ───────────────────────────────────────
 

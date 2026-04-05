@@ -121,6 +121,7 @@
       </div>
     </nav>
     <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
+    <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer">&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-actions">
       <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
@@ -227,6 +228,29 @@
           <p class="empty-hint">You can also drag and drop an .ink file here</p>
         </div>
       </main>
+
+      <!-- DESIGNER: Scene canvas (hidden by default, shown in designer mode) -->
+      <div id="designer-container" class="designer-container">
+        <div id="designer-toolbar" class="designer-toolbar">
+          <span id="designer-scene-label" class="designer-scene-label">No scene selected</span>
+          <select id="designer-template-picker" class="designer-template-picker">
+            <option value="">— Select Template —</option>
+          </select>
+          <div class="designer-toolbar-spacer"></div>
+          <button class="btn btn-small" id="designer-play-btn" title="Play from start">&#9654; Play</button>
+          <button class="btn btn-small" id="designer-stop-btn" title="Stop playback" style="display:none">&#9632; Stop</button>
+        </div>
+        <div class="designer-content">
+          <div id="designer-canvas" class="designer-canvas"></div>
+          <div id="designer-right-panel" class="designer-right-panel">
+            <div id="designer-widget-panel" class="designer-widget-panel">
+              <div class="ds-widget-empty">
+                <p>Select a knot and apply a template to start designing.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Output Panel (VS Code-style bottom panel) -->
       <div id="output-panel" class="output-panel" hidden>
@@ -1009,6 +1033,12 @@
   <script src="events.js?v=18"></script>
   <script src="export.js?v=18"></script>
   <script src="ink-full.js?v=18"></script>
+  <!-- Designer modules -->
+  <script src="designer-data.js?v=1"></script>
+  <script src="designer-assets.js?v=1"></script>
+  <script src="designer-templates.js?v=1"></script>
+  <script src="designer-renderer.js?v=1"></script>
+  <script src="designer-panel.js?v=1"></script>
   <script src="ai-store.js?v=18"></script>
   <script src="settings.js?v=18"></script>
   <script src="ai-providers.js?v=18"></script>

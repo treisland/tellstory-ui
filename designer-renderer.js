@@ -1,0 +1,927 @@
+/* ============================================================
+   TellStory Designer — Standalone DOM Scene Renderer
+   Renders scenes with widgets, Ink binding, director execution.
+   Can run standalone for game export or inside the editor canvas.
+   Exposes: window.designerRenderer
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var _activeDirector = null;
+  var _activeTimers = [];
+  var _editMode = false;
+  var _onChoiceCallback = null;
+  var _currentKnot = null;
+  var _story = null;
+  var _cachedInkJs = null;
+
+  // Pre-fetch inkjs for compilation
+  fetch('ink-full.js').then(function (r) { return r.text(); }).then(function (t) { _cachedInkJs = t; });
+
+  // ── Ink Compilation ────────────────────────────────────────
+
+  function compileInk(source) {
+    if (!window.inkjs) throw new Error('inkjs not loaded');
+    var compiler = new inkjs.Compiler(source);
+    var compiled = compiler.Compile();
+    return new inkjs.Story(compiled.ToJson());
+  }
+
+  function ensureTopDivert(source) {
+    var hasTopDivert = /^\s*->\s*\w+/m.test(source);
+    if (!hasTopDivert) {
+      var firstHeader = source.match(/^===\s*(\w+)\s*===/m);
+      if (firstHeader) {
+        source = source.substring(0, firstHeader.index) + '-> ' + firstHeader[1] + '\n\n' + source.substring(firstHeader.index);
+      }
+    }
+    return source;
+  }
+
+  // ── Tag Parsing ────────────────────────────────────────────
+
+  function parseTags(tags) {
+    var info = { speaker: null, day: null, type: null, otherTags: [] };
+    if (!tags) return info;
+    for (var i = 0; i < tags.length; i++) {
+      var tag = tags[i];
+      var cm = tag.match(/^CHARACTER:\s*(.+)$/i);
+      var dm = tag.match(/^DAY:\s*(\d+)$/i);
+      var sm = tag.match(/^speaker:\s*(.+)$/i);
+      var tm = tag.match(/^TYPE:\s*(.+)$/i);
+      if (cm) info.speaker = cm[1].trim();
+      else if (sm) info.speaker = sm[1].trim();
+      else if (dm) info.day = dm[1];
+      else if (tm) info.type = tm[1].trim();
+      else if (!/^(?:DECISION|INVESTIGATION|TRANSITION|TRIGGER|MERGE|GATE)$/i.test(tag)) {
+        info.otherTags.push(tag);
+      }
+    }
+    return info;
+  }
+
+  // ── Collect Ink Content for Current Knot ───────────────────
+
+  function collectKnotContent(story) {
+    var paragraphs = [];
+    var allTags = [];
+    var tagInfo = { speaker: null, day: null, type: null, otherTags: [] };
+
+    while (story.canContinue) {
+      var text = story.Continue();
+      var tags = story.currentTags;
+      if (tags && tags.length > 0) {
+        var parsed = parseTags(tags);
+        allTags = allTags.concat(tags);
+        if (parsed.speaker) tagInfo.speaker = parsed.speaker;
+        if (parsed.day) tagInfo.day = parsed.day;
+        if (parsed.type) tagInfo.type = parsed.type;
+        tagInfo.otherTags = tagInfo.otherTags.concat(parsed.otherTags);
+      }
+      if (text.trim()) {
+        paragraphs.push(text.trim());
+      }
+    }
+
+    return {
+      paragraphs: paragraphs,
+      choices: story.currentChoices || [],
+      tags: allTags,
+      tagInfo: tagInfo,
+      canContinue: story.canContinue
+    };
+  }
+
+  // ── Resolve Asset Sources ──────────────────────────────────
+
+  function resolveAssetSrc(ref) {
+    if (window.designerAssets && window.designerAssets.resolveAssetSrc) {
+      return window.designerAssets.resolveAssetSrc(ref);
+    }
+    return ref || '';
+  }
+
+  // ── Widget Rendering ───────────────────────────────────────
+
+  function renderWidget(widget, content, container) {
+    var el = document.createElement('div');
+    el.className = 'ds-widget ds-widget-' + widget.type;
+    el.dataset.widgetId = widget.id;
+    el.dataset.widgetType = widget.type;
+
+    // Position (percentage-based)
+    el.style.position = 'absolute';
+    el.style.left = widget.rect.x + '%';
+    el.style.top = widget.rect.y + '%';
+    el.style.width = widget.rect.w + '%';
+    el.style.height = widget.rect.h + '%';
+    el.style.zIndex = widget.zIndex || 1;
+
+    if (!widget.visible) {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+    }
+
+    // Apply widget style
+    applyWidgetStyle(el, widget.style);
+
+    // Render content based on type
+    switch (widget.type) {
+      case 'narration':
+        renderNarrationWidget(el, widget, content);
+        break;
+      case 'choices':
+        renderChoicesWidget(el, widget, content);
+        break;
+      case 'sprite':
+        renderSpriteWidget(el, widget, content);
+        break;
+      case 'image':
+        renderImageWidget(el, widget);
+        break;
+      case 'hotspot':
+        renderHotspotWidget(el, widget, content);
+        break;
+      case 'textbox':
+        renderTextboxWidget(el, widget, content);
+        break;
+      case 'variable-display':
+        renderVariableWidget(el, widget);
+        break;
+      case 'media':
+        renderMediaWidget(el, widget);
+        break;
+      case 'panel':
+        renderPanelWidget(el, widget);
+        break;
+    }
+
+    container.appendChild(el);
+    return el;
+  }
+
+  function applyWidgetStyle(el, style) {
+    if (!style) return;
+    if (style.backgroundColor) el.style.backgroundColor = style.backgroundColor;
+    if (style.borderRadius) el.style.borderRadius = style.borderRadius + 'px';
+    if (style.border) el.style.border = style.border;
+    if (style.opacity !== undefined && style.opacity !== null && style.opacity !== 1) el.style.opacity = style.opacity;
+    if (style.fontFamily) el.style.fontFamily = style.fontFamily;
+    if (style.fontSize) el.style.fontSize = style.fontSize + 'px';
+    if (style.color) el.style.color = style.color;
+    if (style.padding !== undefined && style.padding !== null) el.style.padding = style.padding + 'px';
+    if (style.boxShadow) el.style.boxShadow = style.boxShadow;
+    if (style.cssClass) el.classList.add(style.cssClass);
+    el.style.overflow = 'hidden';
+    el.style.boxSizing = 'border-box';
+  }
+
+  function renderNarrationWidget(el, widget, content) {
+    if (!content || !content.paragraphs) return;
+    var binding = widget.binding || {};
+    var paragraphs = content.paragraphs;
+    var text = '';
+
+    if (binding.paragraphIndex !== undefined && binding.paragraphIndex !== null) {
+      text = paragraphs[binding.paragraphIndex] || '';
+    } else if (binding.paragraphRange) {
+      var start = binding.paragraphRange[0] || 0;
+      var end = binding.paragraphRange[1];
+      if (end === -1 || end === undefined) end = paragraphs.length;
+      text = paragraphs.slice(start, end).join('<br><br>');
+    } else {
+      text = paragraphs.join('<br><br>');
+    }
+
+    el.innerHTML = '<div class="ds-narration-text">' + text + '</div>';
+    if (widget.props && widget.props.autoScroll) {
+      el.style.overflowY = 'auto';
+    }
+  }
+
+  function renderChoicesWidget(el, widget, content) {
+    if (!content || !content.choices || content.choices.length === 0) {
+      el.style.display = 'none';
+      return;
+    }
+
+    var props = widget.props || {};
+    var layout = props.layout || 'vertical';
+    el.classList.add('ds-choices-' + layout);
+
+    content.choices.forEach(function (choice, i) {
+      var btn = document.createElement('button');
+      btn.className = 'ds-choice-btn';
+      btn.textContent = choice.text;
+
+      if (props.buttonStyle) {
+        applyWidgetStyle(btn, props.buttonStyle);
+      }
+
+      btn.addEventListener('click', function () {
+        if (!_story || !_story.currentChoices || _story.currentChoices.length === 0) return;
+        _story.ChooseChoiceIndex(i);
+        if (_onChoiceCallback) _onChoiceCallback(i, choice.text);
+        if (!_editMode) {
+          advanceStory(el.closest('.ds-scene-container'));
+        }
+      });
+
+      el.appendChild(btn);
+    });
+  }
+
+  function renderSpriteWidget(el, widget, content) {
+    var props = widget.props || {};
+    var src = '';
+
+    // Try to resolve from character portraits
+    if (widget.binding && widget.binding.source === 'character') {
+      var charKey = widget.binding.characterKey;
+      if (charKey && content && content.tagInfo && content.tagInfo.speaker) {
+        charKey = content.tagInfo.speaker.toLowerCase();
+      }
+      if (charKey && window.TSCore && window.TSCore.state.characters) {
+        var chars = window.TSCore.state.characters;
+        for (var i = 0; i < chars.length; i++) {
+          if ((chars[i].key || '').toLowerCase() === charKey || (chars[i].name || '').toLowerCase() === charKey) {
+            var mood = props.mood || 'default';
+            src = (chars[i].portraits && chars[i].portraits[mood]) || '';
+            break;
+          }
+        }
+      }
+    }
+
+    if (!src && props.assetRef) {
+      src = resolveAssetSrc(props.assetRef);
+    }
+
+    if (src) {
+      var img = document.createElement('img');
+      img.className = 'ds-sprite-img';
+      img.src = src;
+      img.alt = '';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'contain';
+      if (props.flipX) img.style.transform = 'scaleX(-1)';
+      img.onerror = function () { this.style.display = 'none'; };
+      el.appendChild(img);
+    }
+
+    el.style.backgroundColor = el.style.backgroundColor || 'transparent';
+  }
+
+  function renderImageWidget(el, widget) {
+    var props = widget.props || {};
+    var src = resolveAssetSrc(props.assetRef);
+
+    if (src) {
+      var img = document.createElement('img');
+      img.className = 'ds-image-fill';
+      img.src = src;
+      img.alt = '';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = props.fit || 'cover';
+      img.onerror = function () { this.style.display = 'none'; };
+      el.appendChild(img);
+    }
+  }
+
+  function renderHotspotWidget(el, widget, content) {
+    var props = widget.props || {};
+    el.style.cursor = props.cursor || 'pointer';
+
+    if (_editMode) {
+      // Show hotspot outline in edit mode
+      el.style.backgroundColor = 'rgba(74, 144, 217, 0.15)';
+      el.style.border = '2px dashed rgba(74, 144, 217, 0.5)';
+      var label = document.createElement('span');
+      label.className = 'ds-hotspot-label';
+      label.textContent = 'Hotspot';
+      el.appendChild(label);
+    } else {
+      el.style.backgroundColor = 'transparent';
+      el.style.border = 'none';
+    }
+
+    // Hover effect
+    if (props.hoverStyle) {
+      el.addEventListener('mouseenter', function () {
+        if (props.hoverStyle.backgroundColor) el.style.backgroundColor = props.hoverStyle.backgroundColor;
+        if (props.hoverStyle.border) el.style.border = props.hoverStyle.border;
+      });
+      el.addEventListener('mouseleave', function () {
+        if (!_editMode) {
+          el.style.backgroundColor = 'transparent';
+          el.style.border = 'none';
+        }
+      });
+    }
+
+    // Click binding
+    if (widget.binding) {
+      if (widget.binding.source === 'choice' && widget.binding.choiceIndex !== undefined) {
+        el.addEventListener('click', function () {
+          if (_story && content && content.choices && content.choices[widget.binding.choiceIndex]) {
+            _story.ChooseChoiceIndex(widget.binding.choiceIndex);
+            if (_onChoiceCallback) _onChoiceCallback(widget.binding.choiceIndex, content.choices[widget.binding.choiceIndex].text);
+            if (!_editMode) {
+              advanceStory(el.closest('.ds-scene-container'));
+            }
+          }
+        });
+      }
+    }
+  }
+
+  function renderTextboxWidget(el, widget, content) {
+    var props = widget.props || {};
+    var text = props.text || '';
+
+    // If bound to character, show character name
+    if (widget.binding && widget.binding.source === 'character') {
+      if (content && content.tagInfo && content.tagInfo.speaker) {
+        text = content.tagInfo.speaker;
+      }
+    }
+
+    if (text) {
+      var span = document.createElement('span');
+      span.className = 'ds-textbox-content';
+      span.textContent = text;
+      el.appendChild(span);
+    }
+  }
+
+  function renderVariableWidget(el, widget) {
+    var binding = widget.binding || {};
+    var props = widget.props || {};
+    var value = '';
+
+    if (_story && binding.variableName) {
+      try {
+        value = _story.variablesState[binding.variableName];
+      } catch (e) {
+        value = '?';
+      }
+    }
+
+    var display = (props.prefix || '') + value + (props.suffix || '');
+    el.textContent = display;
+  }
+
+  function renderMediaWidget(el, widget) {
+    var props = widget.props || {};
+    var src = resolveAssetSrc(props.assetRef);
+    if (!src) return;
+
+    var mediaType = (props.assetRef || '').match(/\.(mp4|webm|mov|avi)/i) ? 'video' : 'audio';
+    var media = document.createElement(mediaType);
+    media.className = 'ds-media-player';
+    media.src = src;
+    media.style.width = '100%';
+    media.style.height = '100%';
+    if (props.controls) media.controls = true;
+    if (props.loop) media.loop = true;
+    if (props.autoplay) {
+      media.autoplay = true;
+      media.muted = true; // browsers require muted for autoplay
+    }
+    el.appendChild(media);
+  }
+
+  function renderPanelWidget(el, widget) {
+    el.classList.add('ds-panel-container');
+  }
+
+  // ── Scene Rendering ────────────────────────────────────────
+
+  function renderScene(container, scene, story, options) {
+    var opts = options || {};
+    _story = story;
+    _editMode = opts.editMode || false;
+
+    // Clear container
+    container.innerHTML = '';
+    container.className = 'ds-scene-container';
+    if (scene.template) {
+      var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(scene.template);
+      if (tmpl && tmpl.cssClass) container.classList.add(tmpl.cssClass);
+    }
+
+    // Set canvas size with aspect ratio
+    var canvas = scene.canvas || { width: 1280, height: 720 };
+    container.style.position = 'relative';
+    container.style.width = '100%';
+    container.style.aspectRatio = canvas.width + ' / ' + canvas.height;
+    container.style.overflow = 'hidden';
+    container.style.maxHeight = '100%';
+
+    // Background
+    var bgSrc = resolveAssetSrc(scene.canvas.background);
+    if (bgSrc && (bgSrc.indexOf('data:') === 0 || bgSrc.indexOf('http') === 0 || bgSrc.indexOf('/') !== -1 || bgSrc.indexOf('.') !== -1)) {
+      container.style.backgroundImage = 'url(' + bgSrc + ')';
+      container.style.backgroundSize = scene.canvas.backgroundFit || 'cover';
+      container.style.backgroundPosition = 'center';
+    } else if (scene.canvas.background) {
+      container.style.backgroundColor = scene.canvas.background;
+    }
+
+    // Collect Ink content
+    var content = null;
+    if (story) {
+      content = collectKnotContent(story);
+    }
+
+    // Render widgets sorted by zIndex
+    var sortedWidgets = (scene.widgets || []).slice().sort(function (a, b) {
+      return (a.zIndex || 0) - (b.zIndex || 0);
+    });
+
+    sortedWidgets.forEach(function (widget) {
+      renderWidget(widget, content, container);
+    });
+
+    // If no content and story is over
+    if (story && !story.canContinue && (!content || content.choices.length === 0) && (!content || content.paragraphs.length === 0)) {
+      var endDiv = document.createElement('div');
+      endDiv.className = 'ds-end-card';
+      endDiv.innerHTML = '<h3>THE END</h3><p>Story complete.</p>';
+      container.appendChild(endDiv);
+    }
+
+    // Execute director script
+    if (!_editMode && scene.director && scene.director.steps.length > 0) {
+      executeDirector(scene.director, container, story, content);
+    }
+
+    return container;
+  }
+
+  // ── Fallback Text Renderer ─────────────────────────────────
+  // For knots without scene definitions — mirrors preview.js behavior
+
+  function renderFallback(container, story) {
+    _story = story;
+    _editMode = false;
+    container.innerHTML = '';
+    container.className = 'ds-scene-container ds-fallback';
+    container.style.position = 'relative';
+    container.style.width = '100%';
+    container.style.maxWidth = '700px';
+    container.style.margin = '0 auto';
+    container.style.padding = '24px';
+
+    var content = collectKnotContent(story);
+
+    // Render paragraphs
+    content.paragraphs.forEach(function (p) {
+      var div = document.createElement('div');
+      div.className = 'ds-fallback-passage';
+      div.textContent = p;
+      container.appendChild(div);
+    });
+
+    // Render choices
+    if (content.choices.length > 0) {
+      var choicesDiv = document.createElement('div');
+      choicesDiv.className = 'ds-fallback-choices';
+      content.choices.forEach(function (choice, i) {
+        var btn = document.createElement('button');
+        btn.className = 'ds-fallback-choice';
+        btn.textContent = choice.text;
+        btn.addEventListener('click', function () {
+          if (!_story || !_story.currentChoices || _story.currentChoices.length === 0) {
+            console.warn('[Designer] Choice click ignored — no current choices on story');
+            return;
+          }
+          if (i >= _story.currentChoices.length) {
+            console.warn('[Designer] Choice index', i, 'out of range, only', _story.currentChoices.length, 'choices');
+            return;
+          }
+          _story.ChooseChoiceIndex(i);
+          if (_onChoiceCallback) _onChoiceCallback(i, choice.text);
+          if (!_editMode) {
+            advanceStory(container);
+          }
+        });
+        choicesDiv.appendChild(btn);
+      });
+      container.appendChild(choicesDiv);
+    } else if (!story.canContinue) {
+      var endDiv = document.createElement('div');
+      endDiv.className = 'ds-end-card';
+      endDiv.innerHTML = '<h3>THE END</h3><p>Story complete.</p>';
+      container.appendChild(endDiv);
+    }
+  }
+
+  // ── Story Advancement ──────────────────────────────────────
+
+  function advanceStory(container) {
+    if (!_story || !container) return;
+
+    stopDirector();
+
+    // Always use fallback renderer during playback.
+    // The fallback calls collectKnotContent which drives story.Continue()
+    // and properly renders whatever the story's current state is.
+    renderFallback(container, _story);
+  }
+
+  // ── Director Execution Engine ──────────────────────────────
+
+  function executeDirector(script, container, story, content) {
+    stopDirector();
+    _activeDirector = script;
+
+    var steps = script.steps || [];
+    steps.forEach(function (step) {
+      // Check condition
+      if (step.condition && story) {
+        try {
+          var val = story.variablesState[step.condition];
+          if (!val) return; // condition not met
+        } catch (e) { /* ignore */ }
+      }
+
+      switch (step.trigger.type) {
+        case 'enter':
+          executeActions(step.actions, container);
+          break;
+        case 'auto':
+          var timer = setTimeout(function () {
+            executeActions(step.actions, container);
+          }, step.trigger.delayMs || 0);
+          _activeTimers.push(timer);
+          break;
+        case 'click':
+          var targetEl = container.querySelector('[data-widget-id="' + step.trigger.widgetId + '"]');
+          if (targetEl) {
+            targetEl.addEventListener('click', function onceClick() {
+              targetEl.removeEventListener('click', onceClick);
+              executeActions(step.actions, container);
+            });
+          }
+          break;
+        case 'media-end':
+          var mediaEl = container.querySelector('[data-widget-id="' + step.trigger.widgetId + '"] video, [data-widget-id="' + step.trigger.widgetId + '"] audio');
+          if (mediaEl) {
+            mediaEl.addEventListener('ended', function () {
+              executeActions(step.actions, container);
+            });
+          }
+          break;
+        case 'after-step':
+          // Handled by chaining — store callback for later
+          break;
+      }
+    });
+  }
+
+  function executeActions(actions, container) {
+    if (!actions || !container) return;
+
+    actions.forEach(function (action) {
+      var targetEl = action.widgetId ? container.querySelector('[data-widget-id="' + action.widgetId + '"]') : null;
+
+      switch (action.type) {
+        case 'show':
+          if (targetEl) {
+            targetEl.style.transition = buildTransition(action);
+            targetEl.style.opacity = '1';
+            targetEl.style.pointerEvents = '';
+            targetEl.classList.add('ds-visible');
+          }
+          break;
+
+        case 'hide':
+          if (targetEl) {
+            targetEl.style.transition = buildTransition(action);
+            targetEl.style.opacity = '0';
+            targetEl.style.pointerEvents = 'none';
+            targetEl.classList.remove('ds-visible');
+          }
+          break;
+
+        case 'move':
+          if (targetEl && action.toRect) {
+            targetEl.style.transition = 'all ' + (action.durationMs || 300) + 'ms ' + (action.easing || 'ease');
+            targetEl.style.left = action.toRect.x + '%';
+            targetEl.style.top = action.toRect.y + '%';
+            if (action.toRect.w) targetEl.style.width = action.toRect.w + '%';
+            if (action.toRect.h) targetEl.style.height = action.toRect.h + '%';
+          }
+          break;
+
+        case 'set-style':
+          if (targetEl && action.style) {
+            targetEl.style.transition = 'all ' + (action.durationMs || 300) + 'ms ease';
+            applyWidgetStyle(targetEl, action.style);
+          }
+          break;
+
+        case 'set-background':
+          if (action.background) {
+            container.style.transition = 'background ' + (action.durationMs || 300) + 'ms ease';
+            var bgSrc = resolveAssetSrc(action.background);
+            if (bgSrc.indexOf('.') !== -1 || bgSrc.indexOf('data:') === 0) {
+              container.style.backgroundImage = 'url(' + bgSrc + ')';
+            } else {
+              container.style.backgroundColor = action.background;
+            }
+          }
+          break;
+
+        case 'shake':
+          if (targetEl) {
+            targetEl.classList.add('ds-shake');
+            var shakeTimer = setTimeout(function () {
+              targetEl.classList.remove('ds-shake');
+            }, action.durationMs || 500);
+            _activeTimers.push(shakeTimer);
+          }
+          break;
+
+        case 'typewriter':
+          if (targetEl) {
+            var textEl = targetEl.querySelector('.ds-narration-text, .ds-textbox-content');
+            if (textEl) {
+              typewriterEffect(textEl, action.speedMs || 30);
+            }
+          }
+          break;
+
+        case 'play-media':
+          if (targetEl) {
+            var media = targetEl.querySelector('video, audio');
+            if (media) media.play();
+          }
+          break;
+
+        case 'pause-media':
+          if (targetEl) {
+            var media2 = targetEl.querySelector('video, audio');
+            if (media2) media2.pause();
+          }
+          break;
+
+        case 'wait':
+          // Handled by sequencer — no-op in parallel execution
+          break;
+
+        case 'emit':
+          if (action.event) {
+            TSCore.emit(action.event, action.data || {});
+          }
+          break;
+      }
+    });
+  }
+
+  function buildTransition(action) {
+    var transition = action.transition || 'fade';
+    var duration = action.durationMs || 300;
+    if (transition === 'none') return 'none';
+    if (transition === 'fade') return 'opacity ' + duration + 'ms ease';
+    if (transition === 'slide-up') return 'opacity ' + duration + 'ms ease, transform ' + duration + 'ms ease';
+    return 'all ' + duration + 'ms ease';
+  }
+
+  function typewriterEffect(el, speedMs) {
+    var fullText = el.textContent;
+    el.textContent = '';
+    el.style.visibility = 'visible';
+    var idx = 0;
+
+    function tick() {
+      if (idx < fullText.length) {
+        el.textContent += fullText.charAt(idx);
+        idx++;
+        var timer = setTimeout(tick, speedMs);
+        _activeTimers.push(timer);
+      }
+    }
+    tick();
+  }
+
+  function stopDirector() {
+    _activeTimers.forEach(function (t) { clearTimeout(t); });
+    _activeTimers = [];
+    _activeDirector = null;
+  }
+
+  // ── Full Game Playback ─────────────────────────────────────
+
+  function startGame(container, inkSource, sceneData, options) {
+    var opts = options || {};
+    stopDirector();
+
+    try {
+      var source = ensureTopDivert(inkSource);
+      var story = compileInk(source);
+      _story = story;
+      _onChoiceCallback = opts.onChoiceMade || null;
+
+      if (sceneData) {
+        window.TSCore.state.sceneData = sceneData;
+      }
+
+      // Scene-aware render loop.
+      // After each Continue cycle, detect knot name from Ink path.
+      // If knot has a designed scene, render it; otherwise use text fallback.
+      function renderPlayback() {
+        // Save state, peek to detect knot, then decide renderer
+        var savedState = story.state.ToJson();
+        var detectedKnot = '';
+
+        // Continue once to get into the knot and read path
+        if (story.canContinue) {
+          story.Continue();
+          var path = story.state.currentPathString || '';
+          detectedKnot = path.split('.')[0] || '';
+        }
+
+        // Restore so the chosen renderer gets full content
+        story.state.LoadJson(savedState);
+        _currentKnot = detectedKnot;
+
+        // Check for designed scene, or use default template
+        var scene = null;
+        if (detectedKnot && window.designerData) {
+          scene = window.designerData.getScene(detectedKnot);
+        }
+        if (!scene && window.designerData) {
+          var sf = window.designerData.getSceneFile();
+          if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {
+            var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(sf.defaultTemplate);
+            if (tmpl) {
+              scene = {
+                id: detectedKnot || '_playback',
+                template: sf.defaultTemplate,
+                canvas: JSON.parse(JSON.stringify(tmpl.canvas || { width: 1280, height: 720 })),
+                widgets: JSON.parse(JSON.stringify(tmpl.widgets || [])),
+                director: JSON.parse(JSON.stringify(tmpl.director || { steps: [], defaultTiming: {} }))
+              };
+              scene.canvas.background = scene.canvas.background || '#1a1a2e';
+              scene.canvas.backgroundFit = scene.canvas.backgroundFit || 'cover';
+            }
+          }
+        }
+
+        if (scene) {
+          // Render with visual template — wire choices to renderPlayback
+          _editMode = false;
+          _onChoiceCallback = opts.onChoiceMade || null;
+          renderScene(container, scene, story);
+
+          // Rebind all choice buttons in the scene to use renderPlayback
+          var choiceBtns = container.querySelectorAll('.ds-choice-btn');
+          for (var ci = 0; ci < choiceBtns.length; ci++) {
+            (function (btn, idx) {
+              // Clone to remove old listeners
+              var newBtn = btn.cloneNode(true);
+              btn.parentNode.replaceChild(newBtn, btn);
+              newBtn.addEventListener('click', function () {
+                if (!story.currentChoices || story.currentChoices.length === 0) return;
+                story.ChooseChoiceIndex(idx);
+                if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
+                renderPlayback();
+              });
+            })(choiceBtns[ci], ci);
+          }
+        } else {
+          // Text fallback
+          container.innerHTML = '';
+          container.className = 'ds-scene-container ds-fallback';
+          container.style.cssText = 'position:relative;width:100%;max-width:700px;margin:0 auto;padding:24px;background:var(--bg-body);color:var(--text);font-family:var(--font-sans);line-height:1.7;';
+
+          while (story.canContinue) {
+            var text = story.Continue();
+            if (text.trim()) {
+              var p = document.createElement('div');
+              p.className = 'ds-fallback-passage';
+              p.textContent = text.trim();
+              container.appendChild(p);
+            }
+          }
+
+          if (story.currentChoices.length > 0) {
+            var choicesDiv = document.createElement('div');
+            choicesDiv.className = 'ds-fallback-choices';
+            story.currentChoices.forEach(function (choice, i) {
+              var btn = document.createElement('button');
+              btn.className = 'ds-fallback-choice';
+              btn.textContent = choice.text;
+              btn.addEventListener('click', function () {
+                story.ChooseChoiceIndex(i);
+                if (_onChoiceCallback) _onChoiceCallback(i, choice.text);
+                renderPlayback();
+              });
+              choicesDiv.appendChild(btn);
+            });
+            container.appendChild(choicesDiv);
+          } else {
+            var endDiv = document.createElement('div');
+            endDiv.className = 'ds-end-card';
+            endDiv.innerHTML = '<h3>THE END</h3><p>Story complete.</p>';
+            container.appendChild(endDiv);
+          }
+        }
+      }
+
+      renderPlayback();
+    } catch (e) {
+      container.innerHTML = '<div class="ds-error"><strong>Compile Error</strong><pre>' +
+        TSCore.escapeHtml(e.message) + '</pre></div>';
+    }
+  }
+
+  // ── Single Knot Preview ────────────────────────────────────
+
+  function previewKnot(container, knotName, options) {
+    var opts = options || {};
+    var state = window.TSCore.state;
+
+    if (!state.rawSource) {
+      container.innerHTML = '<div class="ds-placeholder">No story loaded</div>';
+      return;
+    }
+
+    stopDirector();
+
+    try {
+      var source = state.rawSource;
+
+      // Replace or prepend the top-level divert to target this knot.
+      // Only replace the divert that appears BEFORE the first knot header.
+      var firstKnotIdx = source.search(/^===\s*\w+\s*===/m);
+      var preamble = firstKnotIdx > 0 ? source.substring(0, firstKnotIdx) : '';
+      var body = firstKnotIdx > 0 ? source.substring(firstKnotIdx) : source;
+
+      // Remove any existing top-level divert from preamble
+      preamble = preamble.replace(/^\s*->\s*\w+\s*$/m, '');
+      source = '-> ' + knotName + '\n' + preamble + body;
+
+      _story = compileInk(source);
+      _onChoiceCallback = opts.onChoiceMade || null;
+      _currentKnot = knotName;
+
+      var scene = window.designerData && window.designerData.getScene(knotName);
+      if (scene) {
+        renderScene(container, scene, _story, { editMode: opts.editMode || false });
+      } else {
+        renderFallback(container, _story);
+      }
+    } catch (e) {
+      container.innerHTML = '<div class="ds-error"><strong>Preview Error</strong><pre>' +
+        TSCore.escapeHtml(e.message) + '</pre></div>';
+    }
+  }
+
+  // ── Edit Mode ──────────────────────────────────────────────
+
+  function setEditMode(enabled) {
+    _editMode = enabled;
+  }
+
+  function highlightWidget(widgetId) {
+    var existing = document.querySelectorAll('.ds-widget-highlight');
+    for (var i = 0; i < existing.length; i++) {
+      existing[i].classList.remove('ds-widget-highlight');
+    }
+    if (widgetId) {
+      var el = document.querySelector('[data-widget-id="' + widgetId + '"]');
+      if (el) el.classList.add('ds-widget-highlight');
+    }
+  }
+
+  function getWidgetElement(widgetId) {
+    return document.querySelector('[data-widget-id="' + widgetId + '"]');
+  }
+
+  // ── Public API ─────────────────────────────────────────────
+
+  window.designerRenderer = {
+    renderScene: renderScene,
+    renderFallback: renderFallback,
+    advanceStory: advanceStory,
+    startGame: startGame,
+    previewKnot: previewKnot,
+    collectKnotContent: collectKnotContent,
+    parseTags: parseTags,
+    compileInk: compileInk,
+    setEditMode: setEditMode,
+    highlightWidget: highlightWidget,
+    getWidgetElement: getWidgetElement,
+    stopDirector: stopDirector,
+    onChoiceMade: function (cb) { _onChoiceCallback = cb; },
+    getCurrentKnot: function () { return _currentKnot; },
+    getStory: function () { return _story; }
+  };
+
+  console.log('[TellStory] designer-renderer.js loaded');
+})();
