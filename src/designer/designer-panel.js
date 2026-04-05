@@ -169,7 +169,7 @@
       });
     }
 
-    // Left panel tab switching (Widgets | Assets)
+    // Left panel tab switching (Widgets | Assets | Locations)
     var ltabs = document.querySelectorAll('.panel-tab[data-ds-ltab]');
     for (var lt = 0; lt < ltabs.length; lt++) {
       ltabs[lt].addEventListener('click', function () {
@@ -236,6 +236,9 @@
         var layersContent = document.getElementById('ds-layers-tab-content');
         if (layersContent) window.designerLayers.render(layersContent);
       }
+    } else if (tabName === 'locations') {
+      var locContent = document.getElementById('ds-locations-tab-content');
+      if (locContent) renderLocationMap(locContent);
     }
   }
 
@@ -1188,6 +1191,143 @@
       'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } }
     };
     return defaults[type] || {};
+  }
+
+  // ── Location Map ────────────────────────────────────────────
+
+  function collectLocations() {
+    var knots = state.parsedData && state.parsedData.knots;
+    if (!knots) return [];
+    var locSet = {};
+    Object.keys(knots).forEach(function (name) {
+      var loc = TSCore.getKnotMeta(knots[name], 'LOCATION') || TSCore.getKnotMeta(knots[name], 'BACKGROUND');
+      if (loc) {
+        var key = loc.toLowerCase();
+        if (!locSet[key]) locSet[key] = { name: loc, knots: [] };
+        locSet[key].knots.push(name);
+      }
+    });
+    return Object.keys(locSet).map(function (k) { return locSet[k]; });
+  }
+
+  function renderLocationMap(container) {
+    var locations = collectLocations();
+    var styleDoc = window.designerStyleDoc ? window.designerStyleDoc.getStyleDoc() : null;
+    var locationMap = (styleDoc && styleDoc.background && styleDoc.background.locationMap) || {};
+
+    var html = '<div class="ds-location-map">';
+    html += '<div class="ds-location-header">Location &rarr; Background Mapping</div>';
+    html += '<p class="ds-location-desc">Map <code># LOCATION:</code> tags to background images. Auto-generated scenes use these mappings.</p>';
+
+    if (locations.length === 0) {
+      html += '<div class="ds-location-empty">No <code># LOCATION:</code> tags found in your story. Add tags like <code># LOCATION: forest</code> to your knots.</div>';
+      html += '</div>';
+      container.innerHTML = html;
+      return;
+    }
+
+    locations.forEach(function (loc) {
+      var key = loc.name.toLowerCase();
+      var currentRef = locationMap[key] || '';
+      var knotList = loc.knots.length <= 3 ? loc.knots.join(', ') : loc.knots.slice(0, 3).join(', ') + ' +' + (loc.knots.length - 3) + ' more';
+
+      html += '<div class="ds-location-item" data-location="' + TSCore.escapeHtml(key) + '">';
+      html += '<div class="ds-location-name">' + TSCore.escapeHtml(loc.name) + '</div>';
+      html += '<div class="ds-location-knots" title="' + TSCore.escapeHtml(loc.knots.join(', ')) + '">Used in: ' + TSCore.escapeHtml(knotList) + '</div>';
+      html += '<div class="ds-location-mapping">';
+      html += '<select class="ds-location-asset-picker" data-location="' + TSCore.escapeHtml(key) + '">';
+      html += '<option value="">— No background —</option>';
+      html += '</select>';
+      html += '<button class="ds-location-browse" data-location="' + TSCore.escapeHtml(key) + '" title="Import image file">Browse</button>';
+      html += '</div>';
+      if (currentRef) {
+        html += '<div class="ds-location-preview" data-location="' + TSCore.escapeHtml(key) + '"></div>';
+      }
+      html += '</div>';
+    });
+
+    html += '</div>';
+    container.innerHTML = html;
+
+    // Populate asset dropdowns asynchronously
+    if (window.assetStore) {
+      window.assetStore.getAll(function (err, allAssets) {
+        var imageAssets = (allAssets || []).filter(function (a) { return a.category === 'image'; });
+        var selects = container.querySelectorAll('.ds-location-asset-picker');
+        for (var s = 0; s < selects.length; s++) {
+          var sel = selects[s];
+          var locKey = sel.dataset.location;
+          var currentVal = locationMap[locKey] || '';
+          imageAssets.forEach(function (a) {
+            var opt = document.createElement('option');
+            opt.value = '#asset:' + a.id;
+            opt.textContent = a.name;
+            if (currentVal === '#asset:' + a.id) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          // Also allow raw URL/color if current value isn't an asset ref
+          if (currentVal && currentVal.indexOf('#asset:') !== 0) {
+            var customOpt = document.createElement('option');
+            customOpt.value = currentVal;
+            customOpt.textContent = '(custom) ' + (currentVal.length > 30 ? currentVal.slice(0, 27) + '...' : currentVal);
+            customOpt.selected = true;
+            sel.appendChild(customOpt);
+          }
+        }
+
+        // Render previews for mapped locations
+        var previews = container.querySelectorAll('.ds-location-preview');
+        for (var p = 0; p < previews.length; p++) {
+          var prev = previews[p];
+          var ref = locationMap[prev.dataset.location];
+          if (ref) {
+            (function (el, assetRef) {
+              window.assetStore.resolve(assetRef, function (err, url) {
+                if (url) {
+                  el.innerHTML = '<img src="' + url + '" class="ds-location-thumb" alt="Preview">';
+                }
+              });
+            })(prev, ref);
+          }
+        }
+      });
+    }
+
+    // Bind select change events
+    var selects = container.querySelectorAll('.ds-location-asset-picker');
+    for (var i = 0; i < selects.length; i++) {
+      selects[i].addEventListener('change', function () {
+        var locKey = this.dataset.location;
+        var ref = this.value;
+        if (window.designerStyleDoc) {
+          window.designerStyleDoc.setLocationMapping(locKey, ref || null);
+        }
+        renderLocationMap(container);
+      });
+    }
+
+    // Bind browse buttons
+    var browseBtns = container.querySelectorAll('.ds-location-browse');
+    for (var b = 0; b < browseBtns.length; b++) {
+      browseBtns[b].addEventListener('click', function () {
+        var locKey = this.dataset.location;
+        var input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = function () {
+          if (!input.files.length || !window.assetStore) return;
+          window.assetStore.importFile(input.files[0], { tags: ['background', locKey] }, function (err, meta) {
+            if (!meta) return;
+            var ref = '#asset:' + meta.id;
+            if (window.designerStyleDoc) {
+              window.designerStyleDoc.setLocationMapping(locKey, ref);
+            }
+            renderLocationMap(container);
+          });
+        };
+        input.click();
+      });
+    }
   }
 
   // ── Playback ───────────────────────────────────────────────

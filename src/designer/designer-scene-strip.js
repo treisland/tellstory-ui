@@ -241,11 +241,22 @@
       // Name
       html += '<span class="ds-strip-name" title="' + TSCore.escapeHtml(name) + '">' + TSCore.escapeHtml(displayName) + '</span>';
 
-      // Scene indicator
+      // Scene status indicator (green=valid, orange=stale, blue=manual)
       if (hasScene) {
         var scene = window.designerData.getScene(name);
-        var templateLabel = scene.template || '';
-        html += '<span class="ds-strip-scene-badge" title="Has scene: ' + TSCore.escapeHtml(templateLabel) + '">&#9632;</span>';
+        var statusClass = 'ds-strip-status-manual';
+        var statusTitle = 'Manual scene';
+        if (scene.generated) {
+          var validation = window.designerSceneValidate ? window.designerSceneValidate.validateScene(name) : null;
+          if (validation && validation.stale) {
+            statusClass = 'ds-strip-status-stale';
+            statusTitle = 'Stale — Ink content changed';
+          } else {
+            statusClass = 'ds-strip-status-valid';
+            statusTitle = 'Auto-generated, up to date';
+          }
+        }
+        html += '<span class="ds-strip-status-dot ' + statusClass + '" title="' + TSCore.escapeHtml(statusTitle) + '">&#9679;</span>';
       }
 
       html += '</div>';
