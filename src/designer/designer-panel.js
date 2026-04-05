@@ -804,7 +804,7 @@
     html += '<div class="ds-palette">';
     html += '<div class="ds-palette-header">Drag to Add</div>';
     html += '<div class="ds-palette-grid">';
-    var types = ['zone', 'narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'speech-bubble'];
+    var types = ['zone', 'panel', 'narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'speech-bubble'];
     types.forEach(function (t) {
       html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
         '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
@@ -1556,7 +1556,7 @@
       'textbox': { rect: { x: 10, y: 10, w: 30, h: 10 }, style: { backgroundColor: 'rgba(10,10,30,0.8)', color: '#e0e0e0', padding: 8, borderRadius: 4 }, props: { text: 'Text here' } },
       'variable-display': { rect: { x: 80, y: 5, w: 15, h: 5 }, binding: { source: 'variable', variableName: '' }, style: { color: '#FFD700', fontSize: 14 } },
       'media': { rect: { x: 10, y: 10, w: 40, h: 30 }, props: { controls: true } },
-      'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } },
+      'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: 'rgba(20, 20, 40, 0.3)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 4 } },
       'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } },
       'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } },
       'zone': { rect: { x: 2, y: 2, w: 50, h: 40 }, zIndex: 10, style: {} }

@@ -207,7 +207,7 @@
         renderMediaWidget(el, widget);
         break;
       case 'panel':
-        renderPanelWidget(el, widget);
+        renderPanelWidget(el, widget, content);
         break;
       case 'speech-bubble':
         if (window.designerComic) {
@@ -497,10 +497,16 @@
     el.appendChild(media);
   }
 
-  function renderPanelWidget(el, widget) {
+  function renderPanelWidget(el, widget, content) {
     el.classList.add('ds-panel-container');
-    if (window.designerComic) {
-      window.designerComic.renderPanelGrid(el, widget);
+
+    // If panel has children (inside a zone), they're rendered by the zone
+    // If standalone, show placeholder in edit mode
+    if (_editMode && !widget.parentId) {
+      var ph = document.createElement('div');
+      ph.className = 'ds-panel-placeholder';
+      ph.innerHTML = '<span>Panel — drop into a zone or add content</span>';
+      el.appendChild(ph);
     }
   }
 

@@ -18,8 +18,8 @@
     // Don't reparent to self
     if (widgetId === zoneId) return;
 
-    // Prevent circular nesting — check if zoneId is a descendant of widgetId
-    if (widget.type === 'zone' && isDescendantOf(knotName, zoneId, widgetId)) return;
+    // Zones cannot be placed inside zones — only panels and content widgets
+    if (widget.type === 'zone') return;
 
     if (window.designerHistory) {
       window.designerHistory.pushSceneSnapshot(knotName, 'Move widget into zone');
@@ -79,22 +79,6 @@
         children[i].order = i;
       }
     }
-  }
-
-  // ── Ancestry Check (prevent circular nesting) ──────────────
-
-  function isDescendantOf(knotName, candidateId, ancestorId) {
-    // Walk up from candidateId — if we reach ancestorId, it's a descendant
-    var visited = {};
-    var current = candidateId;
-    while (current) {
-      if (current === ancestorId) return true;
-      if (visited[current]) return false; // cycle guard
-      visited[current] = true;
-      var w = window.designerData.getWidget(knotName, current);
-      current = w ? w.parentId : null;
-    }
-    return false;
   }
 
   // ── Zone Hit Testing ───────────────────────────────────────
@@ -252,7 +236,7 @@
     html += '</div>';
 
     // Additive split
-    html += '<div style="margin-top:6px"><button class="btn btn-small" id="ds-zone-split-btn" title="Add a child zone without replacing existing children">+ Add Child Zone</button></div>';
+    html += '<div style="margin-top:6px"><button class="btn btn-small" id="ds-zone-split-btn" title="Add an empty panel to this zone">+ Add Panel</button></div>';
     html += '</div>';
 
     container.innerHTML = html;
@@ -361,16 +345,15 @@
       window.designerHistory.pushSceneSnapshot(knotName, 'Zone layout: ' + layout.name);
     }
 
-    // Remove existing child zones (keep non-zone children — orphan them to root)
+    // Remove existing panel children (orphan non-panel children to root)
     var scene = window.designerData.getScene(knotName);
     if (scene && scene.widgets) {
       var toRemove = [];
       for (var r = 0; r < scene.widgets.length; r++) {
         if (scene.widgets[r].parentId === zoneId) {
-          if (scene.widgets[r].type === 'zone') {
+          if (scene.widgets[r].type === 'panel') {
             toRemove.push(scene.widgets[r].id);
           } else {
-            // Orphan non-zone children to root
             scene.widgets[r].parentId = null;
             scene.widgets[r].order = 0;
           }
@@ -381,24 +364,22 @@
       }
     }
 
-    // Create child zones from layout rects
+    // Create panels from layout rects
     var rects = layout.frames();
     for (var i = 0; i < rects.length; i++) {
       var fr = rects[i];
-      var childZone = window.designerData.createZone({
+      var panel = window.designerData.createWidget('panel', {
         rect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h },
-        name: layout.name + ' ' + (i + 1),
-        layout: { direction: 'column', gap: 1, align: 'stretch' }
+        style: {
+          backgroundColor: 'rgba(20, 20, 40, 0.3)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: fr.maskShape === 'circle' ? 999 : 4
+        },
+        label: layout.name + ' ' + (i + 1)
       });
-      childZone.parentId = zoneId;
-      childZone.order = i;
-
-      if (fr.maskShape) {
-        childZone.style = childZone.style || {};
-        childZone.style.borderRadius = fr.maskShape === 'circle' ? 999 : 0;
-      }
-
-      window.designerData.addWidget(knotName, childZone);
+      panel.parentId = zoneId;
+      panel.order = i;
+      window.designerData.addWidget(knotName, panel);
     }
 
     // Set parent layout direction based on pattern
@@ -428,22 +409,26 @@
     if (!knotName || !zoneId) return;
 
     if (window.designerHistory) {
-      window.designerHistory.pushSceneSnapshot(knotName, 'Add child zone');
+      window.designerHistory.pushSceneSnapshot(knotName, 'Add panel');
     }
 
     var siblings = window.designerData.getChildrenOf(knotName, zoneId);
-    var childZone = window.designerData.createZone({
+    var panel = window.designerData.createWidget('panel', {
       rect: { x: 0, y: 0, w: 100, h: 100 },
-      name: 'Zone ' + (siblings.length + 1),
-      layout: { direction: direction || 'column', gap: 1, align: 'stretch' }
+      style: {
+        backgroundColor: 'rgba(20, 20, 40, 0.3)',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
+        borderRadius: 4
+      },
+      label: 'Panel ' + (siblings.length + 1)
     });
-    childZone.parentId = zoneId;
-    childZone.order = siblings.length;
-    window.designerData.addWidget(knotName, childZone);
+    panel.parentId = zoneId;
+    panel.order = siblings.length;
+    window.designerData.addWidget(knotName, panel);
 
     if (window.designerPanel) {
       window.designerPanel.refreshPreview();
-      window.designerPanel.selectWidget(childZone.id);
+      window.designerPanel.selectWidget(panel.id);
     }
   }
 

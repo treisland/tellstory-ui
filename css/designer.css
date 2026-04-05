@@ -574,6 +574,30 @@
   border-color: var(--accent);
 }
 
+/* ── Panel (zone child) ───────────────────────────────────── */
+
+.ds-panel-container {
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ds-edit-mode .ds-panel-container {
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  min-height: 30px;
+}
+
+.ds-panel-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  text-align: center;
+  padding: 8px;
+}
+
 /* Play mode — zones invisible */
 .ds-scene-container:not(.ds-edit-mode) .ds-widget-zone {
   border: none !important;
