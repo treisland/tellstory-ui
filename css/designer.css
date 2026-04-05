@@ -90,6 +90,41 @@
   flex-shrink: 0;
 }
 
+/* ── Play Mode Toggle (Story / Game) ──────────────────────── */
+
+.play-mode-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.play-mode-btn {
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  line-height: 1.4;
+}
+
+.play-mode-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.play-mode-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.play-mode-btn + .play-mode-btn {
+  border-left: 1px solid var(--border);
+}
+
 .preview-canvas {
   flex: 1;
   overflow: auto;

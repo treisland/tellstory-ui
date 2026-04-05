@@ -1374,44 +1374,77 @@
     }
   }
 
-  // ── Preview Workspace (standalone playback) ────────────────
+  // ── Play Workspace (standalone playback) ─────────────────
 
   var _previewPlaying = false;
+  var _playMode = 'game'; // 'story' or 'game'
 
   function initPreviewWorkspace() {
     var playBtn = document.getElementById('preview-play-btn');
     var stopBtn = document.getElementById('preview-stop-btn');
+    var restartBtn = document.getElementById('preview-restart-btn');
     var canvas = document.getElementById('preview-canvas');
     var knotLabel = document.getElementById('preview-knot-label');
+    var storyModeBtn = document.getElementById('play-mode-story');
+    var gameModeBtn = document.getElementById('play-mode-game');
 
-    if (playBtn) {
-      playBtn.addEventListener('click', function () {
-        if (!state.rawSource || !canvas) return;
-        _previewPlaying = true;
-        playBtn.style.display = 'none';
-        if (stopBtn) stopBtn.style.display = '';
+    // Mode toggle
+    function setPlayMode(mode) {
+      _playMode = mode;
+      if (storyModeBtn) storyModeBtn.classList.toggle('active', mode === 'story');
+      if (gameModeBtn) gameModeBtn.classList.toggle('active', mode === 'game');
+      // Restart playback in new mode if currently playing
+      if (_previewPlaying) {
+        startPreviewPlayback();
+      }
+    }
 
-        var sceneData = window.designerData ? window.designerData.getSceneFile() : null;
+    if (storyModeBtn) {
+      storyModeBtn.addEventListener('click', function () { setPlayMode('story'); });
+    }
+    if (gameModeBtn) {
+      gameModeBtn.addEventListener('click', function () { setPlayMode('game'); });
+    }
 
-        window.designerRenderer.startGame(canvas, state.rawSource, sceneData, {
-          onChoiceMade: function (idx, text) {
-            var current = window.designerRenderer.getCurrentKnot();
-            if (current && knotLabel) {
-              knotLabel.textContent = current;
-            }
-          }
-        });
+    function startPreviewPlayback() {
+      if (!state.rawSource || !canvas) return;
+      _previewPlaying = true;
+      if (playBtn) playBtn.style.display = 'none';
+      if (stopBtn) stopBtn.style.display = '';
+      if (restartBtn) restartBtn.style.display = '';
+
+      var sceneData = window.designerData ? window.designerData.getSceneFile() : null;
+      window.designerRenderer.startGame(canvas, state.rawSource, sceneData, {
+        textOnly: _playMode === 'story',
+        onChoiceMade: function (idx, text) {
+          var current = window.designerRenderer.getCurrentKnot();
+          if (current && knotLabel) knotLabel.textContent = current;
+        }
       });
     }
 
+    function stopPreviewPlayback() {
+      _previewPlaying = false;
+      window.designerRenderer.stopDirector();
+      if (playBtn) playBtn.style.display = '';
+      if (stopBtn) stopBtn.style.display = 'none';
+      if (restartBtn) restartBtn.style.display = 'none';
+      if (canvas) canvas.innerHTML = '';
+      if (knotLabel) knotLabel.textContent = '';
+    }
+
+    if (playBtn) {
+      playBtn.addEventListener('click', startPreviewPlayback);
+    }
+
     if (stopBtn) {
-      stopBtn.addEventListener('click', function () {
-        _previewPlaying = false;
-        window.designerRenderer.stopDirector();
-        if (playBtn) playBtn.style.display = '';
-        stopBtn.style.display = 'none';
-        if (canvas) canvas.innerHTML = '';
-        if (knotLabel) knotLabel.textContent = '';
+      stopBtn.addEventListener('click', stopPreviewPlayback);
+    }
+
+    if (restartBtn) {
+      restartBtn.addEventListener('click', function () {
+        stopPreviewPlayback();
+        startPreviewPlayback();
       });
     }
 
@@ -1419,11 +1452,11 @@
     if (window.workspace) {
       window.workspace.onActivate('preview', function () {
         // Auto-play on workspace activation
-        if (playBtn && state.rawSource) playBtn.click();
+        if (state.rawSource) startPreviewPlayback();
       });
       window.workspace.onDeactivate('preview', function () {
         // Stop playback when leaving
-        if (_previewPlaying && stopBtn) stopBtn.click();
+        if (_previewPlaying) stopPreviewPlayback();
       });
     }
   }

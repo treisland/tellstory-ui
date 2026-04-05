@@ -869,6 +869,7 @@
 
   function startGame(container, inkSource, sceneData, options) {
     var opts = options || {};
+    var textOnly = opts.textOnly || false;
     stopDirector();
 
     try {
@@ -877,7 +878,7 @@
       _story = story;
       _onChoiceCallback = opts.onChoiceMade || null;
 
-      if (sceneData) {
+      if (sceneData && !textOnly) {
         window.TSCore.state.sceneData = sceneData;
       }
 
@@ -938,25 +939,27 @@
           TSCore.emit('playback:knot-changed', { name: detectedKnot });
         }
 
-        // Check for designed scene, or use default template
+        // Check for designed scene, or use default template (skip in text-only mode)
         var scene = null;
-        if (detectedKnot && window.designerData) {
-          scene = window.designerData.getScene(detectedKnot);
-        }
-        if (!scene && window.designerData) {
-          var sf = window.designerData.getSceneFile();
-          if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {
-            var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(sf.defaultTemplate);
-            if (tmpl) {
-              scene = {
-                id: detectedKnot || '_playback',
-                template: sf.defaultTemplate,
-                canvas: JSON.parse(JSON.stringify(tmpl.canvas || { width: 1280, height: 720 })),
-                widgets: JSON.parse(JSON.stringify(tmpl.widgets || [])),
-                director: JSON.parse(JSON.stringify(tmpl.director || { steps: [], defaultTiming: {} }))
-              };
-              scene.canvas.background = scene.canvas.background || '#1a1a2e';
-              scene.canvas.backgroundFit = scene.canvas.backgroundFit || 'cover';
+        if (!textOnly) {
+          if (detectedKnot && window.designerData) {
+            scene = window.designerData.getScene(detectedKnot);
+          }
+          if (!scene && window.designerData) {
+            var sf = window.designerData.getSceneFile();
+            if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {
+              var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(sf.defaultTemplate);
+              if (tmpl) {
+                scene = {
+                  id: detectedKnot || '_playback',
+                  template: sf.defaultTemplate,
+                  canvas: JSON.parse(JSON.stringify(tmpl.canvas || { width: 1280, height: 720 })),
+                  widgets: JSON.parse(JSON.stringify(tmpl.widgets || [])),
+                  director: JSON.parse(JSON.stringify(tmpl.director || { steps: [], defaultTiming: {} }))
+                };
+                scene.canvas.background = scene.canvas.background || '#1a1a2e';
+                scene.canvas.backgroundFit = scene.canvas.backgroundFit || 'cover';
+              }
             }
           }
         }

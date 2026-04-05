@@ -126,15 +126,15 @@
         <div class="menu-dropdown">
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor">&#10003;</span> Editor</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
-          <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Preview</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Play</button>
         </div>
       </div>
     </nav>
-    <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
+    <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Play</button>
     <div class="ws-mode-bar">
       <button class="ws-mode-btn active" data-ws="editor" title="Ink Editor">Editor</button>
       <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
-      <button class="ws-mode-btn" data-ws="preview" title="Play Game">Preview</button>
+      <button class="ws-mode-btn" data-ws="preview" title="Play Test">Play</button>
     </div>
     <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
@@ -327,11 +327,17 @@
         </div>
       </div>
 
-      <!-- Preview Center: Full-screen playback -->
+      <!-- Play Center: Full-screen playback -->
       <div data-ws="preview" data-ws-slot="center" id="preview-container" class="preview-container" style="display:none">
         <div class="preview-toolbar">
-          <button class="btn btn-small" id="preview-play-btn">&#9654; Play from Start</button>
+          <div class="play-mode-toggle">
+            <button class="play-mode-btn" id="play-mode-story" title="Text-only story playthrough">Story</button>
+            <button class="play-mode-btn active" id="play-mode-game" title="Play with designed scenes and layouts">Game</button>
+          </div>
+          <div class="ds-toolbar-sep"></div>
+          <button class="btn btn-small btn-accent" id="preview-play-btn">&#9654; Play from Start</button>
           <button class="btn btn-small" id="preview-stop-btn" style="display:none">&#9632; Stop</button>
+          <button class="btn btn-small" id="preview-restart-btn" style="display:none" title="Restart from beginning">&#8635; Restart</button>
           <div class="designer-toolbar-spacer"></div>
           <span id="preview-knot-label" class="designer-scene-label"></span>
         </div>
