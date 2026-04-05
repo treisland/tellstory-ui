@@ -154,6 +154,11 @@
       case 'panel':
         renderPanelWidget(el, widget);
         break;
+      case 'speech-bubble':
+        if (window.designerComic) {
+          window.designerComic.renderSpeechBubble(el, widget, content);
+        }
+        break;
     }
 
     container.appendChild(el);
@@ -414,6 +419,9 @@
 
   function renderPanelWidget(el, widget) {
     el.classList.add('ds-panel-container');
+    if (window.designerComic) {
+      window.designerComic.renderPanelGrid(el, widget);
+    }
   }
 
   // ── Scene Rendering ────────────────────────────────────────

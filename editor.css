@@ -7843,6 +7843,218 @@ body.mode-fullscreen .ai-panel {
   transition: all 0.15s ease;
 }
 
+/* ── Scene Transitions ─────────────────────────────────────── */
+
+.ds-transition-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+@keyframes ds-trans-fade {
+  0% { background: rgba(0,0,0,0); }
+  50% { background: rgba(0,0,0,0.8); }
+  100% { background: rgba(0,0,0,0); }
+}
+
+@keyframes ds-trans-fade-black {
+  0% { opacity: 0; }
+  40% { opacity: 1; }
+  60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes ds-trans-slide-left {
+  0% { transform: translateX(0); background: rgba(0,0,0,0.6); }
+  100% { transform: translateX(-100%); background: rgba(0,0,0,0); }
+}
+
+@keyframes ds-trans-slide-right {
+  0% { transform: translateX(0); background: rgba(0,0,0,0.6); }
+  100% { transform: translateX(100%); background: rgba(0,0,0,0); }
+}
+
+@keyframes ds-trans-slide-up {
+  0% { transform: translateY(0); background: rgba(0,0,0,0.6); }
+  100% { transform: translateY(-100%); background: rgba(0,0,0,0); }
+}
+
+@keyframes ds-trans-slide-down {
+  0% { transform: translateY(0); background: rgba(0,0,0,0.6); }
+  100% { transform: translateY(100%); background: rgba(0,0,0,0); }
+}
+
+@keyframes ds-trans-zoom-in {
+  0% { transform: scale(1); background: rgba(0,0,0,0.5); }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes ds-trans-zoom-out {
+  0% { transform: scale(1); background: rgba(0,0,0,0.5); }
+  100% { transform: scale(0.5); opacity: 0; }
+}
+
+@keyframes ds-trans-wipe-left {
+  0% { clip-path: inset(0 0 0 0); background: rgba(0,0,0,0.8); }
+  100% { clip-path: inset(0 100% 0 0); background: rgba(0,0,0,0); }
+}
+
+@keyframes ds-trans-dissolve {
+  0% { opacity: 1; background: rgba(0,0,0,0.6); filter: blur(0); }
+  50% { opacity: 0.5; filter: blur(4px); }
+  100% { opacity: 0; filter: blur(0); }
+}
+
+.ds-trans-preview {
+  margin-top: 6px;
+}
+
+/* ── Comic Panel Grid ──────────────────────────────────────── */
+
+.ds-panel-cell {
+  background: var(--bg-input);
+  border-radius: 2px;
+  min-height: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-panel-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.ds-panel-layout-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 28px;
+  align-items: stretch;
+}
+
+.ds-panel-layout-btn:hover { border-color: var(--accent); }
+.ds-panel-layout-btn.active { border-color: var(--accent); background: var(--accent); }
+
+.ds-panel-layout-row {
+  display: flex;
+  gap: 1px;
+  flex: 1;
+}
+
+.ds-panel-layout-cell {
+  flex: 1;
+  background: var(--border);
+  min-height: 6px;
+  border-radius: 1px;
+}
+
+.ds-panel-layout-btn.active .ds-panel-layout-cell {
+  background: rgba(255,255,255,0.4);
+}
+
+/* ── Speech Bubble ─────────────────────────────────────────── */
+
+.ds-speech-bubble {
+  position: relative;
+}
+
+.ds-bubble-text {
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.ds-bubble-speaker {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.6;
+  margin-bottom: 2px;
+}
+
+.ds-bubble-tail {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ds-tail-bottom-left { bottom: -10px; left: 15%; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-bottom-center { bottom: -10px; left: 50%; margin-left: -8px; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-bottom-right { bottom: -10px; right: 15%; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-top-left { top: -10px; left: 15%; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-top-center { top: -10px; left: 50%; margin-left: -8px; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-top-right { top: -10px; right: 15%; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-left-center { left: -10px; top: 50%; margin-top: -6px; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 12px solid rgba(255,255,255,0.95); }
+.ds-tail-right-center { right: -10px; top: 50%; margin-top: -6px; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 12px solid rgba(255,255,255,0.95); }
+
+.ds-tail-thought {
+  border: none !important;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.95);
+}
+
+.ds-bubble-shout {
+  border-radius: 0 !important;
+  clip-path: polygon(5% 0%, 95% 5%, 100% 40%, 92% 95%, 8% 100%, 0% 55%);
+}
+
+/* ── Audio Panel ───────────────────────────────────────────── */
+
+.ds-audio-panel {
+  padding: 4px 0;
+}
+
+.ds-audio-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.ds-audio-track-name {
+  font-size: 11px;
+  color: var(--text);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-sfx-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--bg-surface);
+  border-radius: 3px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.ds-sfx-name {
+  flex: 1;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-sfx-trigger {
+  font-size: 10px;
+  color: var(--text-secondary);
+  background: var(--bg-input);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
 /* ── Effects Sliders ───────────────────────────────────────── */
 
 .ds-fx-sliders {
