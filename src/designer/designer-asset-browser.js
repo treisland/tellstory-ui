@@ -301,16 +301,34 @@
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         canvasEl.classList.add('ds-drop-active');
+
+        // Highlight frame widget under cursor
+        var frames = canvasEl.querySelectorAll('.ds-widget-frame');
+        for (var fi = 0; fi < frames.length; fi++) {
+          var fr = frames[fi].getBoundingClientRect();
+          var over = e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom;
+          frames[fi].classList.toggle('ds-frame-drag-over', over);
+        }
       }
     });
 
     canvasEl.addEventListener('dragleave', function () {
       canvasEl.classList.remove('ds-drop-active');
+      // Clear frame highlights
+      var highlighted = canvasEl.querySelectorAll('.ds-frame-drag-over');
+      for (var hi = 0; hi < highlighted.length; hi++) {
+        highlighted[hi].classList.remove('ds-frame-drag-over');
+      }
     });
 
     canvasEl.addEventListener('drop', function (e) {
       e.preventDefault();
       canvasEl.classList.remove('ds-drop-active');
+      // Clear frame highlights
+      var dragOverFrames = canvasEl.querySelectorAll('.ds-frame-drag-over');
+      for (var dfi = 0; dfi < dragOverFrames.length; dfi++) {
+        dragOverFrames[dfi].classList.remove('ds-frame-drag-over');
+      }
 
       var data = e.dataTransfer.getData('text/plain');
 
@@ -328,9 +346,9 @@
       if (data && data.indexOf('asset:') === 0) {
         var assetId = data.substring(6);
         // Check if dropped onto a frame widget — fill it instead of creating new widget
-        var dropTarget = e.target.closest ? e.target.closest('.ds-widget-frame') : null;
-        if (dropTarget && dropTarget.dataset.widgetId) {
-          fillFrameWithAsset(dropTarget.dataset.widgetId, assetId);
+        var frameTarget = findFrameAtPoint(e.clientX, e.clientY, canvasEl);
+        if (frameTarget) {
+          fillFrameWithAsset(frameTarget, assetId);
           _dragAssetId = null;
           return;
         }
@@ -342,23 +360,36 @@
       // Dropped from file system
       var files = e.dataTransfer.files;
       if (files && files.length > 0) {
-        var fileDropTarget = e.target.closest ? e.target.closest('.ds-widget-frame') : null;
+        var fileFrameTarget = findFrameAtPoint(e.clientX, e.clientY, canvasEl);
         for (var i = 0; i < files.length; i++) {
-          (function (file, frameTarget) {
+          (function (file, frameWidgetId, fileIdx) {
             window.designerAssets.importFromFile(file, function (err, entry) {
               if (entry) {
-                if (frameTarget && frameTarget.dataset.widgetId && i === 0) {
-                  fillFrameWithAsset(frameTarget.dataset.widgetId, entry.id);
+                if (frameWidgetId && fileIdx === 0) {
+                  fillFrameWithAsset(frameWidgetId, entry.id);
                 } else {
                   createWidgetFromAsset(entry.id, e, canvasEl);
                 }
                 render(); // Refresh browser
               }
             });
-          })(files[i], fileDropTarget);
+          })(files[i], fileFrameTarget, i);
         }
       }
     });
+  }
+
+  // Find a frame widget at a given screen coordinate by checking all frame rects
+  function findFrameAtPoint(clientX, clientY, canvasEl) {
+    var frames = canvasEl.querySelectorAll('.ds-widget-frame');
+    for (var i = frames.length - 1; i >= 0; i--) {
+      var rect = frames[i].getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right &&
+          clientY >= rect.top && clientY <= rect.bottom) {
+        return frames[i].dataset.widgetId || null;
+      }
+    }
+    return null;
   }
 
   function fillFrameWithAsset(widgetId, assetId) {
