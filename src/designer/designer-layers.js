@@ -11,6 +11,7 @@
   var _dragItem = null;       // widget ID being dragged
   var _dragOverId = null;     // widget ID being dragged over
   var _dragDirection = null;  // 'above' or 'below'
+  var _collapsedZones = {};   // zone ID → true if collapsed
 
   // ── Render Layer List ──────────────────────────────────────
 
@@ -30,14 +31,34 @@
       return;
     }
 
-    // Sort by z-index descending (top layer first)
-    var sorted = scene.widgets.slice().sort(function (a, b) {
+    // Partition into root widgets and children grouped by zone
+    var rootWidgets = [];
+    var childrenByZone = {};
+    for (var i = 0; i < scene.widgets.length; i++) {
+      var w = scene.widgets[i];
+      if (w.parentId) {
+        if (!childrenByZone[w.parentId]) childrenByZone[w.parentId] = [];
+        childrenByZone[w.parentId].push(w);
+      } else {
+        rootWidgets.push(w);
+      }
+    }
+
+    // Sort roots by z-index descending (top layer first)
+    rootWidgets.sort(function (a, b) {
       return (b.zIndex || 1) - (a.zIndex || 1);
     });
 
+    // Sort children within each zone by order
+    for (var zoneId in childrenByZone) {
+      childrenByZone[zoneId].sort(function (a, b) {
+        return (a.order || 0) - (b.order || 0);
+      });
+    }
+
     var selectedId = window.TSCore.state.selectedWidget;
     var html = '<div class="ds-layers-header">' +
-      '<span>Layers (' + sorted.length + ')</span>' +
+      '<span>Layers (' + scene.widgets.length + ')</span>' +
       '<div class="ds-layers-actions">' +
         '<button class="ds-layer-action-btn" id="ds-layer-front" title="Bring to Front">&#8679;</button>' +
         '<button class="ds-layer-action-btn" id="ds-layer-up" title="Move Up">&#8593;</button>' +
@@ -47,44 +68,92 @@
     '</div>';
 
     html += '<div class="ds-layer-list" id="ds-layer-list">';
-    for (var i = 0; i < sorted.length; i++) {
-      var w = sorted[i];
-      var typeLabel = w.label || getTypeLabel(w.type);
-      var typeIcon = getTypeIcon(w.type);
-      var isSelected = selectedId === w.id;
-      html += '<div class="ds-layer-item' + (isSelected ? ' selected' : '') + '" ' +
-        'data-widget-id="' + w.id + '" draggable="true">' +
-        '<span class="ds-layer-grip" title="Drag to reorder">&#9776;</span>' +
-        '<span class="ds-layer-icon">' + typeIcon + '</span>' +
-        '<span class="ds-layer-name">' + typeLabel + '</span>' +
-        '<span class="ds-layer-z">z:' + (w.zIndex || 1) + '</span>' +
-        '<button class="ds-layer-lock-btn' + (w.locked ? ' active' : '') + '" data-widget-id="' + w.id + '" title="' + (w.locked ? 'Unlock' : 'Lock') + '">' +
-          (w.locked ? '&#128274;' : '&#128275;') +
-        '</button>' +
-        '<button class="ds-layer-vis-btn' + (w.visible === false ? ' hidden-layer' : '') + '" data-widget-id="' + w.id + '" title="' + (w.visible === false ? 'Show' : 'Hide') + '">' +
-          (w.visible === false ? '&#128064;' : '&#128065;') +
-        '</button>' +
-      '</div>';
+    for (var ri = 0; ri < rootWidgets.length; ri++) {
+      var rw = rootWidgets[ri];
+      var isZone = rw.type === 'zone';
+      var children = isZone ? (childrenByZone[rw.id] || []) : [];
+      var isCollapsed = _collapsedZones[rw.id];
+
+      html += renderLayerItem(rw, selectedId, false, isZone, children.length, isCollapsed);
+
+      // Render children indented under zone
+      if (isZone && !isCollapsed) {
+        for (var ci = 0; ci < children.length; ci++) {
+          html += renderLayerItem(children[ci], selectedId, true, false, 0, false);
+        }
+      }
     }
     html += '</div>';
 
     _container.innerHTML = html;
-    bindEvents(knotName, sorted);
+    bindEvents(knotName, scene.widgets);
+  }
+
+  function renderLayerItem(w, selectedId, isChild, isZone, childCount, isCollapsed) {
+    var typeLabel = w.label || w.name || getTypeLabel(w.type);
+    var typeIcon = getTypeIcon(w.type);
+    var isSelected = selectedId === w.id;
+    var classes = 'ds-layer-item';
+    if (isSelected) classes += ' selected';
+    if (isChild) classes += ' ds-layer-child';
+    if (isZone) classes += ' ds-layer-zone';
+
+    var h = '<div class="' + classes + '" data-widget-id="' + w.id + '" draggable="true">';
+
+    if (isZone) {
+      h += '<span class="ds-layer-collapse" data-zone-id="' + w.id + '" title="' + (isCollapsed ? 'Expand' : 'Collapse') + '">' +
+        (isCollapsed ? '&#9654;' : '&#9660;') + '</span>';
+    } else {
+      h += '<span class="ds-layer-grip" title="Drag to reorder">&#9776;</span>';
+    }
+
+    h += '<span class="ds-layer-icon">' + typeIcon + '</span>' +
+      '<span class="ds-layer-name">' + typeLabel;
+    if (isZone && childCount > 0) {
+      h += ' <span class="ds-layer-badge">' + childCount + '</span>';
+    }
+    h += '</span>';
+
+    if (!isChild) {
+      h += '<span class="ds-layer-z">z:' + (w.zIndex || 1) + '</span>';
+    } else {
+      h += '<span class="ds-layer-z">#' + ((w.order || 0) + 1) + '</span>';
+    }
+
+    h += '<button class="ds-layer-lock-btn' + (w.locked ? ' active' : '') + '" data-widget-id="' + w.id + '" title="' + (w.locked ? 'Unlock' : 'Lock') + '">' +
+      (w.locked ? '&#128274;' : '&#128275;') +
+    '</button>' +
+    '<button class="ds-layer-vis-btn' + (w.visible === false ? ' hidden-layer' : '') + '" data-widget-id="' + w.id + '" title="' + (w.visible === false ? 'Show' : 'Hide') + '">' +
+      (w.visible === false ? '&#128064;' : '&#128065;') +
+    '</button></div>';
+
+    return h;
   }
 
   // ── Events ─────────────────────────────────────────────────
 
-  function bindEvents(knotName, sortedWidgets) {
+  function bindEvents(knotName, allWidgets) {
     if (!_container) return;
 
     // Click to select
     var items = _container.querySelectorAll('.ds-layer-item');
     for (var i = 0; i < items.length; i++) {
       items[i].addEventListener('click', function (e) {
-        if (e.target.closest('.ds-layer-lock-btn') || e.target.closest('.ds-layer-vis-btn')) return;
+        if (e.target.closest('.ds-layer-lock-btn') || e.target.closest('.ds-layer-vis-btn') || e.target.closest('.ds-layer-collapse')) return;
         var wid = this.dataset.widgetId;
         if (window.designerCanvas) window.designerCanvas.selectOne(wid);
         else if (window.designerPanel) window.designerPanel.selectWidget(wid);
+      });
+    }
+
+    // Collapse toggles for zones
+    var collapseBtns = _container.querySelectorAll('.ds-layer-collapse');
+    for (var c = 0; c < collapseBtns.length; c++) {
+      collapseBtns[c].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var zid = this.dataset.zoneId;
+        _collapsedZones[zid] = !_collapsedZones[zid];
+        render();
       });
     }
 
@@ -329,7 +398,7 @@
       'narration': 'Narration', 'choices': 'Choices', 'sprite': 'Sprite',
       'image': 'Image', 'hotspot': 'Hotspot', 'textbox': 'Text Box',
       'variable-display': 'Variable', 'media': 'Media', 'panel': 'Panel',
-      'speech-bubble': 'Speech Bubble'
+      'speech-bubble': 'Speech Bubble', 'zone': 'Zone'
     };
     return labels[type] || type;
   }
@@ -339,7 +408,7 @@
       'narration': '&#128172;', 'choices': '&#9776;', 'sprite': '&#128100;',
       'image': '&#128247;', 'hotspot': '&#128307;', 'textbox': '&#84;',
       'variable-display': '&#35;', 'media': '&#9654;', 'panel': '&#9638;',
-      'speech-bubble': '&#128488;'
+      'speech-bubble': '&#128488;', 'zone': '&#9641;'
     };
     return icons[type] || '&#9632;';
   }

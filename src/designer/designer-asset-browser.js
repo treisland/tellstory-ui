@@ -325,6 +325,11 @@
       for (var hi = 0; hi < highlighted.length; hi++) {
         highlighted[hi].classList.remove('ds-frame-drag-over');
       }
+      // Clear zone highlights
+      var zoneHighlighted = canvasEl.querySelectorAll('.ds-zone-drag-over');
+      for (var zhi = 0; zhi < zoneHighlighted.length; zhi++) {
+        zoneHighlighted[zhi].classList.remove('ds-zone-drag-over');
+      }
     });
 
     canvasEl.addEventListener('drop', function (e) {

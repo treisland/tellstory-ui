@@ -2655,6 +2655,44 @@
   border-bottom: 2px solid var(--accent);
 }
 
+.ds-layer-item.ds-layer-child {
+  padding-left: 28px;
+  font-size: 10px;
+  opacity: 0.9;
+}
+
+.ds-layer-item.ds-layer-zone {
+  background: rgba(74, 144, 217, 0.08);
+  border-left: 2px solid rgba(74, 144, 217, 0.4);
+}
+
+.ds-layer-collapse {
+  color: var(--text-secondary);
+  font-size: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.ds-layer-collapse:hover {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.ds-layer-badge {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  padding: 0 4px;
+  border-radius: 8px;
+  margin-left: 4px;
+  line-height: 14px;
+  vertical-align: middle;
+}
+
 .ds-layer-grip {
   color: var(--text-secondary);
   font-size: 10px;
