@@ -227,10 +227,11 @@
     });
     html += '</div></div>';
 
-    // Split zone layouts
-    html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Split Zone</div>';
+    // Zone layout (replaces children with a predefined arrangement)
+    html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Zone Layout</div>';
     html += '<div class="ds-zone-size-presets">';
-    var splits = [
+    var layouts = [
+      { id: 'single', name: 'Single' },
       { id: 'split-h', name: '2 Columns' },
       { id: 'split-v', name: '2 Rows' },
       { id: 'grid-2x2', name: '2×2 Grid' },
@@ -238,13 +239,21 @@
       { id: 'hero-2', name: 'Hero + 2' },
       { id: 'hero-3', name: 'Hero + 3' },
       { id: 'sidebar', name: 'Sidebar' },
-      { id: 'top-wide', name: 'Top + Row' },
+      { id: 'filmstrip', name: 'Filmstrip' },
       { id: 'portrait-row', name: 'Portraits' }
     ];
-    splits.forEach(function (s) {
-      html += '<button class="ds-zone-split-btn" data-split="' + s.id + '" title="Split into ' + s.name + '">' + s.name + '</button>';
+
+    // Highlight current layout if set
+    var currentLayout = widget.layout && widget.layout.appliedLayout || '';
+    layouts.forEach(function (l) {
+      var active = currentLayout === l.id ? ' active' : '';
+      html += '<button class="ds-zone-layout-btn' + active + '" data-layout="' + l.id + '" title="' + l.name + '">' + l.name + '</button>';
     });
-    html += '</div></div>';
+    html += '</div>';
+
+    // Additive split
+    html += '<div style="margin-top:6px"><button class="btn btn-small" id="ds-zone-split-btn" title="Add a child zone without replacing existing children">+ Add Child Zone</button></div>';
+    html += '</div>';
 
     container.innerHTML = html;
 
@@ -323,29 +332,57 @@
       });
     }
 
-    // Split zone buttons
-    var splitBtns = container.querySelectorAll('.ds-zone-split-btn');
-    for (var si = 0; si < splitBtns.length; si++) {
-      splitBtns[si].addEventListener('click', function () {
-        splitZone(knotName, widget.id, this.dataset.split);
+    // Layout buttons (replaces children)
+    var layoutBtns = container.querySelectorAll('.ds-zone-layout-btn');
+    for (var li = 0; li < layoutBtns.length; li++) {
+      layoutBtns[li].addEventListener('click', function () {
+        applyZoneLayout(knotName, widget.id, this.dataset.layout);
+      });
+    }
+
+    // Split button (additive)
+    var splitBtn = container.querySelector('#ds-zone-split-btn');
+    if (splitBtn) {
+      splitBtn.addEventListener('click', function () {
+        splitZone(knotName, widget.id, widget.layout && widget.layout.direction || 'column');
       });
     }
   }
 
-  // ── Split Zone into Child Zones ────────────────────────────
+  // ── Zone Layout (replaces children with predefined arrangement) ──
 
-  function splitZone(knotName, zoneId, layoutId) {
+  function applyZoneLayout(knotName, zoneId, layoutId) {
     if (!knotName || !zoneId || !window.designerStyleDoc) return;
 
     var layout = window.designerStyleDoc.getFrameLayout(layoutId);
     if (!layout) return;
 
     if (window.designerHistory) {
-      window.designerHistory.pushSceneSnapshot(knotName, 'Split zone: ' + layout.name);
+      window.designerHistory.pushSceneSnapshot(knotName, 'Zone layout: ' + layout.name);
     }
 
-    var rects = layout.frames();
+    // Remove existing child zones (keep non-zone children — orphan them to root)
+    var scene = window.designerData.getScene(knotName);
+    if (scene && scene.widgets) {
+      var toRemove = [];
+      for (var r = 0; r < scene.widgets.length; r++) {
+        if (scene.widgets[r].parentId === zoneId) {
+          if (scene.widgets[r].type === 'zone') {
+            toRemove.push(scene.widgets[r].id);
+          } else {
+            // Orphan non-zone children to root
+            scene.widgets[r].parentId = null;
+            scene.widgets[r].order = 0;
+          }
+        }
+      }
+      for (var d = 0; d < toRemove.length; d++) {
+        window.designerData.removeWidget(knotName, toRemove[d]);
+      }
+    }
 
+    // Create child zones from layout rects
+    var rects = layout.frames();
     for (var i = 0; i < rects.length; i++) {
       var fr = rects[i];
       var childZone = window.designerData.createZone({
@@ -364,7 +401,7 @@
       window.designerData.addWidget(knotName, childZone);
     }
 
-    // Set parent layout direction based on the split pattern
+    // Set parent layout direction based on pattern
     var parentZone = window.designerData.getWidget(knotName, zoneId);
     if (parentZone) {
       var hasWideTop = rects.length > 1 && rects[0].w > 80;
@@ -372,6 +409,7 @@
       parentZone.layout = parentZone.layout || {};
       parentZone.layout.direction = hasWideTop ? 'column' : (allSameH ? 'row' : 'column');
       parentZone.layout.gap = 1.5;
+      parentZone.layout.appliedLayout = layoutId;
       window.designerData.updateWidget(knotName, zoneId, { layout: parentZone.layout });
     }
 
@@ -380,7 +418,32 @@
       window.designerPanel.selectWidget(zoneId);
     }
     if (window.editor && window.editor.showToast) {
-      window.editor.showToast('Split into ' + rects.length + ' zones — ' + layout.name);
+      window.editor.showToast('Layout: ' + layout.name + ' (' + rects.length + ' zones)');
+    }
+  }
+
+  // ── Add Single Child Zone ──────────────────────────────────
+
+  function splitZone(knotName, zoneId, direction) {
+    if (!knotName || !zoneId) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(knotName, 'Add child zone');
+    }
+
+    var siblings = window.designerData.getChildrenOf(knotName, zoneId);
+    var childZone = window.designerData.createZone({
+      rect: { x: 0, y: 0, w: 100, h: 100 },
+      name: 'Zone ' + (siblings.length + 1),
+      layout: { direction: direction || 'column', gap: 1, align: 'stretch' }
+    });
+    childZone.parentId = zoneId;
+    childZone.order = siblings.length;
+    window.designerData.addWidget(knotName, childZone);
+
+    if (window.designerPanel) {
+      window.designerPanel.refreshPreview();
+      window.designerPanel.selectWidget(childZone.id);
     }
   }
 
@@ -388,6 +451,7 @@
 
   window.designerZones = {
     reparentWidget: reparentWidget,
+    applyZoneLayout: applyZoneLayout,
     splitZone: splitZone,
     detachWidget: detachWidget,
     reorderInZone: reorderInZone,
