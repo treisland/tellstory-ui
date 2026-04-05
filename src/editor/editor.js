@@ -2708,10 +2708,16 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Preview button
+    // Preview button — switch to Preview workspace (scene-aware playback)
     var btnPreview = document.getElementById('btn-preview');
     if (btnPreview) {
-      btnPreview.addEventListener('click', openPreview);
+      btnPreview.addEventListener('click', function () {
+        if (window.workspace) {
+          window.workspace.switchTo('preview');
+        } else {
+          openPreview();
+        }
+      });
     }
     var previewClose = document.getElementById('preview-close');
     if (previewClose) {

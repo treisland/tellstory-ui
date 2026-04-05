@@ -18,8 +18,18 @@
       canvas: { width: 1280, height: 720 },
 
       narration: {
-        rect: { x: 3, y: 72, w: 94, h: 25 },
-        style: { backgroundColor: 'rgba(10,10,30,0.85)', borderRadius: 8, fontSize: 16, color: '#e0e0e0', padding: 16, fontFamily: null },
+        rect: { x: 2, y: 68, w: 96, h: 30 },
+        style: {
+          backgroundColor: 'rgba(8, 8, 24, 0.92)',
+          borderRadius: 0,
+          border: 'none',
+          fontSize: 17,
+          color: '#e8e8f0',
+          padding: 20,
+          fontFamily: '"Segoe UI", "Helvetica Neue", sans-serif',
+          lineHeight: '1.7',
+          backdropFilter: 'blur(8px)'
+        },
         binding: { source: 'passage', paragraphRange: [0, -1] },
         zIndex: 10,
         props: { autoScroll: true }
@@ -27,8 +37,17 @@
 
       speaker: {
         show: true,
-        rect: { x: 5, y: 66, w: 22, h: 6 },
-        style: { backgroundColor: 'rgba(74,144,217,0.9)', borderRadius: 4, fontSize: 13, color: '#ffffff', padding: 4, fontFamily: null },
+        rect: { x: 4, y: 63, w: 20, h: 5 },
+        style: {
+          backgroundColor: 'rgba(74, 144, 217, 0.95)',
+          borderRadius: 3,
+          fontSize: 13,
+          fontWeight: '600',
+          color: '#ffffff',
+          padding: 5,
+          letterSpacing: '0.5px',
+          fontFamily: '"Segoe UI", sans-serif'
+        },
         zIndex: 11
       },
 
@@ -36,29 +55,35 @@
         layout: 'side-by-side',
         maxSlots: 2,
         positions: [
-          { rect: { x: 2, y: 8, w: 22, h: 62 }, flipX: false },
-          { rect: { x: 76, y: 8, w: 22, h: 62 }, flipX: true }
+          { rect: { x: 1, y: 5, w: 24, h: 63 }, flipX: false },
+          { rect: { x: 75, y: 5, w: 24, h: 63 }, flipX: true }
         ]
       },
 
       choices: {
-        rect: { x: 20, y: 28, w: 60, h: 42 },
-        style: { fontSize: 15, color: '#e0e0e0' },
+        rect: { x: 20, y: 25, w: 60, h: 42 },
+        style: { fontSize: 15, color: '#e0e0f0' },
         layout: 'vertical',
-        buttonStyle: { backgroundColor: 'rgba(22,33,62,0.9)', borderRadius: 6, border: '1px solid rgba(74,144,217,0.4)', padding: 12 },
+        buttonStyle: {
+          backgroundColor: 'rgba(18, 28, 55, 0.92)',
+          borderRadius: 4,
+          border: '1px solid rgba(74, 144, 217, 0.35)',
+          padding: 14,
+          backdropFilter: 'blur(4px)'
+        },
         mode: 'buttons',
         zIndex: 20
       },
 
       background: {
-        fallbackColor: '#1a1a2e',
+        fallbackColor: '#0e0e1a',
         locationMap: {},
         fit: 'cover'
       },
 
       typography: {
-        fontFamily: null,
-        narrationFontSize: 16,
+        fontFamily: '"Segoe UI", "Helvetica Neue", sans-serif',
+        narrationFontSize: 17,
         speakerFontSize: 13,
         choiceFontSize: 15
       },
@@ -67,7 +92,7 @@
         defaultTransition: 'fade',
         defaultDurationMs: 300,
         enterSequence: 'staggered',
-        staggerDelayMs: 200
+        staggerDelayMs: 150
       },
 
       knotTypeOverrides: {}
@@ -84,16 +109,35 @@
 
       narration: {
         mode: 'per-paragraph',
-        rect: { x: 5, y: 5, w: 90, h: 90 },
-        style: { backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 20, fontSize: 14, color: '#1a1a2e', padding: 12, fontFamily: null },
+        rect: { x: 5, y: 5, w: 90, h: 88 },
+        style: {
+          backgroundColor: 'rgba(255, 255, 255, 0.97)',
+          borderRadius: 16,
+          fontSize: 14,
+          color: '#1a1a2e',
+          padding: 14,
+          fontFamily: '"Comic Neue", "Segoe UI", sans-serif',
+          lineHeight: '1.5',
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)'
+        },
         zIndex: 10,
         props: {}
       },
 
       speaker: {
-        show: false,
-        rect: { x: 5, y: 66, w: 20, h: 6 },
-        style: { backgroundColor: '#333', borderRadius: 4, fontSize: 12, color: '#fff', padding: 4, fontFamily: null },
+        show: true,
+        rect: { x: 5, y: 0, w: 18, h: 5 },
+        style: {
+          backgroundColor: '#2a2a4a',
+          borderRadius: 3,
+          fontSize: 11,
+          fontWeight: '700',
+          color: '#ffffff',
+          padding: 3,
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          fontFamily: '"Segoe UI", sans-serif'
+        },
         zIndex: 11
       },
 
@@ -101,29 +145,35 @@
         layout: 'single-speaker',
         maxSlots: 1,
         positions: [
-          { rect: { x: 5, y: 20, w: 25, h: 50 }, flipX: false }
+          { rect: { x: 3, y: 15, w: 28, h: 55 }, flipX: false }
         ]
       },
 
       choices: {
-        rect: { x: 25, y: 75, w: 50, h: 20 },
+        rect: { x: 15, y: 72, w: 70, h: 24 },
         style: { fontSize: 14, color: '#1a1a2e' },
         layout: 'horizontal',
-        buttonStyle: { backgroundColor: '#ffffff', borderRadius: 8, border: '2px solid #2a2a4a', padding: 10 },
+        buttonStyle: {
+          backgroundColor: '#f0f4ff',
+          borderRadius: 8,
+          border: '2px solid #2a2a4a',
+          padding: 10,
+          fontWeight: '600'
+        },
         mode: 'buttons',
         zIndex: 20
       },
 
       background: {
-        fallbackColor: '#0f1628',
+        fallbackColor: '#e8e4dc',
         locationMap: {},
         fit: 'cover'
       },
 
       typography: {
-        fontFamily: null,
+        fontFamily: '"Comic Neue", "Segoe UI", sans-serif',
         narrationFontSize: 14,
-        speakerFontSize: 12,
+        speakerFontSize: 11,
         choiceFontSize: 14
       },
 
@@ -131,7 +181,7 @@
         defaultTransition: 'fade',
         defaultDurationMs: 200,
         enterSequence: 'staggered',
-        staggerDelayMs: 300
+        staggerDelayMs: 250
       },
 
       knotTypeOverrides: {}
@@ -143,12 +193,21 @@
       version: 1,
       preset: 'text-adventure',
       name: 'Text Adventure',
-      description: 'Minimal layout focused on text. Large narration area, simple choices below.',
+      description: 'Terminal-style layout focused on text. Large narration area, simple choices below.',
       canvas: { width: 1280, height: 720 },
 
       narration: {
-        rect: { x: 10, y: 5, w: 80, h: 60 },
-        style: { backgroundColor: 'rgba(10,10,30,0.6)', borderRadius: 6, fontSize: 18, color: '#d4d4d4', padding: 24, fontFamily: '"Courier New", monospace' },
+        rect: { x: 8, y: 3, w: 84, h: 62 },
+        style: {
+          backgroundColor: 'rgba(6, 6, 16, 0.75)',
+          borderRadius: 4,
+          fontSize: 16,
+          color: '#c8d8c8',
+          padding: 24,
+          fontFamily: '"Fira Code", "Cascadia Code", "Courier New", monospace',
+          lineHeight: '1.8',
+          border: '1px solid rgba(80, 200, 120, 0.15)'
+        },
         binding: { source: 'passage', paragraphRange: [0, -1] },
         zIndex: 10,
         props: { autoScroll: true }
@@ -156,8 +215,18 @@
 
       speaker: {
         show: true,
-        rect: { x: 10, y: 0, w: 30, h: 5 },
-        style: { backgroundColor: 'transparent', borderRadius: 0, fontSize: 11, color: '#50C878', padding: 2, fontFamily: '"Courier New", monospace' },
+        rect: { x: 8, y: 0, w: 25, h: 3 },
+        style: {
+          backgroundColor: 'transparent',
+          borderRadius: 0,
+          fontSize: 11,
+          fontWeight: '600',
+          color: '#50C878',
+          padding: 2,
+          fontFamily: '"Fira Code", "Courier New", monospace',
+          textTransform: 'uppercase',
+          letterSpacing: '1px'
+        },
         zIndex: 11
       },
 
@@ -168,25 +237,31 @@
       },
 
       choices: {
-        rect: { x: 10, y: 68, w: 80, h: 28 },
-        style: { fontSize: 16, color: '#50C878' },
+        rect: { x: 8, y: 68, w: 84, h: 29 },
+        style: { fontSize: 15, color: '#50C878' },
         layout: 'vertical',
-        buttonStyle: { backgroundColor: 'rgba(10,10,30,0.5)', borderRadius: 4, border: '1px solid #50C878', padding: 10 },
+        buttonStyle: {
+          backgroundColor: 'rgba(6, 6, 16, 0.7)',
+          borderRadius: 2,
+          border: '1px solid rgba(80, 200, 120, 0.3)',
+          padding: 10,
+          fontFamily: '"Fira Code", "Courier New", monospace'
+        },
         mode: 'buttons',
         zIndex: 20
       },
 
       background: {
-        fallbackColor: '#0a0a1e',
+        fallbackColor: '#080818',
         locationMap: {},
         fit: 'cover'
       },
 
       typography: {
-        fontFamily: '"Courier New", monospace',
-        narrationFontSize: 18,
+        fontFamily: '"Fira Code", "Cascadia Code", "Courier New", monospace',
+        narrationFontSize: 16,
         speakerFontSize: 11,
-        choiceFontSize: 16
+        choiceFontSize: 15
       },
 
       transitions: {
@@ -209,8 +284,17 @@
       canvas: { width: 1280, height: 720 },
 
       narration: {
-        rect: { x: 5, y: 78, w: 90, h: 18 },
-        style: { backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: 6, fontSize: 15, color: '#ffffff', padding: 12, fontFamily: null },
+        rect: { x: 3, y: 78, w: 94, h: 20 },
+        style: {
+          backgroundColor: 'rgba(0, 0, 0, 0.82)',
+          borderRadius: 0,
+          fontSize: 15,
+          color: '#f0f0f0',
+          padding: 14,
+          fontFamily: '"Segoe UI", sans-serif',
+          lineHeight: '1.6',
+          backdropFilter: 'blur(6px)'
+        },
         binding: { source: 'passage', paragraphRange: [0, -1] },
         zIndex: 10,
         props: { autoScroll: true }
@@ -218,8 +302,16 @@
 
       speaker: {
         show: true,
-        rect: { x: 5, y: 73, w: 20, h: 5 },
-        style: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 4, fontSize: 12, color: '#FFD700', padding: 3, fontFamily: null },
+        rect: { x: 3, y: 73, w: 18, h: 5 },
+        style: {
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          borderRadius: 3,
+          fontSize: 12,
+          fontWeight: '600',
+          color: '#FFD700',
+          padding: 4,
+          fontFamily: '"Segoe UI", sans-serif'
+        },
         zIndex: 11
       },
 
@@ -227,27 +319,32 @@
         layout: 'single-speaker',
         maxSlots: 1,
         positions: [
-          { rect: { x: 38, y: 15, w: 24, h: 58 }, flipX: false }
+          { rect: { x: 38, y: 12, w: 24, h: 60 }, flipX: false }
         ]
       },
 
       choices: {
-        rect: { x: 10, y: 10, w: 80, h: 60 },
-        style: { fontSize: 13, color: '#e0e0e0' },
+        rect: { x: 8, y: 8, w: 84, h: 62 },
+        style: { fontSize: 13, color: '#e0e8f0' },
         layout: 'vertical',
-        buttonStyle: { backgroundColor: 'rgba(74,144,217,0.15)', borderRadius: 4, border: '1px dashed rgba(74,144,217,0.4)', padding: 8 },
+        buttonStyle: {
+          backgroundColor: 'rgba(74, 144, 217, 0.12)',
+          borderRadius: 4,
+          border: '1px dashed rgba(74, 144, 217, 0.35)',
+          padding: 8
+        },
         mode: 'hotspots',
         zIndex: 15
       },
 
       background: {
-        fallbackColor: '#1a1a2e',
+        fallbackColor: '#141422',
         locationMap: {},
         fit: 'cover'
       },
 
       typography: {
-        fontFamily: null,
+        fontFamily: '"Segoe UI", sans-serif',
         narrationFontSize: 15,
         speakerFontSize: 12,
         choiceFontSize: 13
@@ -255,9 +352,9 @@
 
       transitions: {
         defaultTransition: 'fade',
-        defaultDurationMs: 400,
+        defaultDurationMs: 350,
         enterSequence: 'staggered',
-        staggerDelayMs: 150
+        staggerDelayMs: 120
       },
 
       knotTypeOverrides: {}
@@ -273,8 +370,19 @@
       canvas: { width: 1280, height: 720 },
 
       narration: {
-        rect: { x: 15, y: 60, w: 70, h: 30 },
-        style: { backgroundColor: 'transparent', borderRadius: 0, fontSize: 22, color: '#ffffff', padding: 20, fontFamily: '"Georgia", serif', textAlign: 'center', textShadow: '0 2px 8px rgba(0,0,0,0.8)' },
+        rect: { x: 12, y: 62, w: 76, h: 32 },
+        style: {
+          backgroundColor: 'transparent',
+          borderRadius: 0,
+          fontSize: 21,
+          color: '#ffffff',
+          padding: 24,
+          fontFamily: '"Playfair Display", "Georgia", serif',
+          textAlign: 'center',
+          lineHeight: '1.8',
+          textShadow: '0 1px 4px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.4)',
+          letterSpacing: '0.3px'
+        },
         binding: { source: 'passage', paragraphRange: [0, -1] },
         zIndex: 10,
         props: { autoScroll: false }
@@ -282,8 +390,20 @@
 
       speaker: {
         show: false,
-        rect: { x: 35, y: 55, w: 30, h: 5 },
-        style: { backgroundColor: 'transparent', borderRadius: 0, fontSize: 14, color: '#FFD700', padding: 2, fontFamily: '"Georgia", serif', textAlign: 'center' },
+        rect: { x: 30, y: 57, w: 40, h: 5 },
+        style: {
+          backgroundColor: 'transparent',
+          borderRadius: 0,
+          fontSize: 13,
+          fontWeight: '600',
+          color: '#FFD700',
+          padding: 2,
+          fontFamily: '"Segoe UI", sans-serif',
+          textAlign: 'center',
+          textTransform: 'uppercase',
+          letterSpacing: '2px',
+          textShadow: '0 1px 4px rgba(0,0,0,0.6)'
+        },
         zIndex: 11
       },
 
@@ -291,15 +411,23 @@
         layout: 'single-speaker',
         maxSlots: 1,
         positions: [
-          { rect: { x: 35, y: 5, w: 30, h: 55 }, flipX: false }
+          { rect: { x: 33, y: 3, w: 34, h: 58 }, flipX: false }
         ]
       },
 
       choices: {
-        rect: { x: 25, y: 40, w: 50, h: 50 },
-        style: { fontSize: 18, color: '#ffffff' },
+        rect: { x: 22, y: 38, w: 56, h: 52 },
+        style: { fontSize: 17, color: '#ffffff' },
         layout: 'vertical',
-        buttonStyle: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 0, border: '1px solid rgba(255,255,255,0.3)', padding: 14 },
+        buttonStyle: {
+          backgroundColor: 'rgba(255, 255, 255, 0.06)',
+          borderRadius: 2,
+          border: '1px solid rgba(255, 255, 255, 0.2)',
+          padding: 16,
+          textAlign: 'center',
+          backdropFilter: 'blur(4px)',
+          letterSpacing: '0.5px'
+        },
         mode: 'buttons',
         zIndex: 20
       },
@@ -311,17 +439,17 @@
       },
 
       typography: {
-        fontFamily: '"Georgia", serif',
-        narrationFontSize: 22,
-        speakerFontSize: 14,
-        choiceFontSize: 18
+        fontFamily: '"Playfair Display", "Georgia", serif',
+        narrationFontSize: 21,
+        speakerFontSize: 13,
+        choiceFontSize: 17
       },
 
       transitions: {
         defaultTransition: 'fade',
         defaultDurationMs: 600,
         enterSequence: 'staggered',
-        staggerDelayMs: 400
+        staggerDelayMs: 350
       },
 
       knotTypeOverrides: {}

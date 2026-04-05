@@ -94,6 +94,10 @@
   flex: 1;
   overflow: auto;
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a14;
 }
 
 /* ── Designer Toolbar ──────────────────────────────────────── */
@@ -222,6 +226,8 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #1a1a2e;
+  color: #e0e0e0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   border-radius: 4px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
@@ -246,8 +252,25 @@
 /* ── Narration Widget ──────────────────────────────────────── */
 
 .ds-narration-text {
-  line-height: 1.6;
+  line-height: 1.7;
   word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.ds-widget-narration {
+  overflow-y: auto;
+}
+
+/* Smooth scrollbar for narration */
+.ds-widget-narration::-webkit-scrollbar {
+  width: 4px;
+}
+.ds-widget-narration::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ds-widget-narration::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
 }
 
 .ds-narration-bar {
@@ -284,18 +307,22 @@
   width: 100%;
   text-align: left;
   cursor: pointer;
-  font-family: var(--font-sans);
+  color: inherit;
+  font-family: inherit;
   font-size: inherit;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  line-height: 1.5;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
 .ds-choice-btn:hover {
-  filter: brightness(1.2);
+  filter: brightness(1.25);
   transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .ds-choice-btn:active {
   transform: translateY(0);
+  filter: brightness(0.95);
 }
 
 .ds-choices-center {
@@ -412,21 +439,27 @@
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  padding: 32px;
-  background: rgba(10, 10, 30, 0.9);
-  border: 1px solid var(--border);
+  padding: 40px 48px;
+  background: rgba(10, 10, 30, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   z-index: 100;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
 }
 
 .ds-end-card h3 {
   color: #50C878;
-  font-size: 24px;
-  margin-bottom: 8px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin: 0 0 8px;
 }
 
 .ds-end-card p {
-  color: var(--text-secondary);
+  color: rgba(200, 200, 220, 0.7);
+  font-size: 14px;
+  margin: 0;
 }
 
 /* ── Error Display ─────────────────────────────────────────── */
@@ -477,40 +510,52 @@
 /* ── Fallback Renderer ─────────────────────────────────────── */
 
 .ds-fallback {
-  background: var(--bg-body);
-  color: var(--text);
-  font-family: var(--font-sans);
-  line-height: 1.7;
-  padding: 24px;
+  aspect-ratio: auto;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 32px 40px;
+  background: #12121e;
+  color: #d4d4d4;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 16px;
+  line-height: 1.8;
 }
 
 .ds-fallback-passage {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .ds-fallback-choices {
-  margin-top: 20px;
+  margin-top: 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 20px;
 }
 
 .ds-fallback-choice {
   display: block;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 10px 16px;
-  margin: 6px 0;
+  background: rgba(74, 144, 217, 0.08);
+  border: 1px solid rgba(74, 144, 217, 0.25);
+  color: #c8d8e8;
+  padding: 12px 18px;
+  margin: 8px 0;
   cursor: pointer;
-  font-size: 14px;
-  border-radius: 4px;
+  font-size: 15px;
+  border-radius: 6px;
   text-align: left;
   width: 100%;
-  font-family: var(--font-sans);
-  transition: border-color 0.15s ease;
+  font-family: inherit;
+  line-height: 1.5;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
 .ds-fallback-choice:hover {
-  background: var(--bg-hover);
-  border-color: var(--accent);
+  background: rgba(74, 144, 217, 0.18);
+  border-color: rgba(74, 144, 217, 0.5);
+  transform: translateY(-1px);
+}
+
+.ds-fallback-choice:active {
+  transform: translateY(0);
 }
 
 /* ── Designer Panel Collapse ──────────────────────────────── */

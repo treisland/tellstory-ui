@@ -457,16 +457,15 @@
     _story = story;
     _editMode = opts.editMode || false;
 
-    // Clear container — preserve existing classes (like ds-edit-mode)
+    // Clear container — reset all inline styles and classes to avoid stale state
     container.innerHTML = '';
-    container.classList.add('ds-scene-container');
-    // Remove old template classes but keep non-template classes
-    var keepClasses = [];
+    container.style.cssText = '';
+
+    // Preserve non-template classes (like ds-edit-mode)
+    var keepClasses = ['ds-scene-container'];
     for (var ci = 0; ci < container.classList.length; ci++) {
       var cls = container.classList[ci];
-      if (cls.indexOf('ds-template-') !== 0 && cls !== 'ds-fallback') {
-        keepClasses.push(cls);
-      }
+      if (cls === 'ds-edit-mode') keepClasses.push(cls);
     }
     container.className = keepClasses.join(' ');
     if (scene.template) {
@@ -561,12 +560,8 @@
     _story = story;
     _editMode = false;
     container.innerHTML = '';
-    container.classList.add('ds-scene-container', 'ds-fallback');
-    container.style.position = 'relative';
-    container.style.width = '100%';
-    container.style.maxWidth = '700px';
-    container.style.margin = '0 auto';
-    container.style.padding = '24px';
+    container.style.cssText = '';
+    container.className = 'ds-scene-container ds-fallback';
 
     var content = collectKnotContent(story);
 
@@ -619,10 +614,73 @@
 
     stopDirector();
 
-    // Always use fallback renderer during playback.
-    // The fallback calls collectKnotContent which drives story.Continue()
-    // and properly renders whatever the story's current state is.
-    renderFallback(container, _story);
+    // Detect current knot from Ink path
+    var detectedKnot = '';
+    var savedState = _story.state.ToJson();
+
+    var prePath = _story.state.currentPathString || '';
+    if (prePath) detectedKnot = prePath.split('.')[0] || '';
+
+    if (_story.canContinue) {
+      _story.Continue();
+      var postPath = _story.state.currentPathString || '';
+      var postKnot = postPath.split('.')[0] || '';
+      if (postKnot) detectedKnot = postKnot;
+    }
+
+    // Restore state so the renderer gets full content
+    _story.state.LoadJson(savedState);
+    _currentKnot = detectedKnot;
+
+    if (detectedKnot) {
+      TSCore.emit('playback:knot-changed', { name: detectedKnot });
+    }
+
+    // Check for designed scene
+    var scene = null;
+    if (detectedKnot && window.designerData) {
+      scene = window.designerData.getScene(detectedKnot);
+    }
+    // Fall back to default template if available
+    if (!scene && window.designerData) {
+      var sf = window.designerData.getSceneFile();
+      if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {
+        var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(sf.defaultTemplate);
+        if (tmpl) {
+          scene = {
+            id: detectedKnot || '_playback',
+            template: sf.defaultTemplate,
+            canvas: JSON.parse(JSON.stringify(tmpl.canvas || { width: 1280, height: 720 })),
+            widgets: JSON.parse(JSON.stringify(tmpl.widgets || [])),
+            director: JSON.parse(JSON.stringify(tmpl.director || { steps: [], defaultTiming: {} }))
+          };
+          scene.canvas.background = scene.canvas.background || '#1a1a2e';
+          scene.canvas.backgroundFit = scene.canvas.backgroundFit || 'cover';
+        }
+      }
+    }
+
+    if (scene) {
+      _editMode = false;
+      renderScene(container, scene, _story);
+
+      // Rebind choice buttons to use scene-aware advancement
+      var choiceBtns = container.querySelectorAll('.ds-choice-btn');
+      for (var ci = 0; ci < choiceBtns.length; ci++) {
+        (function (btn, idx) {
+          var newBtn = btn.cloneNode(true);
+          btn.parentNode.replaceChild(newBtn, btn);
+          newBtn.addEventListener('click', function () {
+            if (!_story.currentChoices || _story.currentChoices.length === 0) return;
+            _story.ChooseChoiceIndex(idx);
+            if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
+            advanceStory(container);
+          });
+        })(choiceBtns[ci], ci);
+      }
+    } else {
+      renderFallback(container, _story);
+    }
   }
 
   // ── Director Execution Engine ──────────────────────────────
@@ -927,8 +985,8 @@
         } else {
           // Text fallback
           container.innerHTML = '';
+          container.style.cssText = '';
           container.className = 'ds-scene-container ds-fallback';
-          container.style.cssText = 'position:relative;width:100%;max-width:700px;margin:0 auto;padding:24px;background:var(--bg-body);color:var(--text);font-family:var(--font-sans);line-height:1.7;';
 
           while (story.canContinue) {
             var text = story.Continue();
