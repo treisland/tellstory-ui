@@ -124,16 +124,21 @@
     // Inner flex container
     var inner = document.createElement('div');
     inner.className = 'ds-zone-inner';
-    inner.style.display = 'flex';
-    inner.style.flexDirection = layout.direction === 'row' ? 'row' : (layout.direction === 'grid' ? 'row' : 'column');
-    inner.style.gap = (layout.gap || 0) + '%';
-    inner.style.alignItems = layout.align || 'stretch';
+    if (layout.direction === 'grid') {
+      // CSS Grid for grid mode
+      var cols = layout.columns || 2;
+      inner.style.display = 'grid';
+      inner.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+      inner.style.gap = (layout.gap || 0) + '%';
+      inner.style.alignItems = layout.align || 'stretch';
+    } else {
+      inner.style.display = 'flex';
+      inner.style.flexDirection = layout.direction === 'row' ? 'row' : 'column';
+      inner.style.gap = (layout.gap || 0) + '%';
+      inner.style.alignItems = layout.align || 'stretch';
+    }
     inner.style.width = '100%';
     inner.style.height = '100%';
-
-    if (layout.wrap || layout.direction === 'grid') {
-      inner.style.flexWrap = 'wrap';
-    }
 
     // Get children sorted by order
     var children = [];
@@ -193,12 +198,35 @@
     });
     html += '</select></div>';
 
+    // Grid columns (visible for grid direction)
+    if (layout.direction === 'grid') {
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Columns</label>';
+      html += '<input class="ds-prop-input" type="number" id="ds-zone-cols" value="' + (layout.columns || 2) + '" min="1" max="6" step="1"></div>';
+    }
+
     // Children count
     var children = window.designerData.getChildrenOf(knotName, widget.id);
     html += '<div class="ds-prop-row"><label class="ds-prop-label">Children</label>';
     html += '<span class="ds-prop-value">' + children.length + ' widget' + (children.length !== 1 ? 's' : '') + '</span></div>';
 
     html += '</div>';
+
+    // Size presets
+    html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Size Presets</div>';
+    html += '<div class="ds-zone-size-presets">';
+    var presets = [
+      { id: 'full', name: 'Full Canvas', rect: { x: 0, y: 0, w: 100, h: 100 } },
+      { id: 'top', name: 'Top Half', rect: { x: 0, y: 0, w: 100, h: 50 } },
+      { id: 'bottom', name: 'Bottom Half', rect: { x: 0, y: 50, w: 100, h: 50 } },
+      { id: 'left', name: 'Left Half', rect: { x: 0, y: 0, w: 50, h: 100 } },
+      { id: 'right', name: 'Right Half', rect: { x: 50, y: 0, w: 50, h: 100 } },
+      { id: 'center', name: 'Center', rect: { x: 10, y: 10, w: 80, h: 80 } }
+    ];
+    presets.forEach(function (p) {
+      html += '<button class="ds-zone-size-btn" data-preset="' + p.id + '" title="' + p.name + '">' + p.name + '</button>';
+    });
+    html += '</div></div>';
+
     container.innerHTML = html;
 
     // Bind events
@@ -215,8 +243,12 @@
       dirSelect.addEventListener('change', function () {
         var l = widget.layout || {};
         l.direction = this.value;
+        if (this.value === 'grid' && !l.columns) l.columns = 2;
         window.designerData.updateWidget(knotName, widget.id, { layout: l });
-        if (window.designerPanel) window.designerPanel.refreshPreview();
+        if (window.designerPanel) {
+          window.designerPanel.refreshPreview();
+          window.designerPanel.selectWidget(widget.id); // re-render panel to show/hide columns
+        }
       });
     }
 
@@ -237,6 +269,38 @@
         l.align = this.value;
         window.designerData.updateWidget(knotName, widget.id, { layout: l });
         if (window.designerPanel) window.designerPanel.refreshPreview();
+      });
+    }
+
+    var colsInput = container.querySelector('#ds-zone-cols');
+    if (colsInput) {
+      colsInput.addEventListener('change', function () {
+        var l = widget.layout || {};
+        l.columns = parseInt(this.value, 10) || 2;
+        window.designerData.updateWidget(knotName, widget.id, { layout: l });
+        if (window.designerPanel) window.designerPanel.refreshPreview();
+      });
+    }
+
+    // Size preset buttons
+    var presetBtns = container.querySelectorAll('.ds-zone-size-btn');
+    var presetMap = {
+      'full': { x: 0, y: 0, w: 100, h: 100 },
+      'top': { x: 0, y: 0, w: 100, h: 50 },
+      'bottom': { x: 0, y: 50, w: 100, h: 50 },
+      'left': { x: 0, y: 0, w: 50, h: 100 },
+      'right': { x: 50, y: 0, w: 50, h: 100 },
+      'center': { x: 10, y: 10, w: 80, h: 80 }
+    };
+    for (var pi = 0; pi < presetBtns.length; pi++) {
+      presetBtns[pi].addEventListener('click', function () {
+        var r = presetMap[this.dataset.preset];
+        if (!r) return;
+        window.designerData.updateWidget(knotName, widget.id, { rect: r });
+        if (window.designerPanel) {
+          window.designerPanel.refreshPreview();
+          window.designerPanel.selectWidget(widget.id);
+        }
       });
     }
   }

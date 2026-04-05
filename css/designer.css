@@ -529,6 +529,31 @@
   height: auto !important;
 }
 
+/* Zone size preset buttons */
+.ds-zone-size-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+}
+
+.ds-zone-size-btn {
+  padding: 4px 6px;
+  font-size: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background 0.1s ease, border-color 0.1s ease;
+  text-align: center;
+}
+
+.ds-zone-size-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
 /* Play mode — zones invisible */
 .ds-scene-container:not(.ds-edit-mode) .ds-widget-zone {
   border: none !important;
