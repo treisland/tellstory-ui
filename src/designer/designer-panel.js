@@ -70,6 +70,10 @@
     if (undoBtn) undoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.undo(); });
     if (redoBtn) redoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.redo(); });
 
+    // Apply All Style button
+    var applyAllStyleBtn = document.getElementById('ds-apply-all-style-btn');
+    if (applyAllStyleBtn) applyAllStyleBtn.addEventListener('click', function () { applyStyleToAll(); });
+
     // Regenerate / Generate All buttons
     var regenBtn = document.getElementById('ds-regen-btn');
     if (regenBtn) regenBtn.addEventListener('click', function () { generateCurrentScene(); });
@@ -385,6 +389,31 @@
     if (_currentKnot) {
       generateCurrentScene();
     }
+  }
+
+  function applyStyleToAll() {
+    if (!dom.templatePicker) return;
+    var val = dom.templatePicker.value;
+    if (!val || val.indexOf('style:') !== 0) {
+      alert('Select a scene style first.');
+      return;
+    }
+
+    var presetId = val.substring(6);
+    var knotCount = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots).length : 0;
+    if (knotCount === 0) return;
+
+    if (!confirm('Apply "' + presetId + '" style to all ' + knotCount + ' knots? This will regenerate all scenes.')) return;
+
+    // Set the style doc
+    var doc = window.designerStyleDoc.createPreset(presetId);
+    window.designerStyleDoc.setStyleDoc(doc);
+
+    // Generate all scenes with the new style
+    var result = generateAllScenes();
+    var msg = result ? 'Applied style to ' + result.generated + ' scene(s)' : 'Style applied';
+    if (result && result.skipped > 0) msg += ', skipped ' + result.skipped;
+    if (window.editor && window.editor.showToast) window.editor.showToast(msg);
   }
 
   function generateCurrentScene() {
