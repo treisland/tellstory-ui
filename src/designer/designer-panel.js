@@ -804,7 +804,7 @@
     html += '<div class="ds-palette">';
     html += '<div class="ds-palette-header">Drag to Add</div>';
     html += '<div class="ds-palette-grid">';
-    var types = ['narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
+    var types = ['zone', 'narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
     types.forEach(function (t) {
       html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
         '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
@@ -951,7 +951,8 @@
     'media': 'Media Player',
     'panel': 'Panel Grid',
     'speech-bubble': 'Speech Bubble',
-    'frame': 'Image Frame'
+    'frame': 'Image Frame',
+    'zone': 'Layout Zone'
   };
 
   function getWidgetTypeLabel(type) {
@@ -970,7 +971,8 @@
       'media': '&#9654;',          // play
       'panel': '&#9638;',          // square
       'speech-bubble': '&#128488;', // thought balloon
-      'frame': '&#128444;'          // framed picture
+      'frame': '&#128444;',          // framed picture
+      'zone': '&#9641;'              // grid
     };
     return icons[type] || '&#9632;';
   }
@@ -1067,6 +1069,12 @@
       var frameDiv = document.createElement('div');
       renderFramePanel(frameDiv, widget, propChangeHandler);
       propPanel.appendChild(frameDiv);
+    }
+
+    if (widget.type === 'zone' && window.designerZones) {
+      var zoneDiv = document.createElement('div');
+      window.designerZones.renderZonePropertyPanel(zoneDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(zoneDiv);
     }
 
     if (widget.type === 'speech-bubble' && window.designerComic) {
@@ -1522,7 +1530,9 @@
       defaults.rect.x = dropRect.x;
       defaults.rect.y = dropRect.y;
     }
-    var widget = window.designerData.createWidget(widgetType, defaults);
+    var widget = (widgetType === 'zone')
+      ? window.designerData.createZone(defaults)
+      : window.designerData.createWidget(widgetType, defaults);
     window.designerData.addWidget(_currentKnot, widget);
 
     if (window.designerHistory) {
@@ -1548,7 +1558,8 @@
       'media': { rect: { x: 10, y: 10, w: 40, h: 30 }, props: { controls: true } },
       'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } },
       'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } },
-      'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } }
+      'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } },
+      'zone': { rect: { x: 2, y: 2, w: 50, h: 40 }, zIndex: 2, style: {} }
     };
     return defaults[type] || {};
   }

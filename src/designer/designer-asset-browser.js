@@ -302,12 +302,18 @@
         e.dataTransfer.dropEffect = 'copy';
         canvasEl.classList.add('ds-drop-active');
 
-        // Highlight frame widget under cursor
+        // Highlight frame and zone widgets under cursor
         var frames = canvasEl.querySelectorAll('.ds-widget-frame');
         for (var fi = 0; fi < frames.length; fi++) {
           var fr = frames[fi].getBoundingClientRect();
-          var over = e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom;
-          frames[fi].classList.toggle('ds-frame-drag-over', over);
+          var fover = e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom;
+          frames[fi].classList.toggle('ds-frame-drag-over', fover);
+        }
+        var zones = canvasEl.querySelectorAll('.ds-widget-zone');
+        for (var zi = 0; zi < zones.length; zi++) {
+          var zr = zones[zi].getBoundingClientRect();
+          var zover = e.clientX >= zr.left && e.clientX <= zr.right && e.clientY >= zr.top && e.clientY <= zr.bottom;
+          zones[zi].classList.toggle('ds-zone-drag-over', zover);
         }
       }
     });
@@ -508,7 +514,19 @@
     var x = Math.max(0, Math.min(100 - defW, dropX - defW / 2));
     var y = Math.max(0, Math.min(100 - defH, dropY - defH / 2));
 
-    window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y });
+    // Check if dropped onto a zone — reparent instead of free-position
+    var zoneTarget = (window.designerZones && widgetType !== 'zone')
+      ? window.designerZones.findZoneAtPoint(dropEvent.clientX, dropEvent.clientY, canvasEl)
+      : null;
+
+    var newWidget = window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y });
+    if (zoneTarget && newWidget && window.designerZones) {
+      var knotName = window.designerPanel._currentKnot;
+      if (knotName) {
+        window.designerZones.reparentWidget(knotName, newWidget.id, zoneTarget);
+        if (window.designerPanel.refreshPreview) window.designerPanel.refreshPreview();
+      }
+    }
   }
 
   // ── Public API ─────────────────────────────────────────────

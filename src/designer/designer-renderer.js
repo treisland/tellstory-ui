@@ -14,6 +14,7 @@
   var _currentKnot = null;
   var _story = null;
   var _cachedInkJs = null;
+  var _currentScene = null;
 
   // Pre-fetch inkjs for compilation
   fetch('ink-full.js').then(function (r) { return r.text(); }).then(function (t) { _cachedInkJs = t; });
@@ -159,13 +160,17 @@
     el.dataset.widgetId = widget.id;
     el.dataset.widgetType = widget.type;
 
-    // Position (percentage-based)
-    el.style.position = 'absolute';
-    el.style.left = widget.rect.x + '%';
-    el.style.top = widget.rect.y + '%';
-    el.style.width = widget.rect.w + '%';
-    el.style.height = widget.rect.h + '%';
-    el.style.zIndex = widget.zIndex || 1;
+    // Position: absolute for root widgets, flex for zone children
+    if (!widget.parentId) {
+      el.style.position = 'absolute';
+      el.style.left = widget.rect.x + '%';
+      el.style.top = widget.rect.y + '%';
+      el.style.width = widget.rect.w + '%';
+      el.style.height = widget.rect.h + '%';
+      el.style.zIndex = widget.zIndex || 1;
+    } else {
+      el.classList.add('ds-zone-child');
+    }
 
     if (!widget.visible) {
       el.style.opacity = '0';
@@ -211,6 +216,11 @@
         break;
       case 'frame':
         renderFrameWidget(el, widget, content);
+        break;
+      case 'zone':
+        if (window.designerZones) {
+          window.designerZones.renderZoneWidget(el, widget, content, _currentScene ? _currentScene.widgets : []);
+        }
         break;
     }
 
@@ -566,6 +576,7 @@
     var opts = options || {};
     _story = story;
     _editMode = opts.editMode || false;
+    _currentScene = scene;
 
     // Clear container — reset all inline styles and classes to avoid stale state
     container.innerHTML = '';
@@ -638,10 +649,10 @@
       content = collectKnotContent(story);
     }
 
-    // Render widgets sorted by zIndex
-    var sortedWidgets = (scene.widgets || []).slice().sort(function (a, b) {
-      return (a.zIndex || 0) - (b.zIndex || 0);
-    });
+    // Render root widgets sorted by zIndex (children render inside their parent zones)
+    var sortedWidgets = (scene.widgets || []).slice()
+      .filter(function (w) { return !w.parentId; })
+      .sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
 
     sortedWidgets.forEach(function (widget) {
       renderWidget(widget, content, container);
@@ -1302,9 +1313,56 @@
 
   // ── Public API ─────────────────────────────────────────────
 
+  // Render a widget as a flex child inside a zone container
+  function renderWidgetInZone(widget, content, container, parentLayout) {
+    var el = document.createElement('div');
+    el.className = 'ds-widget ds-widget-' + widget.type + ' ds-zone-child';
+    el.dataset.widgetId = widget.id;
+    el.dataset.widgetType = widget.type;
+
+    // Flex child sizing — use rect dimensions as flex-basis
+    var dir = parentLayout && parentLayout.direction;
+    if (dir === 'row') {
+      el.style.flex = '1 1 ' + (widget.rect.w || 50) + '%';
+      el.style.minWidth = '0';
+    } else {
+      el.style.flex = '1 1 ' + (widget.rect.h || 50) + '%';
+      el.style.minHeight = '0';
+    }
+
+    el.style.position = 'relative';
+    el.style.zIndex = widget.zIndex || 1;
+
+    if (!widget.visible) {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+    }
+
+    applyWidgetStyle(el, widget.style);
+
+    // Render content by type (same switch as renderWidget)
+    switch (widget.type) {
+      case 'narration': renderNarrationWidget(el, widget, content); break;
+      case 'choices': renderChoicesWidget(el, widget, content); break;
+      case 'sprite': renderSpriteWidget(el, widget, content); break;
+      case 'image': renderImageWidget(el, widget); break;
+      case 'hotspot': renderHotspotWidget(el, widget, content); break;
+      case 'textbox': renderTextboxWidget(el, widget, content); break;
+      case 'variable-display': renderVariableWidget(el, widget); break;
+      case 'media': renderMediaWidget(el, widget); break;
+      case 'frame': renderFrameWidget(el, widget, content); break;
+      case 'speech-bubble':
+        if (window.designerComic) window.designerComic.renderSpeechBubble(el, widget, content);
+        break;
+    }
+
+    return el;
+  }
+
   window.designerRenderer = {
     prewarmScene: prewarmScene,
     renderScene: renderScene,
+    renderWidgetInZone: renderWidgetInZone,
     renderFallback: renderFallback,
     advanceStory: advanceStory,
     startGame: startGame,

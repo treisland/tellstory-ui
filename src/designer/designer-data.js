@@ -63,7 +63,10 @@
         cssClass: null
       },
       binding: null,
-      props: {}
+      props: {},
+      parentId: null,
+      order: 0,
+      label: null
     };
 
     if (overrides) {
@@ -78,6 +81,45 @@
       });
     }
     return w;
+  }
+
+  function createZone(overrides) {
+    var defaults = {
+      rect: { x: 5, y: 5, w: 40, h: 40 },
+      zIndex: 2,
+      style: { backgroundColor: null, borderRadius: 0, border: null, opacity: 1 },
+      props: {},
+      layout: { direction: 'column', gap: 2, align: 'stretch', wrap: false },
+      name: 'Zone'
+    };
+    if (overrides) {
+      if (overrides.layout) defaults.layout = mergeDeep(defaults.layout, overrides.layout);
+      if (overrides.name) defaults.name = overrides.name;
+      delete overrides.layout;
+      delete overrides.name;
+    }
+    var z = createWidget('zone', overrides || {});
+    z.layout = defaults.layout;
+    z.name = defaults.name;
+    return z;
+  }
+
+  function getChildrenOf(knotName, parentId) {
+    var scene = getScene(knotName);
+    if (!scene || !scene.widgets) return [];
+    return scene.widgets.filter(function (w) {
+      return w.parentId === parentId;
+    }).sort(function (a, b) {
+      return (a.order || 0) - (b.order || 0);
+    });
+  }
+
+  function getRootWidgets(knotName) {
+    var scene = getScene(knotName);
+    if (!scene || !scene.widgets) return [];
+    return scene.widgets.filter(function (w) {
+      return !w.parentId;
+    });
   }
 
   function createStep(trigger, actions) {
@@ -268,6 +310,17 @@
       if (scene.widgets[i].id === widgetId) { idx = i; break; }
     }
     if (idx === -1) return false;
+
+    // If removing a zone, orphan its children (clear parentId)
+    if (scene.widgets[idx].type === 'zone') {
+      for (var c = 0; c < scene.widgets.length; c++) {
+        if (scene.widgets[c].parentId === widgetId) {
+          scene.widgets[c].parentId = null;
+          scene.widgets[c].order = 0;
+        }
+      }
+    }
+
     scene.widgets.splice(idx, 1);
     TSCore.emit('scene:changed', { knotName: knotName, scene: scene });
     scheduleSave();
@@ -519,6 +572,7 @@
     createSceneFile: createSceneFile,
     createScene: createScene,
     createWidget: createWidget,
+    createZone: createZone,
     createStep: createStep,
 
     // Scene file
@@ -541,6 +595,8 @@
     updateWidget: updateWidget,
     removeWidget: removeWidget,
     getWidget: getWidget,
+    getChildrenOf: getChildrenOf,
+    getRootWidgets: getRootWidgets,
 
     // Director steps
     addStep: addStep,

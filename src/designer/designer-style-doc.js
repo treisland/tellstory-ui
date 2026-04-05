@@ -95,7 +95,12 @@
         staggerDelayMs: 150
       },
 
-      knotTypeOverrides: {}
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Bottom Bar', rect: { x: 0, y: 63, w: 100, h: 37 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration'] },
+        { name: 'Characters', rect: { x: 0, y: 0, w: 100, h: 63 }, layout: { direction: 'row', gap: 0, align: 'flex-end' }, contains: ['sprite'] }
+      ]
     };
   }
 
@@ -184,7 +189,12 @@
         staggerDelayMs: 250
       },
 
-      knotTypeOverrides: {}
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Panels', rect: { x: 0, y: 0, w: 100, h: 72 }, layout: { direction: 'row', gap: 1.5, align: 'stretch', wrap: true }, contains: ['speech-bubble', 'frame'] },
+        { name: 'Choices', rect: { x: 15, y: 74, w: 70, h: 24 }, layout: { direction: 'row', gap: 1, align: 'stretch' }, contains: ['choices'] }
+      ]
     };
   }
 
@@ -271,7 +281,11 @@
         staggerDelayMs: 0
       },
 
-      knotTypeOverrides: {}
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Main', rect: { x: 5, y: 2, w: 90, h: 96 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['narration', 'choices'] }
+      ]
     };
   }
 
@@ -357,7 +371,12 @@
         staggerDelayMs: 120
       },
 
-      knotTypeOverrides: {}
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'HUD', rect: { x: 0, y: 73, w: 100, h: 27 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration'] },
+        { name: 'Scene', rect: { x: 0, y: 0, w: 100, h: 73 }, layout: { direction: 'row', gap: 0, align: 'center' }, contains: ['sprite', 'hotspot'] }
+      ]
     };
   }
 
@@ -452,7 +471,12 @@
         staggerDelayMs: 350
       },
 
-      knotTypeOverrides: {}
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Center Stage', rect: { x: 10, y: 5, w: 80, h: 55 }, layout: { direction: 'column', gap: 2, align: 'center' }, contains: ['sprite', 'narration'] },
+        { name: 'Lower', rect: { x: 20, y: 65, w: 60, h: 32 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+      ]
     };
   }
 
@@ -967,6 +991,11 @@
     FRAME_LAYOUTS: FRAME_LAYOUTS,
     getFrameLayoutList: getFrameLayoutList,
     getFrameLayout: getFrameLayout,
+    // Zones from style doc
+    getPresetZones: function (presetId) {
+      var preset = createPreset(presetId);
+      return preset.zones || [];
+    },
     // Theme colors
     THEME_COLORS: THEME_COLORS,
     getThemeColorList: getThemeColorList,
