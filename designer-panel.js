@@ -111,6 +111,12 @@
       window.designerAssetBrowser.setupCanvasDrop(dom.designerCanvas);
     }
 
+    // Initialize alignment toolbar
+    if (window.designerAlignment) {
+      var alignContainer = document.getElementById('ds-align-toolbar-container');
+      if (alignContainer) window.designerAlignment.renderToolbar(alignContainer);
+    }
+
     // Tab switching
     var tabs = document.querySelectorAll('.ds-right-tab');
     for (var t = 0; t < tabs.length; t++) {
@@ -397,8 +403,14 @@
     }
 
     if (!widgetId || !_currentKnot) {
-      propPanel.innerHTML = '';
-      propPanel.style.display = 'none';
+      // Show background editor when no widget selected
+      if (_currentKnot && window.designerBackgrounds) {
+        propPanel.style.display = '';
+        window.designerBackgrounds.renderEditor(propPanel, _currentKnot);
+      } else {
+        propPanel.innerHTML = '';
+        propPanel.style.display = 'none';
+      }
       return;
     }
 
@@ -411,6 +423,15 @@
 
     propPanel.style.display = '';
     propPanel.innerHTML = '<div class="ds-prop-header">' + widget.type + ' Properties</div>';
+
+    // Type-specific panel for sprites
+    if (widget.type === 'sprite' && window.designerCharacters) {
+      var spriteDiv = document.createElement('div');
+      window.designerCharacters.renderSpritePanel(spriteDiv, widget, _currentKnot, function (wid, path, value) {
+        applyPropertyChange(wid, path, value, typeof value === 'number' ? 'number' : (typeof value === 'boolean' ? 'checkbox' : 'text'));
+      });
+      propPanel.appendChild(spriteDiv);
+    }
 
     // Use visual style editor if available, otherwise fall back to raw inputs
     if (window.designerStyleEditor) {

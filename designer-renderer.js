@@ -241,17 +241,26 @@
     var props = widget.props || {};
     var src = '';
 
-    // Try to resolve from character portraits
+    // Try to resolve from character portraits with mood support
     if (widget.binding && widget.binding.source === 'character') {
       var charKey = widget.binding.characterKey;
-      if (charKey && content && content.tagInfo && content.tagInfo.speaker) {
+      // Auto-detect character from Ink tags if no key set
+      if (!charKey && content && content.tagInfo && content.tagInfo.speaker) {
         charKey = content.tagInfo.speaker.toLowerCase();
       }
-      if (charKey && window.TSCore && window.TSCore.state.characters) {
+      // Resolve mood from Ink # MOOD: tag, fall back to widget prop
+      var mood = props.mood || 'default';
+      if (window.designerCharacters && content) {
+        var tagMood = window.designerCharacters.resolveMood(content);
+        if (tagMood && tagMood !== 'default') mood = tagMood;
+      }
+      // Look up portrait
+      if (charKey && window.designerCharacters) {
+        src = window.designerCharacters.resolvePortrait(charKey, mood) || '';
+      } else if (charKey && window.TSCore && window.TSCore.state.characters) {
         var chars = window.TSCore.state.characters;
         for (var i = 0; i < chars.length; i++) {
           if ((chars[i].key || '').toLowerCase() === charKey || (chars[i].name || '').toLowerCase() === charKey) {
-            var mood = props.mood || 'default';
             src = (chars[i].portraits && chars[i].portraits[mood]) || '';
             break;
           }
@@ -436,14 +445,45 @@
     container.style.maxHeight = '100%';
 
     // Background
-    var bgSrc = resolveAssetSrc(scene.canvas.background);
+    var bgVal = scene.canvas.background || '';
+    var bgSrc = resolveAssetSrc(bgVal);
     if (bgSrc && (bgSrc.indexOf('data:') === 0 || bgSrc.indexOf('http') === 0 || bgSrc.indexOf('/') !== -1 || bgSrc.indexOf('.') !== -1)) {
       container.style.backgroundImage = 'url(' + bgSrc + ')';
       container.style.backgroundSize = scene.canvas.backgroundFit || 'cover';
       container.style.backgroundPosition = 'center';
-    } else if (scene.canvas.background) {
-      container.style.backgroundColor = scene.canvas.background;
+    } else if (bgVal.indexOf('gradient') !== -1) {
+      container.style.backgroundImage = bgVal;
+    } else if (bgVal) {
+      container.style.backgroundColor = bgVal;
     }
+
+    // Background layers (overlays)
+    var bgLayers = (scene.canvas.backgroundLayers) || [];
+    bgLayers.forEach(function (layer, idx) {
+      var layerEl = document.createElement('div');
+      layerEl.className = 'ds-bg-layer';
+      layerEl.style.position = 'absolute';
+      layerEl.style.top = '0';
+      layerEl.style.left = '0';
+      layerEl.style.right = '0';
+      layerEl.style.bottom = '0';
+      layerEl.style.zIndex = idx + 1;
+      layerEl.style.pointerEvents = 'none';
+      layerEl.style.opacity = layer.opacity !== undefined ? layer.opacity : 1;
+
+      var layerSrc = resolveAssetSrc(layer.src || '');
+      if (layerSrc && (layerSrc.indexOf('data:') === 0 || layerSrc.indexOf('http') === 0 || layerSrc.indexOf('.') !== -1)) {
+        layerEl.style.backgroundImage = 'url(' + layerSrc + ')';
+        layerEl.style.backgroundSize = layer.fit || 'cover';
+        layerEl.style.backgroundPosition = 'center';
+      } else if ((layer.src || '').indexOf('gradient') !== -1) {
+        layerEl.style.backgroundImage = layer.src;
+      } else if (layer.src) {
+        layerEl.style.backgroundColor = layer.src;
+      }
+
+      container.appendChild(layerEl);
+    });
 
     // Collect Ink content
     var content = null;
