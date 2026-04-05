@@ -1378,15 +1378,11 @@
       case 'frame': renderFrameWidget(el, widget, content); break;
       case 'panel':
         renderPanelWidget(el, widget, content);
-        // Panels can contain children — render them inside the panel
-        if (_currentScene && _currentScene.widgets) {
-          var panelChildren = _currentScene.widgets
-            .filter(function (w) { return w.parentId === widget.id; })
-            .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
-          for (var pc = 0; pc < panelChildren.length; pc++) {
-            var childEl = renderWidgetInZone(panelChildren[pc], content, el, { direction: 'column', gap: 1 });
-            if (childEl) el.appendChild(childEl);
-          }
+        break;
+      case 'zone':
+        // Nested zone — render as zone container with its own children
+        if (window.designerZones) {
+          window.designerZones.renderZoneWidget(el, widget, content, _currentScene ? _currentScene.widgets : []);
         }
         break;
       case 'speech-bubble':

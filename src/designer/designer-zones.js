@@ -18,12 +18,12 @@
     // Don't reparent to self
     if (widgetId === zoneId) return;
 
-    // Zones cannot be placed inside other containers
-    if (widget.type === 'zone') return;
-
-    // Verify target is a zone or panel
+    // Verify target is a zone
     var target = window.designerData.getWidget(knotName, zoneId);
-    if (!target || (target.type !== 'zone' && target.type !== 'panel')) return;
+    if (!target || target.type !== 'zone') return;
+
+    // Prevent circular nesting for zones
+    if (widget.type === 'zone' && isDescendantOf(knotName, zoneId, widgetId)) return;
 
     if (window.designerHistory) {
       window.designerHistory.pushSceneSnapshot(knotName, 'Move widget into zone');
@@ -85,23 +85,37 @@
     }
   }
 
+  // ── Ancestry Check (prevent circular nesting) ──────────────
+
+  function isDescendantOf(knotName, candidateId, ancestorId) {
+    var visited = {};
+    var current = candidateId;
+    while (current) {
+      if (current === ancestorId) return true;
+      if (visited[current]) return false;
+      visited[current] = true;
+      var w = window.designerData.getWidget(knotName, current);
+      current = w ? w.parentId : null;
+    }
+    return false;
+  }
+
   // ── Zone Hit Testing ───────────────────────────────────────
 
   function findZoneAtPoint(clientX, clientY, canvasEl) {
     if (!canvasEl) return null;
-    // Check panels first (more specific/inner targets), then zones
-    var containers = canvasEl.querySelectorAll('.ds-widget-zone, .ds-panel-container');
+    var zones = canvasEl.querySelectorAll('.ds-widget-zone');
     var bestMatch = null;
     var bestArea = Infinity;
-    for (var i = 0; i < containers.length; i++) {
-      var rect = containers[i].getBoundingClientRect();
+    for (var i = 0; i < zones.length; i++) {
+      var rect = zones[i].getBoundingClientRect();
       if (clientX >= rect.left && clientX <= rect.right &&
           clientY >= rect.top && clientY <= rect.bottom) {
-        // Prefer the smallest container (most specific — panels inside zones)
+        // Prefer the smallest zone (innermost child zone)
         var area = rect.width * rect.height;
         if (area < bestArea) {
           bestArea = area;
-          bestMatch = containers[i].dataset.widgetId || null;
+          bestMatch = zones[i].dataset.widgetId || null;
         }
       }
     }
@@ -247,7 +261,7 @@
     html += '</div>';
 
     // Additive split
-    html += '<div style="margin-top:6px"><button class="btn btn-small" id="ds-zone-split-btn" title="Add an empty panel to this zone">+ Add Panel</button></div>';
+    html += '<div style="margin-top:6px"><button class="btn btn-small" id="ds-zone-split-btn" title="Add a child zone">+ Add Child Zone</button></div>';
     html += '</div>';
 
     container.innerHTML = html;
@@ -356,18 +370,13 @@
       window.designerHistory.pushSceneSnapshot(knotName, 'Zone layout: ' + layout.name);
     }
 
-    // Remove existing panel children (orphan non-panel children to root)
+    // Remove existing layout children (orphan non-layout content to root)
     var scene = window.designerData.getScene(knotName);
     if (scene && scene.widgets) {
       var toRemove = [];
       for (var r = 0; r < scene.widgets.length; r++) {
         if (scene.widgets[r].parentId === zoneId) {
-          if (scene.widgets[r].type === 'panel') {
-            toRemove.push(scene.widgets[r].id);
-          } else {
-            scene.widgets[r].parentId = null;
-            scene.widgets[r].order = 0;
-          }
+          toRemove.push(scene.widgets[r].id);
         }
       }
       for (var d = 0; d < toRemove.length; d++) {
@@ -375,22 +384,22 @@
       }
     }
 
-    // Create panels from layout rects
+    // Create child zones from layout rects
     var rects = layout.frames();
     for (var i = 0; i < rects.length; i++) {
       var fr = rects[i];
-      var panel = window.designerData.createWidget('panel', {
+      var child = window.designerData.createZone({
         rect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h },
-        style: {
-          backgroundColor: 'rgba(20, 20, 40, 0.3)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: fr.maskShape === 'circle' ? 999 : 4
-        },
-        label: layout.name + ' ' + (i + 1)
+        name: layout.name + ' ' + (i + 1),
+        layout: { direction: 'column', gap: 1, align: 'stretch' }
       });
-      panel.parentId = zoneId;
-      panel.order = i;
-      window.designerData.addWidget(knotName, panel);
+      child.parentId = zoneId;
+      child.order = i;
+      if (fr.maskShape) {
+        child.style = child.style || {};
+        child.style.borderRadius = fr.maskShape === 'circle' ? 999 : 0;
+      }
+      window.designerData.addWidget(knotName, child);
     }
 
     // Set parent layout direction based on pattern
@@ -420,26 +429,22 @@
     if (!knotName || !zoneId) return;
 
     if (window.designerHistory) {
-      window.designerHistory.pushSceneSnapshot(knotName, 'Add panel');
+      window.designerHistory.pushSceneSnapshot(knotName, 'Add child zone');
     }
 
     var siblings = window.designerData.getChildrenOf(knotName, zoneId);
-    var panel = window.designerData.createWidget('panel', {
+    var child = window.designerData.createZone({
       rect: { x: 0, y: 0, w: 100, h: 100 },
-      style: {
-        backgroundColor: 'rgba(20, 20, 40, 0.3)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: 4
-      },
-      label: 'Panel ' + (siblings.length + 1)
+      name: 'Zone ' + (siblings.length + 1),
+      layout: { direction: 'column', gap: 1, align: 'stretch' }
     });
-    panel.parentId = zoneId;
-    panel.order = siblings.length;
-    window.designerData.addWidget(knotName, panel);
+    child.parentId = zoneId;
+    child.order = siblings.length;
+    window.designerData.addWidget(knotName, child);
 
     if (window.designerPanel) {
       window.designerPanel.refreshPreview();
-      window.designerPanel.selectWidget(panel.id);
+      window.designerPanel.selectWidget(child.id);
     }
   }
 
