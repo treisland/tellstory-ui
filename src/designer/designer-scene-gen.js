@@ -186,10 +186,16 @@
     // 4. Narration
     if (rules.narration) {
       if (rules.narration.mode === 'per-paragraph') {
-        // Comic mode: one widget per paragraph
+        // Comic mode: use layout panels for positioning
         var pCount = inkContent.paragraphCount;
+        var layoutId = (meta.layout) ||
+          (rules.comicLayout) ||
+          (window.designerStyleDoc ? window.designerStyleDoc.autoSelectComicLayout(pCount) : '2x2-grid');
+        var layout = window.designerStyleDoc ? window.designerStyleDoc.getComicLayout(layoutId) : null;
+        var panelRects = layout ? layout.panels(pCount) : [];
+
         for (var p = 0; p < pCount; p++) {
-          var pRect = computePanelRect(p, pCount);
+          var pRect = panelRects[p % panelRects.length] || computePanelRect(p, pCount);
           widgets.push(createWidget(prefix + 'narration_p' + p, 'speech-bubble', {
             rect: pRect,
             zIndex: (rules.narration.zIndex || 10) + p,
@@ -197,6 +203,12 @@
             binding: { source: 'passage', paragraphIndex: p },
             props: { shape: 'round', tailDirection: 'bottom-left', text: '' }
           }));
+        }
+
+        // Use the layout's choice rect if available
+        if (layout && layout.choiceRect && rules.choices) {
+          rules.choices = JSON.parse(JSON.stringify(rules.choices));
+          rules.choices.rect = layout.choiceRect;
         }
       } else {
         // Standard: single narration widget showing all paragraphs

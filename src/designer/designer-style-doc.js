@@ -456,6 +456,241 @@
     };
   }
 
+  // ── Comic Panel Layouts ─────────────────────────────────
+
+  var COMIC_LAYOUTS = {
+    '2x2-grid': {
+      name: '2×2 Grid',
+      description: '4 equal panels in a grid',
+      panels: function (n) {
+        var rects = [];
+        var cols = 2, rows = 2;
+        var g = 1.5;
+        var pw = (96 - g) / cols;
+        var ph = (70 - g) / rows;
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            rects.push({ x: 2 + c * (pw + g), y: 2 + r * (ph + g), w: pw, h: ph });
+          }
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    '3-strip': {
+      name: '3-Panel Strip',
+      description: '3 horizontal panels in a row',
+      panels: function (n) {
+        var rects = [];
+        var g = 1.5;
+        var pw = (96 - g * 2) / 3;
+        for (var c = 0; c < 3; c++) {
+          rects.push({ x: 2 + c * (pw + g), y: 2, w: pw, h: 68 });
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'splash-page': {
+      name: 'Splash Page',
+      description: 'One large panel with narration bar below',
+      panels: function (n) {
+        return [{ x: 2, y: 2, w: 96, h: 68 }];
+      },
+      choiceRect: { x: 20, y: 74, w: 60, h: 24 }
+    },
+    '2-tall': {
+      name: '2 Tall Panels',
+      description: 'Two tall vertical panels side by side',
+      panels: function (n) {
+        var g = 1.5;
+        var pw = (96 - g) / 2;
+        return [
+          { x: 2, y: 2, w: pw, h: 68 },
+          { x: 2 + pw + g, y: 2, w: pw, h: 68 }
+        ];
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'l-shape': {
+      name: 'L-Shape',
+      description: 'One large panel + 2 small stacked beside it',
+      panels: function (n) {
+        var g = 1.5;
+        return [
+          { x: 2, y: 2, w: 62, h: 68 },
+          { x: 66, y: 2, w: 32, h: 33 },
+          { x: 66, y: 37, w: 32, h: 33 }
+        ];
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'top-wide': {
+      name: 'Top Wide',
+      description: 'Wide panel on top, 2-3 small below',
+      panels: function (n) {
+        var g = 1.5;
+        var bottomCount = Math.min(Math.max(n - 1, 2), 3);
+        var bw = (96 - g * (bottomCount - 1)) / bottomCount;
+        var rects = [{ x: 2, y: 2, w: 96, h: 38 }];
+        for (var c = 0; c < bottomCount; c++) {
+          rects.push({ x: 2 + c * (bw + g), y: 42, w: bw, h: 28 });
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    }
+  };
+
+  function getComicLayoutList() {
+    return Object.keys(COMIC_LAYOUTS).map(function (id) {
+      return { id: id, name: COMIC_LAYOUTS[id].name, description: COMIC_LAYOUTS[id].description };
+    });
+  }
+
+  function getComicLayout(layoutId) {
+    return COMIC_LAYOUTS[layoutId] || COMIC_LAYOUTS['2x2-grid'];
+  }
+
+  // Auto-select layout based on paragraph count
+  function autoSelectComicLayout(paragraphCount) {
+    if (paragraphCount <= 1) return 'splash-page';
+    if (paragraphCount === 2) return '2-tall';
+    if (paragraphCount === 3) return '3-strip';
+    if (paragraphCount <= 4) return '2x2-grid';
+    if (paragraphCount <= 5) return 'top-wide';
+    return '2x2-grid';
+  }
+
+  // ── Theme Colors ──────────────────────────────────────────
+
+  var THEME_COLORS = {
+    'default': {
+      name: 'Default',
+      description: 'Style preset default colors',
+      colors: null // null = don't override, use preset as-is
+    },
+    'midnight': {
+      name: 'Midnight',
+      description: 'Deep blue-black tones',
+      colors: {
+        background: '#0a0e1a',
+        narrationBg: 'rgba(8, 12, 28, 0.92)',
+        narrationText: '#c8d0e0',
+        speakerBg: 'rgba(60, 100, 180, 0.9)',
+        speakerText: '#ffffff',
+        choiceBg: 'rgba(15, 25, 50, 0.9)',
+        choiceText: '#c8d0e0',
+        choiceBorder: '1px solid rgba(60, 100, 180, 0.35)',
+        accent: '#3c64b4'
+      }
+    },
+    'parchment': {
+      name: 'Parchment',
+      description: 'Warm paper tones',
+      colors: {
+        background: '#f5edd6',
+        narrationBg: 'rgba(245, 237, 214, 0.95)',
+        narrationText: '#3b2f1e',
+        speakerBg: 'rgba(120, 80, 40, 0.85)',
+        speakerText: '#f5edd6',
+        choiceBg: 'rgba(210, 190, 155, 0.9)',
+        choiceText: '#3b2f1e',
+        choiceBorder: '1px solid rgba(120, 80, 40, 0.3)',
+        accent: '#8b5e3c'
+      }
+    },
+    'neon': {
+      name: 'Neon',
+      description: 'Cyberpunk neon glow',
+      colors: {
+        background: '#0c0014',
+        narrationBg: 'rgba(12, 0, 20, 0.9)',
+        narrationText: '#e0d0ff',
+        speakerBg: 'rgba(180, 0, 255, 0.8)',
+        speakerText: '#ffffff',
+        choiceBg: 'rgba(20, 0, 40, 0.85)',
+        choiceText: '#e0d0ff',
+        choiceBorder: '1px solid rgba(0, 255, 200, 0.4)',
+        accent: '#b400ff'
+      }
+    },
+    'blood': {
+      name: 'Crimson',
+      description: 'Dark red horror tones',
+      colors: {
+        background: '#120808',
+        narrationBg: 'rgba(18, 8, 8, 0.92)',
+        narrationText: '#d4b8b8',
+        speakerBg: 'rgba(160, 30, 30, 0.85)',
+        speakerText: '#ffffff',
+        choiceBg: 'rgba(30, 10, 10, 0.9)',
+        choiceText: '#d4b8b8',
+        choiceBorder: '1px solid rgba(160, 30, 30, 0.4)',
+        accent: '#a01e1e'
+      }
+    },
+    'forest': {
+      name: 'Forest',
+      description: 'Natural greens and earth tones',
+      colors: {
+        background: '#0a1208',
+        narrationBg: 'rgba(10, 18, 8, 0.9)',
+        narrationText: '#c8d8c0',
+        speakerBg: 'rgba(60, 120, 40, 0.85)',
+        speakerText: '#ffffff',
+        choiceBg: 'rgba(15, 25, 12, 0.9)',
+        choiceText: '#c8d8c0',
+        choiceBorder: '1px solid rgba(60, 120, 40, 0.35)',
+        accent: '#3c7828'
+      }
+    },
+    'clean-light': {
+      name: 'Clean Light',
+      description: 'Bright, modern light UI',
+      colors: {
+        background: '#f0f2f5',
+        narrationBg: 'rgba(255, 255, 255, 0.95)',
+        narrationText: '#1a1a2e',
+        speakerBg: 'rgba(74, 144, 217, 0.9)',
+        speakerText: '#ffffff',
+        choiceBg: 'rgba(240, 242, 248, 0.95)',
+        choiceText: '#1a1a2e',
+        choiceBorder: '1px solid rgba(74, 144, 217, 0.3)',
+        accent: '#4a90d9'
+      }
+    }
+  };
+
+  function getThemeColorList() {
+    return Object.keys(THEME_COLORS).map(function (id) {
+      return { id: id, name: THEME_COLORS[id].name, description: THEME_COLORS[id].description };
+    });
+  }
+
+  function applyThemeColors(styleDoc, themeId) {
+    var theme = THEME_COLORS[themeId];
+    if (!theme || !theme.colors) return styleDoc; // 'default' = no change
+
+    var c = theme.colors;
+    var doc = JSON.parse(JSON.stringify(styleDoc));
+
+    doc.background.fallbackColor = c.background;
+    doc.narration.style.backgroundColor = c.narrationBg;
+    doc.narration.style.color = c.narrationText;
+    if (doc.speaker) {
+      doc.speaker.style.backgroundColor = c.speakerBg;
+      doc.speaker.style.color = c.speakerText;
+    }
+    if (doc.choices) {
+      doc.choices.style.color = c.choiceText;
+      doc.choices.buttonStyle.backgroundColor = c.choiceBg;
+      doc.choices.buttonStyle.border = c.choiceBorder;
+    }
+    doc.activeTheme = themeId;
+    return doc;
+  }
+
   // ── Presets Registry ─────────────────────────────────────
 
   var PRESETS = {
@@ -578,7 +813,16 @@
     getEffectiveRules: getEffectiveRules,
     updateRule: updateRule,
     setLocationMapping: setLocationMapping,
-    getLocationMapping: getLocationMapping
+    getLocationMapping: getLocationMapping,
+    // Comic layouts
+    COMIC_LAYOUTS: COMIC_LAYOUTS,
+    getComicLayoutList: getComicLayoutList,
+    getComicLayout: getComicLayout,
+    autoSelectComicLayout: autoSelectComicLayout,
+    // Theme colors
+    THEME_COLORS: THEME_COLORS,
+    getThemeColorList: getThemeColorList,
+    applyThemeColors: applyThemeColors
   };
 
   console.log('[TellStory] designer-style-doc.js loaded');

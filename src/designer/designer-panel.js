@@ -35,6 +35,8 @@
     dom.sceneLabel = document.getElementById('designer-scene-label');
     dom.directorContent = document.getElementById('ds-director-tab-content');
     dom.sceneStrip = document.getElementById('designer-scene-strip');
+    dom.themePicker = document.getElementById('ds-theme-picker');
+    dom.layoutPicker = document.getElementById('ds-layout-picker');
   }
 
   function bindEvents() {
@@ -61,6 +63,20 @@
     if (dom.templatePicker) {
       dom.templatePicker.addEventListener('change', function () {
         applySelectedTemplate();
+      });
+    }
+
+    // Theme color picker
+    if (dom.themePicker) {
+      dom.themePicker.addEventListener('change', function () {
+        applySelectedTheme();
+      });
+    }
+
+    // Layout picker (comic panels)
+    if (dom.layoutPicker) {
+      dom.layoutPicker.addEventListener('change', function () {
+        applySelectedLayout();
       });
     }
 
@@ -286,6 +302,8 @@
   function activateDesigner() {
     state.designerMode = true;
     populateTemplatePicker();
+    populateThemePicker();
+    populateLayoutPicker();
     if (window.designerCanvas) window.designerCanvas.activate();
     if (window.designerSceneStrip) window.designerSceneStrip.render();
     if (state.selectedKnot) {
@@ -383,7 +401,16 @@
     if (!window.designerStyleDoc || !window.designerSceneGen) return;
 
     var doc = window.designerStyleDoc.createPreset(presetId);
+
+    // Preserve active theme if set
+    var currentDoc = window.designerStyleDoc.getStyleDoc();
+    if (currentDoc && currentDoc.activeTheme && currentDoc.activeTheme !== 'default') {
+      doc = window.designerStyleDoc.applyThemeColors(doc, currentDoc.activeTheme);
+    }
+
     window.designerStyleDoc.setStyleDoc(doc);
+    populateThemePicker();
+    populateLayoutPicker();
 
     // Generate scene for current knot
     if (_currentKnot) {
@@ -414,6 +441,88 @@
     var msg = result ? 'Applied style to ' + result.generated + ' scene(s)' : 'Style applied';
     if (result && result.skipped > 0) msg += ', skipped ' + result.skipped;
     if (window.editor && window.editor.showToast) window.editor.showToast(msg);
+  }
+
+  // ── Theme Colors ──────────────────────────────────────────
+
+  function populateThemePicker() {
+    if (!dom.themePicker || !window.designerStyleDoc) return;
+    dom.themePicker.innerHTML = '';
+
+    var themes = window.designerStyleDoc.getThemeColorList();
+    themes.forEach(function (t) {
+      var opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name;
+      opt.title = t.description;
+      dom.themePicker.appendChild(opt);
+    });
+
+    // Select current theme
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (doc && doc.activeTheme) dom.themePicker.value = doc.activeTheme;
+  }
+
+  function applySelectedTheme() {
+    if (!dom.themePicker || !window.designerStyleDoc) return;
+    var themeId = dom.themePicker.value;
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (!doc) return;
+
+    // Re-create base preset, then apply theme on top
+    var base = window.designerStyleDoc.createPreset(doc.preset || 'visual-novel');
+    var themed = window.designerStyleDoc.applyThemeColors(base, themeId);
+    // Preserve non-color settings from current doc
+    themed.background.locationMap = doc.background ? doc.background.locationMap || {} : {};
+    themed.knotTypeOverrides = doc.knotTypeOverrides || {};
+    if (doc.comicLayout) themed.comicLayout = doc.comicLayout;
+
+    window.designerStyleDoc.setStyleDoc(themed);
+    if (_currentKnot) generateCurrentScene();
+    if (window.editor && window.editor.showToast) window.editor.showToast('Applied "' + themeId + '" theme');
+  }
+
+  // ── Comic Layout Picker ───────────────────────────────────
+
+  function populateLayoutPicker() {
+    if (!dom.layoutPicker || !window.designerStyleDoc) return;
+
+    var doc = window.designerStyleDoc.getStyleDoc();
+    var isComic = doc && doc.preset === 'comic';
+    dom.layoutPicker.style.display = isComic ? '' : 'none';
+    if (!isComic) return;
+
+    dom.layoutPicker.innerHTML = '';
+    var autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.textContent = '— Auto Layout —';
+    dom.layoutPicker.appendChild(autoOpt);
+
+    var layouts = window.designerStyleDoc.getComicLayoutList();
+    layouts.forEach(function (l) {
+      var opt = document.createElement('option');
+      opt.value = l.id;
+      opt.textContent = l.name;
+      opt.title = l.description;
+      dom.layoutPicker.appendChild(opt);
+    });
+
+    if (doc.comicLayout) dom.layoutPicker.value = doc.comicLayout;
+  }
+
+  function applySelectedLayout() {
+    if (!dom.layoutPicker || !window.designerStyleDoc) return;
+    var layoutId = dom.layoutPicker.value;
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (!doc) return;
+
+    if (layoutId) {
+      doc.comicLayout = layoutId;
+    } else {
+      delete doc.comicLayout;
+    }
+    window.designerStyleDoc.setStyleDoc(doc);
+    if (_currentKnot) generateCurrentScene();
   }
 
   function generateCurrentScene() {
