@@ -1226,16 +1226,19 @@
           }
 
           // If story ended after rendering this scene (no choices, can't continue),
-          // add a "Continue" button to transition to the end screen
+          // show end screen after a brief pause to let the player read the last text
           if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
-            var endBtn = document.createElement('button');
-            endBtn.className = 'ds-choice-btn ds-end-continue-btn';
-            endBtn.textContent = 'Continue...';
-            endBtn.style.zIndex = '999';
-            endBtn.addEventListener('click', function () {
-              renderEndScreen(container, restartGame);
-            });
-            container.appendChild(endBtn);
+            var noChoiceBtns = container.querySelectorAll('.ds-choice-btn');
+            if (noChoiceBtns.length === 0) {
+              // No choices rendered — add a continue button overlaid on the scene
+              var endOverlay = document.createElement('div');
+              endOverlay.className = 'ds-end-overlay';
+              endOverlay.innerHTML = '<button class="ds-end-continue-btn">Continue...</button>';
+              container.appendChild(endOverlay);
+              endOverlay.querySelector('.ds-end-continue-btn').addEventListener('click', function () {
+                renderEndScreen(container, restartGame);
+              });
+            }
           }
         } else {
           // Text fallback with speaker portraits
@@ -1257,13 +1260,13 @@
 
           // Same end detection for fallback mode
           if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
-            var endBtnFb = document.createElement('button');
-            endBtnFb.className = 'ds-fallback-choice ds-end-continue-btn';
-            endBtnFb.textContent = 'Continue...';
-            endBtnFb.addEventListener('click', function () {
+            var endOverlayFb = document.createElement('div');
+            endOverlayFb.className = 'ds-end-overlay';
+            endOverlayFb.innerHTML = '<button class="ds-end-continue-btn">Continue...</button>';
+            endOverlayFb.querySelector('.ds-end-continue-btn').addEventListener('click', function () {
               renderEndScreen(container, restartGame);
             });
-            container.appendChild(endBtnFb);
+            container.appendChild(endOverlayFb);
           }
         }
       }
