@@ -290,17 +290,19 @@
         if (tagMood && tagMood !== 'default') mood = tagMood;
       }
       // Look up portrait
+      var portraitRef = '';
       if (charKey && window.designerCharacters) {
-        src = window.designerCharacters.resolvePortrait(charKey, mood) || '';
+        portraitRef = window.designerCharacters.resolvePortrait(charKey, mood) || '';
       } else if (charKey && window.TSCore && window.TSCore.state.characters) {
         var chars = window.TSCore.state.characters;
         for (var i = 0; i < chars.length; i++) {
           if ((chars[i].key || '').toLowerCase() === charKey || (chars[i].name || '').toLowerCase() === charKey) {
-            src = (chars[i].portraits && chars[i].portraits[mood]) || '';
+            portraitRef = (chars[i].portraits && chars[i].portraits[mood]) || '';
             break;
           }
         }
       }
+      if (portraitRef) src = resolveAssetSrc(portraitRef);
     }
 
     if (!src && props.assetRef) {
