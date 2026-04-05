@@ -2232,6 +2232,7 @@ console.log('[TellStory] editor.js v4 loaded');
     initInspectorCollapse();
     if (window.aiPanel && window.aiPanel.init) window.aiPanel.init();
     if (window.firebaseSaveMenu && window.firebaseSaveMenu.init) window.firebaseSaveMenu.init();
+    if (window.designerPanel && window.designerPanel.init) window.designerPanel.init();
     initModalFullscreen();
     checkFirstRun();
   }
@@ -3009,6 +3010,7 @@ console.log('[TellStory] editor.js v4 loaded');
     // Notify modules
     if (window.TSCore) window.TSCore.emit('story:loaded');
     if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
+    if (window.designerData && window.designerData.onStoryLoaded) window.designerData.onStoryLoaded();
   }
 
   // --- Fallback minimal parser (if parser.js not loaded) ---
