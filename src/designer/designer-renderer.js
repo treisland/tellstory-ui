@@ -259,9 +259,9 @@
     }
 
     el.innerHTML = '<div class="ds-narration-text">' + text + '</div>';
-    if (widget.props && widget.props.autoScroll) {
-      el.style.overflowY = 'auto';
-    }
+    // Always allow vertical scroll for narration — text often exceeds widget height
+    el.style.overflowY = 'auto';
+    el.style.overflowX = 'hidden';
   }
 
   function renderChoicesWidget(el, widget, content) {
@@ -415,12 +415,27 @@
 
   function renderTextboxWidget(el, widget, content) {
     var props = widget.props || {};
+    var binding = widget.binding || {};
     var text = props.text || '';
 
     // If bound to character, show character name
-    if (widget.binding && widget.binding.source === 'character') {
+    if (binding.source === 'character') {
       if (content && content.tagInfo && content.tagInfo.speaker) {
         text = content.tagInfo.speaker;
+      }
+    }
+
+    // If bound to passage, show specific paragraph
+    if (binding.source === 'passage' && content && content.paragraphs) {
+      var paragraphs = content.paragraphs;
+      if (binding.paragraphIndex !== undefined && binding.paragraphIndex !== null) {
+        var idx = parseInt(binding.paragraphIndex, 10);
+        text = paragraphs[idx] || '';
+      } else if (binding.paragraphRange) {
+        var start = binding.paragraphRange[0] || 0;
+        var end = binding.paragraphRange[1];
+        if (end === -1 || end === undefined) end = paragraphs.length;
+        text = paragraphs.slice(start, end).join('\n');
       }
     }
 

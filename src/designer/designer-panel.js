@@ -1016,6 +1016,10 @@
       else if (path === 'style.mixBlendMode') el.style.mixBlendMode = value || '';
       else if (path === 'style.fontFamily') el.style.fontFamily = value || '';
       else if (path === 'style.boxShadow') el.style.boxShadow = value || '';
+      else if (path.indexOf('binding.') === 0 || path.indexOf('props.') === 0) {
+        // Binding and prop changes affect rendered content — need full re-render
+        refreshPreview();
+      }
     }
   }
 

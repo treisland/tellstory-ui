@@ -370,7 +370,7 @@
       canvas: { width: 1280, height: 720 },
 
       narration: {
-        rect: { x: 12, y: 62, w: 76, h: 32 },
+        rect: { x: 12, y: 35, w: 76, h: 28 },
         style: {
           backgroundColor: 'transparent',
           borderRadius: 0,
@@ -390,7 +390,7 @@
 
       speaker: {
         show: false,
-        rect: { x: 30, y: 57, w: 40, h: 5 },
+        rect: { x: 30, y: 30, w: 40, h: 5 },
         style: {
           backgroundColor: 'transparent',
           borderRadius: 0,
@@ -411,12 +411,12 @@
         layout: 'single-speaker',
         maxSlots: 1,
         positions: [
-          { rect: { x: 33, y: 3, w: 34, h: 58 }, flipX: false }
+          { rect: { x: 33, y: 3, w: 34, h: 30 }, flipX: false }
         ]
       },
 
       choices: {
-        rect: { x: 22, y: 38, w: 56, h: 52 },
+        rect: { x: 22, y: 65, w: 56, h: 32 },
         style: { fontSize: 17, color: '#ffffff' },
         layout: 'vertical',
         buttonStyle: {
