@@ -428,13 +428,35 @@
     propPanel.style.display = '';
     propPanel.innerHTML = '<div class="ds-prop-header">' + widget.type + ' Properties</div>';
 
-    // Type-specific panel for sprites
+    var propChangeHandler = function (wid, path, value) {
+      applyPropertyChange(wid, path, value, typeof value === 'number' ? 'number' : (typeof value === 'boolean' ? 'checkbox' : 'text'));
+    };
+
+    // Type-specific panels
     if (widget.type === 'sprite' && window.designerCharacters) {
       var spriteDiv = document.createElement('div');
-      window.designerCharacters.renderSpritePanel(spriteDiv, widget, _currentKnot, function (wid, path, value) {
-        applyPropertyChange(wid, path, value, typeof value === 'number' ? 'number' : (typeof value === 'boolean' ? 'checkbox' : 'text'));
-      });
+      window.designerCharacters.renderSpritePanel(spriteDiv, widget, _currentKnot, propChangeHandler);
       propPanel.appendChild(spriteDiv);
+    }
+
+    if (widget.type === 'choices' && window.designerChoiceStyle) {
+      var choiceDiv = document.createElement('div');
+      window.designerChoiceStyle.renderPanel(choiceDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(choiceDiv);
+    }
+
+    // Typography panel for text-bearing widgets
+    if (window.designerTypography && window.designerTypography.isTextWidget(widget.type)) {
+      var typoDiv = document.createElement('div');
+      window.designerTypography.renderPanel(typoDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(typoDiv);
+    }
+
+    // Effects panel for all widgets
+    if (window.designerEffects) {
+      var fxDiv = document.createElement('div');
+      window.designerEffects.renderPanel(fxDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(fxDiv);
     }
 
     // Use visual style editor if available, otherwise fall back to raw inputs
@@ -572,6 +594,17 @@
       else if (path === 'style.padding') el.style.padding = value + 'px';
       else if (path === 'zIndex') el.style.zIndex = value;
       else if (path === 'visible') { el.style.opacity = value ? '1' : '0'; el.style.pointerEvents = value ? '' : 'none'; }
+      else if (path === 'style.textAlign') el.style.textAlign = value;
+      else if (path === 'style.textShadow') el.style.textShadow = value || '';
+      else if (path === 'style.lineHeight') el.style.lineHeight = value;
+      else if (path === 'style.letterSpacing') el.style.letterSpacing = value;
+      else if (path === 'style.fontWeight') el.style.fontWeight = value;
+      else if (path === 'style.textTransform') el.style.textTransform = value || '';
+      else if (path === 'style.webkitTextStroke') el.style.webkitTextStroke = value || '';
+      else if (path === 'style.filter') el.style.filter = value || '';
+      else if (path === 'style.backdropFilter') { el.style.backdropFilter = value || ''; el.style.webkitBackdropFilter = value || ''; }
+      else if (path === 'style.mixBlendMode') el.style.mixBlendMode = value || '';
+      else if (path === 'style.fontFamily') el.style.fontFamily = value || '';
     }
   }
 

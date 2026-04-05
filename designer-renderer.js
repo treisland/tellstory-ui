@@ -177,6 +177,10 @@
     if (style.letterSpacing) el.style.letterSpacing = style.letterSpacing;
     if (style.fontWeight) el.style.fontWeight = style.fontWeight;
     if (style.textTransform) el.style.textTransform = style.textTransform;
+    if (style.webkitTextStroke) el.style.webkitTextStroke = style.webkitTextStroke;
+    if (style.filter) el.style.filter = style.filter;
+    if (style.backdropFilter) { el.style.backdropFilter = style.backdropFilter; el.style.webkitBackdropFilter = style.backdropFilter; }
+    if (style.mixBlendMode) el.style.mixBlendMode = style.mixBlendMode;
     if (style.cssClass) el.classList.add(style.cssClass);
     if (!_editMode) el.style.overflow = 'hidden';
     el.style.boxSizing = 'border-box';
