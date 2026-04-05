@@ -709,41 +709,90 @@
     if (!dom.layoutPicker || !window.designerStyleDoc) return;
 
     var doc = window.designerStyleDoc.getStyleDoc();
-    var isComic = doc && doc.preset === 'comic';
-    dom.layoutPicker.style.display = isComic ? '' : 'none';
-    if (!isComic) return;
+    var presetId = doc ? doc.preset : '';
 
     dom.layoutPicker.innerHTML = '';
-    var autoOpt = document.createElement('option');
-    autoOpt.value = '';
-    autoOpt.textContent = '— Auto Layout —';
-    dom.layoutPicker.appendChild(autoOpt);
+    dom.layoutPicker.style.display = '';
 
-    var layouts = window.designerStyleDoc.getComicLayoutList();
-    layouts.forEach(function (l) {
-      var opt = document.createElement('option');
-      opt.value = l.id;
-      opt.textContent = l.name;
-      opt.title = l.description;
-      dom.layoutPicker.appendChild(opt);
-    });
+    // Style layout variations (available for all styles)
+    var styleLayouts = window.designerStyleDoc.getStyleLayoutList(presetId);
+    if (styleLayouts.length > 0) {
+      var styleGroup = document.createElement('optgroup');
+      styleGroup.label = 'Arrangements';
+      var defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '— Layout —';
+      dom.layoutPicker.appendChild(defaultOpt);
 
-    if (doc.comicLayout) dom.layoutPicker.value = doc.comicLayout;
+      styleLayouts.forEach(function (l) {
+        var opt = document.createElement('option');
+        opt.value = 'style:' + l.id;
+        opt.textContent = l.name;
+        opt.title = l.description;
+        styleGroup.appendChild(opt);
+      });
+      dom.layoutPicker.appendChild(styleGroup);
+    }
+
+    // Comic panel layouts (comic style only)
+    if (presetId === 'comic') {
+      var comicGroup = document.createElement('optgroup');
+      comicGroup.label = 'Comic Panels';
+      var autoOpt = document.createElement('option');
+      autoOpt.value = 'comic:auto';
+      autoOpt.textContent = 'Auto Panels';
+      comicGroup.appendChild(autoOpt);
+
+      var comicLayouts = window.designerStyleDoc.getComicLayoutList();
+      comicLayouts.forEach(function (l) {
+        var opt = document.createElement('option');
+        opt.value = 'comic:' + l.id;
+        opt.textContent = l.name;
+        opt.title = l.description;
+        comicGroup.appendChild(opt);
+      });
+      dom.layoutPicker.appendChild(comicGroup);
+
+      if (doc.comicLayout) dom.layoutPicker.value = 'comic:' + doc.comicLayout;
+    }
+
+    // Hide if nothing useful to show
+    if (styleLayouts.length === 0 && presetId !== 'comic') {
+      dom.layoutPicker.style.display = 'none';
+    }
   }
 
   function applySelectedLayout() {
     if (!dom.layoutPicker || !window.designerStyleDoc) return;
-    var layoutId = dom.layoutPicker.value;
+    var val = dom.layoutPicker.value;
     var doc = window.designerStyleDoc.getStyleDoc();
-    if (!doc) return;
+    if (!doc || !val) return;
 
-    if (layoutId) {
-      doc.comicLayout = layoutId;
-    } else {
-      delete doc.comicLayout;
+    // Style layout variation — re-layout existing widgets
+    if (val.indexOf('style:') === 0) {
+      var layoutId = val.substring(6);
+      if (_currentKnot && window.designerSceneGen) {
+        window.designerSceneGen.relayoutScene(_currentKnot, layoutId);
+        loadKnotScene(_currentKnot);
+        if (window.editor && window.editor.showToast) window.editor.showToast('Re-layout applied');
+      }
+      // Reset picker back to default
+      dom.layoutPicker.value = '';
+      return;
     }
-    window.designerStyleDoc.setStyleDoc(doc);
-    if (_currentKnot) generateCurrentScene();
+
+    // Comic panel layout — regenerate scene
+    if (val.indexOf('comic:') === 0) {
+      var comicLayoutId = val.substring(6);
+      if (comicLayoutId === 'auto') {
+        delete doc.comicLayout;
+      } else {
+        doc.comicLayout = comicLayoutId;
+      }
+      window.designerStyleDoc.setStyleDoc(doc);
+      if (_currentKnot) generateCurrentScene();
+      return;
+    }
   }
 
   // ── Frame Layout Dropdown ───────────────��────────────────────

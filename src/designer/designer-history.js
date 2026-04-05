@@ -68,8 +68,47 @@
 
   // ── Convenience: Snapshot-based push ───────────────────────
   // Captures the full scene JSON before and after a change.
+  // Can be called two ways:
+  //   pushSceneSnapshot(knotName, description) — auto-captures before now,
+  //       defers after-capture to next microtask
+  //   pushSceneSnapshot(knotName, description, beforeJSON, afterJSON) — explicit
+
+  function captureSceneJSON(knotName) {
+    if (!window.designerData) return '{}';
+    var sf = window.designerData.getSceneFile();
+    var scene = sf && sf.scenes ? sf.scenes[knotName] : null;
+    return scene ? JSON.stringify(scene) : '{}';
+  }
 
   function pushSceneSnapshot(knotName, description, beforeJSON, afterJSON) {
+    // Auto-capture mode: before state now, after state deferred
+    if (arguments.length <= 2 || beforeJSON === undefined) {
+      var capturedBefore = captureSceneJSON(knotName);
+
+      // Defer after-state capture so the calling code's changes take effect first
+      setTimeout(function () {
+        var capturedAfter = captureSceneJSON(knotName);
+
+        // Don't push a no-op
+        if (capturedBefore === capturedAfter) return;
+
+        push(description,
+          function () {
+            if (window.designerData) {
+              window.designerData.setScene(knotName, JSON.parse(capturedBefore));
+            }
+          },
+          function () {
+            if (window.designerData) {
+              window.designerData.setScene(knotName, JSON.parse(capturedAfter));
+            }
+          }
+        );
+      }, 0);
+      return;
+    }
+
+    // Explicit mode: both before and after JSON provided
     push(description,
       function () {
         // Undo: restore before state
@@ -156,16 +195,12 @@
   }
 
   function refreshAfterChange() {
-    if (window.designerPanel && window.designerPanel.refreshPreview) {
-      window.designerPanel.refreshPreview();
-    }
-    // Refresh widget list
+    // Full reload: re-render canvas, widget panel, layers — not just preview
     var knotName = window.designerPanel && window.designerPanel._currentKnot;
-    if (knotName && window.designerData) {
-      var scene = window.designerData.getScene(knotName);
-      if (window.designerPanel && window.designerPanel.loadKnotScene) {
-        window.designerPanel.loadKnotScene(knotName);
-      }
+    if (knotName && window.designerPanel && window.designerPanel.loadKnotScene) {
+      window.designerPanel.loadKnotScene(knotName);
+    } else if (window.designerPanel && window.designerPanel.refreshPreview) {
+      window.designerPanel.refreshPreview();
     }
   }
 

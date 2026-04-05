@@ -72,6 +72,9 @@
     var widget = window.designerData.getWidget(knotName, widgetId);
     if (!widget || !widget.parentId) return;
 
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(knotName, 'Reorder in zone');
+    }
     window.designerData.updateWidget(knotName, widgetId, { order: newOrder });
     renumberChildren(knotName, widget.parentId);
   }

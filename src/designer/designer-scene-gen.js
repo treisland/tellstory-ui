@@ -277,7 +277,83 @@
       }));
     }
 
+    // 7. Create zones from style doc and reparent widgets into them
+    widgets = applyZoneStructure(widgets, rules, prefix);
+
     return widgets;
+  }
+
+  // ── Zone Structure from Style Doc ──────────────────────────
+
+  function applyZoneStructure(widgets, rules, prefix) {
+    var zoneDefs = rules.zones;
+    if (!zoneDefs || !zoneDefs.length) return widgets;
+
+    var zoneWidgets = [];
+    var zoneIdMap = {}; // zone name → zone widget id
+
+    // Create zone widgets
+    for (var z = 0; z < zoneDefs.length; z++) {
+      var def = zoneDefs[z];
+      var zoneId = prefix + 'zone_' + sanitizeId(def.name);
+      var zone = createWidget(zoneId, 'zone', {
+        rect: def.rect,
+        zIndex: 2 + z,
+        style: { backgroundColor: null, borderRadius: 0, border: null, opacity: 1 }
+      });
+      zone.layout = {
+        direction: (def.layout && def.layout.direction) || 'column',
+        gap: (def.layout && def.layout.gap !== undefined) ? def.layout.gap : 2,
+        align: (def.layout && def.layout.align) || 'stretch',
+        wrap: (def.layout && def.layout.wrap) || false,
+        columns: (def.layout && def.layout.columns) || 0
+      };
+      zone.name = def.name;
+      zone.parentId = null;
+      zone.order = 0;
+      zoneWidgets.push(zone);
+      zoneIdMap[def.name] = zoneId;
+    }
+
+    // Reparent content widgets into matching zones based on 'contains' arrays
+    var reparented = {};
+    for (var zi = 0; zi < zoneDefs.length; zi++) {
+      var contains = zoneDefs[zi].contains || [];
+      if (!contains.length) continue;
+
+      var orderCounter = 0;
+      for (var wi = 0; wi < widgets.length; wi++) {
+        var w = widgets[wi];
+        if (reparented[w.id]) continue;
+
+        var wRole = getWidgetRole(w);
+        if (contains.indexOf(wRole) !== -1) {
+          w.parentId = zoneIdMap[zoneDefs[zi].name];
+          w.order = orderCounter++;
+          reparented[w.id] = true;
+        }
+      }
+    }
+
+    // Zones first, then content widgets (zone children rendered by zone)
+    return zoneWidgets.concat(widgets);
+  }
+
+  function getWidgetRole(widget) {
+    if (!widget) return '';
+    // Match widget type/binding to zone 'contains' role names
+    if (widget.type === 'sprite') return 'sprite';
+    if (widget.type === 'narration') return 'narration';
+    if (widget.type === 'choices' || widget.type === 'hotspot') return 'choices';
+    if (widget.type === 'frame') return 'frame';
+    if (widget.type === 'speech-bubble') return 'speech-bubble';
+    if (widget.type === 'textbox') {
+      if (widget.binding && widget.binding.source === 'character') return 'speaker';
+      if (widget.id && widget.id.indexOf('_day') !== -1) return 'day';
+      return 'textbox';
+    }
+    if (widget.type === 'image') return 'background';
+    return widget.type;
   }
 
   // ── Generate Director Steps ────────────────────────────────
@@ -531,13 +607,103 @@
     return result;
   }
 
+  // ── Re-Layout (rearrange existing widgets, don't delete) ────
+
+  function relayoutScene(knotName, layoutId) {
+    if (!window.designerData || !window.designerStyleDoc) return false;
+    var scene = window.designerData.getScene(knotName);
+    if (!scene || !scene.widgets) return false;
+
+    var doc = window.designerStyleDoc.getStyleDoc();
+    var presetId = doc ? doc.preset : 'visual-novel';
+    var layout = window.designerStyleDoc.getStyleLayout(presetId, layoutId);
+    if (!layout || !layout.zones) return false;
+
+    // Snapshot for undo
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(knotName, 'Re-layout: ' + layout.name);
+    }
+
+    // Collect all non-zone widgets (content widgets)
+    var contentWidgets = [];
+    var oldZoneIds = {};
+    for (var i = 0; i < scene.widgets.length; i++) {
+      if (scene.widgets[i].type === 'zone') {
+        oldZoneIds[scene.widgets[i].id] = true;
+      } else {
+        // Detach from any old zone
+        scene.widgets[i].parentId = null;
+        scene.widgets[i].order = 0;
+        contentWidgets.push(scene.widgets[i]);
+      }
+    }
+
+    // Remove old zone widgets
+    scene.widgets = contentWidgets;
+
+    // Create new zone widgets from the layout
+    var prefix = 'gen_' + sanitizeId(knotName) + '_';
+    var newZones = [];
+    var zoneIdMap = {};
+
+    for (var z = 0; z < layout.zones.length; z++) {
+      var def = layout.zones[z];
+      var zoneId = prefix + 'zone_' + sanitizeId(def.name) + '_' + Date.now();
+      var zone = createWidget(zoneId, 'zone', {
+        rect: def.rect,
+        zIndex: 2 + z,
+        style: { backgroundColor: null, borderRadius: 0, border: null, opacity: 1 }
+      });
+      zone.layout = {
+        direction: (def.layout && def.layout.direction) || 'column',
+        gap: (def.layout && def.layout.gap !== undefined) ? def.layout.gap : 2,
+        align: (def.layout && def.layout.align) || 'stretch',
+        wrap: (def.layout && def.layout.wrap) || false,
+        columns: (def.layout && def.layout.columns) || 0
+      };
+      zone.name = def.name;
+      zone.parentId = null;
+      zone.order = 0;
+      newZones.push(zone);
+      zoneIdMap[def.name] = zoneId;
+    }
+
+    // Reparent content widgets into new zones based on contains
+    var reparented = {};
+    for (var zi = 0; zi < layout.zones.length; zi++) {
+      var contains = layout.zones[zi].contains || [];
+      if (!contains.length) continue;
+
+      var orderCounter = 0;
+      for (var wi = 0; wi < contentWidgets.length; wi++) {
+        var w = contentWidgets[wi];
+        if (reparented[w.id]) continue;
+
+        var wRole = getWidgetRole(w);
+        if (contains.indexOf(wRole) !== -1) {
+          w.parentId = zoneIdMap[layout.zones[zi].name];
+          w.order = orderCounter++;
+          reparented[w.id] = true;
+        }
+      }
+    }
+
+    // Combine: zones first, then content
+    scene.widgets = newZones.concat(contentWidgets);
+
+    window.designerData.setScene(knotName, scene);
+    return true;
+  }
+
   // ── Public API ─────────────────────────────────────────────
 
   window.designerSceneGen = {
     generateScene: generateScene,
     generateAllScenes: generateAllScenes,
     estimateInkContent: estimateInkContent,
-    extractKnotMeta: extractKnotMeta
+    extractKnotMeta: extractKnotMeta,
+    relayoutScene: relayoutScene,
+    getWidgetRole: getWidgetRole
   };
 
   console.log('[TellStory] designer-scene-gen.js loaded');

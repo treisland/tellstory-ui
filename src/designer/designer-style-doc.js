@@ -859,6 +859,163 @@
     return doc;
   }
 
+  // ── Style Layout Variations ─────────────────────────────
+  // Each style can have multiple zone arrangements.
+  // Re-layout moves existing widgets into new zone positions without
+  // deleting content widgets — only zones are replaced.
+
+  var STYLE_LAYOUTS = {
+    'visual-novel': {
+      'standard': {
+        name: 'Standard',
+        description: 'Bottom bar narration, side characters',
+        zones: [
+          { name: 'Bottom Bar', rect: { x: 0, y: 63, w: 100, h: 37 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration'] },
+          { name: 'Characters', rect: { x: 0, y: 0, w: 100, h: 63 }, layout: { direction: 'row', gap: 0, align: 'flex-end' }, contains: ['sprite'] }
+        ]
+      },
+      'top-bar': {
+        name: 'Top Bar',
+        description: 'Top narration bar, characters below',
+        zones: [
+          { name: 'Top Bar', rect: { x: 0, y: 0, w: 100, h: 35 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration'] },
+          { name: 'Characters', rect: { x: 0, y: 35, w: 100, h: 65 }, layout: { direction: 'row', gap: 0, align: 'flex-end' }, contains: ['sprite'] }
+        ]
+      },
+      'split-screen': {
+        name: 'Split Screen',
+        description: 'Left text, right character',
+        zones: [
+          { name: 'Text Panel', rect: { x: 0, y: 0, w: 45, h: 100 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] },
+          { name: 'Character Panel', rect: { x: 45, y: 0, w: 55, h: 100 }, layout: { direction: 'row', gap: 0, align: 'center' }, contains: ['sprite'] }
+        ]
+      },
+      'centered': {
+        name: 'Centered',
+        description: 'Center narration overlay, no side characters',
+        zones: [
+          { name: 'Center Text', rect: { x: 15, y: 25, w: 70, h: 50 }, layout: { direction: 'column', gap: 2, align: 'center' }, contains: ['speaker', 'narration'] },
+          { name: 'Bottom Choices', rect: { x: 15, y: 78, w: 70, h: 20 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      }
+    },
+    'text-adventure': {
+      'standard': {
+        name: 'Standard',
+        description: 'Full-height text column',
+        zones: [
+          { name: 'Main', rect: { x: 5, y: 2, w: 90, h: 96 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['narration', 'choices'] }
+        ]
+      },
+      'split': {
+        name: 'Split View',
+        description: 'Narration left, choices right',
+        zones: [
+          { name: 'Story', rect: { x: 2, y: 2, w: 60, h: 96 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration'] },
+          { name: 'Actions', rect: { x: 64, y: 2, w: 34, h: 96 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      },
+      'compact': {
+        name: 'Compact',
+        description: 'Tight centered column',
+        zones: [
+          { name: 'Main', rect: { x: 15, y: 5, w: 70, h: 90 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      }
+    },
+    'point-and-click': {
+      'standard': {
+        name: 'Standard',
+        description: 'Bottom HUD, full scene above',
+        zones: [
+          { name: 'HUD', rect: { x: 0, y: 73, w: 100, h: 27 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration'] },
+          { name: 'Scene', rect: { x: 0, y: 0, w: 100, h: 73 }, layout: { direction: 'row', gap: 0, align: 'center' }, contains: ['sprite', 'hotspot'] }
+        ]
+      },
+      'sidebar': {
+        name: 'Sidebar',
+        description: 'Right sidebar HUD, wide scene',
+        zones: [
+          { name: 'HUD', rect: { x: 72, y: 0, w: 28, h: 100 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] },
+          { name: 'Scene', rect: { x: 0, y: 0, w: 70, h: 100 }, layout: { direction: 'row', gap: 0, align: 'center' }, contains: ['sprite', 'hotspot'] }
+        ]
+      },
+      'minimal': {
+        name: 'Minimal HUD',
+        description: 'Slim bottom bar, maximum scene area',
+        zones: [
+          { name: 'HUD', rect: { x: 10, y: 85, w: 80, h: 14 }, layout: { direction: 'column', gap: 0, align: 'stretch' }, contains: ['narration'] },
+          { name: 'Scene', rect: { x: 0, y: 0, w: 100, h: 84 }, layout: { direction: 'row', gap: 0, align: 'center' }, contains: ['sprite', 'hotspot'] }
+        ]
+      }
+    },
+    'cinematic': {
+      'standard': {
+        name: 'Standard',
+        description: 'Center stage overlay, lower choices',
+        zones: [
+          { name: 'Center Stage', rect: { x: 10, y: 5, w: 80, h: 55 }, layout: { direction: 'column', gap: 2, align: 'center' }, contains: ['sprite', 'narration'] },
+          { name: 'Lower', rect: { x: 20, y: 65, w: 60, h: 32 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      },
+      'letterbox': {
+        name: 'Letterbox',
+        description: 'Widescreen letterbox with bottom text',
+        zones: [
+          { name: 'Stage', rect: { x: 0, y: 10, w: 100, h: 55 }, layout: { direction: 'column', gap: 2, align: 'center' }, contains: ['sprite'] },
+          { name: 'Lower Bar', rect: { x: 5, y: 70, w: 90, h: 28 }, layout: { direction: 'column', gap: 2, align: 'center' }, contains: ['narration', 'choices'] }
+        ]
+      },
+      'full-overlay': {
+        name: 'Full Overlay',
+        description: 'Full-screen text overlay, dramatic feel',
+        zones: [
+          { name: 'Overlay', rect: { x: 0, y: 0, w: 100, h: 100 }, layout: { direction: 'column', gap: 3, align: 'center' }, contains: ['speaker', 'narration', 'choices', 'sprite'] }
+        ]
+      }
+    },
+    'comic': {
+      'standard': {
+        name: 'Standard',
+        description: 'Panel grid with choices below',
+        zones: [
+          { name: 'Panels', rect: { x: 0, y: 0, w: 100, h: 72 }, layout: { direction: 'row', gap: 1.5, align: 'stretch', wrap: true }, contains: ['speech-bubble', 'frame'] },
+          { name: 'Choices', rect: { x: 15, y: 74, w: 70, h: 24 }, layout: { direction: 'row', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      },
+      'vertical': {
+        name: 'Vertical Scroll',
+        description: 'Full-width panels stacked vertically',
+        zones: [
+          { name: 'Panels', rect: { x: 2, y: 2, w: 96, h: 96 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speech-bubble', 'frame', 'choices'] }
+        ]
+      },
+      'storyboard': {
+        name: 'Storyboard',
+        description: 'Filmstrip-style horizontal panels',
+        zones: [
+          { name: 'Panels', rect: { x: 0, y: 10, w: 100, h: 60 }, layout: { direction: 'row', gap: 1, align: 'stretch' }, contains: ['speech-bubble', 'frame'] },
+          { name: 'Narration', rect: { x: 5, y: 72, w: 60, h: 26 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['narration'] },
+          { name: 'Choices', rect: { x: 68, y: 72, w: 30, h: 26 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      }
+    }
+  };
+
+  function getStyleLayoutList(presetId) {
+    var layouts = STYLE_LAYOUTS[presetId];
+    if (!layouts) return [];
+    return Object.keys(layouts).map(function (id) {
+      return { id: id, name: layouts[id].name, description: layouts[id].description };
+    });
+  }
+
+  function getStyleLayout(presetId, layoutId) {
+    var layouts = STYLE_LAYOUTS[presetId];
+    if (!layouts) return null;
+    return layouts[layoutId] || null;
+  }
+
   // ── Presets Registry ─────────────────────────────────────
 
   var PRESETS = {
@@ -999,7 +1156,11 @@
     // Theme colors
     THEME_COLORS: THEME_COLORS,
     getThemeColorList: getThemeColorList,
-    applyThemeColors: applyThemeColors
+    applyThemeColors: applyThemeColors,
+    // Style layout variations
+    STYLE_LAYOUTS: STYLE_LAYOUTS,
+    getStyleLayoutList: getStyleLayoutList,
+    getStyleLayout: getStyleLayout
   };
 
   console.log('[TellStory] designer-style-doc.js loaded');
