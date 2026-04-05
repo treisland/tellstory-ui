@@ -117,6 +117,18 @@
 
   function getScene(knotName) {
     var sf = getSceneFile();
+    var scene = sf.scenes[knotName] || null;
+    if (!scene) return null;
+
+    // If scene has generated data + overrides, merge them for consumers
+    if (scene.generated && scene.generated.contentSnapshot && scene.overrides) {
+      scene.widgets = mergeGeneratedWithOverrides(scene);
+    }
+    return scene;
+  }
+
+  function getSceneRaw(knotName) {
+    var sf = getSceneFile();
     return sf.scenes[knotName] || null;
   }
 
@@ -142,6 +154,67 @@
     return !!sf.scenes[knotName];
   }
 
+  // ── Override Layer ──────────────────────────────────────────
+
+  function mergeGeneratedWithOverrides(scene) {
+    if (!scene || !scene.widgets) return [];
+    if (!scene.overrides || Object.keys(scene.overrides).length === 0) return scene.widgets;
+
+    return scene.widgets.map(function (w) {
+      var override = scene.overrides[w.id];
+      if (!override) return w;
+      return mergeDeep(w, override);
+    });
+  }
+
+  function setOverride(knotName, widgetId, changes) {
+    var sf = getSceneFile();
+    var scene = sf.scenes[knotName];
+    if (!scene) return;
+    if (!scene.overrides) scene.overrides = {};
+    if (!scene.overrides[widgetId]) scene.overrides[widgetId] = {};
+    scene.overrides[widgetId] = mergeDeep(scene.overrides[widgetId], changes);
+    TSCore.emit('scene:override-changed', { knotName: knotName, widgetId: widgetId });
+    scheduleSave();
+  }
+
+  function clearOverride(knotName, widgetId) {
+    var sf = getSceneFile();
+    var scene = sf.scenes[knotName];
+    if (!scene || !scene.overrides) return;
+    delete scene.overrides[widgetId];
+    scheduleSave();
+  }
+
+  function clearAllOverrides(knotName) {
+    var sf = getSceneFile();
+    var scene = sf.scenes[knotName];
+    if (!scene) return;
+    scene.overrides = {};
+    TSCore.emit('scene:changed', { knotName: knotName, scene: scene });
+    scheduleSave();
+  }
+
+  function isGenerated(knotName) {
+    var sf = getSceneFile();
+    var scene = sf.scenes[knotName];
+    return !!(scene && scene.generated && scene.generated.contentSnapshot);
+  }
+
+  function applyGeneration(knotName, generatedScene) {
+    var sf = getSceneFile();
+    var existing = sf.scenes[knotName];
+
+    // Preserve existing overrides
+    if (existing && existing.overrides) {
+      generatedScene.overrides = existing.overrides;
+    }
+
+    sf.scenes[knotName] = generatedScene;
+    TSCore.emit('scene:changed', { knotName: knotName, scene: generatedScene });
+    scheduleSave();
+  }
+
   // ── Widget CRUD ────────────────────────────────────────────
 
   function addWidget(knotName, widget) {
@@ -154,8 +227,20 @@
   }
 
   function updateWidget(knotName, widgetId, changes) {
-    var scene = getScene(knotName);
+    var sf = getSceneFile();
+    var scene = sf.scenes[knotName];
     if (!scene) return null;
+
+    // If this is a generated widget (id starts with gen_), route to override layer
+    if (widgetId.indexOf('gen_') === 0 && scene.generated) {
+      setOverride(knotName, widgetId, changes);
+      // Also update the live widgets array for immediate effect
+      var merged = mergeGeneratedWithOverrides(scene);
+      scene.widgets = merged;
+      TSCore.emit('scene:changed', { knotName: knotName, scene: scene });
+      return null;
+    }
+
     for (var i = 0; i < scene.widgets.length; i++) {
       if (scene.widgets[i].id === widgetId) {
         Object.keys(changes).forEach(function (k) {
@@ -439,9 +524,17 @@
     // Scene file
     getSceneFile: getSceneFile,
     getScene: getScene,
+    getSceneRaw: getSceneRaw,
     setScene: setScene,
     deleteScene: deleteScene,
     hasScene: hasScene,
+
+    // Override layer
+    setOverride: setOverride,
+    clearOverride: clearOverride,
+    clearAllOverrides: clearAllOverrides,
+    isGenerated: isGenerated,
+    applyGeneration: applyGeneration,
 
     // Widgets
     addWidget: addWidget,

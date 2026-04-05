@@ -69,6 +69,18 @@
     if (undoBtn) undoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.undo(); });
     if (redoBtn) redoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.redo(); });
 
+    // Regenerate / Generate All buttons
+    var regenBtn = document.getElementById('ds-regen-btn');
+    if (regenBtn) regenBtn.addEventListener('click', function () { generateCurrentScene(); });
+    var genAllBtn = document.getElementById('ds-genall-btn');
+    if (genAllBtn) genAllBtn.addEventListener('click', function () {
+      var result = generateAllScenes();
+      if (result) {
+        alert('Generated ' + result.generated + ' scene(s), skipped ' + result.skipped +
+          (result.errors.length > 0 ? ', ' + result.errors.length + ' error(s)' : ''));
+      }
+    });
+
     // Play/Stop buttons
     if (dom.playBtn) {
       dom.playBtn.addEventListener('click', function () {
@@ -283,48 +295,107 @@
     }
   }
 
-  // ── Template Picker ────────────────────────────────────────
+  // ── Style Doc / Preset Picker ───────────────────────────────
 
   function populateTemplatePicker() {
-    if (!dom.templatePicker || !window.designerTemplates) return;
+    if (!dom.templatePicker) return;
 
-    var templates = window.designerTemplates.getTemplateList();
-    dom.templatePicker.innerHTML = '<option value="">— Select Template —</option>';
+    dom.templatePicker.innerHTML = '';
 
-    templates.forEach(function (t) {
-      var opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name + ' — ' + t.description;
-      dom.templatePicker.appendChild(opt);
-    });
+    // Style doc presets (new system)
+    if (window.designerStyleDoc) {
+      var presets = window.designerStyleDoc.getPresetList();
+      var currentDoc = window.designerStyleDoc.getStyleDoc();
+      var currentPreset = currentDoc ? currentDoc.preset : '';
+
+      var optGroup = document.createElement('optgroup');
+      optGroup.label = 'Scene Styles';
+      presets.forEach(function (p) {
+        var opt = document.createElement('option');
+        opt.value = 'style:' + p.id;
+        opt.textContent = p.name + ' — ' + p.description;
+        if (p.id === currentPreset) opt.selected = true;
+        optGroup.appendChild(opt);
+      });
+      dom.templatePicker.appendChild(optGroup);
+    }
+
+    // Legacy templates (fallback)
+    if (window.designerTemplates) {
+      var templates = window.designerTemplates.getTemplateList();
+      var legacyGroup = document.createElement('optgroup');
+      legacyGroup.label = 'Legacy Templates';
+      templates.forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = 'template:' + t.id;
+        opt.textContent = t.name;
+        legacyGroup.appendChild(opt);
+      });
+      dom.templatePicker.appendChild(legacyGroup);
+    }
   }
 
   function applySelectedTemplate() {
     if (!dom.templatePicker || !_currentKnot) return;
-    var templateId = dom.templatePicker.value;
-    if (!templateId) return;
+    var val = dom.templatePicker.value;
+    if (!val) return;
 
-    // Check if scene already has widgets — confirm before overwriting
-    var existingScene = window.designerData.getScene(_currentKnot);
-    if (existingScene && existingScene.widgets && existingScene.widgets.length > 0) {
-      if (!confirm('This will replace the existing ' + existingScene.widgets.length + ' widget(s) and director steps. Continue?')) {
-        // Restore picker to current template
-        dom.templatePicker.value = existingScene.template || '';
-        return;
+    // Style doc preset
+    if (val.indexOf('style:') === 0) {
+      var presetId = val.substring(6);
+      applyStylePreset(presetId);
+      return;
+    }
+
+    // Legacy template
+    if (val.indexOf('template:') === 0) {
+      var templateId = val.substring(9);
+      var existingScene = window.designerData.getScene(_currentKnot);
+      if (existingScene && existingScene.widgets && existingScene.widgets.length > 0) {
+        if (!confirm('This will replace the existing ' + existingScene.widgets.length + ' widget(s). Continue?')) {
+          return;
+        }
       }
+      if (window.designerHistory) {
+        window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply template: ' + templateId);
+      }
+      window.designerTemplates.applyTemplate(_currentKnot, templateId);
+      loadKnotScene(_currentKnot);
     }
+  }
 
-    // Snapshot for undo
+  function applyStylePreset(presetId) {
+    if (!window.designerStyleDoc || !window.designerSceneGen) return;
+
+    var doc = window.designerStyleDoc.createPreset(presetId);
+    window.designerStyleDoc.setStyleDoc(doc);
+
+    // Generate scene for current knot
+    if (_currentKnot) {
+      generateCurrentScene();
+    }
+  }
+
+  function generateCurrentScene() {
+    if (!_currentKnot || !window.designerSceneGen) return;
+
     if (window.designerHistory) {
-      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply template: ' + templateId);
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Generate scene');
     }
 
-    // Set as default template for all knots without a specific scene
-    var sf = window.designerData.getSceneFile();
-    sf.defaultTemplate = templateId;
+    var scene = window.designerSceneGen.generateScene(_currentKnot);
+    if (scene) {
+      window.designerData.applyGeneration(_currentKnot, scene);
+      loadKnotScene(_currentKnot);
+    }
+  }
 
-    window.designerTemplates.applyTemplate(_currentKnot, templateId);
-    loadKnotScene(_currentKnot);
+  function generateAllScenes() {
+    if (!window.designerSceneGen) return;
+    var result = window.designerSceneGen.generateAllScenes({});
+    if (window.designerSceneStrip) window.designerSceneStrip.render();
+    if (_currentKnot) loadKnotScene(_currentKnot);
+    return result;
   }
 
   // ── Scene Loading ──────────────────────────────────────────
@@ -332,7 +403,7 @@
   function loadKnotScene(knotName) {
     _currentKnot = knotName;
 
-    // Sync scene strip highlight (setActive only updates visuals, no navigation loop)
+    // Sync scene strip highlight
     if (window.designerSceneStrip) {
       window.designerSceneStrip.setActive(knotName);
     }
@@ -345,11 +416,30 @@
       dom.sceneLabel.textContent = displayName;
     }
 
-    // Update template picker to show current template
     var scene = window.designerData && window.designerData.getScene(knotName);
-    if (dom.templatePicker) {
-      dom.templatePicker.value = scene ? scene.template : '';
+
+    // Auto-generate if no scene exists and a style doc is configured
+    if (!scene && window.designerSceneGen && window.designerStyleDoc && window.designerStyleDoc.getStyleDoc()) {
+      var generated = window.designerSceneGen.generateScene(knotName);
+      if (generated) {
+        window.designerData.applyGeneration(knotName, generated);
+        scene = window.designerData.getScene(knotName);
+      }
     }
+
+    // Update template picker
+    if (dom.templatePicker) {
+      if (scene && scene.generated && scene.generated.presetUsed) {
+        dom.templatePicker.value = 'style:' + scene.generated.presetUsed;
+      } else if (scene && scene.template) {
+        dom.templatePicker.value = 'template:' + scene.template;
+      } else {
+        dom.templatePicker.value = '';
+      }
+    }
+
+    // Show stale scene warning
+    showStaleWarning(knotName);
 
     // Update widget list
     updateWidgetPanel(scene);
@@ -368,6 +458,40 @@
 
     // Render preview
     refreshPreview();
+  }
+
+  function showStaleWarning(knotName) {
+    var warningEl = document.getElementById('ds-stale-warning');
+    if (!warningEl) return;
+
+    if (!window.designerSceneValidate || !window.designerData.isGenerated(knotName)) {
+      warningEl.style.display = 'none';
+      return;
+    }
+
+    var result = window.designerSceneValidate.validateScene(knotName);
+    if (result.stale) {
+      var msgs = result.issues.map(function (i) { return i.message; }).join(' ');
+      warningEl.innerHTML = '<span class="ds-stale-text">' + TSCore.escapeHtml(msgs) + '</span>' +
+        '<button class="ds-stale-regen" id="ds-stale-regen-btn">Regenerate</button>' +
+        '<button class="ds-stale-dismiss" id="ds-stale-dismiss-btn">&times;</button>';
+      warningEl.style.display = '';
+
+      var regenBtn = document.getElementById('ds-stale-regen-btn');
+      if (regenBtn) {
+        regenBtn.addEventListener('click', function () {
+          generateCurrentScene();
+        });
+      }
+      var dismissBtn = document.getElementById('ds-stale-dismiss-btn');
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', function () {
+          warningEl.style.display = 'none';
+        });
+      }
+    } else {
+      warningEl.style.display = 'none';
+    }
   }
 
   function refreshPreview() {
@@ -1114,6 +1238,8 @@
     selectWidget: selectWidget,
     addWidgetOfType: addWidgetOfType,
     getWidgetDefaults: getWidgetDefaults,
+    generateCurrentScene: generateCurrentScene,
+    generateAllScenes: generateAllScenes,
     updateWidgetPanel: function () { updateWidgetPanel(window.designerData.getScene(_currentKnot)); },
     get _currentKnot() { return _currentKnot; }
   };

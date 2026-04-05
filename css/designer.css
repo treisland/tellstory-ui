@@ -150,6 +150,58 @@
   cursor: default;
 }
 
+/* ── Stale Scene Warning ──────────────────────────────────── */
+
+.ds-stale-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: rgba(255, 165, 0, 0.1);
+  border-bottom: 1px solid rgba(255, 165, 0, 0.3);
+  font-size: 11px;
+  color: #FFA500;
+  flex-shrink: 0;
+}
+
+.ds-stale-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-stale-regen {
+  background: rgba(255, 165, 0, 0.2);
+  border: 1px solid rgba(255, 165, 0, 0.4);
+  color: #FFA500;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ds-stale-regen:hover {
+  background: rgba(255, 165, 0, 0.3);
+}
+
+.ds-stale-dismiss {
+  background: none;
+  border: none;
+  color: #FFA500;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0 4px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.ds-stale-dismiss:hover {
+  opacity: 1;
+}
+
 /* ── Designer Canvas ───────────────────────────────────────── */
 
 .designer-canvas {

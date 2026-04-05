@@ -304,8 +304,10 @@
         <div id="designer-toolbar" class="designer-toolbar">
           <span id="designer-scene-label" class="designer-scene-label">No scene selected</span>
           <select id="designer-template-picker" class="designer-template-picker">
-            <option value="">— Select Template —</option>
+            <option value="">— Select Style —</option>
           </select>
+          <button class="btn btn-small" id="ds-regen-btn" title="Regenerate current scene">&#8635; Regen</button>
+          <button class="btn btn-small" id="ds-genall-btn" title="Generate all scenes">Gen All</button>
           <div class="ds-toolbar-sep"></div>
           <button class="btn btn-icon btn-small" id="ds-undo-btn" title="Nothing to undo" disabled>&#8630;</button>
           <button class="btn btn-icon btn-small" id="ds-redo-btn" title="Nothing to redo" disabled>&#8631;</button>
@@ -315,6 +317,7 @@
           <button class="btn btn-small" id="designer-play-btn" title="Play from start">&#9654; Play</button>
           <button class="btn btn-small" id="designer-stop-btn" title="Stop playback" style="display:none">&#9632; Stop</button>
         </div>
+        <div id="ds-stale-warning" class="ds-stale-warning" style="display:none"></div>
         <div class="designer-canvas-area">
           <div id="designer-canvas" class="designer-canvas"></div>
         </div>
@@ -1142,9 +1145,12 @@
   <script src="src/designer/designer-comic.js?v=1"></script>
   <script src="src/designer/designer-audio.js?v=1"></script>
   <script src="src/designer/designer-director.js?v=1"></script>
+  <script src="src/designer/designer-style-doc.js?v=1"></script>
+  <script src="src/designer/designer-scene-gen.js?v=1"></script>
+  <script src="src/designer/designer-scene-validate.js?v=1"></script>
   <script src="src/designer/designer-scene-strip.js?v=1"></script>
   <script src="src/designer/designer-layers.js?v=1"></script>
-  <script src="src/designer/designer-panel.js?v=4"></script>
+  <script src="src/designer/designer-panel.js?v=5"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=18"></script>
   <script src="src/ai/settings.js?v=18"></script>
