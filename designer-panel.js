@@ -89,6 +89,10 @@
             _sceneChangeTimer = null;
             var scene = window.designerData.getScene(_currentKnot);
             updateWidgetPanel(scene);
+            // Re-show property inspector if a widget is selected
+            if (state.selectedWidget) {
+              showPropertyInspector(state.selectedWidget);
+            }
           }, 100);
         }
       }
