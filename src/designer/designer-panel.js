@@ -94,6 +94,19 @@
     var resetStyleBtn = document.getElementById('ds-reset-style-btn');
     if (resetStyleBtn) resetStyleBtn.addEventListener('click', function () { resetCurrentScene(); });
 
+    // Save Style button
+    var saveStyleBtn = document.getElementById('ds-save-style-btn');
+    if (saveStyleBtn) saveStyleBtn.addEventListener('click', function () { saveCurrentAsCustomStyle(); });
+
+    // Manage Styles button
+    var manageStylesBtn = document.getElementById('ds-manage-styles-btn');
+    if (manageStylesBtn) manageStylesBtn.addEventListener('click', function () { showManageStylesDialog(); });
+
+    // Refresh picker when custom styles change
+    TSCore.on('customStyles:changed', function () {
+      populateTemplatePicker();
+    });
+
     // Frame layout button
     initFrameLayoutDropdown();
 
@@ -360,6 +373,23 @@
       dom.templatePicker.appendChild(optGroup);
     }
 
+    // Custom styles
+    if (window.designerData) {
+      var customStyles = window.designerData.getCustomStyles();
+      if (customStyles.length > 0) {
+        var customGroup = document.createElement('optgroup');
+        customGroup.label = 'Custom Styles';
+        customStyles.forEach(function (cs) {
+          var opt = document.createElement('option');
+          opt.value = 'custom:' + cs.id;
+          opt.textContent = cs.name;
+          opt.title = 'Custom style — ' + new Date(cs.updatedAt).toLocaleDateString();
+          customGroup.appendChild(opt);
+        });
+        dom.templatePicker.appendChild(customGroup);
+      }
+    }
+
     // Legacy templates (fallback)
     if (window.designerTemplates) {
       var templates = window.designerTemplates.getTemplateList();
@@ -384,6 +414,13 @@
     if (val.indexOf('style:') === 0) {
       var presetId = val.substring(6);
       applyStylePreset(presetId);
+      return;
+    }
+
+    // Custom style
+    if (val.indexOf('custom:') === 0) {
+      var customId = val.substring(7);
+      applyCustomStyleToScene(customId);
       return;
     }
 
@@ -428,6 +465,28 @@
   function applyStyleToAll() {
     if (!dom.templatePicker) return;
     var val = dom.templatePicker.value;
+
+    // Custom style — apply to all
+    if (val && val.indexOf('custom:') === 0) {
+      var customId = val.substring(7);
+      var cs = window.designerData.getCustomStyle(customId);
+      if (!cs) return;
+      var knots = state.parsedData && state.parsedData.knots;
+      if (!knots) return;
+      var knotNames = Object.keys(knots);
+      if (!confirm('Apply "' + cs.name + '" to all ' + knotNames.length + ' scenes? Existing widgets will be replaced.')) return;
+      var applied = 0;
+      knotNames.forEach(function (kn) {
+        window.designerData.applyCustomStyle(kn, customId);
+        applied++;
+      });
+      if (window.designerSceneStrip) window.designerSceneStrip.render();
+      loadKnotScene(_currentKnot);
+      if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom style to ' + applied + ' scene(s)');
+      return;
+    }
+
+    // Built-in style preset
     if (!val || val.indexOf('style:') !== 0) {
       alert('Select a scene style first.');
       return;
@@ -474,6 +533,135 @@
     window.designerData.deleteScene(_currentKnot);
     generateCurrentScene();
     if (window.editor && window.editor.showToast) window.editor.showToast('Reset "' + _currentKnot + '" to defaults');
+  }
+
+  // ── Custom Styles ──────────────────────────────────────────
+
+  function applyCustomStyleToScene(styleId) {
+    if (!_currentKnot || !window.designerData) return;
+    var existingScene = window.designerData.getScene(_currentKnot);
+    if (existingScene && existingScene.widgets && existingScene.widgets.length > 0) {
+      if (!confirm('This will replace ' + existingScene.widgets.length + ' existing widget(s). Continue?')) return;
+    }
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply custom style');
+    }
+    window.designerData.applyCustomStyle(_currentKnot, styleId);
+    loadKnotScene(_currentKnot);
+    if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom style');
+  }
+
+  function saveCurrentAsCustomStyle() {
+    if (!_currentKnot) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No scene selected');
+      return;
+    }
+    var scene = window.designerData && window.designerData.getScene(_currentKnot);
+    if (!scene || !scene.widgets || scene.widgets.length === 0) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('Current scene has no widgets to save');
+      return;
+    }
+    var name = prompt('Name for this custom style:');
+    if (!name || !name.trim()) return;
+    var style = window.designerData.saveCustomStyle(_currentKnot, name.trim());
+    if (style) {
+      populateTemplatePicker();
+      if (window.editor && window.editor.showToast) window.editor.showToast('Saved "' + style.name + '" as custom style');
+    }
+  }
+
+  function showManageStylesDialog() {
+    // Remove existing dialog if open
+    var existing = document.querySelector('.ds-manage-modal-backdrop');
+    if (existing) existing.parentNode.removeChild(existing);
+
+    var styles = window.designerData ? window.designerData.getCustomStyles() : [];
+    if (styles.length === 0) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No custom styles saved yet');
+      return;
+    }
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'ds-manage-modal-backdrop';
+
+    var modal = document.createElement('div');
+    modal.className = 'ds-manage-modal';
+
+    function renderList() {
+      var freshStyles = window.designerData.getCustomStyles();
+      var html = '<div class="ds-manage-modal-header">' +
+        '<h3>Custom Styles (' + freshStyles.length + ')</h3>' +
+        '<button class="ds-manage-close-btn" title="Close">&times;</button>' +
+        '</div>';
+      html += '<div class="ds-manage-modal-body">';
+
+      for (var i = 0; i < freshStyles.length; i++) {
+        var s = freshStyles[i];
+        var widgetCount = s.widgets ? s.widgets.length : 0;
+        var dateStr = new Date(s.updatedAt).toLocaleDateString();
+        html += '<div class="ds-manage-style-row" data-style-id="' + s.id + '">';
+        html += '<input type="text" class="ds-manage-name-input" value="' + TSCore.escapeHtml(s.name) + '" data-id="' + s.id + '">';
+        html += '<span class="ds-manage-meta">' + widgetCount + ' widgets &middot; ' + dateStr + '</span>';
+        html += '<button class="btn btn-small ds-manage-update-btn" data-id="' + s.id + '" title="Update from current scene">Update</button>';
+        html += '<button class="btn btn-small ds-manage-delete-btn" data-id="' + s.id + '" title="Delete style">Delete</button>';
+        html += '</div>';
+      }
+
+      html += '</div>';
+      modal.innerHTML = html;
+
+      // Bind events
+      var closeBtn = modal.querySelector('.ds-manage-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', function () { backdrop.parentNode.removeChild(backdrop); });
+
+      var nameInputs = modal.querySelectorAll('.ds-manage-name-input');
+      for (var n = 0; n < nameInputs.length; n++) {
+        nameInputs[n].addEventListener('change', function () {
+          var id = this.getAttribute('data-id');
+          var newName = this.value.trim();
+          if (newName) {
+            window.designerData.renameCustomStyle(id, newName);
+          }
+        });
+      }
+
+      var updateBtns = modal.querySelectorAll('.ds-manage-update-btn');
+      for (var u = 0; u < updateBtns.length; u++) {
+        updateBtns[u].addEventListener('click', function () {
+          var id = this.getAttribute('data-id');
+          if (!_currentKnot) return;
+          if (!confirm('Update this style from the current scene layout?')) return;
+          window.designerData.updateCustomStyleFromScene(id, _currentKnot);
+          renderList();
+          if (window.editor && window.editor.showToast) window.editor.showToast('Style updated');
+        });
+      }
+
+      var deleteBtns = modal.querySelectorAll('.ds-manage-delete-btn');
+      for (var d = 0; d < deleteBtns.length; d++) {
+        deleteBtns[d].addEventListener('click', function () {
+          var id = this.getAttribute('data-id');
+          if (!confirm('Delete this custom style?')) return;
+          window.designerData.deleteCustomStyle(id);
+          var remaining = window.designerData.getCustomStyles();
+          if (remaining.length === 0) {
+            backdrop.parentNode.removeChild(backdrop);
+          } else {
+            renderList();
+          }
+        });
+      }
+    }
+
+    renderList();
+    backdrop.appendChild(modal);
+
+    // Close on backdrop click
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop) backdrop.parentNode.removeChild(backdrop);
+    });
+
+    document.body.appendChild(backdrop);
   }
 
   // ── Theme Colors ──────────────────────────────────────────

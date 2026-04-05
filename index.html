@@ -319,6 +319,9 @@
           <button class="btn btn-small" id="ds-apply-all-style-btn" title="Apply selected style to all scenes">Apply All</button>
           <button class="btn btn-small" id="ds-reset-style-btn" title="Reset current scene to style defaults">Reset</button>
           <div class="ds-toolbar-sep"></div>
+          <button class="btn btn-small" id="ds-save-style-btn" title="Save current layout as reusable custom style">&#128190; Save Style</button>
+          <button class="btn btn-small" id="ds-manage-styles-btn" title="Manage saved custom styles">Manage...</button>
+          <div class="ds-toolbar-sep"></div>
           <div class="ds-frame-layout-wrap">
             <button class="btn btn-small" id="ds-frame-layout-btn" title="Insert a group of image frames">&#128444; Frames</button>
             <div class="ds-frame-layout-dropdown" id="ds-frame-layout-dropdown" hidden></div>
@@ -812,6 +815,9 @@
   <div id="ds-strip-context-menu" class="context-menu" hidden>
     <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Knot...</div>
     <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Editor</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item" id="ctx-strip-copy-layout">Copy Layout</div>
+    <div class="context-menu-item" id="ctx-strip-paste-layout">Paste Layout</div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" id="ctx-strip-regenerate">Regenerate Scene</div>
     <div class="context-menu-item context-menu-item--danger" id="ctx-strip-delete-scene">Delete Scene</div>

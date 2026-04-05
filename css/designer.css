@@ -1036,6 +1036,40 @@
 .ds-strip-controls {
   flex-shrink: 0;
   padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-strip-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.ds-strip-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  white-space: nowrap;
+}
+
+.ds-strip-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ds-strip-btn:disabled,
+.ds-strip-btn-disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .ds-strip-filter-btn {
@@ -3054,4 +3088,109 @@
   .designer-right-panel {
     display: none;
   }
+}
+
+/* ── Custom Styles — Manage Modal ──────────────────────── */
+
+.ds-manage-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ds-manage-modal {
+  background: var(--bg-panel, #1e1e2e);
+  border: 1px solid var(--border, #333);
+  border-radius: 8px;
+  width: 480px;
+  max-width: 90vw;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.ds-manage-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border, #333);
+}
+
+.ds-manage-modal-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #e0e0e0);
+}
+
+.ds-manage-close-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary, #888);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.ds-manage-close-btn:hover {
+  color: var(--text, #e0e0e0);
+}
+
+.ds-manage-modal-body {
+  padding: 8px 16px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.ds-manage-style-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border, #2a2a3a);
+}
+
+.ds-manage-style-row:last-child {
+  border-bottom: none;
+}
+
+.ds-manage-name-input {
+  flex: 1;
+  background: var(--bg-input, #161622);
+  border: 1px solid var(--border, #333);
+  border-radius: 4px;
+  color: var(--text, #e0e0e0);
+  padding: 4px 8px;
+  font-size: 13px;
+  font-family: var(--font-sans);
+}
+
+.ds-manage-name-input:focus {
+  border-color: var(--accent, #4A90D9);
+  outline: none;
+}
+
+.ds-manage-meta {
+  font-size: 11px;
+  color: var(--text-secondary, #888);
+  white-space: nowrap;
+}
+
+.ds-manage-delete-btn {
+  color: #e85050 !important;
+  border-color: rgba(232, 80, 80, 0.3) !important;
+}
+
+.ds-manage-delete-btn:hover {
+  background: rgba(232, 80, 80, 0.15) !important;
 }

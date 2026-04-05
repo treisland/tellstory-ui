@@ -474,6 +474,197 @@
     return state.sceneData;
   }
 
+  // ── Custom Styles ──────────────────────────────────────────
+
+  var _layoutClipboard = null;
+
+  function sanitizeWidgetsForStyle(widgets) {
+    if (!widgets || !widgets.length) return [];
+    var cloned = JSON.parse(JSON.stringify(widgets));
+
+    // Assign temporary placeholder IDs and build index map
+    for (var i = 0; i < cloned.length; i++) {
+      cloned[i]._origId = cloned[i].id;
+      cloned[i].id = '_tmpl_' + i;
+    }
+
+    // Remap parentId references to placeholder IDs
+    var origToPlaceholder = {};
+    for (var j = 0; j < cloned.length; j++) {
+      origToPlaceholder[cloned[j]._origId] = cloned[j].id;
+    }
+    for (var k = 0; k < cloned.length; k++) {
+      if (cloned[k].parentId && origToPlaceholder[cloned[k].parentId]) {
+        cloned[k].parentId = origToPlaceholder[cloned[k].parentId];
+      }
+      delete cloned[k]._origId;
+
+      // Strip content-specific bindings but keep structural source
+      var b = cloned[k].binding;
+      if (b) {
+        if (b.source === 'passage') {
+          delete b.paragraphRange;
+          delete b.paragraphIndex;
+        }
+        if (b.source === 'character') {
+          delete b.characterKey;
+          if (cloned[k].props) cloned[k].props.assetRef = null;
+          if (cloned[k].props) cloned[k].props.text = null;
+        }
+      }
+
+      // Clear sprite asset refs (character-specific)
+      if (cloned[k].type === 'sprite' && cloned[k].props) {
+        cloned[k].props.assetRef = null;
+      }
+    }
+
+    return cloned;
+  }
+
+  function applyWidgetTemplate(knotName, templateWidgets, canvasOverrides) {
+    var scene = getScene(knotName);
+    if (!scene) {
+      scene = createScene(knotName, 'custom');
+      getSceneFile().scenes[knotName] = scene;
+    }
+
+    var cloned = JSON.parse(JSON.stringify(templateWidgets));
+
+    // Assign new unique IDs and build remap
+    var idMap = {};
+    for (var i = 0; i < cloned.length; i++) {
+      _widgetCounter++;
+      var oldId = cloned[i].id;
+      cloned[i].id = 'w_' + _widgetCounter + '_' + Date.now();
+      idMap[oldId] = cloned[i].id;
+    }
+
+    // Remap parentId references
+    for (var j = 0; j < cloned.length; j++) {
+      if (cloned[j].parentId && idMap[cloned[j].parentId]) {
+        cloned[j].parentId = idMap[cloned[j].parentId];
+      }
+    }
+
+    scene.widgets = cloned;
+    if (canvasOverrides) {
+      if (canvasOverrides.background) scene.canvas.background = canvasOverrides.background;
+      if (canvasOverrides.backgroundFit) scene.canvas.backgroundFit = canvasOverrides.backgroundFit;
+    }
+
+    TSCore.emit('scene:changed', { knotName: knotName, scene: scene });
+    scheduleSave();
+    return scene;
+  }
+
+  function saveCustomStyle(knotName, name) {
+    var scene = getScene(knotName);
+    if (!scene || !scene.widgets || scene.widgets.length === 0) return null;
+
+    var sf = getSceneFile();
+    if (!sf.customStyles) sf.customStyles = [];
+
+    _widgetCounter++;
+    var style = {
+      id: 'cs_' + _widgetCounter + '_' + Date.now(),
+      name: name || 'Untitled Style',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      canvas: {
+        background: scene.canvas.background,
+        backgroundFit: scene.canvas.backgroundFit || 'cover'
+      },
+      widgets: sanitizeWidgetsForStyle(scene.widgets)
+    };
+
+    sf.customStyles.push(style);
+    TSCore.emit('customStyles:changed', {});
+    scheduleSave();
+    return style;
+  }
+
+  function getCustomStyles() {
+    return getSceneFile().customStyles || [];
+  }
+
+  function getCustomStyle(styleId) {
+    var styles = getCustomStyles();
+    for (var i = 0; i < styles.length; i++) {
+      if (styles[i].id === styleId) return styles[i];
+    }
+    return null;
+  }
+
+  function deleteCustomStyle(styleId) {
+    var sf = getSceneFile();
+    if (!sf.customStyles) return false;
+    sf.customStyles = sf.customStyles.filter(function (s) { return s.id !== styleId; });
+    TSCore.emit('customStyles:changed', {});
+    scheduleSave();
+    return true;
+  }
+
+  function renameCustomStyle(styleId, newName) {
+    var style = getCustomStyle(styleId);
+    if (!style) return false;
+    style.name = newName;
+    style.updatedAt = Date.now();
+    scheduleSave();
+    TSCore.emit('customStyles:changed', {});
+    return true;
+  }
+
+  function updateCustomStyleFromScene(styleId, knotName) {
+    var style = getCustomStyle(styleId);
+    if (!style) return false;
+    var scene = getScene(knotName);
+    if (!scene || !scene.widgets) return false;
+    style.widgets = sanitizeWidgetsForStyle(scene.widgets);
+    style.canvas = {
+      background: scene.canvas.background,
+      backgroundFit: scene.canvas.backgroundFit || 'cover'
+    };
+    style.updatedAt = Date.now();
+    scheduleSave();
+    TSCore.emit('customStyles:changed', {});
+    return true;
+  }
+
+  function applyCustomStyle(knotName, styleId) {
+    var style = getCustomStyle(styleId);
+    if (!style) return null;
+    return applyWidgetTemplate(knotName, style.widgets, style.canvas);
+  }
+
+  function copyLayout(knotName) {
+    var scene = getScene(knotName);
+    if (!scene || !scene.widgets || scene.widgets.length === 0) return false;
+    _layoutClipboard = {
+      widgets: sanitizeWidgetsForStyle(scene.widgets),
+      canvas: {
+        background: scene.canvas.background,
+        backgroundFit: scene.canvas.backgroundFit || 'cover'
+      },
+      sourceKnot: knotName
+    };
+    TSCore.emit('clipboard:layout-copied', { knotName: knotName });
+    return true;
+  }
+
+  function pasteLayout(knotName) {
+    if (!_layoutClipboard) return false;
+    return !!applyWidgetTemplate(knotName, _layoutClipboard.widgets, _layoutClipboard.canvas);
+  }
+
+  function hasClipboardLayout() {
+    return !!_layoutClipboard;
+  }
+
+  function getClipboardSource() {
+    return _layoutClipboard ? _layoutClipboard.sourceKnot : null;
+  }
+
   // ── Export / Import ────────────────────────────────────────
 
   function exportJSON() {
@@ -609,6 +800,21 @@
     setAsset: setAsset,
     removeAsset: removeAsset,
     getAsset: getAsset,
+
+    // Custom Styles
+    saveCustomStyle: saveCustomStyle,
+    getCustomStyles: getCustomStyles,
+    getCustomStyle: getCustomStyle,
+    deleteCustomStyle: deleteCustomStyle,
+    renameCustomStyle: renameCustomStyle,
+    updateCustomStyleFromScene: updateCustomStyleFromScene,
+    applyCustomStyle: applyCustomStyle,
+
+    // Layout Clipboard
+    copyLayout: copyLayout,
+    pasteLayout: pasteLayout,
+    hasClipboardLayout: hasClipboardLayout,
+    getClipboardSource: getClipboardSource,
 
     // Persistence
     save: save,
