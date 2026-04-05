@@ -433,6 +433,11 @@
     var knotName = window.designerPanel && window.designerPanel._currentKnot;
     if (!knotName) return;
 
+    // Detect zone target at drop time (before async — DOM is still valid)
+    var zoneTarget = window.designerZones
+      ? window.designerZones.findZoneAtPoint(dropEvent.clientX, dropEvent.clientY, canvasEl)
+      : null;
+
     // Resolve asset category from assetStore or designerData
     var doCreate = function (category) {
       // Ensure scene exists
@@ -455,10 +460,10 @@
       // Prewarm the asset in cache so it renders immediately
       if (window.assetStore) {
         window.assetStore.resolve(assetRef, function () {
-          _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY);
+          _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY, zoneTarget);
         });
       } else {
-        _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY);
+        _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY, zoneTarget);
       }
     };
 
@@ -473,11 +478,18 @@
     }
   }
 
-  function _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY) {
+  function _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY, zoneTarget) {
     var widget = window.designerData.createWidget(widgetType, {
       rect: { x: Math.max(0, dropX - 15), y: Math.max(0, dropY - 10), w: 30, h: 20 },
       props: { assetRef: assetRef, fit: 'contain', controls: category !== 'image' }
     });
+
+    // Set parent zone if dropping into one
+    if (zoneTarget) {
+      widget.parentId = zoneTarget;
+      var siblings = window.designerData.getChildrenOf(knotName, zoneTarget);
+      widget.order = siblings.length;
+    }
 
     window.designerData.addWidget(knotName, widget);
 
@@ -514,19 +526,12 @@
     var x = Math.max(0, Math.min(100 - defW, dropX - defW / 2));
     var y = Math.max(0, Math.min(100 - defH, dropY - defH / 2));
 
-    // Check if dropped onto a zone — reparent instead of free-position
+    // Check if dropped onto a zone — create directly as child
     var zoneTarget = (window.designerZones && widgetType !== 'zone')
       ? window.designerZones.findZoneAtPoint(dropEvent.clientX, dropEvent.clientY, canvasEl)
       : null;
 
-    var newWidget = window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y });
-    if (zoneTarget && newWidget && window.designerZones) {
-      var knotName = window.designerPanel._currentKnot;
-      if (knotName) {
-        window.designerZones.reparentWidget(knotName, newWidget.id, zoneTarget);
-        if (window.designerPanel.refreshPreview) window.designerPanel.refreshPreview();
-      }
-    }
+    var newWidget = window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y }, zoneTarget);
   }
 
   // ── Public API ─────────────────────────────────────────────
