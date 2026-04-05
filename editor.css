@@ -7830,6 +7830,29 @@ body.mode-fullscreen .ai-panel {
   border: 1px solid var(--border);
 }
 
+/* ── Choice Style Preview ──────────────────────────────────── */
+
+.ds-choice-preview {
+  background: var(--bg-body);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px;
+}
+
+.ds-choice-preview button {
+  transition: all 0.15s ease;
+}
+
+/* ── Effects Sliders ───────────────────────────────────────── */
+
+.ds-fx-sliders {
+  margin-top: 4px;
+}
+
+.ds-prop-row-wide {
+  flex-wrap: wrap;
+}
+
 /* ── Alignment Toolbar ─────────────────────────────────────── */
 
 .ds-align-toolbar {
