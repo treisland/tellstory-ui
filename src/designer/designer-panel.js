@@ -94,6 +94,9 @@
     var resetStyleBtn = document.getElementById('ds-reset-style-btn');
     if (resetStyleBtn) resetStyleBtn.addEventListener('click', function () { resetCurrentScene(); });
 
+    // Frame layout button
+    initFrameLayoutDropdown();
+
     // Regenerate / Generate All buttons
     var regenBtn = document.getElementById('ds-regen-btn');
     if (regenBtn) regenBtn.addEventListener('click', function () { generateCurrentScene(); });
@@ -553,6 +556,91 @@
     }
     window.designerStyleDoc.setStyleDoc(doc);
     if (_currentKnot) generateCurrentScene();
+  }
+
+  // ── Frame Layout Dropdown ───────────────��────────────────────
+
+  function initFrameLayoutDropdown() {
+    var btn = document.getElementById('ds-frame-layout-btn');
+    var dropdown = document.getElementById('ds-frame-layout-dropdown');
+    if (!btn || !dropdown || !window.designerStyleDoc) return;
+
+    // Build dropdown content
+    var layouts = window.designerStyleDoc.getFrameLayoutList();
+    var html = '';
+    layouts.forEach(function (l) {
+      html += '<button class="ds-frame-layout-item" data-layout="' + l.id + '" title="' + TSCore.escapeHtml(l.description) + '">' +
+        '<span class="ds-frame-layout-icon">' + l.icon + '</span>' +
+        '<span class="ds-frame-layout-name">' + TSCore.escapeHtml(l.name) + '</span>' +
+        '</button>';
+    });
+    dropdown.innerHTML = html;
+
+    // Toggle dropdown
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      dropdown.hidden = !dropdown.hidden;
+    });
+
+    // Close on outside click
+    document.addEventListener('click', function () {
+      dropdown.hidden = true;
+    });
+    dropdown.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+
+    // Handle layout selection
+    dropdown.querySelectorAll('.ds-frame-layout-item').forEach(function (item) {
+      item.addEventListener('click', function () {
+        dropdown.hidden = true;
+        insertFrameLayout(this.dataset.layout);
+      });
+    });
+  }
+
+  function insertFrameLayout(layoutId) {
+    if (!_currentKnot || !window.designerStyleDoc) return;
+    var layout = window.designerStyleDoc.getFrameLayout(layoutId);
+    if (!layout) return;
+
+    // Ensure scene exists
+    var scene = window.designerData.getScene(_currentKnot);
+    if (!scene) {
+      scene = window.designerData.createDefaultScene(_currentKnot, 'blank');
+    }
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Insert frame layout: ' + layout.name);
+    }
+
+    var frameRects = layout.frames();
+    for (var i = 0; i < frameRects.length; i++) {
+      var fr = frameRects[i];
+      var widget = window.designerData.createWidget('frame', {
+        rect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h },
+        style: {
+          backgroundColor: 'rgba(20, 20, 40, 0.4)',
+          border: '2px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: fr.maskShape === 'circle' ? 999 : 4
+        },
+        props: {
+          assetRef: null,
+          fillMode: 'cover',
+          maskShape: fr.maskShape || 'rectangle',
+          cornerRadius: fr.maskShape === 'circle' ? 999 : 4,
+          focalPoint: 'center'
+        },
+        zIndex: 2 + i,
+        label: layout.name + ' ' + (i + 1)
+      });
+      window.designerData.addWidget(_currentKnot, widget);
+    }
+
+    loadKnotScene(_currentKnot);
+    if (window.editor && window.editor.showToast) {
+      window.editor.showToast('Inserted ' + frameRects.length + ' frame(s) — ' + layout.name);
+    }
   }
 
   function generateCurrentScene() {

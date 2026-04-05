@@ -542,6 +542,150 @@
     }
   };
 
+  // ── Frame Layouts (general purpose) ──────────────────────
+
+  var FRAME_LAYOUTS = {
+    'single': {
+      name: 'Single Frame',
+      description: 'One full-width frame',
+      icon: '&#9632;',
+      frames: function () {
+        return [{ x: 2, y: 2, w: 96, h: 96 }];
+      }
+    },
+    'split-h': {
+      name: 'Split Horizontal',
+      description: 'Two frames side by side',
+      icon: '&#9646;&#9646;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 47, h: 96 },
+          { x: 51, y: 2, w: 47, h: 96 }
+        ];
+      }
+    },
+    'split-v': {
+      name: 'Split Vertical',
+      description: 'Two frames stacked',
+      icon: '&#9644;<br>&#9644;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 96, h: 47 },
+          { x: 2, y: 51, w: 96, h: 47 }
+        ];
+      }
+    },
+    'grid-2x2': {
+      name: '2×2 Grid',
+      description: 'Four equal frames',
+      icon: '&#9638;&#9638;<br>&#9638;&#9638;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 47, h: 47 },
+          { x: 51, y: 2, w: 47, h: 47 },
+          { x: 2, y: 51, w: 47, h: 47 },
+          { x: 51, y: 51, w: 47, h: 47 }
+        ];
+      }
+    },
+    'grid-3col': {
+      name: '3 Columns',
+      description: 'Three equal columns',
+      icon: '&#9646;&#9646;&#9646;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 31, h: 96 },
+          { x: 35, y: 2, w: 31, h: 96 },
+          { x: 68, y: 2, w: 30, h: 96 }
+        ];
+      }
+    },
+    'hero-2': {
+      name: 'Hero + 2',
+      description: 'Large frame with 2 small below',
+      icon: '&#9632;<br>&#9638;&#9638;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 96, h: 60 },
+          { x: 2, y: 64, w: 47, h: 34 },
+          { x: 51, y: 64, w: 47, h: 34 }
+        ];
+      }
+    },
+    'hero-3': {
+      name: 'Hero + 3',
+      description: 'Large frame with 3 small below',
+      icon: '&#9632;<br>&#9638;&#9638;&#9638;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 96, h: 60 },
+          { x: 2, y: 64, w: 31, h: 34 },
+          { x: 35, y: 64, w: 31, h: 34 },
+          { x: 68, y: 64, w: 30, h: 34 }
+        ];
+      }
+    },
+    'sidebar': {
+      name: 'Sidebar',
+      description: 'Large frame + narrow side column',
+      icon: '&#9632;&#9646;',
+      frames: function () {
+        return [
+          { x: 2, y: 2, w: 65, h: 96 },
+          { x: 69, y: 2, w: 29, h: 47 },
+          { x: 69, y: 51, w: 29, h: 47 }
+        ];
+      }
+    },
+    'portrait-row': {
+      name: 'Portrait Row',
+      description: 'Row of circular portrait frames',
+      icon: '&#9679;&#9679;&#9679;',
+      frames: function () {
+        var count = 4;
+        var size = 18;
+        var gap = (96 - count * size) / (count + 1);
+        var rects = [];
+        for (var i = 0; i < count; i++) {
+          rects.push({
+            x: 2 + gap + i * (size + gap),
+            y: 50 - size / 2,
+            w: size,
+            h: size,
+            maskShape: 'circle'
+          });
+        }
+        return rects;
+      }
+    },
+    'filmstrip': {
+      name: 'Filmstrip',
+      description: '5 small frames in a horizontal strip',
+      icon: '&#127902;',
+      frames: function () {
+        var count = 5;
+        var g = 1.2;
+        var fw = (96 - g * (count - 1)) / count;
+        var rects = [];
+        for (var i = 0; i < count; i++) {
+          rects.push({ x: 2 + i * (fw + g), y: 25, w: fw, h: 50 });
+        }
+        return rects;
+      }
+    }
+  };
+
+  function getFrameLayoutList() {
+    return Object.keys(FRAME_LAYOUTS).map(function (id) {
+      var l = FRAME_LAYOUTS[id];
+      return { id: id, name: l.name, description: l.description, icon: l.icon };
+    });
+  }
+
+  function getFrameLayout(layoutId) {
+    return FRAME_LAYOUTS[layoutId] || null;
+  }
+
   function getComicLayoutList() {
     return Object.keys(COMIC_LAYOUTS).map(function (id) {
       return { id: id, name: COMIC_LAYOUTS[id].name, description: COMIC_LAYOUTS[id].description };
@@ -819,6 +963,10 @@
     getComicLayoutList: getComicLayoutList,
     getComicLayout: getComicLayout,
     autoSelectComicLayout: autoSelectComicLayout,
+    // Frame layouts
+    FRAME_LAYOUTS: FRAME_LAYOUTS,
+    getFrameLayoutList: getFrameLayoutList,
+    getFrameLayout: getFrameLayout,
     // Theme colors
     THEME_COLORS: THEME_COLORS,
     getThemeColorList: getThemeColorList,
