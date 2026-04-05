@@ -574,14 +574,14 @@
       name: 'Midnight',
       description: 'Deep blue-black tones',
       colors: {
-        background: '#0a0e1a',
-        narrationBg: 'rgba(8, 12, 28, 0.92)',
+        background: '#080c18',
+        narrationBg: 'rgba(20, 30, 60, 0.92)',
         narrationText: '#c8d0e0',
         speakerBg: 'rgba(60, 100, 180, 0.9)',
         speakerText: '#ffffff',
-        choiceBg: 'rgba(15, 25, 50, 0.9)',
+        choiceBg: 'rgba(25, 40, 75, 0.9)',
         choiceText: '#c8d0e0',
-        choiceBorder: '1px solid rgba(60, 100, 180, 0.35)',
+        choiceBorder: '1px solid rgba(60, 100, 180, 0.4)',
         accent: '#3c64b4'
       }
     },
@@ -589,14 +589,14 @@
       name: 'Parchment',
       description: 'Warm paper tones',
       colors: {
-        background: '#f5edd6',
-        narrationBg: 'rgba(245, 237, 214, 0.95)',
+        background: '#d8ccb0',
+        narrationBg: 'rgba(245, 237, 214, 0.96)',
         narrationText: '#3b2f1e',
-        speakerBg: 'rgba(120, 80, 40, 0.85)',
+        speakerBg: 'rgba(120, 80, 40, 0.9)',
         speakerText: '#f5edd6',
-        choiceBg: 'rgba(210, 190, 155, 0.9)',
+        choiceBg: 'rgba(235, 225, 200, 0.95)',
         choiceText: '#3b2f1e',
-        choiceBorder: '1px solid rgba(120, 80, 40, 0.3)',
+        choiceBorder: '1px solid rgba(120, 80, 40, 0.35)',
         accent: '#8b5e3c'
       }
     },
@@ -604,14 +604,14 @@
       name: 'Neon',
       description: 'Cyberpunk neon glow',
       colors: {
-        background: '#0c0014',
-        narrationBg: 'rgba(12, 0, 20, 0.9)',
+        background: '#08001a',
+        narrationBg: 'rgba(30, 10, 50, 0.92)',
         narrationText: '#e0d0ff',
-        speakerBg: 'rgba(180, 0, 255, 0.8)',
+        speakerBg: 'rgba(180, 0, 255, 0.85)',
         speakerText: '#ffffff',
-        choiceBg: 'rgba(20, 0, 40, 0.85)',
+        choiceBg: 'rgba(40, 15, 65, 0.9)',
         choiceText: '#e0d0ff',
-        choiceBorder: '1px solid rgba(0, 255, 200, 0.4)',
+        choiceBorder: '1px solid rgba(0, 255, 200, 0.45)',
         accent: '#b400ff'
       }
     },
@@ -619,14 +619,14 @@
       name: 'Crimson',
       description: 'Dark red horror tones',
       colors: {
-        background: '#120808',
-        narrationBg: 'rgba(18, 8, 8, 0.92)',
+        background: '#0e0505',
+        narrationBg: 'rgba(45, 15, 15, 0.92)',
         narrationText: '#d4b8b8',
-        speakerBg: 'rgba(160, 30, 30, 0.85)',
+        speakerBg: 'rgba(160, 30, 30, 0.9)',
         speakerText: '#ffffff',
-        choiceBg: 'rgba(30, 10, 10, 0.9)',
+        choiceBg: 'rgba(55, 18, 18, 0.9)',
         choiceText: '#d4b8b8',
-        choiceBorder: '1px solid rgba(160, 30, 30, 0.4)',
+        choiceBorder: '1px solid rgba(160, 30, 30, 0.45)',
         accent: '#a01e1e'
       }
     },
@@ -634,14 +634,14 @@
       name: 'Forest',
       description: 'Natural greens and earth tones',
       colors: {
-        background: '#0a1208',
-        narrationBg: 'rgba(10, 18, 8, 0.9)',
+        background: '#060e05',
+        narrationBg: 'rgba(18, 35, 15, 0.92)',
         narrationText: '#c8d8c0',
-        speakerBg: 'rgba(60, 120, 40, 0.85)',
+        speakerBg: 'rgba(60, 120, 40, 0.9)',
         speakerText: '#ffffff',
-        choiceBg: 'rgba(15, 25, 12, 0.9)',
+        choiceBg: 'rgba(22, 42, 18, 0.9)',
         choiceText: '#c8d8c0',
-        choiceBorder: '1px solid rgba(60, 120, 40, 0.35)',
+        choiceBorder: '1px solid rgba(60, 120, 40, 0.4)',
         accent: '#3c7828'
       }
     },

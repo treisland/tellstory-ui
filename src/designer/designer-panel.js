@@ -90,6 +90,10 @@
     var applyAllStyleBtn = document.getElementById('ds-apply-all-style-btn');
     if (applyAllStyleBtn) applyAllStyleBtn.addEventListener('click', function () { applyStyleToAll(); });
 
+    // Reset Style button
+    var resetStyleBtn = document.getElementById('ds-reset-style-btn');
+    if (resetStyleBtn) resetStyleBtn.addEventListener('click', function () { resetCurrentScene(); });
+
     // Regenerate / Generate All buttons
     var regenBtn = document.getElementById('ds-regen-btn');
     if (regenBtn) regenBtn.addEventListener('click', function () { generateCurrentScene(); });
@@ -432,15 +436,41 @@
 
     if (!confirm('Apply "' + presetId + '" style to all ' + knotCount + ' knots? This will regenerate all scenes.')) return;
 
-    // Set the style doc
+    // Set the style doc, preserving active theme
     var doc = window.designerStyleDoc.createPreset(presetId);
+    var currentDoc = window.designerStyleDoc.getStyleDoc();
+    if (currentDoc && currentDoc.activeTheme && currentDoc.activeTheme !== 'default') {
+      doc = window.designerStyleDoc.applyThemeColors(doc, currentDoc.activeTheme);
+    }
     window.designerStyleDoc.setStyleDoc(doc);
+    populateThemePicker();
+    populateLayoutPicker();
 
     // Generate all scenes with the new style
     var result = generateAllScenes();
     var msg = result ? 'Applied style to ' + result.generated + ' scene(s)' : 'Style applied';
     if (result && result.skipped > 0) msg += ', skipped ' + result.skipped;
     if (window.editor && window.editor.showToast) window.editor.showToast(msg);
+  }
+
+  function resetCurrentScene() {
+    if (!_currentKnot) return;
+    var scene = window.designerData && window.designerData.getScene(_currentKnot);
+    if (!scene) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No scene to reset');
+      return;
+    }
+
+    if (!confirm('Reset "' + _currentKnot + '" to style defaults? Custom widget changes will be lost.')) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Reset scene');
+    }
+
+    // Delete the scene and its overrides, then regenerate from style doc
+    window.designerData.deleteScene(_currentKnot);
+    generateCurrentScene();
+    if (window.editor && window.editor.showToast) window.editor.showToast('Reset "' + _currentKnot + '" to defaults');
   }
 
   // ── Theme Colors ──────────────────────────────────────────
