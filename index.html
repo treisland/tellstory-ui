@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="editor.css?v=20">
+  <link rel="stylesheet" href="css/editor.css?v=20">
+  <link rel="stylesheet" href="css/designer.css?v=1">
 </head>
 <body>
   <div id="app-layout">
@@ -119,9 +120,23 @@
           <button class="menu-action" id="ai-lore-btn-menu" onclick="if(window.settingsManager)window.settingsManager.openModal('story')">Lore</button>
         </div>
       </div>
+      <!-- WORKSPACE MENU -->
+      <div class="menu-item" data-menu="workspace">
+        <button class="menu-trigger">Workspace</button>
+        <div class="menu-dropdown">
+          <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor">&#10003;</span> Editor</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Preview</button>
+        </div>
+      </div>
     </nav>
     <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
-    <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer">&#127912; Designer</button>
+    <div class="ws-mode-bar">
+      <button class="ws-mode-btn active" data-ws="editor" title="Ink Editor">Editor</button>
+      <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
+      <button class="ws-mode-btn" data-ws="preview" title="Play Game">Preview</button>
+    </div>
+    <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-actions">
       <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
@@ -179,99 +194,84 @@
 
   <!-- MAIN LAYOUT -->
   <div id="main-layout">
-    <!-- LEFT SIDEBAR: Knot List -->
-    <aside id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
-      <div class="panel-header">
-        <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
-        <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-left" title="Collapse panel">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
-        </button>
-      </div>
-      <div class="panel-search">
-        <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
-        <select id="knot-tag-filter" class="form-input form-input-sm" style="margin-top:4px">
-          <option value="">All tags</option>
-        </select>
-      </div>
-      <div class="panel-filter-types" id="knot-type-filters" hidden></div>
-      <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
-      <div id="stencil-tray" class="stencil-tray">
-        <div class="stencil-header">
-          <span class="stencil-title">Stencil</span>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-stencil-toggle" title="Toggle stencil">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 3l3 4 3-4H2z"/></svg>
+    <!-- ═══ LEFT PANEL SLOT ═══ -->
+    <aside id="ws-left" class="ws-panel-slot ws-left">
+      <!-- Editor Left: Knot List -->
+      <div data-ws="editor" data-ws-slot="left" id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
+        <div class="panel-header">
+          <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
+          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-left" title="Collapse panel">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
         </div>
-        <div id="stencil-grid" class="stencil-grid"></div>
+        <div class="panel-search">
+          <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
+          <select id="knot-tag-filter" class="form-input form-input-sm" style="margin-top:4px">
+            <option value="">All tags</option>
+          </select>
+        </div>
+        <div class="panel-filter-types" id="knot-type-filters" hidden></div>
+        <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
+        <div id="stencil-tray" class="stencil-tray">
+          <div class="stencil-header">
+            <span class="stencil-title">Stencil</span>
+            <button class="btn btn-icon panel-collapse-btn" id="btn-stencil-toggle" title="Toggle stencil">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 3l3 4 3-4H2z"/></svg>
+            </button>
+          </div>
+          <div id="stencil-grid" class="stencil-grid"></div>
+        </div>
+      </div>
+      <!-- Designer Left: Widgets + Assets (tabs) -->
+      <div data-ws="designer" data-ws-slot="left" id="designer-left-panel" class="panel" style="display:none">
+        <div class="panel-tabs">
+          <button class="panel-tab active" data-ds-ltab="widgets">Widgets</button>
+          <button class="panel-tab" data-ds-ltab="assets">Assets</button>
+          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-ds-left" title="Collapse panel">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
+          </button>
+        </div>
+        <div class="ds-ltab-content active" data-ds-ltab-content="widgets">
+          <div id="designer-widget-panel" class="designer-widget-panel">
+            <div class="ds-widget-empty">
+              <p>Select a knot and apply a template to start designing.</p>
+            </div>
+          </div>
+        </div>
+        <div class="ds-ltab-content" data-ds-ltab-content="assets" style="display:none">
+          <div id="ds-assets-tab-content"></div>
+          <div id="ds-audio-tab-content" style="border-top:1px solid var(--border)"></div>
+        </div>
       </div>
     </aside>
 
     <div class="panel-resize-handle" id="resize-left" title="Drag to resize"></div>
-    <!-- CENTER: Graph + Output Panel -->
-    <div id="center-column">
-      <main id="graph-container" role="main" aria-label="Story graph">
-        <div id="cy"></div>
-        <div id="lane-labels"></div>
-        <div id="graph-loading" class="loading-overlay" hidden>
-          <div class="spinner"></div>
-          <p>Rendering graph...</p>
-        </div>
-        <div id="graph-empty" class="empty-state">
-          <h2>No story loaded</h2>
-          <p>Load an .ink file or start a new story to begin editing.</p>
-          <div class="empty-actions">
-            <button class="btn btn-primary" id="btn-empty-load">Load .ink file</button>
-            <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
-          </div>
-          <div id="recent-files-list" class="recent-files" hidden></div>
-          <div id="cloud-files-list" class="recent-files" hidden></div>
-          <p class="empty-hint">You can also drag and drop an .ink file here</p>
-        </div>
-      </main>
 
-      <!-- DESIGNER: Scene canvas (hidden by default, shown in designer mode) -->
-      <div id="designer-container" class="designer-container">
-        <div id="designer-toolbar" class="designer-toolbar">
-          <span id="designer-scene-label" class="designer-scene-label">No scene selected</span>
-          <select id="designer-template-picker" class="designer-template-picker">
-            <option value="">— Select Template —</option>
-          </select>
-          <div class="ds-toolbar-sep"></div>
-          <button class="btn btn-icon btn-small" id="ds-undo-btn" title="Nothing to undo" disabled>&#8630;</button>
-          <button class="btn btn-icon btn-small" id="ds-redo-btn" title="Nothing to redo" disabled>&#8631;</button>
-          <div class="ds-toolbar-sep"></div>
-          <div id="ds-align-toolbar-container"></div>
-          <div class="designer-toolbar-spacer"></div>
-          <button class="btn btn-small" id="designer-play-btn" title="Play from start">&#9654; Play</button>
-          <button class="btn btn-small" id="designer-stop-btn" title="Stop playback" style="display:none">&#9632; Stop</button>
-        </div>
-        <div class="designer-content">
-          <div id="designer-canvas" class="designer-canvas"></div>
-          <div id="designer-right-panel" class="designer-right-panel">
-            <div class="ds-right-tabs">
-              <button class="ds-right-tab active" data-ds-tab="widgets">Widgets</button>
-              <button class="ds-right-tab" data-ds-tab="director">Director</button>
-              <button class="ds-right-tab" data-ds-tab="assets">Assets</button>
-              <button class="ds-right-tab" data-ds-tab="audio">Audio</button>
-            </div>
-            <div id="designer-widget-panel" class="designer-widget-panel ds-tab-content" data-ds-tab-content="widgets">
-              <div class="ds-widget-empty">
-                <p>Select a knot and apply a template to start designing.</p>
-              </div>
-            </div>
-            <div id="ds-director-tab-content" class="ds-tab-content" data-ds-tab-content="director" style="display:none">
-              <div class="ds-director-empty">No steps. Select a knot first.</div>
-            </div>
-            <div id="ds-assets-tab-content" class="ds-tab-content" data-ds-tab-content="assets" style="display:none">
-            </div>
-            <div id="ds-audio-tab-content" class="ds-tab-content" data-ds-tab-content="audio" style="display:none">
-            </div>
+    <!-- ═══ CENTER PANEL SLOT ═══ -->
+    <div id="ws-center" class="ws-panel-slot ws-center">
+      <!-- Editor Center: Graph -->
+      <div data-ws="editor" data-ws-slot="center" id="center-column">
+        <main id="graph-container" role="main" aria-label="Story graph">
+          <div id="cy"></div>
+          <div id="lane-labels"></div>
+          <div id="graph-loading" class="loading-overlay" hidden>
+            <div class="spinner"></div>
+            <p>Rendering graph...</p>
           </div>
-        </div>
-      </div>
-
-      <!-- Output Panel (VS Code-style bottom panel) -->
-      <div id="output-panel" class="output-panel" hidden>
+          <div id="graph-empty" class="empty-state">
+            <h2>No story loaded</h2>
+            <p>Load an .ink file or start a new story to begin editing.</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" id="btn-empty-load">Load .ink file</button>
+              <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
+            </div>
+            <div id="recent-files-list" class="recent-files" hidden></div>
+            <div id="cloud-files-list" class="recent-files" hidden></div>
+            <p class="empty-hint">You can also drag and drop an .ink file here</p>
+          </div>
+        </main>
+        <!-- Output Panel (VS Code-style bottom panel) -->
+        <div id="output-panel" class="output-panel" hidden>
         <div class="output-panel-header">
           <div class="output-panel-tabs">
             <button class="output-tab active" data-output-tab="problems">Problems <span id="output-problem-count" class="badge">0</span></button>
@@ -293,11 +293,47 @@
           <div id="output-debug-log" class="output-log"></div>
         </div>
       </div>
-    </div>
+    </div><!-- /editor center -->
 
-  <div class="panel-resize-handle" id="resize-right" title="Drag to resize"></div>
-  <!-- RIGHT SIDEBAR: Inspector + Characters -->
-  <aside id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
+      <!-- Designer Center: Toolbar + Strip + Canvas + Timeline -->
+      <div data-ws="designer" data-ws-slot="center" id="designer-container" class="designer-container" style="display:none">
+        <div id="designer-toolbar" class="designer-toolbar">
+          <span id="designer-scene-label" class="designer-scene-label">No scene selected</span>
+          <select id="designer-template-picker" class="designer-template-picker">
+            <option value="">— Select Template —</option>
+          </select>
+          <div class="ds-toolbar-sep"></div>
+          <button class="btn btn-icon btn-small" id="ds-undo-btn" title="Nothing to undo" disabled>&#8630;</button>
+          <button class="btn btn-icon btn-small" id="ds-redo-btn" title="Nothing to redo" disabled>&#8631;</button>
+          <div class="ds-toolbar-sep"></div>
+          <div id="ds-align-toolbar-container"></div>
+          <div class="designer-toolbar-spacer"></div>
+          <button class="btn btn-small" id="designer-play-btn" title="Play from start">&#9654; Play</button>
+          <button class="btn btn-small" id="designer-stop-btn" title="Stop playback" style="display:none">&#9632; Stop</button>
+        </div>
+        <div class="designer-canvas-area">
+          <div id="designer-canvas" class="designer-canvas"></div>
+        </div>
+      </div>
+
+      <!-- Preview Center: Full-screen playback -->
+      <div data-ws="preview" data-ws-slot="center" id="preview-container" class="preview-container" style="display:none">
+        <div class="preview-toolbar">
+          <button class="btn btn-small" id="preview-play-btn">&#9654; Play from Start</button>
+          <button class="btn btn-small" id="preview-stop-btn" style="display:none">&#9632; Stop</button>
+          <div class="designer-toolbar-spacer"></div>
+          <span id="preview-knot-label" class="designer-scene-label"></span>
+        </div>
+        <div id="preview-canvas" class="preview-canvas"></div>
+      </div>
+    </div><!-- /ws-center -->
+
+    <div class="panel-resize-handle" id="resize-right" title="Drag to resize"></div>
+
+    <!-- ═══ RIGHT PANEL SLOT ═══ -->
+    <div id="ws-right" class="ws-panel-slot ws-right">
+      <!-- Editor Right: Inspector + Characters + Variables + Events -->
+      <aside data-ws="editor" data-ws-slot="right" id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
         <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
@@ -492,6 +528,30 @@
       </div>
 
     </aside>
+      <!-- Designer Right: Property Inspector -->
+      <aside data-ws="designer" data-ws-slot="right" id="designer-right-panel" class="panel designer-right-panel" style="display:none">
+        <div class="ds-right-tabs">
+          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-ds-right" title="Collapse panel">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
+          </button>
+          <button class="ds-right-tab active" data-ds-rtab="properties">Properties</button>
+          <button class="ds-right-tab" data-ds-rtab="director">Director</button>
+        </div>
+        <div class="ds-rtab-content active" data-ds-rtab-content="properties">
+          <div id="designer-property-panel" class="designer-property-content"></div>
+        </div>
+        <div class="ds-rtab-content" data-ds-rtab-content="director" style="display:none">
+          <div id="ds-director-tab-content">
+            <div class="ds-director-empty">No steps. Select a knot first.</div>
+          </div>
+          <div class="ds-director-controls" id="ds-director-controls">
+            <button class="ds-director-play-btn" id="ds-director-play" title="Preview director sequence">&#9654; Preview</button>
+            <button class="ds-director-stop-btn" id="ds-director-stop" title="Stop preview" style="display:none">&#9632; Stop</button>
+            <button class="ds-director-reset-btn" id="ds-director-reset" title="Reset to start">&#8634; Reset</button>
+          </div>
+        </div>
+      </aside>
+    </div><!-- /ws-right -->
 
   <!-- AI Assistant Panel (full-height flex panel) -->
   <aside id="ai-panel" class="ai-panel" hidden>
@@ -531,6 +591,9 @@
   </aside>
 
   </div><!-- /main-layout -->
+
+  <!-- DESIGNER: Scene Navigation Strip (full-width, only visible in designer workspace) -->
+  <div data-ws="designer" data-ws-slot="bottom" id="designer-scene-strip" class="designer-scene-strip designer-scene-strip-bottom" style="display:none"></div>
 
   <!-- VALIDATION PANEL (Bottom bar, collapsible) -->
   <div id="validation-panel" class="panel validation-panel collapsed">
@@ -1026,70 +1089,78 @@
   </div>
 
   <!-- Scripts -->
-  <script src="core.js?v=18"></script>
+  <!-- Core -->
+  <script src="src/core/core.js?v=18"></script>
+  <script src="src/core/workspace.js?v=1"></script>
   <!-- Firebase SDK (compat for ES5) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=1"></script>
-  <script src="firebase-auth.js?v=1"></script>
-  <script src="firebase-db.js?v=1"></script>
+  <script src="src/firebase/firebase-config.js?v=1"></script>
+  <script src="src/firebase/firebase-auth.js?v=1"></script>
+  <script src="src/firebase/firebase-db.js?v=1"></script>
+  <!-- Vendor -->
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="parser.js?v=18"></script>
-  <script src="validator.js?v=18"></script>
-  <script src="graph.js?v=20"></script>
-  <script src="patterns.js?v=18"></script>
-  <script src="editor.js?v=19"></script>
-  <script src="firebase-save-menu.js?v=1"></script>
-  <script src="inspector.js?v=18"></script>
-  <script src="preview.js?v=18"></script>
-  <script src="viewmodes.js?v=18"></script>
-  <script src="characters.js?v=18"></script>
-  <script src="conditions.js?v=18"></script>
-  <script src="events.js?v=18"></script>
-  <script src="export.js?v=18"></script>
+  <!-- Editor -->
+  <script src="src/core/parser.js?v=18"></script>
+  <script src="src/core/validator.js?v=18"></script>
+  <script src="src/editor/graph.js?v=20"></script>
+  <script src="src/editor/patterns.js?v=18"></script>
+  <script src="src/editor/editor.js?v=19"></script>
+  <script src="src/firebase/firebase-save-menu.js?v=1"></script>
+  <script src="src/editor/inspector.js?v=18"></script>
+  <script src="src/editor/preview.js?v=18"></script>
+  <script src="src/editor/viewmodes.js?v=18"></script>
+  <script src="src/editor/characters.js?v=18"></script>
+  <script src="src/editor/conditions.js?v=18"></script>
+  <script src="src/editor/events.js?v=18"></script>
+  <script src="src/editor/export.js?v=18"></script>
   <script src="ink-full.js?v=18"></script>
-  <!-- Designer modules -->
-  <script src="designer-data.js?v=1"></script>
-  <script src="designer-assets.js?v=1"></script>
-  <script src="designer-templates.js?v=1"></script>
-  <script src="designer-renderer.js?v=1"></script>
-  <script src="designer-canvas.js?v=2"></script>
-  <script src="designer-history.js?v=1"></script>
-  <script src="designer-asset-browser.js?v=1"></script>
-  <script src="designer-style-editor.js?v=1"></script>
-  <script src="designer-backgrounds.js?v=1"></script>
-  <script src="designer-characters.js?v=1"></script>
-  <script src="designer-alignment.js?v=1"></script>
-  <script src="designer-choice-style.js?v=1"></script>
-  <script src="designer-typography.js?v=1"></script>
-  <script src="designer-effects.js?v=1"></script>
-  <script src="designer-transitions.js?v=1"></script>
-  <script src="designer-comic.js?v=1"></script>
-  <script src="designer-audio.js?v=1"></script>
-  <script src="designer-director.js?v=1"></script>
-  <script src="designer-panel.js?v=3"></script>
-  <script src="ai-store.js?v=18"></script>
-  <script src="settings.js?v=18"></script>
-  <script src="ai-providers.js?v=18"></script>
-  <script src="ai-ink.js?v=18"></script>
-  <script src="ai-prompts.js?v=19"></script>
-  <script src="ai-context.js?v=18"></script>
-  <script src="ai.js?v=18"></script>
-  <script src="ai-orchestrator.js?v=18"></script>
-  <script src="ai-markdown.js?v=18"></script>
-  <script src="ai-panel.js?v=18"></script>
+  <!-- Designer -->
+  <script src="src/designer/designer-data.js?v=1"></script>
+  <script src="src/designer/designer-assets.js?v=1"></script>
+  <script src="src/designer/designer-templates.js?v=1"></script>
+  <script src="src/designer/designer-renderer.js?v=1"></script>
+  <script src="src/designer/designer-canvas.js?v=2"></script>
+  <script src="src/designer/designer-history.js?v=1"></script>
+  <script src="src/designer/designer-asset-browser.js?v=1"></script>
+  <script src="src/designer/designer-style-editor.js?v=1"></script>
+  <script src="src/designer/designer-backgrounds.js?v=1"></script>
+  <script src="src/designer/designer-characters.js?v=1"></script>
+  <script src="src/designer/designer-alignment.js?v=1"></script>
+  <script src="src/designer/designer-choice-style.js?v=1"></script>
+  <script src="src/designer/designer-typography.js?v=1"></script>
+  <script src="src/designer/designer-effects.js?v=1"></script>
+  <script src="src/designer/designer-transitions.js?v=1"></script>
+  <script src="src/designer/designer-comic.js?v=1"></script>
+  <script src="src/designer/designer-audio.js?v=1"></script>
+  <script src="src/designer/designer-director.js?v=1"></script>
+  <script src="src/designer/designer-scene-strip.js?v=1"></script>
+  <script src="src/designer/designer-panel.js?v=3"></script>
+  <!-- AI -->
+  <script src="src/ai/ai-store.js?v=18"></script>
+  <script src="src/ai/settings.js?v=18"></script>
+  <script src="src/ai/ai-providers.js?v=18"></script>
+  <script src="src/ai/ai-ink.js?v=18"></script>
+  <script src="src/ai/ai-prompts.js?v=19"></script>
+  <script src="src/ai/ai-context.js?v=18"></script>
+  <script src="src/ai/ai.js?v=18"></script>
+  <script src="src/ai/ai-orchestrator.js?v=18"></script>
+  <script src="src/ai/ai-markdown.js?v=18"></script>
+  <script src="src/ai/ai-panel.js?v=18"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>
-    if (window._editorInit) {
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', window._editorInit);
-      } else {
-        window._editorInit();
-      }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.workspace) window.workspace.init();
+        if (window._editorInit) window._editorInit();
+      });
+    } else {
+      if (window.workspace) window.workspace.init();
+      if (window._editorInit) window._editorInit();
     }
   </script>
 

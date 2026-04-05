@@ -356,11 +356,18 @@
       if (key === 'ArrowUp') dy = -amount;
       if (key === 'ArrowDown') dy = amount;
 
-      var newX = Math.max(0, Math.min(100 - widget.rect.w, widget.rect.x + dx));
-      var newY = Math.max(0, Math.min(100 - widget.rect.h, widget.rect.y + dy));
+      var oldX = widget.rect.x;
+      var oldY = widget.rect.y;
+      var newX = Math.max(0, Math.min(100 - widget.rect.w, oldX + dx));
+      var newY = Math.max(0, Math.min(100 - widget.rect.h, oldY + dy));
       window.designerData.updateWidget(knotName, widgetId, {
         rect: { x: newX, y: newY }
       });
+
+      if (window.designerHistory) {
+        window.designerHistory.pushWidgetChange(knotName, widgetId, 'Nudge widget',
+          { rect: { x: oldX, y: oldY } }, { rect: { x: newX, y: newY } });
+      }
 
       var el = _containerEl && _containerEl.querySelector('[data-widget-id="' + widgetId + '"]');
       if (el) {

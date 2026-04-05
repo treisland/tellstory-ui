@@ -108,7 +108,14 @@
     widgets.forEach(function (w, idx) {
       var changes = changeFn(w, idx);
       if (changes) {
+        var oldRect = { x: w.rect.x, y: w.rect.y, w: w.rect.w, h: w.rect.h };
         window.designerData.updateWidget(knotName, w.id, { rect: changes });
+        if (window.designerHistory) {
+          var newRect = {};
+          Object.keys(changes).forEach(function (k) { newRect[k] = changes[k]; });
+          window.designerHistory.pushWidgetChange(knotName, w.id, description || 'Align',
+            { rect: oldRect }, { rect: newRect });
+        }
       }
     });
     if (window.designerPanel) window.designerPanel.refreshPreview();

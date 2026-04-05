@@ -157,8 +157,13 @@
         else if (prefix === 'hover') update = { props: { hoverStyle: styleObj } };
         else update = { props: { activeStyle: styleObj } };
 
-        window.designerData.updateWidget(knotName, widget.id, update);
-        updatePreview(container, currentWidget);
+        if (onPropertyChange) {
+          onPropertyChange(widget.id, prefix === 'btn' ? 'props.buttonStyle' : prefix === 'hover' ? 'props.hoverStyle' : 'props.activeStyle', styleObj);
+        } else {
+          window.designerData.updateWidget(knotName, widget.id, update);
+        }
+        var refreshedWidget = window.designerData.getWidget(knotName, widget.id);
+        if (refreshedWidget) updatePreview(container, refreshedWidget);
       });
     }
 
@@ -173,7 +178,11 @@
         durationMs: animDuration ? parseInt(animDuration.value, 10) || 300 : 300,
         stagger: animStagger ? parseInt(animStagger.value, 10) || 100 : 100
       };
-      window.designerData.updateWidget(knotName, widget.id, { props: { animation: anim } });
+      if (onPropertyChange) {
+        onPropertyChange(widget.id, 'props.animation', anim);
+      } else {
+        window.designerData.updateWidget(knotName, widget.id, { props: { animation: anim } });
+      }
     }
 
     if (animType) animType.addEventListener('change', saveAnimation);

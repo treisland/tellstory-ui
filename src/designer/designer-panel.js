@@ -26,18 +26,33 @@
     dom.designerCanvas = document.getElementById('designer-canvas');
     dom.designerToolbar = document.getElementById('designer-toolbar');
     dom.designerRightPanel = document.getElementById('designer-right-panel');
+    dom.designerPropertyPanel = document.getElementById('designer-property-panel');
     dom.templatePicker = document.getElementById('designer-template-picker');
     dom.widgetPanel = document.getElementById('designer-widget-panel');
     dom.playBtn = document.getElementById('designer-play-btn');
     dom.stopBtn = document.getElementById('designer-stop-btn');
     dom.sceneLabel = document.getElementById('designer-scene-label');
+    dom.directorContent = document.getElementById('ds-director-tab-content');
+    dom.sceneStrip = document.getElementById('designer-scene-strip');
   }
 
   function bindEvents() {
-    // Designer mode toggle
+    // Designer mode toggle (legacy button — hidden, workspace bar handles this)
     if (dom.designerToggle) {
       dom.designerToggle.addEventListener('click', function () {
-        toggleDesignerMode();
+        if (window.workspace) {
+          window.workspace.switchTo(window.workspace.isActive('designer') ? 'editor' : 'designer');
+        }
+      });
+    }
+
+    // Register workspace hooks
+    if (window.workspace) {
+      window.workspace.onActivate('designer', function () {
+        activateDesigner();
+      });
+      window.workspace.onDeactivate('designer', function () {
+        deactivateDesigner();
       });
     }
 
@@ -66,10 +81,18 @@
       });
     }
 
-    // Listen for knot selection
+    // Listen for knot selection (skip if already handled by scene strip)
     TSCore.on('knot:selected', function (data) {
-      if (state.designerMode && data && data.name) {
+      if (state.designerMode && data && data.name && !data.fromStrip) {
         loadKnotScene(data.name);
+      }
+    });
+
+    // Listen for knot changes during playback (update strip + label)
+    TSCore.on('playback:knot-changed', function (data) {
+      if (state.designerMode && _isPlaying && data && data.name) {
+        if (dom.sceneLabel) dom.sceneLabel.textContent = data.name + ' (playing)';
+        if (window.designerSceneStrip) window.designerSceneStrip.setActive(data.name);
       }
     });
 
@@ -121,77 +144,138 @@
       if (alignContainer) window.designerAlignment.renderToolbar(alignContainer);
     }
 
-    // Tab switching
-    var tabs = document.querySelectorAll('.ds-right-tab');
-    for (var t = 0; t < tabs.length; t++) {
-      tabs[t].addEventListener('click', function () {
-        var tabName = this.dataset.dsTab;
-        switchRightTab(tabName);
+    // Initialize scene navigation strip
+    if (window.designerSceneStrip && dom.sceneStrip) {
+      window.designerSceneStrip.init(dom.sceneStrip);
+    }
+
+    // Right panel tab switching (Properties | Director)
+    var rtabs = document.querySelectorAll('.ds-right-tab[data-ds-rtab]');
+    for (var rt = 0; rt < rtabs.length; rt++) {
+      rtabs[rt].addEventListener('click', function () {
+        switchDesignerRightTab(this.getAttribute('data-ds-rtab'));
       });
     }
+
+    // Left panel tab switching (Widgets | Assets)
+    var ltabs = document.querySelectorAll('.panel-tab[data-ds-ltab]');
+    for (var lt = 0; lt < ltabs.length; lt++) {
+      ltabs[lt].addEventListener('click', function () {
+        switchDesignerLeftTab(this.getAttribute('data-ds-ltab'));
+      });
+    }
+
+    // Designer panel collapse buttons
+    bindCollapseButton('btn-collapse-ds-left', 'designer-left-panel', 'left');
+    bindCollapseButton('btn-collapse-ds-right', 'designer-right-panel', 'right');
+  }
+
+  function bindCollapseButton(btnId, panelId, side) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var panel = document.getElementById(panelId);
+      if (!panel) return;
+      panel.classList.toggle('collapsed');
+      var svg = btn.querySelector('svg path');
+      if (svg) {
+        var isCollapsed = panel.classList.contains('collapsed');
+        if (side === 'left') {
+          svg.setAttribute('d', isCollapsed ? 'M5 2l5 5-5 5V2z' : 'M9 2L4 7l5 5V2z');
+        } else {
+          svg.setAttribute('d', isCollapsed ? 'M9 2L4 7l5 5V2z' : 'M5 2l5 5-5 5V2z');
+        }
+      }
+    });
   }
 
   var _sceneChangeTimer = null;
 
-  function switchRightTab(tabName) {
-    var tabs = document.querySelectorAll('.ds-right-tab');
-    var contents = document.querySelectorAll('.ds-tab-content');
-    for (var i = 0; i < tabs.length; i++) {
-      tabs[i].classList.toggle('active', tabs[i].dataset.dsTab === tabName);
-    }
-    for (var j = 0; j < contents.length; j++) {
-      contents[j].style.display = contents[j].dataset.dsTabContent === tabName ? '' : 'none';
-    }
-
-    // Refresh director tab when switching to it
-    if (tabName === 'director' && _currentKnot && window.designerDirector) {
-      var directorContent = document.getElementById('ds-director-tab-content');
-      window.designerDirector.renderStepList(directorContent, _currentKnot);
-    }
-
-    // Refresh assets tab when switching to it
-    if (tabName === 'assets' && window.designerAssetBrowser) {
+  function refreshLeftPanelSections() {
+    // Refresh assets section in designer left panel
+    if (window.designerAssetBrowser) {
       var assetsContent = document.getElementById('ds-assets-tab-content');
-      window.designerAssetBrowser.render(assetsContent);
+      if (assetsContent) window.designerAssetBrowser.render(assetsContent);
     }
-
-    if (tabName === 'audio' && _currentKnot && window.designerAudio) {
+    // Refresh audio section
+    if (_currentKnot && window.designerAudio) {
       var audioContent = document.getElementById('ds-audio-tab-content');
-      window.designerAudio.renderPanel(audioContent, _currentKnot);
+      if (audioContent) window.designerAudio.renderPanel(audioContent, _currentKnot);
     }
   }
 
-  // ── Mode Toggle ────────────────────────────────────────────
+  // ── Left Panel Tab Switching ────────────────────────────────
 
-  function toggleDesignerMode() {
-    state.designerMode = !state.designerMode;
-    var appLayout = document.getElementById('app-layout') || document.body;
-
-    if (state.designerMode) {
-      appLayout.classList.add('designer-mode');
-      if (dom.designerToggle) {
-        dom.designerToggle.classList.add('active');
-        dom.designerToggle.title = 'Switch to Editor';
-      }
-      populateTemplatePicker();
-      if (window.designerCanvas) window.designerCanvas.activate();
-      // Load scene for currently selected knot
-      if (state.selectedKnot) {
-        loadKnotScene(state.selectedKnot);
-      } else {
-        showEmptyState();
-      }
-    } else {
-      appLayout.classList.remove('designer-mode');
-      if (dom.designerToggle) {
-        dom.designerToggle.classList.remove('active');
-        dom.designerToggle.title = 'Switch to Designer';
-      }
-      if (window.designerCanvas) window.designerCanvas.deactivate();
-      stopPlayback();
+  function switchDesignerLeftTab(tabName) {
+    var tabs = document.querySelectorAll('.panel-tab[data-ds-ltab]');
+    var contents = document.querySelectorAll('.ds-ltab-content');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-ds-ltab') === tabName);
+    }
+    for (var j = 0; j < contents.length; j++) {
+      contents[j].style.display = contents[j].getAttribute('data-ds-ltab-content') === tabName ? '' : 'none';
     }
 
-    TSCore.emit('designer:mode-changed', { mode: state.designerMode ? 'designer' : 'editor' });
+    // Refresh assets when switching to assets tab
+    if (tabName === 'assets') {
+      refreshLeftPanelSections();
+    }
+  }
+
+  // ── Right Panel Tab Switching ───────────────────────────────
+
+  function switchDesignerRightTab(tabName) {
+    var tabs = document.querySelectorAll('.ds-right-tab[data-ds-rtab]');
+    var contents = document.querySelectorAll('.ds-rtab-content');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-ds-rtab') === tabName);
+    }
+    for (var j = 0; j < contents.length; j++) {
+      contents[j].style.display = contents[j].getAttribute('data-ds-rtab-content') === tabName ? '' : 'none';
+      contents[j].classList.toggle('active', contents[j].getAttribute('data-ds-rtab-content') === tabName);
+    }
+
+    // Refresh director when switching to it
+    if (tabName === 'director') {
+      refreshDirectorPanel();
+    }
+  }
+
+  function refreshDirectorPanel() {
+    if (!_currentKnot || !window.designerDirector) return;
+    var directorContent = document.getElementById('ds-director-tab-content');
+    if (directorContent) {
+      window.designerDirector.renderStepList(directorContent, _currentKnot);
+    }
+  }
+
+  // ── Workspace Activation ────────────────────────────────────
+
+  function activateDesigner() {
+    state.designerMode = true;
+    populateTemplatePicker();
+    if (window.designerCanvas) window.designerCanvas.activate();
+    if (window.designerSceneStrip) window.designerSceneStrip.render();
+    if (state.selectedKnot) {
+      loadKnotScene(state.selectedKnot);
+    } else {
+      showEmptyState();
+    }
+    TSCore.emit('designer:mode-changed', { mode: 'designer' });
+  }
+
+  function deactivateDesigner() {
+    state.designerMode = false;
+    if (window.designerCanvas) window.designerCanvas.deactivate();
+    stopPlayback();
+    TSCore.emit('designer:mode-changed', { mode: 'editor' });
+  }
+
+  // Legacy toggle for backward compatibility
+  function toggleDesignerMode() {
+    if (window.workspace) {
+      window.workspace.switchTo(window.workspace.isActive('designer') ? 'editor' : 'designer');
+    }
   }
 
   // ── Template Picker ────────────────────────────────────────
@@ -215,6 +299,21 @@
     var templateId = dom.templatePicker.value;
     if (!templateId) return;
 
+    // Check if scene already has widgets — confirm before overwriting
+    var existingScene = window.designerData.getScene(_currentKnot);
+    if (existingScene && existingScene.widgets && existingScene.widgets.length > 0) {
+      if (!confirm('This will replace the existing ' + existingScene.widgets.length + ' widget(s) and director steps. Continue?')) {
+        // Restore picker to current template
+        dom.templatePicker.value = existingScene.template || '';
+        return;
+      }
+    }
+
+    // Snapshot for undo
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply template: ' + templateId);
+    }
+
     // Set as default template for all knots without a specific scene
     var sf = window.designerData.getSceneFile();
     sf.defaultTemplate = templateId;
@@ -227,6 +326,11 @@
 
   function loadKnotScene(knotName) {
     _currentKnot = knotName;
+
+    // Sync scene strip highlight (setActive only updates visuals, no navigation loop)
+    if (window.designerSceneStrip) {
+      window.designerSceneStrip.setActive(knotName);
+    }
 
     if (dom.sceneLabel) {
       var displayName = knotName;
@@ -244,6 +348,12 @@
 
     // Update widget list
     updateWidgetPanel(scene);
+
+    // Update left panel sections (assets, audio)
+    refreshLeftPanelSections();
+
+    // Update director timeline
+    refreshDirectorPanel();
 
     // Render preview
     refreshPreview();
@@ -304,7 +414,7 @@
       var bindingLabel = getBindingLabel(w);
       html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + '" data-widget-id="' + w.id + '">' +
         '<span class="ds-widget-icon">' + typeIcon + '</span>' +
-        '<span class="ds-widget-name">' + w.type + '</span>' +
+        '<span class="ds-widget-name">' + getWidgetTypeLabel(w.type) + '</span>' +
         '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
         '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
         '</div>';
@@ -332,6 +442,10 @@
         var w = window.designerData.getWidget(_currentKnot, wid);
         if (!w) return;
         var newVisible = !w.visible;
+        if (window.designerHistory) {
+          window.designerHistory.pushWidgetChange(_currentKnot, wid, 'Toggle visibility',
+            { visible: w.visible }, { visible: newVisible });
+        }
         window.designerData.updateWidget(_currentKnot, wid, { visible: newVisible });
         // Update icon
         this.innerHTML = newVisible ? '&#128065;' : '&#128064;';
@@ -369,6 +483,23 @@
     TSCore.emit('scene:widget-selected', { widgetId: widgetId });
   }
 
+  var WIDGET_TYPE_LABELS = {
+    'narration': 'Narration',
+    'choices': 'Choices',
+    'sprite': 'Character Sprite',
+    'image': 'Image',
+    'hotspot': 'Hotspot',
+    'textbox': 'Text Box',
+    'variable-display': 'Variable',
+    'media': 'Media Player',
+    'panel': 'Panel Grid',
+    'speech-bubble': 'Speech Bubble'
+  };
+
+  function getWidgetTypeLabel(type) {
+    return WIDGET_TYPE_LABELS[type] || type;
+  }
+
   function getWidgetTypeIcon(type) {
     var icons = {
       'narration': '&#128172;',    // speech bubble
@@ -379,7 +510,8 @@
       'textbox': '&#84;',          // T
       'variable-display': '&#35;', // #
       'media': '&#9654;',          // play
-      'panel': '&#9638;'           // square
+      'panel': '&#9638;',          // square
+      'speech-bubble': '&#128488;' // thought balloon
     };
     return icons[type] || '&#9632;';
   }
@@ -401,15 +533,14 @@
   // ── Property Inspector ──────────────────────────────────────
 
   function showPropertyInspector(widgetId) {
-    if (!dom.widgetPanel) return;
-
-    // Find or create property panel
-    var propPanel = dom.widgetPanel.querySelector('.ds-property-panel');
-    if (!propPanel) {
+    // Use dedicated right panel if available, fall back to widget panel
+    var propPanel = dom.designerPropertyPanel || (dom.widgetPanel && dom.widgetPanel.querySelector('.ds-property-panel'));
+    if (!propPanel && dom.widgetPanel) {
       propPanel = document.createElement('div');
       propPanel.className = 'ds-property-panel';
       dom.widgetPanel.appendChild(propPanel);
     }
+    if (!propPanel) return;
 
     if (!widgetId || !_currentKnot) {
       // Show background editor when no widget selected
@@ -437,7 +568,18 @@
     }
 
     propPanel.style.display = '';
-    propPanel.innerHTML = '<div class="ds-prop-header">' + widget.type + ' Properties</div>';
+    propPanel.innerHTML = '<div class="ds-prop-header">' +
+      getWidgetTypeLabel(widget.type) + ' Properties' +
+      '<button class="ds-reset-btn" id="ds-reset-widget" title="Reset to defaults">Reset</button>' +
+      '</div>';
+
+    // Bind reset button
+    var resetBtn = propPanel.querySelector('#ds-reset-widget');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        resetWidgetToDefaults(widgetId);
+      });
+    }
 
     var propChangeHandler = function (wid, path, value) {
       applyPropertyChange(wid, path, value, typeof value === 'number' ? 'number' : (typeof value === 'boolean' ? 'checkbox' : 'text'));
@@ -628,7 +770,39 @@
       else if (path === 'style.backdropFilter') { el.style.backdropFilter = value || ''; el.style.webkitBackdropFilter = value || ''; }
       else if (path === 'style.mixBlendMode') el.style.mixBlendMode = value || '';
       else if (path === 'style.fontFamily') el.style.fontFamily = value || '';
+      else if (path === 'style.boxShadow') el.style.boxShadow = value || '';
     }
+  }
+
+  // ── Reset Widget to Defaults ────────────────────────────────
+
+  function resetWidgetToDefaults(widgetId) {
+    if (!_currentKnot || !widgetId) return;
+    var widget = window.designerData.getWidget(_currentKnot, widgetId);
+    if (!widget) return;
+
+    if (!confirm('Reset all style and properties to defaults for this ' + getWidgetTypeLabel(widget.type) + '?')) return;
+
+    // Snapshot for undo
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Reset ' + widget.type + ' to defaults');
+    }
+
+    var defaults = getWidgetDefaults(widget.type);
+
+    // Reset style
+    if (defaults.style) {
+      window.designerData.updateWidget(_currentKnot, widgetId, { style: defaults.style });
+    }
+
+    // Reset props (but preserve binding)
+    if (defaults.props) {
+      window.designerData.updateWidget(_currentKnot, widgetId, { props: defaults.props });
+    }
+
+    // Refresh
+    refreshPreview();
+    showPropertyInspector(widgetId);
   }
 
   // ── Add Widget Menu ────────────────────────────────────────
@@ -653,7 +827,7 @@
     types.forEach(function (t) {
       var opt = document.createElement('button');
       opt.className = 'ds-add-widget-option';
-      opt.textContent = t;
+      opt.textContent = getWidgetTypeLabel(t);
       opt.addEventListener('click', function () {
         dropdown.remove();
         addWidgetOfType(t);
@@ -723,10 +897,11 @@
 
     window.designerRenderer.startGame(dom.designerCanvas, state.rawSource, sceneData, {
       onChoiceMade: function (idx, text) {
-        // Update knot label during playback
+        // Update knot label and scene strip during playback
         var current = window.designerRenderer.getCurrentKnot();
-        if (current && dom.sceneLabel) {
-          dom.sceneLabel.textContent = current + ' (playing)';
+        if (current) {
+          if (dom.sceneLabel) dom.sceneLabel.textContent = current + ' (playing)';
+          if (window.designerSceneStrip) window.designerSceneStrip.setActive(current);
         }
       }
     });

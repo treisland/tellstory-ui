@@ -170,7 +170,7 @@
     if (style.backgroundColor) el.style.backgroundColor = style.backgroundColor;
     if (style.borderRadius) el.style.borderRadius = style.borderRadius + 'px';
     if (style.border) el.style.border = style.border;
-    if (style.opacity !== undefined && style.opacity !== null && style.opacity !== 1) el.style.opacity = style.opacity;
+    if (style.opacity !== undefined && style.opacity !== null) el.style.opacity = style.opacity;
     if (style.fontFamily) el.style.fontFamily = style.fontFamily;
     if (style.fontSize) el.style.fontSize = style.fontSize + 'px';
     if (style.color) el.style.color = style.color;
@@ -830,17 +830,29 @@
         var savedState = story.state.ToJson();
         var detectedKnot = '';
 
+        // Try to detect current knot from path before continuing
+        var prePath = story.state.currentPathString || '';
+        if (prePath) {
+          detectedKnot = prePath.split('.')[0] || '';
+        }
+
         // Continue once to get into the knot and read path
         if (story.canContinue) {
           story.Continue();
           var path = story.state.currentPathString || '';
-          detectedKnot = path.split('.')[0] || '';
+          var postKnot = path.split('.')[0] || '';
+          if (postKnot) detectedKnot = postKnot;
         }
 
         // Restore so the chosen renderer gets full content
         story.state.LoadJson(savedState);
         _lastPlaybackKnot = detectedKnot;
         _currentKnot = detectedKnot;
+
+        // Notify strip and UI of current playback knot
+        if (detectedKnot) {
+          TSCore.emit('playback:knot-changed', { name: detectedKnot });
+        }
 
         // Check for designed scene, or use default template
         var scene = null;

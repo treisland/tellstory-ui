@@ -315,7 +315,6 @@
     frag.appendChild(alignmentButtons('Align', widget.style.textAlign || 'left', changeHandler('style.textAlign')));
     frag.appendChild(rangeSlider('Padding', 0, 50, 1, widget.style.padding || 0, 'px', changeHandler('style.padding')));
     frag.appendChild(rangeSlider('Radius', 0, 50, 1, widget.style.borderRadius || 0, 'px', changeHandler('style.borderRadius')));
-    frag.appendChild(rangeSlider('Opacity', 0, 1, 0.05, widget.style.opacity !== undefined ? widget.style.opacity : 1, '', changeHandler('style.opacity')));
 
     // Text Shadow
     frag.appendChild(textShadowEditor('Text Shadow', widget.style.textShadow || '', changeHandler('style.textShadow')));

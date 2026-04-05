@@ -26,7 +26,7 @@
     { value: 'capitalize', label: 'Capitalize' }
   ];
 
-  var TEXT_BEARING_TYPES = ['narration', 'choices', 'textbox', 'variable-display'];
+  var TEXT_BEARING_TYPES = ['narration', 'choices', 'textbox', 'variable-display', 'speech-bubble'];
 
   // ── Render Typography Panel ────────────────────────────────
 
@@ -39,6 +39,7 @@
     // Font Weight
     html += '<div class="ds-prop-row"><label class="ds-style-label">Weight</label>';
     html += '<select class="ds-font-select ds-typo-field" data-field="fontWeight">';
+    html += '<option value=""' + (!style.fontWeight ? ' selected' : '') + '>— Default —</option>';
     FONT_WEIGHTS.forEach(function (fw) {
       html += '<option value="' + fw.value + '"' + (String(style.fontWeight) === String(fw.value) ? ' selected' : '') + '>' + fw.value + ' — ' + fw.label + '</option>';
     });

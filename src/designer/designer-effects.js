@@ -202,7 +202,7 @@
 
   function getFilterValue(filterStr, name, defaultVal) {
     if (!filterStr) return defaultVal;
-    var re = new RegExp(name + '\\(([\\d.]+)');
+    var re = new RegExp(name + '\\((-?[\\d.]+)');
     var m = filterStr.match(re);
     return m ? parseFloat(m[1]) : defaultVal;
   }

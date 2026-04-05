@@ -81,15 +81,9 @@
       html += '</div>';
     }
 
-    // Preview controls
-    html += '<div class="ds-director-controls">' +
-      '<button class="ds-director-play-btn" id="ds-director-play" title="Preview director sequence">&#9654; Preview</button>' +
-      '<button class="ds-director-stop-btn" id="ds-director-stop" title="Stop preview" style="display:none">&#9632; Stop</button>' +
-      '<button class="ds-director-reset-btn" id="ds-director-reset" title="Reset to start">&#8634; Reset</button>' +
-      '</div>';
-
     container.innerHTML = html;
     bindStepEvents(container);
+    bindTimelineControls();
   }
 
   // ── Event Binding ──────────────────────────────────────────
@@ -137,14 +131,26 @@
       });
     }
 
-    // Preview controls
-    var playBtn = container.querySelector('#ds-director-play');
-    var stopBtn = container.querySelector('#ds-director-stop');
-    var resetBtn = container.querySelector('#ds-director-reset');
+  }
 
-    if (playBtn) playBtn.addEventListener('click', function () { previewDirector(); });
-    if (stopBtn) stopBtn.addEventListener('click', function () { stopPreview(); });
-    if (resetBtn) resetBtn.addEventListener('click', function () { resetPreview(); });
+  function bindTimelineControls() {
+    // Bind preview controls in the timeline header (only once)
+    var playBtn = document.getElementById('ds-director-play');
+    var stopBtn = document.getElementById('ds-director-stop');
+    var resetBtn = document.getElementById('ds-director-reset');
+
+    if (playBtn && !playBtn._bound) {
+      playBtn._bound = true;
+      playBtn.addEventListener('click', function () { previewDirector(); });
+    }
+    if (stopBtn && !stopBtn._bound) {
+      stopBtn._bound = true;
+      stopBtn.addEventListener('click', function () { stopPreview(); });
+    }
+    if (resetBtn && !resetBtn._bound) {
+      resetBtn._bound = true;
+      resetBtn.addEventListener('click', function () { resetPreview(); });
+    }
   }
 
   // ── Step Editor Modal ──────────────────────────────────────
@@ -421,8 +427,8 @@
     if (!_currentKnot) return;
     _previewPlaying = true;
 
-    var playBtn = document.querySelector('#ds-director-play');
-    var stopBtn = document.querySelector('#ds-director-stop');
+    var playBtn = document.getElementById('ds-director-play');
+    var stopBtn = document.getElementById('ds-director-stop');
     if (playBtn) playBtn.style.display = 'none';
     if (stopBtn) stopBtn.style.display = '';
 
@@ -454,8 +460,8 @@
     _previewTimers = [];
     _activeStepId = null;
 
-    var playBtn = document.querySelector('#ds-director-play');
-    var stopBtn = document.querySelector('#ds-director-stop');
+    var playBtn = document.getElementById('ds-director-play');
+    var stopBtn = document.getElementById('ds-director-stop');
     if (playBtn) playBtn.style.display = '';
     if (stopBtn) stopBtn.style.display = 'none';
 
