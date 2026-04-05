@@ -847,15 +847,22 @@
     // Detect current knot from Ink path
     var detectedKnot = '';
     var savedState = _story.state.ToJson();
+    var knots = state.parsedData && state.parsedData.knots;
 
     var prePath = _story.state.currentPathString || '';
-    if (prePath) detectedKnot = prePath.split('.')[0] || '';
+    if (prePath) {
+      var preCandidate = prePath.split('.')[0] || '';
+      if (knots && knots[preCandidate]) detectedKnot = preCandidate;
+    }
 
-    if (_story.canContinue) {
+    // Continue (possibly multiple times) to follow diverts into a knot
+    var peekAttempts = 0;
+    while (!detectedKnot && _story.canContinue && peekAttempts < 5) {
       _story.Continue();
       var postPath = _story.state.currentPathString || '';
       var postKnot = postPath.split('.')[0] || '';
-      if (postKnot) detectedKnot = postKnot;
+      if (knots && knots[postKnot]) detectedKnot = postKnot;
+      peekAttempts++;
     }
 
     // Restore state so the renderer gets full content
@@ -1151,6 +1158,12 @@
         });
       }
 
+      function isKnownKnot(name) {
+        if (!name) return false;
+        var knots = state.parsedData && state.parsedData.knots;
+        return !!(knots && knots[name]);
+      }
+
       function renderPlayback() {
         // Check if story is completely done (no content, no choices)
         if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
@@ -1165,15 +1178,24 @@
         // Try to detect current knot from path before continuing
         var prePath = story.state.currentPathString || '';
         if (prePath) {
-          detectedKnot = prePath.split('.')[0] || '';
+          var candidate = prePath.split('.')[0] || '';
+          if (isKnownKnot(candidate)) detectedKnot = candidate;
         }
 
-        // Continue once to get into the knot and read path
-        if (story.canContinue) {
+        // Continue (possibly multiple times) to follow diverts and enter a knot
+        var peekAttempts = 0;
+        while (!detectedKnot && story.canContinue && peekAttempts < 5) {
           story.Continue();
           var path = story.state.currentPathString || '';
           var postKnot = path.split('.')[0] || '';
-          if (postKnot) detectedKnot = postKnot;
+          if (isKnownKnot(postKnot)) detectedKnot = postKnot;
+          peekAttempts++;
+        }
+
+        // Fallback: use the parsed start knot if detection still failed
+        if (!detectedKnot && state.parsedData) {
+          var startKnot = state.parsedData.startKnot || 'start';
+          if (isKnownKnot(startKnot)) detectedKnot = startKnot;
         }
 
         // Restore so the chosen renderer gets full content
