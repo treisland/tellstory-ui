@@ -7131,6 +7131,14 @@ body.mode-fullscreen .ai-panel {
   flex-shrink: 0;
   font-size: 11px;
   opacity: 0.5;
+  cursor: pointer;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.ds-widget-visibility:hover {
+  opacity: 1;
+  background: var(--bg-hover);
 }
 
 .ds-widget-empty {
