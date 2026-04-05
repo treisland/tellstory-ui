@@ -119,10 +119,34 @@
     return refs.filter(function (r) { return r && r.indexOf('#asset:') === 0; });
   }
 
+  // Collect all character portrait #asset: refs for prewarming
+  function collectPortraitRefs() {
+    var refs = [];
+    var characters = window.TSCore.state.characters || [];
+    for (var i = 0; i < characters.length; i++) {
+      var ch = characters[i];
+      if (!ch.portraits) continue;
+      var moods = Object.keys(ch.portraits);
+      for (var m = 0; m < moods.length; m++) {
+        var val = ch.portraits[moods[m]];
+        if (val && val.indexOf('#asset:') === 0) refs.push(val);
+      }
+    }
+    return refs;
+  }
+
   // Prewarm the assetStore cache for a scene, then call callback
   function prewarmScene(scene, callback) {
     if (!window.assetStore) { callback(); return; }
-    var refs = collectAssetRefs(scene);
+    var refs = collectAssetRefs(scene).concat(collectPortraitRefs());
+    if (refs.length === 0) { callback(); return; }
+    window.assetStore.prewarm(refs, callback);
+  }
+
+  // Prewarm just character portraits (for fallback renderer)
+  function prewarmPortraits(callback) {
+    if (!window.assetStore) { callback(); return; }
+    var refs = collectPortraitRefs();
     if (refs.length === 0) { callback(); return; }
     window.assetStore.prewarm(refs, callback);
   }
@@ -555,8 +579,45 @@
     return container;
   }
 
+  // ── Speaker Portrait Resolution for Fallback ────────────────
+
+  function buildPortraitMap() {
+    var map = {};
+    var characters = window.TSCore.state.characters || [];
+    for (var i = 0; i < characters.length; i++) {
+      var ch = characters[i];
+      var key = (ch.key || ch.name || '').toLowerCase();
+      var name = ch.name || key;
+      if (!key) continue;
+      var src = '';
+      if (ch.portraits && ch.portraits['default']) {
+        src = resolveAssetSrc(ch.portraits['default']);
+      }
+      map[key] = { name: name, src: src, color: ch.color || '#4A90D9' };
+      // Also map by full name
+      if (name.toLowerCase() !== key) {
+        map[name.toLowerCase()] = map[key];
+      }
+    }
+    return map;
+  }
+
+  function detectSpeaker(text, charNames) {
+    if (charNames.length === 0) return null;
+    var plain = text.replace(/<[^>]+>/g, '');
+    var hasDialogue = /[""\u201C\u201D]/.test(plain);
+    var hasAction = /\b(?:says?|asks?|whispers?|shouts?|laughs?|sighs?|nods?|smiles?|turns?|looks?)\b/i.test(plain);
+    if (!hasDialogue && !hasAction) return null;
+
+    for (var i = 0; i < charNames.length; i++) {
+      var re = new RegExp('\\b' + charNames[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+      if (re.test(plain)) return charNames[i].toLowerCase();
+    }
+    return null;
+  }
+
   // ── Fallback Text Renderer ─────────────────────────────────
-  // For knots without scene definitions — mirrors preview.js behavior
+  // Text-only with speaker portraits — mirrors preview.js visual style
 
   function renderFallback(container, story) {
     _story = story;
@@ -566,13 +627,64 @@
     container.className = 'ds-scene-container ds-fallback';
 
     var content = collectKnotContent(story);
+    var portraits = buildPortraitMap();
+    var charNames = Object.keys(portraits);
+    var tagSpeaker = (content.tagInfo && content.tagInfo.speaker) ? content.tagInfo.speaker.toLowerCase() : null;
 
-    // Render paragraphs
+    // Render paragraphs with speaker detection
+    var lastSpeaker = null;
     content.paragraphs.forEach(function (p) {
-      var div = document.createElement('div');
-      div.className = 'ds-fallback-passage';
-      div.textContent = p;
-      container.appendChild(div);
+      var lineSpeaker = detectSpeaker(p, charNames);
+      var speaker = lineSpeaker || tagSpeaker;
+
+      // For bare dialogue, inherit last speaker
+      if (!speaker && /[""\u201C\u201D]/.test(p) && lastSpeaker) {
+        speaker = lastSpeaker;
+      }
+
+      var speakerData = speaker ? portraits[speaker] : null;
+
+      if (speakerData && speaker !== lastSpeaker) {
+        // New speaker — portrait + name + text
+        var wrapper = document.createElement('div');
+        wrapper.className = 'ds-fallback-speaker-row';
+        if (speakerData.src) {
+          var img = document.createElement('img');
+          img.className = 'ds-fallback-portrait';
+          img.src = speakerData.src;
+          img.alt = speakerData.name;
+          img.style.borderColor = speakerData.color;
+          img.onerror = function () { this.style.display = 'none'; };
+          wrapper.appendChild(img);
+        }
+        var bubble = document.createElement('div');
+        bubble.className = 'ds-fallback-bubble';
+        var nameEl = document.createElement('span');
+        nameEl.className = 'ds-fallback-speaker-name';
+        nameEl.textContent = speakerData.name;
+        nameEl.style.color = speakerData.color;
+        bubble.appendChild(nameEl);
+        var textEl = document.createElement('p');
+        textEl.className = 'ds-fallback-speaker-text';
+        textEl.textContent = p;
+        bubble.appendChild(textEl);
+        wrapper.appendChild(bubble);
+        container.appendChild(wrapper);
+        lastSpeaker = speaker;
+      } else if (speakerData && speaker === lastSpeaker) {
+        // Continued speaker — indented text
+        var contDiv = document.createElement('div');
+        contDiv.className = 'ds-fallback-continued';
+        contDiv.textContent = p;
+        container.appendChild(contDiv);
+      } else {
+        // No speaker — plain passage
+        var div = document.createElement('div');
+        div.className = 'ds-fallback-passage';
+        div.textContent = p;
+        container.appendChild(div);
+        lastSpeaker = null;
+      }
     });
 
     // Render choices
@@ -874,6 +986,9 @@
     var textOnly = opts.textOnly || false;
     stopDirector();
 
+    // Prewarm character portrait assets before rendering
+    prewarmPortraits(function () {});
+
     try {
       var source = ensureTopDivert(inkSource);
       var story = compileInk(source);
@@ -988,41 +1103,21 @@
             })(choiceBtns[ci], ci);
           }
         } else {
-          // Text fallback
-          container.innerHTML = '';
-          container.style.cssText = '';
-          container.className = 'ds-scene-container ds-fallback';
+          // Text fallback with speaker portraits
+          renderFallback(container, story);
 
-          while (story.canContinue) {
-            var text = story.Continue();
-            if (text.trim()) {
-              var p = document.createElement('div');
-              p.className = 'ds-fallback-passage';
-              p.textContent = text.trim();
-              container.appendChild(p);
-            }
-          }
-
-          if (story.currentChoices.length > 0) {
-            var choicesDiv = document.createElement('div');
-            choicesDiv.className = 'ds-fallback-choices';
-            story.currentChoices.forEach(function (choice, i) {
-              var btn = document.createElement('button');
-              btn.className = 'ds-fallback-choice';
-              btn.textContent = choice.text;
-              btn.addEventListener('click', function () {
-                story.ChooseChoiceIndex(i);
-                if (_onChoiceCallback) _onChoiceCallback(i, choice.text);
+          // Rebind fallback choice buttons to use renderWithTransition
+          var fallbackBtns = container.querySelectorAll('.ds-fallback-choice');
+          for (var fi = 0; fi < fallbackBtns.length; fi++) {
+            (function (btn, idx) {
+              var newBtn = btn.cloneNode(true);
+              btn.parentNode.replaceChild(newBtn, btn);
+              newBtn.addEventListener('click', function () {
+                story.ChooseChoiceIndex(idx);
+                if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
                 renderWithTransition();
               });
-              choicesDiv.appendChild(btn);
-            });
-            container.appendChild(choicesDiv);
-          } else {
-            var endDiv = document.createElement('div');
-            endDiv.className = 'ds-end-card';
-            endDiv.innerHTML = '<h3>THE END</h3><p>Story complete.</p>';
-            container.appendChild(endDiv);
+            })(fallbackBtns[fi], fi);
           }
         }
       }

@@ -593,6 +593,47 @@
   transform: translateY(0);
 }
 
+/* ── Fallback Speaker Portraits ──────────────────────────── */
+
+.ds-fallback-speaker-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.ds-fallback-portrait {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid #4A90D9;
+}
+
+.ds-fallback-bubble {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-fallback-speaker-name {
+  font-weight: 700;
+  font-size: 13px;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.ds-fallback-speaker-text {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.ds-fallback-continued {
+  margin-left: 58px;
+  margin-bottom: 12px;
+  line-height: 1.7;
+}
+
 /* ── Designer Panel Collapse ──────────────────────────────── */
 
 #designer-left-panel.collapsed {
