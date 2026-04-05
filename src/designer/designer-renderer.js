@@ -614,10 +614,6 @@
       if (cls === 'ds-edit-mode') keepClasses.push(cls);
     }
     container.className = keepClasses.join(' ');
-    if (scene.template) {
-      var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(scene.template);
-      if (tmpl && tmpl.cssClass) container.classList.add(tmpl.cssClass);
-    }
 
     // Set canvas size with aspect ratio
     var canvas = scene.canvas || { width: 1280, height: 720 };
@@ -884,25 +880,6 @@
         scene = window.designerData.getScene(detectedKnot);
       }
     }
-    // Fall back to default template if available
-    if (!scene && window.designerData) {
-      var sf = window.designerData.getSceneFile();
-      if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {
-        var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(sf.defaultTemplate);
-        if (tmpl) {
-          scene = {
-            id: detectedKnot || '_playback',
-            template: sf.defaultTemplate,
-            canvas: JSON.parse(JSON.stringify(tmpl.canvas || { width: 1280, height: 720 })),
-            widgets: JSON.parse(JSON.stringify(tmpl.widgets || [])),
-            director: JSON.parse(JSON.stringify(tmpl.director || { steps: [], defaultTiming: {} }))
-          };
-          scene.canvas.background = scene.canvas.background || '#1a1a2e';
-          scene.canvas.backgroundFit = scene.canvas.backgroundFit || 'cover';
-        }
-      }
-    }
-
     if (scene) {
       _editMode = false;
       renderScene(container, scene, _story);
@@ -1128,6 +1105,16 @@
         window.TSCore.state.sceneData = sceneData;
       }
 
+      // Ensure style doc is ready before any scene rendering
+      if (!textOnly && window.designerStyleDoc) {
+        window.designerStyleDoc.ensureStyleDoc();
+      }
+
+      // Pre-generate scenes for all knots so the first scene is ready
+      if (!textOnly && window.designerSceneGen && window.designerStyleDoc) {
+        window.designerSceneGen.generateAllScenes({ skipExisting: true });
+      }
+
       // Scene-aware render loop.
       // After each Continue cycle, detect knot name from Ink path.
       // If knot has a designed scene, render it; otherwise use text fallback.
@@ -1198,24 +1185,6 @@
             if (generated) {
               window.designerData.applyGeneration(detectedKnot, generated);
               scene = window.designerData.getScene(detectedKnot);
-            }
-          }
-          // Legacy fallback to default template
-          if (!scene && window.designerData) {
-            var sf = window.designerData.getSceneFile();
-            if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {
-              var tmpl = window.designerTemplates && window.designerTemplates.getTemplate(sf.defaultTemplate);
-              if (tmpl) {
-                scene = {
-                  id: detectedKnot || '_playback',
-                  template: sf.defaultTemplate,
-                  canvas: JSON.parse(JSON.stringify(tmpl.canvas || { width: 1280, height: 720 })),
-                  widgets: JSON.parse(JSON.stringify(tmpl.widgets || [])),
-                  director: JSON.parse(JSON.stringify(tmpl.director || { steps: [], defaultTiming: {} }))
-                };
-                scene.canvas.background = scene.canvas.background || '#1a1a2e';
-                scene.canvas.backgroundFit = scene.canvas.backgroundFit || 'cover';
-              }
             }
           }
         }

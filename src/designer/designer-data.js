@@ -714,44 +714,18 @@
   }
 
   function createDefaultScene(knotName, templateId) {
-    var scene = createScene(knotName, templateId || getSceneFile().defaultTemplate);
-
-    // Apply template widgets if available
-    if (window.designerTemplates && window.designerTemplates.getTemplate) {
-      var tmpl = window.designerTemplates.getTemplate(templateId || getSceneFile().defaultTemplate);
-      if (tmpl && tmpl.widgets) {
-        scene.widgets = JSON.parse(JSON.stringify(tmpl.widgets));
-        // Assign unique IDs and build old→new ID map
-        var idMap = {};
-        scene.widgets.forEach(function (w) {
-          _widgetCounter++;
-          var oldId = w.id;
-          w.id = 'w_' + _widgetCounter + '_' + Date.now();
-          idMap[oldId] = w.id;
-        });
-      }
-      if (tmpl && tmpl.director) {
-        scene.director = JSON.parse(JSON.stringify(tmpl.director));
-        // Remap widget IDs in director steps to match new widget IDs
-        if (idMap) {
-          scene.director.steps.forEach(function (step) {
-            if (step.trigger && step.trigger.widgetId && idMap[step.trigger.widgetId]) {
-              step.trigger.widgetId = idMap[step.trigger.widgetId];
-            }
-            (step.actions || []).forEach(function (action) {
-              if (action.widgetId && idMap[action.widgetId]) {
-                action.widgetId = idMap[action.widgetId];
-              }
-            });
-            // Remap step IDs too
-            _stepCounter++;
-            var oldStepId = step.id;
-            step.id = 'step_' + _stepCounter + '_' + Date.now();
-          });
-        }
+    // Try scene generation from style doc first
+    if (window.designerSceneGen && window.designerStyleDoc) {
+      window.designerStyleDoc.ensureStyleDoc();
+      var generated = window.designerSceneGen.generateScene(knotName);
+      if (generated) {
+        setScene(knotName, generated);
+        return generated;
       }
     }
 
+    // Fallback: empty scene
+    var scene = createScene(knotName, templateId || getSceneFile().defaultTemplate);
     setScene(knotName, scene);
     return scene;
   }

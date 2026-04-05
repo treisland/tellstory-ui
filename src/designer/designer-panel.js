@@ -390,19 +390,6 @@
       }
     }
 
-    // Legacy templates (fallback)
-    if (window.designerTemplates) {
-      var templates = window.designerTemplates.getTemplateList();
-      var legacyGroup = document.createElement('optgroup');
-      legacyGroup.label = 'Legacy Templates';
-      templates.forEach(function (t) {
-        var opt = document.createElement('option');
-        opt.value = 'template:' + t.id;
-        opt.textContent = t.name;
-        legacyGroup.appendChild(opt);
-      });
-      dom.templatePicker.appendChild(legacyGroup);
-    }
   }
 
   function applySelectedTemplate() {
@@ -424,21 +411,6 @@
       return;
     }
 
-    // Legacy template
-    if (val.indexOf('template:') === 0) {
-      var templateId = val.substring(9);
-      var existingScene = window.designerData.getScene(_currentKnot);
-      if (existingScene && existingScene.widgets && existingScene.widgets.length > 0) {
-        if (!confirm('This will replace the existing ' + existingScene.widgets.length + ' widget(s). Continue?')) {
-          return;
-        }
-      }
-      if (window.designerHistory) {
-        window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply template: ' + templateId);
-      }
-      window.designerTemplates.applyTemplate(_currentKnot, templateId);
-      loadKnotScene(_currentKnot);
-    }
   }
 
   function applyStylePreset(presetId) {
