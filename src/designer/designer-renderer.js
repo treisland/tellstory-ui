@@ -770,6 +770,15 @@
     if (detectedKnot && window.designerData) {
       scene = window.designerData.getScene(detectedKnot);
     }
+    // Auto-generate from style doc if no scene exists (defaults to visual-novel)
+    if (!scene && detectedKnot && window.designerSceneGen && window.designerStyleDoc) {
+      window.designerStyleDoc.ensureStyleDoc();
+      var generated = window.designerSceneGen.generateScene(detectedKnot);
+      if (generated) {
+        window.designerData.applyGeneration(detectedKnot, generated);
+        scene = window.designerData.getScene(detectedKnot);
+      }
+    }
     // Fall back to default template if available
     if (!scene && window.designerData) {
       var sf = window.designerData.getSceneFile();
@@ -1071,12 +1080,22 @@
           TSCore.emit('playback:knot-changed', { name: detectedKnot });
         }
 
-        // Check for designed scene, or use default template (skip in text-only mode)
+        // Check for designed scene, or auto-generate (skip in text-only mode)
         var scene = null;
         if (!textOnly) {
           if (detectedKnot && window.designerData) {
             scene = window.designerData.getScene(detectedKnot);
           }
+          // Auto-generate from style doc if no scene (defaults to visual-novel)
+          if (!scene && detectedKnot && window.designerSceneGen && window.designerStyleDoc) {
+            window.designerStyleDoc.ensureStyleDoc();
+            var generated = window.designerSceneGen.generateScene(detectedKnot);
+            if (generated) {
+              window.designerData.applyGeneration(detectedKnot, generated);
+              scene = window.designerData.getScene(detectedKnot);
+            }
+          }
+          // Legacy fallback to default template
           if (!scene && window.designerData) {
             var sf = window.designerData.getSceneFile();
             if (sf.defaultTemplate && sf.defaultTemplate !== 'blank') {

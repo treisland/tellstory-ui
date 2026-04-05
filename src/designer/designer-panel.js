@@ -458,8 +458,9 @@
 
     var scene = window.designerData && window.designerData.getScene(knotName);
 
-    // Auto-generate if no scene exists and a style doc is configured
-    if (!scene && window.designerSceneGen && window.designerStyleDoc && window.designerStyleDoc.getStyleDoc()) {
+    // Auto-generate if no scene exists (defaults to visual-novel style)
+    if (!scene && window.designerSceneGen && window.designerStyleDoc) {
+      window.designerStyleDoc.ensureStyleDoc();
       var generated = window.designerSceneGen.generateScene(knotName);
       if (generated) {
         window.designerData.applyGeneration(knotName, generated);
