@@ -803,10 +803,17 @@
       var _lastPlaybackKnot = null;
 
       function renderWithTransition() {
-        // Check if the outgoing scene has a transition configured
+        // Check if the outgoing scene has a transition, fall back to default
         var transConfig = null;
-        if (_lastPlaybackKnot && window.designerTransitions) {
-          transConfig = window.designerTransitions.getTransition(_lastPlaybackKnot);
+        if (window.designerTransitions) {
+          if (_lastPlaybackKnot) {
+            transConfig = window.designerTransitions.getTransition(_lastPlaybackKnot);
+          }
+          // Fall back to scene file default transition
+          if (!transConfig && window.designerData) {
+            var sf = window.designerData.getSceneFile();
+            if (sf.defaultTransition) transConfig = sf.defaultTransition;
+          }
         }
 
         if (transConfig && transConfig.type !== 'none') {

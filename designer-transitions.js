@@ -74,14 +74,22 @@
     var previewBtn = container.querySelector('#ds-trans-preview-btn');
 
     function save() {
-      var scene = window.designerData.getScene(knotName);
-      if (!scene) return;
-      scene.transition = {
+      var transConfig = {
         type: typeSelect ? typeSelect.value : 'none',
         durationMs: durSlider ? parseInt(durSlider.value, 10) : 500,
         easing: easingSelect ? easingSelect.value : 'ease'
       };
-      window.designerData.setScene(knotName, scene);
+
+      // Save to the specific scene
+      var scene = window.designerData.getScene(knotName);
+      if (scene) {
+        scene.transition = transConfig;
+        window.designerData.setScene(knotName, scene);
+      }
+
+      // Also set as default transition for all scenes
+      var sf = window.designerData.getSceneFile();
+      sf.defaultTransition = transConfig;
     }
 
     if (typeSelect) typeSelect.addEventListener('change', save);
