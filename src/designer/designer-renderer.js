@@ -1143,7 +1143,21 @@
         }
       }
 
+      function restartGame() {
+        story = compileInk(source);
+        _story = story;
+        renderTitleScreen(container, function () {
+          renderPlayback();
+        });
+      }
+
       function renderPlayback() {
+        // Check if story is completely done (no content, no choices)
+        if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
+          renderEndScreen(container, restartGame);
+          return;
+        }
+
         // Save state, peek to detect knot, then decide renderer
         var savedState = story.state.ToJson();
         var detectedKnot = '';
@@ -1210,6 +1224,19 @@
               });
             })(choiceBtns[ci], ci);
           }
+
+          // If story ended after rendering this scene (no choices, can't continue),
+          // add a "Continue" button to transition to the end screen
+          if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
+            var endBtn = document.createElement('button');
+            endBtn.className = 'ds-choice-btn ds-end-continue-btn';
+            endBtn.textContent = 'Continue...';
+            endBtn.style.zIndex = '999';
+            endBtn.addEventListener('click', function () {
+              renderEndScreen(container, restartGame);
+            });
+            container.appendChild(endBtn);
+          }
         } else {
           // Text fallback with speaker portraits
           renderFallback(container, story);
@@ -1227,13 +1254,132 @@
               });
             })(fallbackBtns[fi], fi);
           }
+
+          // Same end detection for fallback mode
+          if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
+            var endBtnFb = document.createElement('button');
+            endBtnFb.className = 'ds-fallback-choice ds-end-continue-btn';
+            endBtnFb.textContent = 'Continue...';
+            endBtnFb.addEventListener('click', function () {
+              renderEndScreen(container, restartGame);
+            });
+            container.appendChild(endBtnFb);
+          }
         }
       }
 
-      renderPlayback();
+      // Show title screen first, then start playback on click
+      renderTitleScreen(container, function () {
+        renderPlayback();
+      });
     } catch (e) {
       container.innerHTML = '<div class="ds-error"><strong>Compile Error</strong><pre>' +
         TSCore.escapeHtml(e.message) + '</pre></div>';
+    }
+  }
+
+  // ── Title & End Screens ──────────────────────────────────
+
+  function getStoryTitle() {
+    var state = window.TSCore.state;
+    if (state.fileName) {
+      // Strip extension and humanize
+      var name = state.fileName.replace(/\.ink$/, '').replace(/[_-]/g, ' ');
+      return name.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    }
+    return 'Untitled Story';
+  }
+
+  function getStoryAuthor() {
+    // Check for VAR author in parsed data
+    var pd = window.TSCore.state.parsedData;
+    if (pd && pd.variables) {
+      if (pd.variables.author) return pd.variables.author;
+      if (pd.variables.AUTHOR) return pd.variables.AUTHOR;
+    }
+    return '';
+  }
+
+  function renderTitleScreen(container, onStart) {
+    container.innerHTML = '';
+    container.style.cssText = '';
+
+    var styleDoc = window.designerStyleDoc ? window.designerStyleDoc.getStyleDoc() : null;
+    var bgColor = (styleDoc && styleDoc.background && styleDoc.background.fallbackColor) || '#0e0e1a';
+    var accentColor = (styleDoc && styleDoc.activeTheme && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme] && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors)
+      ? window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors.accent
+      : '#4A90D9';
+
+    var title = getStoryTitle();
+    var author = getStoryAuthor();
+
+    var screen = document.createElement('div');
+    screen.className = 'ds-title-screen';
+    screen.style.backgroundColor = bgColor;
+
+    var html = '<div class="ds-title-content">';
+    html += '<h1 class="ds-title-name">' + TSCore.escapeHtml(title) + '</h1>';
+    if (author) {
+      html += '<p class="ds-title-author">by ' + TSCore.escapeHtml(author) + '</p>';
+    }
+    html += '<button class="ds-title-start-btn" style="border-color: ' + accentColor + '; color: ' + accentColor + ';">Begin</button>';
+    html += '</div>';
+    screen.innerHTML = html;
+
+    container.appendChild(screen);
+
+    var startBtn = screen.querySelector('.ds-title-start-btn');
+    if (startBtn) {
+      startBtn.addEventListener('click', function () {
+        onStart();
+      });
+    }
+
+    // Also allow Enter or Space to start
+    function onKey(e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        document.removeEventListener('keydown', onKey);
+        onStart();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+  }
+
+  function renderEndScreen(container, onRestart) {
+    container.innerHTML = '';
+    container.style.cssText = '';
+
+    var styleDoc = window.designerStyleDoc ? window.designerStyleDoc.getStyleDoc() : null;
+    var bgColor = (styleDoc && styleDoc.background && styleDoc.background.fallbackColor) || '#0e0e1a';
+    var accentColor = (styleDoc && styleDoc.activeTheme && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme] && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors)
+      ? window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors.accent
+      : '#4A90D9';
+
+    var title = getStoryTitle();
+
+    var screen = document.createElement('div');
+    screen.className = 'ds-end-screen';
+    screen.style.backgroundColor = bgColor;
+
+    var html = '<div class="ds-end-content">';
+    html += '<h2 class="ds-end-heading">The End</h2>';
+    html += '<p class="ds-end-title">' + TSCore.escapeHtml(title) + '</p>';
+    if (onRestart) {
+      html += '<button class="ds-end-restart-btn" style="border-color: ' + accentColor + '; color: ' + accentColor + ';">Play Again</button>';
+    }
+    html += '</div>';
+    screen.innerHTML = html;
+
+    container.appendChild(screen);
+
+    if (onRestart) {
+      var restartBtn = screen.querySelector('.ds-end-restart-btn');
+      if (restartBtn) {
+        restartBtn.addEventListener('click', function () {
+          onRestart();
+        });
+      }
     }
   }
 

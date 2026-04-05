@@ -482,8 +482,23 @@
 
     // Generate all scenes with the new style
     var result = generateAllScenes();
+
+    // Also apply the selected layout variation if one is chosen
+    var layoutVal = dom.layoutPicker ? dom.layoutPicker.value : '';
+    if (layoutVal && layoutVal.indexOf('style:') === 0 && window.designerSceneGen) {
+      var layoutId = layoutVal.substring(6);
+      var allKnots = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots) : [];
+      allKnots.forEach(function (kn) {
+        window.designerSceneGen.relayoutScene(kn, layoutId);
+      });
+    }
+
+    if (window.designerSceneStrip) window.designerSceneStrip.render();
+    loadKnotScene(_currentKnot);
+
     var msg = result ? 'Applied style to ' + result.generated + ' scene(s)' : 'Style applied';
     if (result && result.skipped > 0) msg += ', skipped ' + result.skipped;
+    if (layoutVal && layoutVal.indexOf('style:') === 0) msg += ' with layout';
     if (window.editor && window.editor.showToast) window.editor.showToast(msg);
   }
 

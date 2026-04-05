@@ -3194,3 +3194,129 @@
 .ds-manage-delete-btn:hover {
   background: rgba(232, 80, 80, 0.15) !important;
 }
+
+/* ── Title Screen ──────────────────────────────────────── */
+
+.ds-title-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1280 / 720;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ds-title-content {
+  text-align: center;
+  animation: dsTitleFadeIn 1s ease;
+}
+
+.ds-title-name {
+  font-size: 42px;
+  font-weight: 300;
+  color: #ffffff;
+  letter-spacing: 2px;
+  margin: 0 0 12px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  font-family: "Playfair Display", "Georgia", serif;
+}
+
+.ds-title-author {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0 0 40px;
+  font-style: italic;
+  letter-spacing: 0.5px;
+}
+
+.ds-title-start-btn {
+  background: transparent;
+  border: 1.5px solid #4A90D9;
+  color: #4A90D9;
+  font-size: 16px;
+  padding: 12px 48px;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-weight: 500;
+  transition: background 0.25s, color 0.25s;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+.ds-title-start-btn:hover {
+  background: rgba(74, 144, 217, 0.15);
+  color: #ffffff;
+}
+
+@keyframes dsTitleFadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── End Screen ────��───────────────────────────────────── */
+
+.ds-end-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1280 / 720;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ds-end-content {
+  text-align: center;
+  animation: dsTitleFadeIn 1.2s ease;
+}
+
+.ds-end-heading {
+  font-size: 48px;
+  font-weight: 300;
+  color: #ffffff;
+  letter-spacing: 3px;
+  margin: 0 0 16px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  font-family: "Playfair Display", "Georgia", serif;
+  font-style: italic;
+}
+
+.ds-end-title {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0 0 40px;
+  letter-spacing: 1px;
+}
+
+.ds-end-restart-btn {
+  background: transparent;
+  border: 1.5px solid #4A90D9;
+  color: #4A90D9;
+  font-size: 14px;
+  padding: 10px 36px;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  font-weight: 500;
+  transition: background 0.25s, color 0.25s;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+.ds-end-restart-btn:hover {
+  background: rgba(74, 144, 217, 0.15);
+  color: #ffffff;
+}
+
+/* Continue to end button overlay */
+.ds-end-continue-btn {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: dsTitleFadeIn 0.5s ease;
+}
