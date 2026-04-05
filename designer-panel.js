@@ -99,9 +99,35 @@
     if (window.designerCanvas) {
       window.designerCanvas.init(dom.designerCanvas);
     }
+
+    // Tab switching
+    var tabs = document.querySelectorAll('.ds-right-tab');
+    for (var t = 0; t < tabs.length; t++) {
+      tabs[t].addEventListener('click', function () {
+        var tabName = this.dataset.dsTab;
+        switchRightTab(tabName);
+      });
+    }
   }
 
   var _sceneChangeTimer = null;
+
+  function switchRightTab(tabName) {
+    var tabs = document.querySelectorAll('.ds-right-tab');
+    var contents = document.querySelectorAll('.ds-tab-content');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].dataset.dsTab === tabName);
+    }
+    for (var j = 0; j < contents.length; j++) {
+      contents[j].style.display = contents[j].dataset.dsTabContent === tabName ? '' : 'none';
+    }
+
+    // Refresh director tab when switching to it
+    if (tabName === 'director' && _currentKnot && window.designerDirector) {
+      var directorContent = document.getElementById('ds-director-tab-content');
+      window.designerDirector.renderStepList(directorContent, _currentKnot);
+    }
+  }
 
   // ── Mode Toggle ────────────────────────────────────────────
 

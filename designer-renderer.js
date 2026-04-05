@@ -927,6 +927,31 @@
     highlightWidget: highlightWidget,
     getWidgetElement: getWidgetElement,
     stopDirector: stopDirector,
+    executeDirectorPreview: function (script, container, onStepCallback) {
+      stopDirector();
+      var steps = script.steps || [];
+      steps.forEach(function (step) {
+        if (step.trigger.type === 'enter') {
+          if (onStepCallback) onStepCallback(step.id);
+          executeActions(step.actions, container);
+        } else if (step.trigger.type === 'auto') {
+          var timer = setTimeout(function () {
+            if (onStepCallback) onStepCallback(step.id);
+            executeActions(step.actions, container);
+          }, step.trigger.delayMs || 0);
+          _activeTimers.push(timer);
+        } else if (step.trigger.type === 'click' && step.trigger.widgetId) {
+          var el = container.querySelector('[data-widget-id="' + step.trigger.widgetId + '"]');
+          if (el) {
+            el.addEventListener('click', function once() {
+              el.removeEventListener('click', once);
+              if (onStepCallback) onStepCallback(step.id);
+              executeActions(step.actions, container);
+            });
+          }
+        }
+      });
+    },
     onChoiceMade: function (cb) { _onChoiceCallback = cb; },
     getCurrentKnot: function () { return _currentKnot; },
     getStory: function () { return _story; }
