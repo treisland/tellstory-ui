@@ -6864,9 +6864,19 @@ console.log('[TellStory] editor.js v4 loaded');
       if (nodeItems) nodeItems.hidden = mode !== 'node';
       if (edgeItems) edgeItems.hidden = mode !== 'edge';
       if (typeSubmenu) typeSubmenu.hidden = true;
+      // Show offscreen to measure, then clamp to viewport
+      menu.style.left = '-9999px';
+      menu.style.top = '-9999px';
+      menu.hidden = false;
+      var rect = menu.getBoundingClientRect();
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      if (x + rect.width > vw) x = vw - rect.width - 4;
+      if (y + rect.height > vh) y = Math.max(4, y - rect.height);
+      if (x < 0) x = 4;
+      if (y < 0) y = 4;
       menu.style.left = x + 'px';
       menu.style.top = y + 'px';
-      menu.hidden = false;
     }
 
     function hideMenu() {
@@ -6924,6 +6934,22 @@ console.log('[TellStory] editor.js v4 loaded');
         selectKnot(contextTarget);
       }
     });
+
+    // Send to Designer
+    var sendToDesignerBtn = document.getElementById('ctx-send-to-designer');
+    if (sendToDesignerBtn) {
+      sendToDesignerBtn.addEventListener('click', function () {
+        var knot = contextTarget;
+        hideMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('designer');
+          if (window.designerPanel) {
+            window.designerPanel.loadKnotScene(knot);
+          }
+        }
+      });
+    }
 
     // Edge items
     document.getElementById('ctx-edge-info').addEventListener('click', function () {

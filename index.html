@@ -789,6 +789,15 @@
     </div>
   </div>
 
+  <!-- Designer Strip Context Menu -->
+  <div id="ds-strip-context-menu" class="context-menu" hidden>
+    <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Knot...</div>
+    <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Editor</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item" id="ctx-strip-regenerate">Regenerate Scene</div>
+    <div class="context-menu-item context-menu-item--danger" id="ctx-strip-delete-scene">Delete Scene</div>
+  </div>
+
   <!-- Context Menu -->
   <div id="context-menu" class="context-menu" hidden>
     <!-- Canvas items (shown when right-clicking empty space) -->
@@ -808,6 +817,8 @@
       <div class="context-menu-item" id="ctx-edit-node">Edit Scene</div>
       <div class="context-menu-item" id="ctx-duplicate-node">Duplicate</div>
       <div class="context-menu-item" id="ctx-connect-from">Connect From Here...</div>
+      <div class="context-menu-separator"></div>
+      <div class="context-menu-item" id="ctx-send-to-designer">Send to Designer</div>
       <div class="context-menu-separator"></div>
       <div class="context-menu-item" id="ctx-set-type">Set Type</div>
       <div id="ctx-type-submenu" class="context-menu-submenu" hidden>

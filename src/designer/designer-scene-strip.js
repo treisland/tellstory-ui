@@ -298,6 +298,13 @@
           navigateTo(knotName);
         }
       });
+
+      // Right-click context menu
+      cards[i].addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        var knotName = this.dataset.knot;
+        if (knotName) showStripContextMenu(e.clientX, e.clientY, knotName);
+      });
     }
 
     // Filter toggle
@@ -417,6 +424,128 @@
     }
     return false;
   }
+
+  // ── Strip Context Menu ─────────────────────────────────────
+
+  var _ctxKnot = null;
+
+  function showStripContextMenu(x, y, knotName) {
+    _ctxKnot = knotName;
+    var menu = document.getElementById('ds-strip-context-menu');
+    if (!menu) return;
+
+    // Show/hide regenerate based on whether scene gen is available
+    var regenItem = document.getElementById('ctx-strip-regenerate');
+    if (regenItem) {
+      regenItem.style.display = window.designerSceneGen ? '' : 'none';
+    }
+
+    // Show/hide delete based on whether scene exists
+    var deleteItem = document.getElementById('ctx-strip-delete-scene');
+    if (deleteItem) {
+      var hasScene = !!(window.designerData && window.designerData.getScene(knotName));
+      deleteItem.style.display = hasScene ? '' : 'none';
+    }
+
+    // Show offscreen to measure, then clamp to viewport
+    menu.style.left = '-9999px';
+    menu.style.top = '-9999px';
+    menu.hidden = false;
+    var rect = menu.getBoundingClientRect();
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    if (x + rect.width > vw) x = vw - rect.width - 4;
+    if (y + rect.height > vh) y = Math.max(4, y - rect.height);
+    if (x < 0) x = 4;
+    if (y < 0) y = 4;
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+  }
+
+  function hideStripContextMenu() {
+    var menu = document.getElementById('ds-strip-context-menu');
+    if (menu) menu.hidden = true;
+    _ctxKnot = null;
+  }
+
+  // Bind strip context menu items (once, on first init)
+  (function bindStripCtx() {
+    // Close on click outside or Escape
+    document.addEventListener('click', function (e) {
+      var menu = document.getElementById('ds-strip-context-menu');
+      if (menu && !menu.contains(e.target)) hideStripContextMenu();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideStripContextMenu();
+    });
+
+    // Edit Knot (open editor modal without leaving Designer)
+    var editBtn = document.getElementById('ctx-strip-edit-knot');
+    if (editBtn) {
+      editBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.editor && window.editor.openNodeEditor) {
+          window.editor.openNodeEditor(knot);
+        }
+      });
+    }
+
+    // Send to Editor
+    var sendBtn = document.getElementById('ctx-strip-send-to-editor');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('editor');
+          TSCore.emit('knot:selected', { name: knot });
+          // Focus the knot in the graph
+          if (window.storyGraph) {
+            var cy = window.storyGraph.getCy();
+            if (cy) {
+              var node = cy.getElementById(knot);
+              if (node.length) {
+                cy.animate({ center: { eles: node }, zoom: cy.zoom() }, { duration: 300 });
+                node.select();
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Regenerate Scene
+    var regenBtn = document.getElementById('ctx-strip-regenerate');
+    if (regenBtn) {
+      regenBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.designerPanel) {
+          navigateTo(knot);
+          window.designerPanel.generateCurrentScene();
+        }
+      });
+    }
+
+    // Delete Scene
+    var deleteBtn = document.getElementById('ctx-strip-delete-scene');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.designerData) {
+          if (!confirm('Delete scene for "' + knot + '"? Widget data will be lost.')) return;
+          window.designerData.deleteScene(knot);
+          render();
+          if (knot === _activeKnot && window.designerPanel) {
+            window.designerPanel.loadKnotScene(knot);
+          }
+        }
+      });
+    }
+  })();
 
   // ── Public API ────────────────────────────────────────────
 

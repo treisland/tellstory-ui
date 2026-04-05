@@ -17,6 +17,7 @@
   function init() {
     cacheDom();
     bindEvents();
+    initPreviewWorkspace();
     console.log('[TellStory] designer-panel.js initialized');
   }
 
@@ -105,6 +106,13 @@
       if (state.designerMode && _isPlaying && data && data.name) {
         if (dom.sceneLabel) dom.sceneLabel.textContent = data.name + ' (playing)';
         if (window.designerSceneStrip) window.designerSceneStrip.setActive(data.name);
+      }
+    });
+
+    // Listen for story edits (e.g. editor modal save) — refresh canvas live
+    TSCore.on('story:edited', function () {
+      if (state.designerMode && _currentKnot && !_isPlaying) {
+        loadKnotScene(_currentKnot);
       }
     });
 
@@ -1330,7 +1338,7 @@
     }
   }
 
-  // ── Playback ───────────────────────────────────────────────
+  // ── Playback (Designer canvas) ──────────────────────────────
 
   function startPlayback() {
     if (!dom.designerCanvas || !state.rawSource) return;
@@ -1363,6 +1371,60 @@
       loadKnotScene(_currentKnot);
     } else {
       showEmptyState();
+    }
+  }
+
+  // ── Preview Workspace (standalone playback) ────────────────
+
+  var _previewPlaying = false;
+
+  function initPreviewWorkspace() {
+    var playBtn = document.getElementById('preview-play-btn');
+    var stopBtn = document.getElementById('preview-stop-btn');
+    var canvas = document.getElementById('preview-canvas');
+    var knotLabel = document.getElementById('preview-knot-label');
+
+    if (playBtn) {
+      playBtn.addEventListener('click', function () {
+        if (!state.rawSource || !canvas) return;
+        _previewPlaying = true;
+        playBtn.style.display = 'none';
+        if (stopBtn) stopBtn.style.display = '';
+
+        var sceneData = window.designerData ? window.designerData.getSceneFile() : null;
+
+        window.designerRenderer.startGame(canvas, state.rawSource, sceneData, {
+          onChoiceMade: function (idx, text) {
+            var current = window.designerRenderer.getCurrentKnot();
+            if (current && knotLabel) {
+              knotLabel.textContent = current;
+            }
+          }
+        });
+      });
+    }
+
+    if (stopBtn) {
+      stopBtn.addEventListener('click', function () {
+        _previewPlaying = false;
+        window.designerRenderer.stopDirector();
+        if (playBtn) playBtn.style.display = '';
+        stopBtn.style.display = 'none';
+        if (canvas) canvas.innerHTML = '';
+        if (knotLabel) knotLabel.textContent = '';
+      });
+    }
+
+    // Register workspace hooks
+    if (window.workspace) {
+      window.workspace.onActivate('preview', function () {
+        // Auto-play on workspace activation
+        if (playBtn && state.rawSource) playBtn.click();
+      });
+      window.workspace.onDeactivate('preview', function () {
+        // Stop playback when leaving
+        if (_previewPlaying && stopBtn) stopBtn.click();
+      });
     }
   }
 
