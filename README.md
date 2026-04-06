@@ -5,8 +5,9 @@ Visual editor for [Ink](https://www.inklestudios.com/ink/) interactive fiction s
 ## Features
 
 ### Editor
-- **Graph visualization** — Cytoscape.js-powered node graph with 9 layout options (dagre, breadthfirst, force-directed, circle, concentric, grid, timeline, character lanes). Minimap with click, drag, and scroll-to-zoom navigation
-- **14 knot types** — Auto-detected from tags, names, and content (intro, plot, subplot, character, flashback, decision, gate, ending, hub, utility, transition, merge, exploration, combat) with distinct colors and shapes
+- **Graph visualization** — Cytoscape.js-powered node graph with 10 layout options (dagre, breadthfirst, force-directed, circle, concentric, grid, timeline, character lanes, chapter clusters). Minimap with click, drag, and scroll-to-zoom navigation
+- **15 knot types** — Auto-detected from tags, names, and content (intro, plot, subplot, character, flashback, decision, gate, ending, hub, utility, transition, merge, exploration, combat, chapter) with distinct colors and shapes
+- **Chapter system** — Group knots into chapters with `# CHAPTER: Title`. Chapter metadata (location, background, music, mood, day) cascades to all child knots. Collapsible chapter groups in the knot list with metadata badges
 - **Node editing** — Add, edit, delete knots and choices inline. Drag-to-connect between nodes (Alt+drag or right-drag). Display names on graph labels via `# DISPLAY_NAME:` tags
 - **VS Code-style layout** — Dropdown menu bar (File, Edit, View, Story), collapsible panels, full-height sidebars that resize the graph instead of overlapping
 - **11 themes** — Dark, Light, Midnight, Solarized, High Contrast, Dracula, Nord, Monokai, Forest, Ocean, Sunset with a Browse Themes preview panel
@@ -36,6 +37,14 @@ Visual editor for [Ink](https://www.inklestudios.com/ink/) interactive fiction s
 - **Natural integration** — AI actions available from the slash command menu, right-click context menu, validation panel fix buttons, inspector issue buttons, and suggestion chips
 - **Custom actions** — Define your own prompt templates with `{knotName}` and `{knotSource}` placeholders
 
+### Scene Designer
+- **Visual scene authoring** — Three-layer architecture: Editor (Ink/what happens) → Director (when revealed) → Designer (where it appears)
+- **Narrative shelf** — Drag paragraphs, choices, and speaker cards from the Narrative tab onto the canvas to create bound widgets. Green/grey status dots show which content is placed
+- **Auto-generation** — Scenes auto-generated from Ink content + style doc presets (visual-novel, comic, text-adventure, point-and-click, cinematic). Override with manual edits
+- **Director timeline** — Step sequencer for timed reveals, animations, and triggered actions
+- **Scene strip** — BFS-ordered scene navigation with chapter dividers and status indicators
+- **Playback** — Story mode (text iframe) and Game mode (designed scenes with director animations). Chapter title cards at chapter boundaries
+
 ### Characters & Systems
 - **Character system** — Auto-detects characters from `# CHARACTER:` tags and relationship/trust variables. Embedded portrait support (data URLs) — no file server needed
 - **Live preview** — Compiles and plays your story with hybrid speaker detection and character portraits
@@ -63,12 +72,16 @@ TellStory recognizes these tags for type classification and features:
 
 | Tag | Effect |
 |-----|--------|
-| `# TYPE: typename` | Override auto-detected knot type (intro, plot, subplot, character, flashback, decision, gate, ending, hub, utility, transition, merge, exploration, combat) |
+| `# TYPE: typename` | Override auto-detected knot type (intro, plot, subplot, character, flashback, decision, gate, ending, hub, utility, transition, merge, exploration, combat, chapter) |
+| `# CHAPTER: Title` | Mark knot as a chapter container. Metadata on the chapter (LOCATION, BACKGROUND, MUSIC, MOOD, DAY) cascades to all child knots reached via choices/diverts |
 | `# DISPLAY_NAME: Name` | Friendly label shown on graph nodes and in the inspector |
 | `# CHARACTER: Name` | Mark knot as character scene, enables portrait in preview |
-| `# DAY: N` | Day marker for timeline layout and day banners |
-| `# MOOD: value` | Mood metadata shown in inspector |
-| `# GROUP: value` | Group metadata for organizing knots |
+| `# LOCATION: Place` | Scene location — inherited from chapter if not set. Used for background resolution in scene generation |
+| `# BACKGROUND: value` | Background color, gradient, or asset reference for scene designer |
+| `# MUSIC: track` | Music/audio track metadata — inherited from chapter |
+| `# DAY: N` | Day marker for timeline layout and day banners — inherited from chapter |
+| `# MOOD: value` | Mood metadata for scene generation and inspector — inherited from chapter |
+| `# LAYOUT: value` | Layout preset for comic panel arrangement |
 | `# DECISION` | Mark as decision point |
 | `# INVESTIGATION` | Mark as investigation/evidence node |
 | `# TRANSITION` | Mark as structural transition |
@@ -91,6 +104,32 @@ Your story begins here...
 
 * [First choice] -> next_scene
 ```
+
+### Chapter Structure
+
+Use `# CHAPTER:` tags to group scenes. Chapter metadata cascades to all child knots:
+
+```ink
+-> chapter_1
+
+=== chapter_1 ===
+# CHAPTER: The Arrival
+# LOCATION: Harbor
+# DAY: 1
+# MOOD: mysterious
+-> harbor_dock
+
+=== harbor_dock ===
+# CHARACTER: Marina
+The ferry cuts through grey water...
+* [Step onto the dock] -> climb_path
+
+=== climb_path ===
+The path winds upward through scrub grass...
+* [Try the lighthouse door] -> chapter_2
+```
+
+`harbor_dock` and `climb_path` inherit `LOCATION: Harbor`, `DAY: 1`, and `MOOD: mysterious` from their parent chapter. See `examples/the-lighthouse.ink` for a complete 4-chapter story.
 
 ## Tech Stack
 

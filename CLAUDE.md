@@ -78,6 +78,25 @@ css/
 - `designer-panel.js` → `window.designerPanel` — Top-level orchestrator, location map UI (must load last in designer group)
 - `designer-scene-strip.js` → `window.designerSceneStrip` — Scene navigation strip with BFS ordering, status dots (green=valid, orange=stale, blue=manual)
 
+**Chapter system** (`core.js`, `parser.js`): 15th knot type `chapter` acts as a structural container. Chapter knots carry cascading metadata (LOCATION, BACKGROUND, MUSIC, MOOD, DAY) that child knots inherit via `TSCore.getEffectiveKnotMeta()`. Parser Pass 4 builds `_chapterMap` (knotName → chapterKnotName) via BFS from chapter knots in source order. `# GROUP:` is a backwards-compatible alias for `# CHAPTER:`. The knot list, scene strip, scene generation, and graph all use `_chapterMap` for grouping.
+
+**Playback system** (`src/designer/designer-playback.js` → `window.designerPlayback`): Two modes sharing the same canvas:
+- **Story mode** — Text-only iframe playback reusing `preview.js`'s `buildPreviewHtml()`. Sandboxed, self-contained.
+- **Game mode** — Renders designed scenes knot-by-knot with `renderScene` + `collectKnotContent`. Chapter title cards shown at chapter boundaries.
+
+**Narrative shelf** (`src/designer/designer-narrative.js` → `window.designerNarrative`): Right-panel tab showing the current knot's Ink content as draggable cards. Drag onto canvas to create widgets with specific paragraph/choice bindings. Status dots (green/grey) indicate placed vs. unplaced content.
+
+## Developer Notes: Game Mode Knot Detection
+
+**CRITICAL**: Do NOT use `story.state.currentPathString` to detect which knot the Ink runtime is in during playback. The path does NOT update to the destination knot after `ChooseChoiceIndex()` — it stays in the source knot's choice container until deep inside `Continue()` processing, which is inaccessible to external code.
+
+Three approaches were tried and failed:
+1. **Save/peek/restore** — Save state, call Continue() to peek at the path, restore. Failed because the restored state and the content collection happened at different points, causing scene N's design to appear on scene N+1.
+2. **Pre-Continue path check** — Read `currentPathString` before `Continue()`. Failed because the path still shows the source knot after `ChooseChoiceIndex`.
+3. **Post-Continue path check** — Read `currentPathString` after `Continue()`. Failed because the path updates to the destination only after the divert is processed internally, which may take multiple Continue() calls.
+
+**The working approach**: Use `parsedData` for knot detection, not the Ink runtime. The parser already has the complete story graph — `parsedData.knots[currentKnot].choices[choiceIndex].target` gives the destination knot name. This is static data, always correct. See `resolveNextKnot()` in `designer-playback.js`.
+
 ## Key Conventions
 
 - **ES5 only** — `var` not `let`/`const`, no arrow functions, no template literals, no destructuring
