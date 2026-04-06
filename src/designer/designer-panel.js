@@ -307,6 +307,17 @@
     if (tabName === 'director') {
       refreshDirectorPanel();
     }
+
+    // Refresh narrative shelf when switching to it
+    if (tabName === 'narrative') {
+      refreshNarrativePanel();
+    }
+  }
+
+  function refreshNarrativePanel() {
+    if (!_currentKnot || !window.designerNarrative) return;
+    var shelf = document.getElementById('ds-narrative-shelf');
+    if (shelf) window.designerNarrative.render(shelf, _currentKnot);
   }
 
   function refreshDirectorPanel() {
@@ -947,6 +958,9 @@
 
     // Update director timeline
     refreshDirectorPanel();
+
+    // Update narrative shelf
+    refreshNarrativePanel();
 
     // Render preview
     refreshPreview();

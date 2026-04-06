@@ -564,10 +564,14 @@
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
           </button>
           <button class="ds-right-tab active" data-ds-rtab="properties">Properties</button>
+          <button class="ds-right-tab" data-ds-rtab="narrative">Narrative</button>
           <button class="ds-right-tab" data-ds-rtab="director">Director</button>
         </div>
         <div class="ds-rtab-content active" data-ds-rtab-content="properties">
           <div id="designer-property-panel" class="designer-property-content"></div>
+        </div>
+        <div class="ds-rtab-content" data-ds-rtab-content="narrative" style="display:none">
+          <div id="ds-narrative-shelf" class="ds-narrative-shelf"></div>
         </div>
         <div class="ds-rtab-content" data-ds-rtab-content="director" style="display:none">
           <div id="ds-director-tab-content">
@@ -1185,6 +1189,7 @@
   <script src="src/designer/designer-scene-validate.js?v=1"></script>
   <script src="src/designer/designer-scene-strip.js?v=1"></script>
   <script src="src/designer/designer-layers.js?v=1"></script>
+  <script src="src/designer/designer-narrative.js?v=1"></script>
   <script src="src/designer/designer-zones.js?v=1"></script>
   <script src="src/designer/designer-playback.js?v=1"></script>
   <script src="src/designer/designer-panel.js?v=6"></script>

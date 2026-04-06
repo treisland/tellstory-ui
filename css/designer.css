@@ -279,6 +279,118 @@
   to { opacity: 1; }
 }
 
+/* ── Narrative Shelf ───────────────────────────────────────── */
+
+.ds-narrative-shelf {
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.ds-narrative-empty {
+  padding: 16px;
+  color: var(--text-muted, #667);
+  text-align: center;
+  font-size: 12px;
+}
+
+.ds-narrative-section {
+  margin-bottom: 12px;
+}
+
+.ds-narrative-section-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary, #8892a8);
+  margin-bottom: 4px;
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.ds-narrative-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 3px;
+  border-radius: 4px;
+  background: var(--bg-panel-secondary, rgba(255,255,255,0.03));
+  border: 1px solid transparent;
+  cursor: grab;
+  transition: background 0.15s, border-color 0.15s;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.ds-narrative-card:hover {
+  background: var(--bg-hover, rgba(255,255,255,0.06));
+  border-color: var(--border, rgba(255,255,255,0.08));
+}
+
+.ds-narrative-card:active {
+  cursor: grabbing;
+}
+
+.ds-narrative-dragging {
+  opacity: 0.4;
+}
+
+.ds-narrative-status {
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  width: 12px;
+  text-align: center;
+}
+
+.ds-narrative-placed .ds-narrative-status {
+  color: #27AE60;
+}
+
+.ds-narrative-unplaced .ds-narrative-status {
+  color: var(--text-muted, #555);
+}
+
+.ds-narrative-badge {
+  flex-shrink: 0;
+  font-size: 9px;
+  padding: 1px 4px;
+  background: rgba(74, 144, 217, 0.15);
+  border-radius: 3px;
+  color: var(--accent, #4A90D9);
+  font-weight: 600;
+}
+
+.ds-narrative-text {
+  flex: 1;
+  color: var(--text, #e0e0e0);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ds-narrative-add-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--text-secondary, #667);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ds-narrative-card:hover .ds-narrative-add-btn {
+  opacity: 0.6;
+}
+
+.ds-narrative-add-btn:hover {
+  opacity: 1 !important;
+  color: var(--accent, #4A90D9);
+}
+
 /* ── Designer Toolbar ──────────────────────────────────────── */
 
 .designer-toolbar {

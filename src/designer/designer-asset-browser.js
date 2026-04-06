@@ -353,6 +353,23 @@
       // Ignore layer reorder drags on canvas
       if (data && data.indexOf('layer:') === 0) return;
 
+      // Dropped from narrative shelf
+      if (data && data.indexOf('"source":"narrative-shelf"') !== -1) {
+        try {
+          var narrativeData = JSON.parse(data);
+          if (narrativeData.source === 'narrative-shelf' && window.designerNarrative) {
+            var canvasRect = canvasEl.querySelector('.ds-scene-container');
+            var cr = canvasRect ? canvasRect.getBoundingClientRect() : canvasEl.getBoundingClientRect();
+            var dropRect = {
+              x: Math.max(0, Math.min(80, ((e.clientX - cr.left) / cr.width) * 100)),
+              y: Math.max(0, Math.min(80, ((e.clientY - cr.top) / cr.height) * 100))
+            };
+            window.designerNarrative.handleCanvasDrop(narrativeData, dropRect);
+          }
+        } catch (err) { /* ignore parse errors */ }
+        return;
+      }
+
       // Dropped from asset browser
       if (data && data.indexOf('asset:') === 0) {
         var assetId = data.substring(6);
