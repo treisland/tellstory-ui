@@ -1,55 +1,28 @@
 /* ============================================================
    TellStory Designer — Asset Registry & Import
-   Manages images, audio, video assets for scenes.
+   Thin adapter over window.assetStore (IndexedDB).
+   Provides backward-compatible API for designer modules.
    Exposes: window.designerAssets
    ============================================================ */
 (function () {
   'use strict';
 
-  var MAX_DATA_URL_SIZE = 500000; // ~500KB max for embedded assets
-  var THUMB_SIZE = 120;
-  var _assetCounter = 0;
+  // ── Adapter: convert assetStore meta to legacy entry shape ──
 
-  // ── Asset Creation ─────────────────────────────────────────
-
-  function createAssetEntry(type, name, src, metadata) {
-    _assetCounter++;
+  function metaToEntry(meta) {
     return {
-      id: type.charAt(0) + '_' + _assetCounter + '_' + Date.now(),
-      type: type,
-      name: name || 'Untitled',
-      src: src,
+      id: meta.id,
+      type: meta.category || 'image',
+      name: meta.name,
+      src: '#asset:' + meta.id,
       thumbnail: null,
       metadata: {
-        width: (metadata && metadata.width) || null,
-        height: (metadata && metadata.height) || null,
-        durationMs: (metadata && metadata.durationMs) || null,
-        fileSize: (metadata && metadata.fileSize) || null
+        width: meta.width || null,
+        height: meta.height || null,
+        durationMs: meta.durationMs || null,
+        fileSize: meta.fileSize || null
       }
     };
-  }
-
-  // ── Thumbnail Generation ───────────────────────────────────
-
-  function generateThumbnail(src, callback) {
-    var img = new Image();
-    img.onload = function () {
-      var canvas = document.createElement('canvas');
-      var scale = Math.min(THUMB_SIZE / img.width, THUMB_SIZE / img.height, 1);
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      try {
-        callback(null, canvas.toDataURL('image/jpeg', 0.6));
-      } catch (e) {
-        callback(null, null);
-      }
-    };
-    img.onerror = function () {
-      callback(null, null);
-    };
-    img.src = src;
   }
 
   // ── Import from File ───────────────────────────────────────
@@ -57,100 +30,39 @@
   function importFromFile(file, callback) {
     if (!file) { callback(new Error('No file')); return; }
 
-    var type = 'image';
-    if (file.type.indexOf('audio') === 0) type = 'audio';
-    else if (file.type.indexOf('video') === 0) type = 'video';
+    var store = window.assetStore;
+    if (!store) { callback(new Error('Asset store not initialized')); return; }
 
-    var reader = new FileReader();
-    reader.onload = function (e) {
-      var dataUrl = e.target.result;
-      var entry = createAssetEntry(type, file.name, dataUrl, {
-        fileSize: file.size
-      });
+    store.importFile(file, {}, function (err, meta) {
+      if (err) { callback(err); return; }
 
-      if (type === 'image') {
-        // Get dimensions and thumbnail
-        var img = new Image();
-        img.onload = function () {
-          entry.metadata.width = img.width;
-          entry.metadata.height = img.height;
-          generateThumbnail(dataUrl, function (err, thumb) {
-            entry.thumbnail = thumb;
-            registerAsset(entry);
-            callback(null, entry);
-          });
-        };
-        img.onerror = function () {
-          registerAsset(entry);
-          callback(null, entry);
-        };
-        img.src = dataUrl;
-      } else if (type === 'audio' || type === 'video') {
-        var media = document.createElement(type);
-        media.onloadedmetadata = function () {
-          entry.metadata.durationMs = Math.round(media.duration * 1000);
-          if (type === 'video') {
-            entry.metadata.width = media.videoWidth;
-            entry.metadata.height = media.videoHeight;
-          }
-          registerAsset(entry);
-          callback(null, entry);
-        };
-        media.onerror = function () {
-          registerAsset(entry);
-          callback(null, entry);
-        };
-        media.src = dataUrl;
-      } else {
-        registerAsset(entry);
-        callback(null, entry);
-      }
-    };
-    reader.onerror = function () {
-      callback(new Error('Failed to read file'));
-    };
-
-    if (file.size > MAX_DATA_URL_SIZE) {
-      // Store as object URL instead of data URL for large files
-      var objUrl = URL.createObjectURL(file);
-      var entry = createAssetEntry(type, file.name, objUrl, { fileSize: file.size });
-      entry._isObjectUrl = true;
+      // Also register in designerData for backward compat
+      var entry = metaToEntry(meta);
       registerAsset(entry);
       callback(null, entry);
-    } else {
-      reader.readAsDataURL(file);
-    }
+    });
   }
 
   // ── Import from URL ────────────────────────────────────────
 
   function importFromUrl(url, name, type, callback) {
-    var entry = createAssetEntry(type || 'image', name || url.split('/').pop() || 'asset', url, {});
+    var store = window.assetStore;
+    if (!store) { callback(new Error('Asset store not initialized')); return; }
 
-    if (type === 'image' || !type) {
-      var img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = function () {
-        entry.metadata.width = img.width;
-        entry.metadata.height = img.height;
-        generateThumbnail(url, function (err, thumb) {
-          entry.thumbnail = thumb;
-          registerAsset(entry);
-          callback(null, entry);
-        });
-      };
-      img.onerror = function () {
-        registerAsset(entry);
-        callback(null, entry);
-      };
-      img.src = url;
-    } else {
+    store.importUrl(url, {
+      name: name || url.split('/').pop().split('?')[0] || 'asset',
+      category: type || null
+    }, function (err, meta) {
+      if (err) { callback(err); return; }
+
+      var entry = metaToEntry(meta);
       registerAsset(entry);
       callback(null, entry);
-    }
+    });
   }
 
-  // ── Register in Data Layer ─────────────────────────────────
+  // ── Register in Designer Data Layer ────────────────────────
+  // Keeps designerData.assets in sync for scene file serialization
 
   function registerAsset(entry) {
     if (window.designerData) {
@@ -182,6 +94,26 @@
     input.click();
   }
 
+  // ── Thumbnail Generation (delegate to store) ──────────────
+
+  function generateThumbnail(src, callback) {
+    // Legacy compat — just generate inline
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var canvas = document.createElement('canvas');
+        var scale = Math.min(120 / img.width, 120 / img.height, 1);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(null, canvas.toDataURL('image/jpeg', 0.6));
+      } catch (e) { callback(null, null); }
+    };
+    img.onerror = function () { callback(null, null); };
+    img.src = src;
+  }
+
   // ── Get All Assets (convenience) ───────────────────────────
 
   function getAllAssets() {
@@ -198,20 +130,36 @@
     return filtered;
   }
 
+  // ── Resolve Asset Source ───────────────────────────────────
+  // Synchronous for backward compat — uses assetStore cache.
+  // Call assetStore.prewarm() before rendering for cache hits.
+
   function resolveAssetSrc(ref) {
+    if (!ref) return '';
+
     // Handle #asset:id references
-    if (ref && ref.indexOf('#asset:') === 0) {
+    if (ref.indexOf('#asset:') === 0) {
+      // Try synchronous cache first
+      if (window.assetStore) {
+        var cached = window.assetStore.resolveSync(ref);
+        if (cached) return cached;
+      }
+
+      // Legacy fallback: check designerData
       var assetId = ref.substring(7);
       var asset = window.designerData && window.designerData.getAsset(assetId);
-      return asset ? asset.src : '';
+      if (asset && asset.src && asset.src.indexOf('#asset:') !== 0) {
+        return asset.src;
+      }
+      return '';
     }
-    return ref || '';
+
+    return ref;
   }
 
   // ── Public API ─────────────────────────────────────────────
 
   window.designerAssets = {
-    createAssetEntry: createAssetEntry,
     importFromFile: importFromFile,
     importFromUrl: importFromUrl,
     openFilePicker: openFilePicker,

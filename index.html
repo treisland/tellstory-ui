@@ -65,6 +65,7 @@
               <button class="menu-action" data-layout="grid">Grid</button>
               <button class="menu-action" data-layout="timeline">Timeline (by day)</button>
               <button class="menu-action" data-layout="character-lanes">Character lanes</button>
+              <button class="menu-action" data-layout="chapter">Chapter clusters</button>
             </div>
           </div>
           <button class="menu-action" id="btn-auto-layout">Re-run Layout</button>
@@ -126,15 +127,16 @@
         <div class="menu-dropdown">
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor">&#10003;</span> Editor</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
-          <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Preview</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Play</button>
         </div>
       </div>
     </nav>
-    <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Preview</button>
+    <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Play</button>
+    <div class="ds-toolbar-sep"></div>
     <div class="ws-mode-bar">
       <button class="ws-mode-btn active" data-ws="editor" title="Ink Editor">Editor</button>
       <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
-      <button class="ws-mode-btn" data-ws="preview" title="Play Game">Preview</button>
+      <button class="ws-mode-btn" data-ws="preview" title="Play Test">Play</button>
     </div>
     <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
@@ -183,6 +185,7 @@
       <option value="grid">Grid</option>
       <option value="timeline">Timeline (by day)</option>
       <option value="character-lanes">Character lanes</option>
+      <option value="chapter">Chapter clusters</option>
     </select>
     <select id="view-mode-select" class="layout-select" hidden>
       <option value="standard">Standard</option>
@@ -226,7 +229,9 @@
       <div data-ws="designer" data-ws-slot="left" id="designer-left-panel" class="panel" style="display:none">
         <div class="panel-tabs">
           <button class="panel-tab active" data-ds-ltab="widgets">Widgets</button>
+          <button class="panel-tab" data-ds-ltab="layers">Layers</button>
           <button class="panel-tab" data-ds-ltab="assets">Assets</button>
+          <button class="panel-tab" data-ds-ltab="locations">Locations</button>
           <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-ds-left" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
@@ -238,9 +243,15 @@
             </div>
           </div>
         </div>
+        <div class="ds-ltab-content" data-ds-ltab-content="layers" style="display:none">
+          <div id="ds-layers-tab-content"></div>
+        </div>
         <div class="ds-ltab-content" data-ds-ltab-content="assets" style="display:none">
           <div id="ds-assets-tab-content"></div>
           <div id="ds-audio-tab-content" style="border-top:1px solid var(--border)"></div>
+        </div>
+        <div class="ds-ltab-content" data-ds-ltab-content="locations" style="display:none">
+          <div id="ds-locations-tab-content"></div>
         </div>
       </div>
     </aside>
@@ -300,29 +311,47 @@
         <div id="designer-toolbar" class="designer-toolbar">
           <span id="designer-scene-label" class="designer-scene-label">No scene selected</span>
           <select id="designer-template-picker" class="designer-template-picker">
-            <option value="">— Select Template —</option>
+            <option value="">— Select Style —</option>
           </select>
+          <select id="ds-theme-picker" class="designer-template-picker" title="Color theme">
+            <option value="default">— Theme —</option>
+          </select>
+          <select id="ds-layout-picker" class="designer-template-picker" style="display:none" title="Panel layout (comic style)">
+          </select>
+          <button class="btn btn-small" id="ds-apply-all-style-btn" title="Apply selected style to all scenes">Apply All</button>
+          <button class="btn btn-small" id="ds-reset-style-btn" title="Reset current scene to style defaults">Reset</button>
+          <div class="ds-toolbar-sep"></div>
+          <button class="btn btn-small" id="ds-save-style-btn" title="Save current layout as reusable custom style">&#128190; Save Style</button>
+          <button class="btn btn-small" id="ds-manage-styles-btn" title="Manage saved custom styles">Manage...</button>
+          <div class="ds-toolbar-sep"></div>
+          <div class="ds-frame-layout-wrap">
+            <button class="btn btn-small" id="ds-frame-layout-btn" title="Insert a group of image frames">&#128444; Frames</button>
+            <div class="ds-frame-layout-dropdown" id="ds-frame-layout-dropdown" hidden></div>
+          </div>
+          <button class="btn btn-small" id="ds-regen-btn" title="Regenerate current scene">&#8635; Regen</button>
+          <button class="btn btn-small" id="ds-genall-btn" title="Generate all scenes">Gen All</button>
           <div class="ds-toolbar-sep"></div>
           <button class="btn btn-icon btn-small" id="ds-undo-btn" title="Nothing to undo" disabled>&#8630;</button>
           <button class="btn btn-icon btn-small" id="ds-redo-btn" title="Nothing to redo" disabled>&#8631;</button>
           <div class="ds-toolbar-sep"></div>
           <div id="ds-align-toolbar-container"></div>
           <div class="designer-toolbar-spacer"></div>
-          <button class="btn btn-small" id="designer-play-btn" title="Play from start">&#9654; Play</button>
-          <button class="btn btn-small" id="designer-stop-btn" title="Stop playback" style="display:none">&#9632; Stop</button>
         </div>
+        <div id="ds-stale-warning" class="ds-stale-warning" style="display:none"></div>
         <div class="designer-canvas-area">
           <div id="designer-canvas" class="designer-canvas"></div>
         </div>
       </div>
 
-      <!-- Preview Center: Full-screen playback -->
+      <!-- Play Center: Full-screen playback -->
       <div data-ws="preview" data-ws-slot="center" id="preview-container" class="preview-container" style="display:none">
         <div class="preview-toolbar">
-          <button class="btn btn-small" id="preview-play-btn">&#9654; Play from Start</button>
+          <button class="btn btn-small preview-mode-btn active" id="preview-mode-story" title="Text-only story playthrough">Story</button>
+          <button class="btn btn-small preview-mode-btn" id="preview-mode-game" title="Play with designed scenes">Game</button>
+          <span class="preview-mode-sep"></span>
+          <button class="btn btn-small btn-accent" id="preview-play-btn">&#9654; Play</button>
           <button class="btn btn-small" id="preview-stop-btn" style="display:none">&#9632; Stop</button>
-          <div class="designer-toolbar-spacer"></div>
-          <span id="preview-knot-label" class="designer-scene-label"></span>
+          <button class="btn btn-small" id="preview-restart-btn" style="display:none" title="Restart from beginning">&#8635; Restart</button>
         </div>
         <div id="preview-canvas" class="preview-canvas"></div>
       </div>
@@ -419,10 +448,10 @@
                 <option value="needs-review">Needs Review</option>
                 <option value="complete">Complete</option>
               </select>
-              <label class="form-label-inline">Group</label>
-              <input type="text" id="inspector-group" class="form-input form-input-sm" placeholder="e.g. Act 1, Chapter 2" list="group-suggestions">
+              <label class="form-label-inline">Chapter</label>
+              <input type="text" id="inspector-chapter" class="form-input form-input-sm" placeholder="e.g. The Arrival, Act 1" list="chapter-suggestions">
             </div>
-            <datalist id="group-suggestions"></datalist>
+            <datalist id="chapter-suggestions"></datalist>
             <details class="inspector-details inspector-more-meta">
               <summary class="inspector-summary-sm">More</summary>
               <div class="inspector-metadata-grid">
@@ -535,10 +564,14 @@
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
           </button>
           <button class="ds-right-tab active" data-ds-rtab="properties">Properties</button>
+          <button class="ds-right-tab" data-ds-rtab="narrative">Narrative</button>
           <button class="ds-right-tab" data-ds-rtab="director">Director</button>
         </div>
         <div class="ds-rtab-content active" data-ds-rtab-content="properties">
           <div id="designer-property-panel" class="designer-property-content"></div>
+        </div>
+        <div class="ds-rtab-content" data-ds-rtab-content="narrative" style="display:none">
+          <div id="ds-narrative-shelf" class="ds-narrative-shelf"></div>
         </div>
         <div class="ds-rtab-content" data-ds-rtab-content="director" style="display:none">
           <div id="ds-director-tab-content">
@@ -778,6 +811,18 @@
     </div>
   </div>
 
+  <!-- Designer Strip Context Menu -->
+  <div id="ds-strip-context-menu" class="context-menu" hidden>
+    <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Knot...</div>
+    <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Editor</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item" id="ctx-strip-copy-layout">Copy Layout</div>
+    <div class="context-menu-item" id="ctx-strip-paste-layout">Paste Layout</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item" id="ctx-strip-regenerate">Regenerate Scene</div>
+    <div class="context-menu-item context-menu-item--danger" id="ctx-strip-delete-scene">Delete Scene</div>
+  </div>
+
   <!-- Context Menu -->
   <div id="context-menu" class="context-menu" hidden>
     <!-- Canvas items (shown when right-clicking empty space) -->
@@ -797,6 +842,8 @@
       <div class="context-menu-item" id="ctx-edit-node">Edit Scene</div>
       <div class="context-menu-item" id="ctx-duplicate-node">Duplicate</div>
       <div class="context-menu-item" id="ctx-connect-from">Connect From Here...</div>
+      <div class="context-menu-separator"></div>
+      <div class="context-menu-item" id="ctx-send-to-designer">Send to Designer</div>
       <div class="context-menu-separator"></div>
       <div class="context-menu-item" id="ctx-set-type">Set Type</div>
       <div id="ctx-type-submenu" class="context-menu-submenu" hidden>
@@ -1091,6 +1138,7 @@
   <!-- Scripts -->
   <!-- Core -->
   <script src="src/core/core.js?v=18"></script>
+  <script src="src/core/asset-store.js?v=1"></script>
   <script src="src/core/workspace.js?v=1"></script>
   <!-- Firebase SDK (compat for ES5) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -1121,7 +1169,6 @@
   <!-- Designer -->
   <script src="src/designer/designer-data.js?v=1"></script>
   <script src="src/designer/designer-assets.js?v=1"></script>
-  <script src="src/designer/designer-templates.js?v=1"></script>
   <script src="src/designer/designer-renderer.js?v=1"></script>
   <script src="src/designer/designer-canvas.js?v=2"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
@@ -1137,8 +1184,15 @@
   <script src="src/designer/designer-comic.js?v=1"></script>
   <script src="src/designer/designer-audio.js?v=1"></script>
   <script src="src/designer/designer-director.js?v=1"></script>
+  <script src="src/designer/designer-style-doc.js?v=1"></script>
+  <script src="src/designer/designer-scene-gen.js?v=1"></script>
+  <script src="src/designer/designer-scene-validate.js?v=1"></script>
   <script src="src/designer/designer-scene-strip.js?v=1"></script>
-  <script src="src/designer/designer-panel.js?v=3"></script>
+  <script src="src/designer/designer-layers.js?v=1"></script>
+  <script src="src/designer/designer-narrative.js?v=1"></script>
+  <script src="src/designer/designer-zones.js?v=1"></script>
+  <script src="src/designer/designer-playback.js?v=1"></script>
+  <script src="src/designer/designer-panel.js?v=6"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=18"></script>
   <script src="src/ai/settings.js?v=18"></script>

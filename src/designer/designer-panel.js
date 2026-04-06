@@ -17,6 +17,7 @@
   function init() {
     cacheDom();
     bindEvents();
+    initPreviewWorkspace();
     console.log('[TellStory] designer-panel.js initialized');
   }
 
@@ -34,6 +35,8 @@
     dom.sceneLabel = document.getElementById('designer-scene-label');
     dom.directorContent = document.getElementById('ds-director-tab-content');
     dom.sceneStrip = document.getElementById('designer-scene-strip');
+    dom.themePicker = document.getElementById('ds-theme-picker');
+    dom.layoutPicker = document.getElementById('ds-layout-picker');
   }
 
   function bindEvents() {
@@ -63,11 +66,61 @@
       });
     }
 
+    // Theme color picker
+    if (dom.themePicker) {
+      dom.themePicker.addEventListener('change', function () {
+        applySelectedTheme();
+      });
+    }
+
+    // Layout picker (comic panels)
+    if (dom.layoutPicker) {
+      dom.layoutPicker.addEventListener('change', function () {
+        applySelectedLayout();
+      });
+    }
+
     // Undo/Redo buttons
     var undoBtn = document.getElementById('ds-undo-btn');
     var redoBtn = document.getElementById('ds-redo-btn');
     if (undoBtn) undoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.undo(); });
     if (redoBtn) redoBtn.addEventListener('click', function () { if (window.designerHistory) window.designerHistory.redo(); });
+
+    // Apply All Style button
+    var applyAllStyleBtn = document.getElementById('ds-apply-all-style-btn');
+    if (applyAllStyleBtn) applyAllStyleBtn.addEventListener('click', function () { applyStyleToAll(); });
+
+    // Reset Style button
+    var resetStyleBtn = document.getElementById('ds-reset-style-btn');
+    if (resetStyleBtn) resetStyleBtn.addEventListener('click', function () { resetCurrentScene(); });
+
+    // Save Style button
+    var saveStyleBtn = document.getElementById('ds-save-style-btn');
+    if (saveStyleBtn) saveStyleBtn.addEventListener('click', function () { saveCurrentAsCustomStyle(); });
+
+    // Manage Styles button
+    var manageStylesBtn = document.getElementById('ds-manage-styles-btn');
+    if (manageStylesBtn) manageStylesBtn.addEventListener('click', function () { showManageStylesDialog(); });
+
+    // Refresh picker when custom styles change
+    TSCore.on('customStyles:changed', function () {
+      populateTemplatePicker();
+    });
+
+    // Frame layout button
+    initFrameLayoutDropdown();
+
+    // Regenerate / Generate All buttons
+    var regenBtn = document.getElementById('ds-regen-btn');
+    if (regenBtn) regenBtn.addEventListener('click', function () { generateCurrentScene(); });
+    var genAllBtn = document.getElementById('ds-genall-btn');
+    if (genAllBtn) genAllBtn.addEventListener('click', function () {
+      var result = generateAllScenes();
+      if (result) {
+        alert('Generated ' + result.generated + ' scene(s), skipped ' + result.skipped +
+          (result.errors.length > 0 ? ', ' + result.errors.length + ' error(s)' : ''));
+      }
+    });
 
     // Play/Stop buttons
     if (dom.playBtn) {
@@ -93,6 +146,13 @@
       if (state.designerMode && _isPlaying && data && data.name) {
         if (dom.sceneLabel) dom.sceneLabel.textContent = data.name + ' (playing)';
         if (window.designerSceneStrip) window.designerSceneStrip.setActive(data.name);
+      }
+    });
+
+    // Listen for story edits (e.g. editor modal save) — refresh canvas live
+    TSCore.on('story:edited', function () {
+      if (state.designerMode && _currentKnot && !_isPlaying) {
+        loadKnotScene(_currentKnot);
       }
     });
 
@@ -157,7 +217,7 @@
       });
     }
 
-    // Left panel tab switching (Widgets | Assets)
+    // Left panel tab switching (Widgets | Assets | Locations)
     var ltabs = document.querySelectorAll('.panel-tab[data-ds-ltab]');
     for (var lt = 0; lt < ltabs.length; lt++) {
       ltabs[lt].addEventListener('click', function () {
@@ -216,9 +276,17 @@
       contents[j].style.display = contents[j].getAttribute('data-ds-ltab-content') === tabName ? '' : 'none';
     }
 
-    // Refresh assets when switching to assets tab
+    // Refresh tab content on switch
     if (tabName === 'assets') {
       refreshLeftPanelSections();
+    } else if (tabName === 'layers') {
+      if (window.designerLayers) {
+        var layersContent = document.getElementById('ds-layers-tab-content');
+        if (layersContent) window.designerLayers.render(layersContent);
+      }
+    } else if (tabName === 'locations') {
+      var locContent = document.getElementById('ds-locations-tab-content');
+      if (locContent) renderLocationMap(locContent);
     }
   }
 
@@ -239,6 +307,17 @@
     if (tabName === 'director') {
       refreshDirectorPanel();
     }
+
+    // Refresh narrative shelf when switching to it
+    if (tabName === 'narrative') {
+      refreshNarrativePanel();
+    }
+  }
+
+  function refreshNarrativePanel() {
+    if (!_currentKnot || !window.designerNarrative) return;
+    var shelf = document.getElementById('ds-narrative-shelf');
+    if (shelf) window.designerNarrative.render(shelf, _currentKnot);
   }
 
   function refreshDirectorPanel() {
@@ -254,6 +333,8 @@
   function activateDesigner() {
     state.designerMode = true;
     populateTemplatePicker();
+    populateThemePicker();
+    populateLayoutPicker();
     if (window.designerCanvas) window.designerCanvas.activate();
     if (window.designerSceneStrip) window.designerSceneStrip.render();
     if (state.selectedKnot) {
@@ -278,48 +359,545 @@
     }
   }
 
-  // ── Template Picker ────────────────────────────────────────
+  // ── Style Doc / Preset Picker ───────────────────────────────
 
   function populateTemplatePicker() {
-    if (!dom.templatePicker || !window.designerTemplates) return;
+    if (!dom.templatePicker) return;
 
-    var templates = window.designerTemplates.getTemplateList();
-    dom.templatePicker.innerHTML = '<option value="">— Select Template —</option>';
+    dom.templatePicker.innerHTML = '';
 
-    templates.forEach(function (t) {
-      var opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name + ' — ' + t.description;
-      dom.templatePicker.appendChild(opt);
-    });
+    // Style doc presets (new system)
+    if (window.designerStyleDoc) {
+      var presets = window.designerStyleDoc.getPresetList();
+      var currentDoc = window.designerStyleDoc.getStyleDoc();
+      var currentPreset = currentDoc ? currentDoc.preset : '';
+
+      var optGroup = document.createElement('optgroup');
+      optGroup.label = 'Scene Styles';
+      presets.forEach(function (p) {
+        var opt = document.createElement('option');
+        opt.value = 'style:' + p.id;
+        opt.textContent = p.name + ' — ' + p.description;
+        if (p.id === currentPreset) opt.selected = true;
+        optGroup.appendChild(opt);
+      });
+      dom.templatePicker.appendChild(optGroup);
+    }
+
+    // Custom styles
+    if (window.designerData) {
+      var customStyles = window.designerData.getCustomStyles();
+      if (customStyles.length > 0) {
+        var customGroup = document.createElement('optgroup');
+        customGroup.label = 'Custom Styles';
+        customStyles.forEach(function (cs) {
+          var opt = document.createElement('option');
+          opt.value = 'custom:' + cs.id;
+          opt.textContent = cs.name;
+          opt.title = 'Custom style — ' + new Date(cs.updatedAt).toLocaleDateString();
+          customGroup.appendChild(opt);
+        });
+        dom.templatePicker.appendChild(customGroup);
+      }
+    }
+
   }
 
   function applySelectedTemplate() {
     if (!dom.templatePicker || !_currentKnot) return;
-    var templateId = dom.templatePicker.value;
-    if (!templateId) return;
+    var val = dom.templatePicker.value;
+    if (!val) return;
 
-    // Check if scene already has widgets — confirm before overwriting
+    // Style doc preset
+    if (val.indexOf('style:') === 0) {
+      var presetId = val.substring(6);
+      applyStylePreset(presetId);
+      return;
+    }
+
+    // Custom style
+    if (val.indexOf('custom:') === 0) {
+      var customId = val.substring(7);
+      applyCustomStyleToScene(customId);
+      return;
+    }
+
+  }
+
+  function applyStylePreset(presetId) {
+    if (!window.designerStyleDoc || !window.designerSceneGen) return;
+
+    var doc = window.designerStyleDoc.createPreset(presetId);
+
+    // Preserve active theme if set
+    var currentDoc = window.designerStyleDoc.getStyleDoc();
+    if (currentDoc && currentDoc.activeTheme && currentDoc.activeTheme !== 'default') {
+      doc = window.designerStyleDoc.applyThemeColors(doc, currentDoc.activeTheme);
+    }
+
+    window.designerStyleDoc.setStyleDoc(doc);
+    populateThemePicker();
+    populateLayoutPicker();
+
+    // Generate scene for current knot
+    if (_currentKnot) {
+      generateCurrentScene();
+    }
+  }
+
+  function applyStyleToAll() {
+    if (!dom.templatePicker) return;
+    var val = dom.templatePicker.value;
+
+    // Custom style — apply to all
+    if (val && val.indexOf('custom:') === 0) {
+      var customId = val.substring(7);
+      var cs = window.designerData.getCustomStyle(customId);
+      if (!cs) return;
+      var knots = state.parsedData && state.parsedData.knots;
+      if (!knots) return;
+      var knotNames = Object.keys(knots);
+      if (!confirm('Apply "' + cs.name + '" to all ' + knotNames.length + ' scenes? Existing widgets will be replaced.')) return;
+      var applied = 0;
+      knotNames.forEach(function (kn) {
+        window.designerData.applyCustomStyle(kn, customId);
+        applied++;
+      });
+      if (window.designerSceneStrip) window.designerSceneStrip.render();
+      loadKnotScene(_currentKnot);
+      if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom style to ' + applied + ' scene(s)');
+      return;
+    }
+
+    // Built-in style preset
+    if (!val || val.indexOf('style:') !== 0) {
+      alert('Select a scene style first.');
+      return;
+    }
+
+    var presetId = val.substring(6);
+    var knotCount = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots).length : 0;
+    if (knotCount === 0) return;
+
+    if (!confirm('Apply "' + presetId + '" style to all ' + knotCount + ' knots? This will regenerate all scenes.')) return;
+
+    // Set the style doc, preserving active theme
+    var doc = window.designerStyleDoc.createPreset(presetId);
+    var currentDoc = window.designerStyleDoc.getStyleDoc();
+    if (currentDoc && currentDoc.activeTheme && currentDoc.activeTheme !== 'default') {
+      doc = window.designerStyleDoc.applyThemeColors(doc, currentDoc.activeTheme);
+    }
+    window.designerStyleDoc.setStyleDoc(doc);
+    populateThemePicker();
+    populateLayoutPicker();
+
+    // Generate all scenes with the new style
+    var result = generateAllScenes();
+
+    // Also apply the selected layout variation if one is chosen
+    var layoutVal = dom.layoutPicker ? dom.layoutPicker.value : '';
+    if (layoutVal && layoutVal.indexOf('style:') === 0 && window.designerSceneGen) {
+      var layoutId = layoutVal.substring(6);
+      var allKnots = state.parsedData && state.parsedData.knots ? Object.keys(state.parsedData.knots) : [];
+      allKnots.forEach(function (kn) {
+        window.designerSceneGen.relayoutScene(kn, layoutId);
+      });
+    }
+
+    if (window.designerSceneStrip) window.designerSceneStrip.render();
+    loadKnotScene(_currentKnot);
+
+    var msg = result ? 'Applied style to ' + result.generated + ' scene(s)' : 'Style applied';
+    if (result && result.skipped > 0) msg += ', skipped ' + result.skipped;
+    if (layoutVal && layoutVal.indexOf('style:') === 0) msg += ' with layout';
+    if (window.editor && window.editor.showToast) window.editor.showToast(msg);
+  }
+
+  function resetCurrentScene() {
+    if (!_currentKnot) return;
+    var scene = window.designerData && window.designerData.getScene(_currentKnot);
+    if (!scene) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No scene to reset');
+      return;
+    }
+
+    if (!confirm('Reset "' + _currentKnot + '" to style defaults? Custom widget changes will be lost.')) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Reset scene');
+    }
+
+    // Delete the scene and its overrides, then regenerate from style doc
+    window.designerData.deleteScene(_currentKnot);
+    generateCurrentScene();
+    if (window.editor && window.editor.showToast) window.editor.showToast('Reset "' + _currentKnot + '" to defaults');
+  }
+
+  // ── Custom Styles ──────────────────────────────────────────
+
+  function applyCustomStyleToScene(styleId) {
+    if (!_currentKnot || !window.designerData) return;
     var existingScene = window.designerData.getScene(_currentKnot);
     if (existingScene && existingScene.widgets && existingScene.widgets.length > 0) {
-      if (!confirm('This will replace the existing ' + existingScene.widgets.length + ' widget(s) and director steps. Continue?')) {
-        // Restore picker to current template
-        dom.templatePicker.value = existingScene.template || '';
-        return;
+      if (!confirm('This will replace ' + existingScene.widgets.length + ' existing widget(s). Continue?')) return;
+    }
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply custom style');
+    }
+    window.designerData.applyCustomStyle(_currentKnot, styleId);
+    loadKnotScene(_currentKnot);
+    if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom style');
+  }
+
+  function saveCurrentAsCustomStyle() {
+    if (!_currentKnot) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No scene selected');
+      return;
+    }
+    var scene = window.designerData && window.designerData.getScene(_currentKnot);
+    if (!scene || !scene.widgets || scene.widgets.length === 0) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('Current scene has no widgets to save');
+      return;
+    }
+    var name = prompt('Name for this custom style:');
+    if (!name || !name.trim()) return;
+    var style = window.designerData.saveCustomStyle(_currentKnot, name.trim());
+    if (style) {
+      populateTemplatePicker();
+      if (window.editor && window.editor.showToast) window.editor.showToast('Saved "' + style.name + '" as custom style');
+    }
+  }
+
+  function showManageStylesDialog() {
+    // Remove existing dialog if open
+    var existing = document.querySelector('.ds-manage-modal-backdrop');
+    if (existing) existing.parentNode.removeChild(existing);
+
+    var styles = window.designerData ? window.designerData.getCustomStyles() : [];
+    if (styles.length === 0) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No custom styles saved yet');
+      return;
+    }
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'ds-manage-modal-backdrop';
+
+    var modal = document.createElement('div');
+    modal.className = 'ds-manage-modal';
+
+    function renderList() {
+      var freshStyles = window.designerData.getCustomStyles();
+      var html = '<div class="ds-manage-modal-header">' +
+        '<h3>Custom Styles (' + freshStyles.length + ')</h3>' +
+        '<button class="ds-manage-close-btn" title="Close">&times;</button>' +
+        '</div>';
+      html += '<div class="ds-manage-modal-body">';
+
+      for (var i = 0; i < freshStyles.length; i++) {
+        var s = freshStyles[i];
+        var widgetCount = s.widgets ? s.widgets.length : 0;
+        var dateStr = new Date(s.updatedAt).toLocaleDateString();
+        html += '<div class="ds-manage-style-row" data-style-id="' + s.id + '">';
+        html += '<input type="text" class="ds-manage-name-input" value="' + TSCore.escapeHtml(s.name) + '" data-id="' + s.id + '">';
+        html += '<span class="ds-manage-meta">' + widgetCount + ' widgets &middot; ' + dateStr + '</span>';
+        html += '<button class="btn btn-small ds-manage-update-btn" data-id="' + s.id + '" title="Update from current scene">Update</button>';
+        html += '<button class="btn btn-small ds-manage-delete-btn" data-id="' + s.id + '" title="Delete style">Delete</button>';
+        html += '</div>';
+      }
+
+      html += '</div>';
+      modal.innerHTML = html;
+
+      // Bind events
+      var closeBtn = modal.querySelector('.ds-manage-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', function () { backdrop.parentNode.removeChild(backdrop); });
+
+      var nameInputs = modal.querySelectorAll('.ds-manage-name-input');
+      for (var n = 0; n < nameInputs.length; n++) {
+        nameInputs[n].addEventListener('change', function () {
+          var id = this.getAttribute('data-id');
+          var newName = this.value.trim();
+          if (newName) {
+            window.designerData.renameCustomStyle(id, newName);
+          }
+        });
+      }
+
+      var updateBtns = modal.querySelectorAll('.ds-manage-update-btn');
+      for (var u = 0; u < updateBtns.length; u++) {
+        updateBtns[u].addEventListener('click', function () {
+          var id = this.getAttribute('data-id');
+          if (!_currentKnot) return;
+          if (!confirm('Update this style from the current scene layout?')) return;
+          window.designerData.updateCustomStyleFromScene(id, _currentKnot);
+          renderList();
+          if (window.editor && window.editor.showToast) window.editor.showToast('Style updated');
+        });
+      }
+
+      var deleteBtns = modal.querySelectorAll('.ds-manage-delete-btn');
+      for (var d = 0; d < deleteBtns.length; d++) {
+        deleteBtns[d].addEventListener('click', function () {
+          var id = this.getAttribute('data-id');
+          if (!confirm('Delete this custom style?')) return;
+          window.designerData.deleteCustomStyle(id);
+          var remaining = window.designerData.getCustomStyles();
+          if (remaining.length === 0) {
+            backdrop.parentNode.removeChild(backdrop);
+          } else {
+            renderList();
+          }
+        });
       }
     }
 
-    // Snapshot for undo
-    if (window.designerHistory) {
-      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply template: ' + templateId);
+    renderList();
+    backdrop.appendChild(modal);
+
+    // Close on backdrop click
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop) backdrop.parentNode.removeChild(backdrop);
+    });
+
+    document.body.appendChild(backdrop);
+  }
+
+  // ── Theme Colors ──────────────────────────────────────────
+
+  function populateThemePicker() {
+    if (!dom.themePicker || !window.designerStyleDoc) return;
+    dom.themePicker.innerHTML = '';
+
+    var themes = window.designerStyleDoc.getThemeColorList();
+    themes.forEach(function (t) {
+      var opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name;
+      opt.title = t.description;
+      dom.themePicker.appendChild(opt);
+    });
+
+    // Select current theme
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (doc && doc.activeTheme) dom.themePicker.value = doc.activeTheme;
+  }
+
+  function applySelectedTheme() {
+    if (!dom.themePicker || !window.designerStyleDoc) return;
+    var themeId = dom.themePicker.value;
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (!doc) return;
+
+    // Re-create base preset, then apply theme on top
+    var base = window.designerStyleDoc.createPreset(doc.preset || 'visual-novel');
+    var themed = window.designerStyleDoc.applyThemeColors(base, themeId);
+    // Preserve non-color settings from current doc
+    themed.background.locationMap = doc.background ? doc.background.locationMap || {} : {};
+    themed.knotTypeOverrides = doc.knotTypeOverrides || {};
+    if (doc.comicLayout) themed.comicLayout = doc.comicLayout;
+
+    window.designerStyleDoc.setStyleDoc(themed);
+    if (_currentKnot) generateCurrentScene();
+    if (window.editor && window.editor.showToast) window.editor.showToast('Applied "' + themeId + '" theme');
+  }
+
+  // ── Comic Layout Picker ───────────────────────────────────
+
+  function populateLayoutPicker() {
+    if (!dom.layoutPicker || !window.designerStyleDoc) return;
+
+    var doc = window.designerStyleDoc.getStyleDoc();
+    var presetId = doc ? doc.preset : '';
+
+    dom.layoutPicker.innerHTML = '';
+    dom.layoutPicker.style.display = '';
+
+    // Style layout variations (available for all styles)
+    var styleLayouts = window.designerStyleDoc.getStyleLayoutList(presetId);
+    if (styleLayouts.length > 0) {
+      var styleGroup = document.createElement('optgroup');
+      styleGroup.label = 'Arrangements';
+      var defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '— Layout —';
+      dom.layoutPicker.appendChild(defaultOpt);
+
+      styleLayouts.forEach(function (l) {
+        var opt = document.createElement('option');
+        opt.value = 'style:' + l.id;
+        opt.textContent = l.name;
+        opt.title = l.description;
+        styleGroup.appendChild(opt);
+      });
+      dom.layoutPicker.appendChild(styleGroup);
     }
 
-    // Set as default template for all knots without a specific scene
-    var sf = window.designerData.getSceneFile();
-    sf.defaultTemplate = templateId;
+    // Comic panel layouts (comic style only)
+    if (presetId === 'comic') {
+      var comicGroup = document.createElement('optgroup');
+      comicGroup.label = 'Comic Panels';
+      var autoOpt = document.createElement('option');
+      autoOpt.value = 'comic:auto';
+      autoOpt.textContent = 'Auto Panels';
+      comicGroup.appendChild(autoOpt);
 
-    window.designerTemplates.applyTemplate(_currentKnot, templateId);
+      var comicLayouts = window.designerStyleDoc.getComicLayoutList();
+      comicLayouts.forEach(function (l) {
+        var opt = document.createElement('option');
+        opt.value = 'comic:' + l.id;
+        opt.textContent = l.name;
+        opt.title = l.description;
+        comicGroup.appendChild(opt);
+      });
+      dom.layoutPicker.appendChild(comicGroup);
+
+      if (doc.comicLayout) dom.layoutPicker.value = 'comic:' + doc.comicLayout;
+    }
+
+    // Hide if nothing useful to show
+    if (styleLayouts.length === 0 && presetId !== 'comic') {
+      dom.layoutPicker.style.display = 'none';
+    }
+  }
+
+  function applySelectedLayout() {
+    if (!dom.layoutPicker || !window.designerStyleDoc) return;
+    var val = dom.layoutPicker.value;
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (!doc || !val) return;
+
+    // Style layout variation — re-layout existing widgets
+    if (val.indexOf('style:') === 0) {
+      var layoutId = val.substring(6);
+      if (_currentKnot && window.designerSceneGen) {
+        window.designerSceneGen.relayoutScene(_currentKnot, layoutId);
+        loadKnotScene(_currentKnot);
+        if (window.editor && window.editor.showToast) window.editor.showToast('Re-layout applied');
+      }
+      // Reset picker back to default
+      dom.layoutPicker.value = '';
+      return;
+    }
+
+    // Comic panel layout — regenerate scene
+    if (val.indexOf('comic:') === 0) {
+      var comicLayoutId = val.substring(6);
+      if (comicLayoutId === 'auto') {
+        delete doc.comicLayout;
+      } else {
+        doc.comicLayout = comicLayoutId;
+      }
+      window.designerStyleDoc.setStyleDoc(doc);
+      if (_currentKnot) generateCurrentScene();
+      return;
+    }
+  }
+
+  // ── Frame Layout Dropdown ───────────────��────────────────────
+
+  function initFrameLayoutDropdown() {
+    var btn = document.getElementById('ds-frame-layout-btn');
+    var dropdown = document.getElementById('ds-frame-layout-dropdown');
+    if (!btn || !dropdown || !window.designerStyleDoc) return;
+
+    // Build dropdown content
+    var layouts = window.designerStyleDoc.getFrameLayoutList();
+    var html = '';
+    layouts.forEach(function (l) {
+      html += '<button class="ds-frame-layout-item" data-layout="' + l.id + '" title="' + TSCore.escapeHtml(l.description) + '">' +
+        '<span class="ds-frame-layout-icon">' + l.icon + '</span>' +
+        '<span class="ds-frame-layout-name">' + TSCore.escapeHtml(l.name) + '</span>' +
+        '</button>';
+    });
+    dropdown.innerHTML = html;
+
+    // Toggle dropdown
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      dropdown.hidden = !dropdown.hidden;
+    });
+
+    // Close on outside click
+    document.addEventListener('click', function () {
+      dropdown.hidden = true;
+    });
+    dropdown.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+
+    // Handle layout selection
+    dropdown.querySelectorAll('.ds-frame-layout-item').forEach(function (item) {
+      item.addEventListener('click', function () {
+        dropdown.hidden = true;
+        insertFrameLayout(this.dataset.layout);
+      });
+    });
+  }
+
+  function insertFrameLayout(layoutId) {
+    if (!_currentKnot || !window.designerStyleDoc) return;
+    var layout = window.designerStyleDoc.getFrameLayout(layoutId);
+    if (!layout) return;
+
+    // Ensure scene exists
+    var scene = window.designerData.getScene(_currentKnot);
+    if (!scene) {
+      scene = window.designerData.createDefaultScene(_currentKnot, 'blank');
+    }
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Insert frame layout: ' + layout.name);
+    }
+
+    var frameRects = layout.frames();
+    for (var i = 0; i < frameRects.length; i++) {
+      var fr = frameRects[i];
+      var widget = window.designerData.createWidget('frame', {
+        rect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h },
+        style: {
+          backgroundColor: 'rgba(20, 20, 40, 0.4)',
+          border: '2px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: fr.maskShape === 'circle' ? 999 : 4
+        },
+        props: {
+          assetRef: null,
+          fillMode: 'cover',
+          maskShape: fr.maskShape || 'rectangle',
+          cornerRadius: fr.maskShape === 'circle' ? 999 : 4,
+          focalPoint: 'center'
+        },
+        zIndex: 2 + i,
+        label: layout.name + ' ' + (i + 1)
+      });
+      window.designerData.addWidget(_currentKnot, widget);
+    }
+
     loadKnotScene(_currentKnot);
+    if (window.editor && window.editor.showToast) {
+      window.editor.showToast('Inserted ' + frameRects.length + ' frame(s) — ' + layout.name);
+    }
+  }
+
+  function generateCurrentScene() {
+    if (!_currentKnot || !window.designerSceneGen) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Generate scene');
+    }
+
+    var scene = window.designerSceneGen.generateScene(_currentKnot);
+    if (scene) {
+      window.designerData.applyGeneration(_currentKnot, scene);
+      loadKnotScene(_currentKnot);
+    }
+  }
+
+  function generateAllScenes() {
+    if (!window.designerSceneGen) return;
+    var result = window.designerSceneGen.generateAllScenes({});
+    if (window.designerSceneStrip) window.designerSceneStrip.render();
+    if (_currentKnot) loadKnotScene(_currentKnot);
+    return result;
   }
 
   // ── Scene Loading ──────────────────────────────────────────
@@ -327,7 +905,7 @@
   function loadKnotScene(knotName) {
     _currentKnot = knotName;
 
-    // Sync scene strip highlight (setActive only updates visuals, no navigation loop)
+    // Sync scene strip highlight
     if (window.designerSceneStrip) {
       window.designerSceneStrip.setActive(knotName);
     }
@@ -340,14 +918,40 @@
       dom.sceneLabel.textContent = displayName;
     }
 
-    // Update template picker to show current template
     var scene = window.designerData && window.designerData.getScene(knotName);
-    if (dom.templatePicker) {
-      dom.templatePicker.value = scene ? scene.template : '';
+
+    // Auto-generate if no scene exists (defaults to visual-novel style)
+    if (!scene && window.designerSceneGen && window.designerStyleDoc) {
+      window.designerStyleDoc.ensureStyleDoc();
+      var generated = window.designerSceneGen.generateScene(knotName);
+      if (generated) {
+        window.designerData.applyGeneration(knotName, generated);
+        scene = window.designerData.getScene(knotName);
+      }
     }
+
+    // Update template picker
+    if (dom.templatePicker) {
+      if (scene && scene.generated && scene.generated.presetUsed) {
+        dom.templatePicker.value = 'style:' + scene.generated.presetUsed;
+      } else if (scene && scene.template) {
+        dom.templatePicker.value = 'template:' + scene.template;
+      } else {
+        dom.templatePicker.value = '';
+      }
+    }
+
+    // Show stale scene warning
+    showStaleWarning(knotName);
 
     // Update widget list
     updateWidgetPanel(scene);
+
+    // Update layers tab if visible
+    if (window.designerLayers) {
+      var layersContent = document.getElementById('ds-layers-tab-content');
+      if (layersContent) window.designerLayers.render(layersContent);
+    }
 
     // Update left panel sections (assets, audio)
     refreshLeftPanelSections();
@@ -355,8 +959,45 @@
     // Update director timeline
     refreshDirectorPanel();
 
+    // Update narrative shelf
+    refreshNarrativePanel();
+
     // Render preview
     refreshPreview();
+  }
+
+  function showStaleWarning(knotName) {
+    var warningEl = document.getElementById('ds-stale-warning');
+    if (!warningEl) return;
+
+    if (!window.designerSceneValidate || !window.designerData.isGenerated(knotName)) {
+      warningEl.style.display = 'none';
+      return;
+    }
+
+    var result = window.designerSceneValidate.validateScene(knotName);
+    if (result.stale) {
+      var msgs = result.issues.map(function (i) { return i.message; }).join(' ');
+      warningEl.innerHTML = '<span class="ds-stale-text">' + TSCore.escapeHtml(msgs) + '</span>' +
+        '<button class="ds-stale-regen" id="ds-stale-regen-btn">Regenerate</button>' +
+        '<button class="ds-stale-dismiss" id="ds-stale-dismiss-btn">&times;</button>';
+      warningEl.style.display = '';
+
+      var regenBtn = document.getElementById('ds-stale-regen-btn');
+      if (regenBtn) {
+        regenBtn.addEventListener('click', function () {
+          generateCurrentScene();
+        });
+      }
+      var dismissBtn = document.getElementById('ds-stale-dismiss-btn');
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', function () {
+          warningEl.style.display = 'none';
+        });
+      }
+    } else {
+      warningEl.style.display = 'none';
+    }
   }
 
   function refreshPreview() {
@@ -369,14 +1010,15 @@
       onChoiceMade: function (idx, text) {
         // In edit mode, choices reload the same knot
         loadKnotScene(_currentKnot);
+      },
+      onRendered: function () {
+        // Activate canvas editor overlay after DOM is ready
+        if (window.designerCanvas && window.designerCanvas.isEditActive()) {
+          window.designerCanvas.refreshOverlay();
+          window.designerCanvas.refreshSelectionVisuals();
+        }
       }
     });
-
-    // Activate canvas editor overlay after render
-    if (window.designerCanvas && window.designerCanvas.isEditActive()) {
-      window.designerCanvas.refreshOverlay();
-      window.designerCanvas.refreshSelectionVisuals();
-    }
   }
 
   function showEmptyState() {
@@ -394,36 +1036,88 @@
   function updateWidgetPanel(scene) {
     if (!dom.widgetPanel) return;
 
-    if (!scene || !scene.widgets || scene.widgets.length === 0) {
-      dom.widgetPanel.innerHTML = '<div class="ds-widget-empty">' +
-        '<p>No widgets. Apply a template or add widgets manually.</p>' +
-        '<button class="ds-add-widget-btn" id="ds-add-widget-btn">+ Add Widget</button>' +
-        '</div>';
-      bindAddWidgetButton();
-      return;
-    }
+    var html = '';
 
-    var html = '<div class="ds-widget-list">';
-    html += '<div class="ds-widget-list-header">' +
-      '<span>Widgets (' + scene.widgets.length + ')</span>' +
-      '<button class="ds-add-widget-btn" id="ds-add-widget-btn" title="Add Widget">+</button>' +
-      '</div>';
-
-    scene.widgets.forEach(function (w) {
-      var typeIcon = getWidgetTypeIcon(w.type);
-      var bindingLabel = getBindingLabel(w);
-      html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + '" data-widget-id="' + w.id + '">' +
-        '<span class="ds-widget-icon">' + typeIcon + '</span>' +
-        '<span class="ds-widget-name">' + getWidgetTypeLabel(w.type) + '</span>' +
-        '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
-        '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible ? '&#128065;' : '&#128064;') + '</span>' +
+    // ── Draggable Widget Palette ──
+    html += '<div class="ds-palette">';
+    html += '<div class="ds-palette-header">Drag to Add</div>';
+    html += '<div class="ds-palette-grid">';
+    var types = ['zone', 'narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'speech-bubble'];
+    types.forEach(function (t) {
+      html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
+        '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
+        '<span class="ds-palette-label">' + getWidgetTypeLabel(t) + '</span>' +
         '</div>';
     });
+    html += '</div></div>';
 
-    html += '</div>';
+    // ── Scene Widget List ──
+    if (!scene || !scene.widgets || scene.widgets.length === 0) {
+      html += '<div class="ds-widget-empty">' +
+        '<p>No widgets in scene. Drag a type above onto the canvas, or apply a template.</p>' +
+        '</div>';
+    } else {
+      html += '<div class="ds-widget-list">';
+      html += '<div class="ds-widget-list-header"><span>Scene Widgets (' + scene.widgets.length + ')</span></div>';
+
+      // Build hierarchical list: root widgets first, then children indented
+      var rootWidgets = scene.widgets.filter(function (w) { return !w.parentId; });
+      var childMap = {};
+      scene.widgets.forEach(function (w) {
+        if (w.parentId) {
+          if (!childMap[w.parentId]) childMap[w.parentId] = [];
+          childMap[w.parentId].push(w);
+        }
+      });
+      // Sort children by order
+      Object.keys(childMap).forEach(function (pid) {
+        childMap[pid].sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+      });
+
+      function renderWidgetItem(w, indent) {
+        var typeIcon = getWidgetTypeIcon(w.type);
+        var displayName = w.label || w.name || getWidgetTypeLabel(w.type);
+        var bindingLabel = getBindingLabel(w);
+        var indentClass = indent > 0 ? ' ds-widget-list-child' : '';
+        var containerClass = w.type === 'zone' ? ' ds-widget-list-container' : '';
+        var indentPx = indent * 16;
+        var childCount = childMap[w.id] ? childMap[w.id].length : 0;
+        var childBadge = (w.type === 'zone' && childCount > 0) ? ' <span class="ds-widget-child-count">(' + childCount + ')</span>' : '';
+        html += '<div class="ds-widget-list-item' + (state.selectedWidget === w.id ? ' selected' : '') + indentClass + containerClass + '" data-widget-id="' + w.id + '" style="padding-left:' + (6 + indentPx) + 'px">' +
+          '<span class="ds-widget-icon">' + typeIcon + '</span>' +
+          '<span class="ds-widget-name" data-widget-id="' + w.id + '" title="Double-click to rename">' + TSCore.escapeHtml(displayName) + childBadge + '</span>' +
+          '<span class="ds-widget-binding">' + TSCore.escapeHtml(bindingLabel) + '</span>' +
+          '<span class="ds-widget-visibility" data-widget-id="' + w.id + '" title="Toggle visibility">' + (w.visible !== false ? '&#128065;' : '&#128064;') + '</span>' +
+          '<span class="ds-widget-delete" data-widget-id="' + w.id + '" title="Delete widget">&times;</span>' +
+          '</div>';
+        // Render children recursively
+        if (childMap[w.id]) {
+          childMap[w.id].forEach(function (child) {
+            renderWidgetItem(child, indent + 1);
+          });
+        }
+      }
+
+      rootWidgets.forEach(function (w) { renderWidgetItem(w, 0); });
+      html += '</div>';
+    }
+
     dom.widgetPanel.innerHTML = html;
 
-    // Bind click handlers
+    // Bind palette drag events
+    var paletteCards = dom.widgetPanel.querySelectorAll('.ds-palette-card');
+    for (var p = 0; p < paletteCards.length; p++) {
+      paletteCards[p].addEventListener('dragstart', function (e) {
+        e.dataTransfer.setData('text/plain', 'widget-type:' + this.dataset.widgetType);
+        e.dataTransfer.effectAllowed = 'copy';
+        this.classList.add('ds-palette-dragging');
+      });
+      paletteCards[p].addEventListener('dragend', function () {
+        this.classList.remove('ds-palette-dragging');
+      });
+    }
+
+    // Bind click handlers for widget list items
     var items = dom.widgetPanel.querySelectorAll('.ds-widget-list-item');
     for (var i = 0; i < items.length; i++) {
       items[i].addEventListener('click', function () {
@@ -447,9 +1141,7 @@
             { visible: w.visible }, { visible: newVisible });
         }
         window.designerData.updateWidget(_currentKnot, wid, { visible: newVisible });
-        // Update icon
         this.innerHTML = newVisible ? '&#128065;' : '&#128064;';
-        // Update DOM element
         var el = dom.designerCanvas && dom.designerCanvas.querySelector('[data-widget-id="' + wid + '"]');
         if (el) {
           el.style.opacity = newVisible ? '1' : '0';
@@ -458,14 +1150,45 @@
       });
     }
 
-    bindAddWidgetButton();
-  }
+    // Bind delete buttons
+    var delBtns = dom.widgetPanel.querySelectorAll('.ds-widget-delete');
+    for (var d = 0; d < delBtns.length; d++) {
+      delBtns[d].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w) return;
+        if (!confirm('Delete ' + (w.label || getWidgetTypeLabel(w.type)) + '?')) return;
+        window.designerData.removeWidget(_currentKnot, wid);
+        if (window.designerHistory) {
+          window.designerHistory.pushWidgetRemove(_currentKnot, w);
+        }
+        if (state.selectedWidget === wid) {
+          state.selectedWidget = null;
+          TSCore.emit('scene:widget-selected', { widgetId: null });
+        }
+        updateWidgetPanel(window.designerData.getScene(_currentKnot));
+        refreshPreview();
+      });
+    }
 
-  function bindAddWidgetButton() {
-    var btn = document.getElementById('ds-add-widget-btn');
-    if (btn) {
-      btn.addEventListener('click', function () {
-        showAddWidgetMenu();
+    // Bind double-click to rename
+    var nameEls = dom.widgetPanel.querySelectorAll('.ds-widget-name[data-widget-id]');
+    for (var n = 0; n < nameEls.length; n++) {
+      nameEls[n].addEventListener('dblclick', function (e) {
+        e.stopPropagation();
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w) return;
+        var current = w.label || getWidgetTypeLabel(w.type);
+        var newLabel = prompt('Rename widget:', current);
+        if (newLabel === null) return;
+        newLabel = newLabel.trim();
+        // Empty = clear label (revert to type name)
+        window.designerData.updateWidget(_currentKnot, wid, { label: newLabel || null });
+        updateWidgetPanel(window.designerData.getScene(_currentKnot));
       });
     }
   }
@@ -493,7 +1216,9 @@
     'variable-display': 'Variable',
     'media': 'Media Player',
     'panel': 'Panel Grid',
-    'speech-bubble': 'Speech Bubble'
+    'speech-bubble': 'Speech Bubble',
+    'frame': 'Image Frame',
+    'zone': 'Layout Zone'
   };
 
   function getWidgetTypeLabel(type) {
@@ -511,7 +1236,9 @@
       'variable-display': '&#35;', // #
       'media': '&#9654;',          // play
       'panel': '&#9638;',          // square
-      'speech-bubble': '&#128488;' // thought balloon
+      'speech-bubble': '&#128488;', // thought balloon
+      'frame': '&#128444;',          // framed picture
+      'zone': '&#9641;'              // grid
     };
     return icons[type] || '&#9632;';
   }
@@ -569,7 +1296,7 @@
 
     propPanel.style.display = '';
     propPanel.innerHTML = '<div class="ds-prop-header">' +
-      getWidgetTypeLabel(widget.type) + ' Properties' +
+      (widget.label || getWidgetTypeLabel(widget.type)) + ' Properties' +
       '<button class="ds-reset-btn" id="ds-reset-widget" title="Reset to defaults">Reset</button>' +
       '</div>';
 
@@ -604,10 +1331,29 @@
       propPanel.appendChild(panelDiv);
     }
 
+    if (widget.type === 'frame') {
+      var frameDiv = document.createElement('div');
+      renderFramePanel(frameDiv, widget, propChangeHandler);
+      propPanel.appendChild(frameDiv);
+    }
+
+    if (widget.type === 'zone' && window.designerZones) {
+      var zoneDiv = document.createElement('div');
+      window.designerZones.renderZonePropertyPanel(zoneDiv, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(zoneDiv);
+    }
+
     if (widget.type === 'speech-bubble' && window.designerComic) {
       var bubbleDiv = document.createElement('div');
       window.designerComic.renderBubbleEditor(bubbleDiv, widget, _currentKnot, propChangeHandler);
       propPanel.appendChild(bubbleDiv);
+    }
+
+    // Asset picker for image/media widgets
+    if ((widget.type === 'image' || widget.type === 'media') && window.assetStore) {
+      var assetDiv = document.createElement('div');
+      renderAssetPicker(assetDiv, widget, widgetId);
+      propPanel.appendChild(assetDiv);
     }
 
     // Typography panel for text-bearing widgets
@@ -632,14 +1378,25 @@
       propPanel.appendChild(stylePanel);
     }
 
-    // Binding section (always raw inputs — these are structural, not visual)
+    // Binding section
     var bindingHtml = '';
     if (widget.binding) {
       bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Binding</div>';
       bindingHtml += '<div class="ds-prop-row"><span class="ds-prop-label">Source</span><span class="ds-prop-value">' + TSCore.escapeHtml(widget.binding.source || 'none') + '</span></div>';
-      if (widget.binding.paragraphIndex !== undefined) {
-        bindingHtml += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
+
+      // Passage binding — paragraph mode selector
+      if (widget.binding.source === 'passage') {
+        var mode = (widget.binding.paragraphIndex !== undefined && widget.binding.paragraphIndex !== null) ? 'single' : 'all';
+        bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Paragraphs</label>' +
+          '<select class="ds-prop-input ds-paragraph-mode" data-widget-id="' + widgetId + '">' +
+          '<option value="all"' + (mode === 'all' ? ' selected' : '') + '>All</option>' +
+          '<option value="single"' + (mode === 'single' ? ' selected' : '') + '>Single</option>' +
+          '</select></div>';
+        if (mode === 'single') {
+          bindingHtml += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
+        }
       }
+
       if (widget.binding.choiceIndex !== undefined) {
         bindingHtml += propRow('Choice #', 'binding.choiceIndex', widget.binding.choiceIndex, 'number');
       }
@@ -678,7 +1435,35 @@
     var inputs = propPanel.querySelectorAll('.ds-prop-input');
     for (var i = 0; i < inputs.length; i++) {
       inputs[i].addEventListener('change', function () {
+        if (this.classList.contains('ds-paragraph-mode')) return; // handled separately
+        if (!this.dataset.path) return; // skip inputs without a path
         applyPropertyChange(widgetId, this.dataset.path, this.type === 'checkbox' ? this.checked : this.value, this.dataset.inputType || 'text');
+      });
+    }
+
+    // Bind paragraph mode selector
+    var paraMode = propPanel.querySelector('.ds-paragraph-mode');
+    if (paraMode) {
+      paraMode.addEventListener('change', function () {
+        var wid = this.dataset.widgetId;
+        if (!wid || !_currentKnot) return;
+        var w = window.designerData.getWidget(_currentKnot, wid);
+        if (!w || !w.binding) return;
+
+        if (window.designerHistory) {
+          window.designerHistory.pushSceneSnapshot(_currentKnot, 'Change paragraph mode');
+        }
+
+        if (this.value === 'single') {
+          w.binding.paragraphIndex = 0;
+          delete w.binding.paragraphRange;
+        } else {
+          delete w.binding.paragraphIndex;
+          w.binding.paragraphRange = [0, -1];
+        }
+        window.designerData.updateWidget(_currentKnot, wid, { binding: w.binding });
+        refreshPreview();
+        showPropertyInspector(wid);
       });
     }
   }
@@ -771,6 +1556,10 @@
       else if (path === 'style.mixBlendMode') el.style.mixBlendMode = value || '';
       else if (path === 'style.fontFamily') el.style.fontFamily = value || '';
       else if (path === 'style.boxShadow') el.style.boxShadow = value || '';
+      else if (path.indexOf('binding.') === 0 || path.indexOf('props.') === 0) {
+        // Binding and prop changes affect rendered content — need full re-render
+        refreshPreview();
+      }
     }
   }
 
@@ -805,9 +1594,194 @@
     showPropertyInspector(widgetId);
   }
 
-  // ── Add Widget Menu ────────────────────────────────────────
+  // ── Frame Property Panel ────────────────────────────────────
 
-  function showAddWidgetMenu() {
+  function renderFramePanel(container, widget, onPropertyChange) {
+    var props = widget.props || {};
+    var html = '<div class="ds-prop-group"><div class="ds-prop-group-title">Frame Settings</div>';
+
+    // Fill mode
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Fill Mode</label>';
+    html += '<select class="ds-prop-input" id="ds-frame-fill">';
+    var fills = ['cover', 'contain', 'fill', 'none'];
+    fills.forEach(function (f) {
+      html += '<option value="' + f + '"' + (props.fillMode === f ? ' selected' : '') + '>' + f.charAt(0).toUpperCase() + f.slice(1) + '</option>';
+    });
+    html += '</select></div>';
+
+    // Mask shape
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Shape</label>';
+    html += '<select class="ds-prop-input" id="ds-frame-shape">';
+    var shapes = [
+      { id: 'rectangle', name: 'Rectangle' },
+      { id: 'rounded', name: 'Rounded' },
+      { id: 'circle', name: 'Circle' }
+    ];
+    shapes.forEach(function (s) {
+      html += '<option value="' + s.id + '"' + (props.maskShape === s.id ? ' selected' : '') + '>' + s.name + '</option>';
+    });
+    html += '</select></div>';
+
+    // Corner radius (shown only for rounded)
+    if (props.maskShape === 'rounded') {
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Corner Radius</label>';
+      html += '<input class="ds-prop-input" type="number" id="ds-frame-radius" value="' + (props.cornerRadius || 12) + '" min="0" step="2"></div>';
+    }
+
+    // Focal point
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Focal Point</label>';
+    html += '<select class="ds-prop-input" id="ds-frame-focal">';
+    var focals = ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right'];
+    focals.forEach(function (f) {
+      html += '<option value="' + f + '"' + ((props.focalPoint || 'center') === f ? ' selected' : '') + '>' + f.charAt(0).toUpperCase() + f.slice(1) + '</option>';
+    });
+    html += '</select></div>';
+
+    // Current image
+    if (props.assetRef) {
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Image</label>';
+      html += '<span class="ds-prop-value" style="font-size:11px;opacity:0.7">' + TSCore.escapeHtml(props.assetRef) + '</span></div>';
+      html += '<div class="ds-prop-row"><button class="btn btn-small" id="ds-frame-clear">Clear Image</button></div>';
+    } else {
+      html += '<div class="ds-prop-row"><span class="ds-prop-hint">Drag an image onto this frame to fill it</span></div>';
+    }
+
+    html += '</div>';
+    container.innerHTML = html;
+
+    // Bind events
+    var fillSelect = container.querySelector('#ds-frame-fill');
+    if (fillSelect) fillSelect.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.fillMode', this.value);
+    });
+    var shapeSelect = container.querySelector('#ds-frame-shape');
+    if (shapeSelect) shapeSelect.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.maskShape', this.value);
+      refreshPreview();
+      showPropertyInspector(widget.id); // re-render to show/hide corner radius
+    });
+    var radiusInput = container.querySelector('#ds-frame-radius');
+    if (radiusInput) radiusInput.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.cornerRadius', parseInt(this.value, 10) || 0);
+    });
+    var focalSelect = container.querySelector('#ds-frame-focal');
+    if (focalSelect) focalSelect.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.focalPoint', this.value);
+    });
+    var clearBtn = container.querySelector('#ds-frame-clear');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      onPropertyChange(widget.id, 'props.assetRef', null);
+      refreshPreview();
+      showPropertyInspector(widget.id);
+    });
+  }
+
+  // ── Asset Picker (for image/media widgets) ──────────────────
+
+  function renderAssetPicker(container, widget, widgetId) {
+    var filterCat = widget.type === 'image' ? 'image' : null;
+    var currentRef = (widget.props && widget.props.assetRef) || '';
+
+    window.assetStore.getAll(function (err, allAssets) {
+      var assets = allAssets || [];
+      if (filterCat) {
+        assets = assets.filter(function (a) { return a.category === filterCat; });
+      }
+
+      var html = '<div class="ds-prop-group"><div class="ds-prop-group-title">Asset</div>';
+
+      // Current asset display
+      if (currentRef) {
+        html += '<div class="ds-prop-row"><span class="ds-prop-label">Current</span><span class="ds-prop-value" style="font-size:10px;opacity:0.7">' +
+          TSCore.escapeHtml(currentRef.length > 30 ? '...' + currentRef.slice(-25) : currentRef) + '</span></div>';
+      }
+
+      // Asset select dropdown
+      html += '<div class="ds-prop-row"><label class="ds-prop-label">Select</label>';
+      html += '<select class="ds-prop-input ds-asset-picker" data-widget-id="' + widgetId + '">';
+      html += '<option value="">— None —</option>';
+      assets.forEach(function (a) {
+        var selected = currentRef === '#asset:' + a.id ? ' selected' : '';
+        html += '<option value="#asset:' + a.id + '"' + selected + '>' + TSCore.escapeHtml(a.name) + '</option>';
+      });
+      html += '</select></div>';
+
+      // Browse button to import new file
+      html += '<div class="ds-prop-row"><label class="ds-prop-label"></label>';
+      html += '<button class="ds-asset-browse-btn" data-widget-id="' + widgetId + '">Browse...</button></div>';
+
+      // Fit mode for images
+      if (widget.type === 'image') {
+        var fit = (widget.props && widget.props.fit) || 'cover';
+        html += '<div class="ds-prop-row"><label class="ds-prop-label">Fit</label>';
+        html += '<select class="ds-prop-input" data-path="props.fit" data-input-type="text">';
+        ['cover', 'contain', 'fill', 'scale-down'].forEach(function (f) {
+          html += '<option value="' + f + '"' + (fit === f ? ' selected' : '') + '>' + f + '</option>';
+        });
+        html += '</select></div>';
+      }
+
+      html += '</div>';
+      container.innerHTML = html;
+
+      // Bind asset picker change
+      var picker = container.querySelector('.ds-asset-picker');
+      if (picker) {
+        picker.addEventListener('change', function () {
+          var ref = this.value;
+          if (window.designerHistory) {
+            window.designerHistory.pushWidgetChange(_currentKnot, widgetId, 'Change asset',
+              { props: { assetRef: currentRef } }, { props: { assetRef: ref } });
+          }
+          window.designerData.updateWidget(_currentKnot, widgetId, { props: { assetRef: ref } });
+          // Prewarm and refresh
+          if (ref && window.assetStore) {
+            window.assetStore.resolve(ref, function () {
+              refreshPreview();
+            });
+          } else {
+            refreshPreview();
+          }
+        });
+      }
+
+      // Bind browse button
+      var browseBtn = container.querySelector('.ds-asset-browse-btn');
+      if (browseBtn) {
+        browseBtn.addEventListener('click', function () {
+          var accept = widget.type === 'image' ? 'image/*' : 'image/*,audio/*,video/*';
+          var input = document.createElement('input');
+          input.type = 'file';
+          input.accept = accept;
+          input.onchange = function () {
+            if (!input.files.length) return;
+            window.assetStore.importFile(input.files[0], {}, function (err, meta) {
+              if (!meta) return;
+              var ref = '#asset:' + meta.id;
+              window.designerData.updateWidget(_currentKnot, widgetId, { props: { assetRef: ref } });
+              window.assetStore.resolve(ref, function () {
+                refreshPreview();
+                showPropertyInspector(widgetId);
+              });
+            });
+          };
+          input.click();
+        });
+      }
+
+      // Bind fit/other prop inputs
+      var inputs = container.querySelectorAll('.ds-prop-input:not(.ds-asset-picker)');
+      for (var i = 0; i < inputs.length; i++) {
+        inputs[i].addEventListener('change', function () {
+          applyPropertyChange(widgetId, this.dataset.path, this.value, this.dataset.inputType || 'text');
+        });
+      }
+    });
+  }
+
+  // ── Add Widget ──────────────────────────────────────────────
+
+  function addWidgetOfType(widgetType, dropRect, parentZoneId) {
     if (!_currentKnot) return;
 
     // Ensure scene exists
@@ -816,48 +1790,36 @@
       scene = window.designerData.createDefaultScene(_currentKnot, 'blank');
     }
 
-    var types = ['narration', 'choices', 'sprite', 'image', 'hotspot', 'textbox', 'variable-display', 'media', 'panel', 'speech-bubble'];
-
-    // Show dropdown menu at button position
-    var existing = document.querySelector('.ds-add-widget-dropdown');
-    if (existing) { existing.remove(); return; }
-
-    var dropdown = document.createElement('div');
-    dropdown.className = 'ds-add-widget-dropdown';
-    types.forEach(function (t) {
-      var opt = document.createElement('button');
-      opt.className = 'ds-add-widget-option';
-      opt.textContent = getWidgetTypeLabel(t);
-      opt.addEventListener('click', function () {
-        dropdown.remove();
-        addWidgetOfType(t);
-      });
-      dropdown.appendChild(opt);
-    });
-
-    var btn = document.getElementById('ds-add-widget-btn');
-    if (btn) {
-      btn.parentNode.style.position = 'relative';
-      btn.parentNode.appendChild(dropdown);
-    } else {
-      dom.widgetPanel.appendChild(dropdown);
+    var defaults = getWidgetDefaults(widgetType);
+    // Override position if dropped at a specific location
+    if (dropRect) {
+      defaults.rect = defaults.rect || {};
+      defaults.rect.x = dropRect.x;
+      defaults.rect.y = dropRect.y;
     }
 
-    // Close on outside click
-    setTimeout(function () {
-      document.addEventListener('click', function closeDropdown(e) {
-        if (!dropdown.contains(e.target)) {
-          dropdown.remove();
-          document.removeEventListener('click', closeDropdown);
-        }
-      });
-    }, 10);
-  }
+    // Set z-index above existing widgets so new ones appear on top
+    var maxZ = 0;
+    if (scene.widgets) {
+      for (var zi = 0; zi < scene.widgets.length; zi++) {
+        if ((scene.widgets[zi].zIndex || 0) > maxZ) maxZ = scene.widgets[zi].zIndex || 0;
+      }
+    }
+    if (!defaults.zIndex || defaults.zIndex <= maxZ) {
+      defaults.zIndex = maxZ + 1;
+    }
 
-  function addWidgetOfType(widgetType) {
-    if (!_currentKnot) return;
-    var defaults = getWidgetDefaults(widgetType);
-    var widget = window.designerData.createWidget(widgetType, defaults);
+    var widget = (widgetType === 'zone')
+      ? window.designerData.createZone(defaults)
+      : window.designerData.createWidget(widgetType, defaults);
+
+    // If dropping into a zone, set parentId and order directly
+    if (parentZoneId && widgetType !== 'zone') {
+      widget.parentId = parentZoneId;
+      var siblings = window.designerData.getChildrenOf(_currentKnot, parentZoneId);
+      widget.order = siblings.length;
+    }
+
     window.designerData.addWidget(_currentKnot, widget);
 
     if (window.designerHistory) {
@@ -866,6 +1828,9 @@
 
     updateWidgetPanel(window.designerData.getScene(_currentKnot));
     refreshPreview();
+    // Auto-select the new widget
+    selectWidget(widget.id);
+    return widget;
   }
 
   function getWidgetDefaults(type) {
@@ -878,46 +1843,165 @@
       'textbox': { rect: { x: 10, y: 10, w: 30, h: 10 }, style: { backgroundColor: 'rgba(10,10,30,0.8)', color: '#e0e0e0', padding: 8, borderRadius: 4 }, props: { text: 'Text here' } },
       'variable-display': { rect: { x: 80, y: 5, w: 15, h: 5 }, binding: { source: 'variable', variableName: '' }, style: { color: '#FFD700', fontSize: 14 } },
       'media': { rect: { x: 10, y: 10, w: 40, h: 30 }, props: { controls: true } },
-      'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: '#0f1628', border: '2px solid #2a2a4a', borderRadius: 4 } },
-      'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } }
+      'panel': { rect: { x: 5, y: 5, w: 45, h: 45 }, style: { backgroundColor: 'rgba(20, 20, 40, 0.3)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 4 } },
+      'speech-bubble': { rect: { x: 10, y: 10, w: 30, h: 15 }, binding: { source: 'passage', paragraphIndex: 0 }, style: { backgroundColor: 'rgba(255,255,255,0.95)', color: '#1a1a2e', padding: 12, borderRadius: 20 }, props: { shape: 'round', tailDirection: 'bottom-left', text: '' } },
+      'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } },
+      'zone': { rect: { x: 2, y: 2, w: 50, h: 40 }, zIndex: 10, style: {} }
     };
     return defaults[type] || {};
   }
 
-  // ── Playback ───────────────────────────────────────────────
+  // ── Location Map ────────────────────────────────────────────
 
-  function startPlayback() {
-    if (!dom.designerCanvas || !state.rawSource) return;
-
-    _isPlaying = true;
-    if (dom.playBtn) dom.playBtn.style.display = 'none';
-    if (dom.stopBtn) dom.stopBtn.style.display = '';
-
-    var sceneData = window.designerData ? window.designerData.getSceneFile() : null;
-
-    window.designerRenderer.startGame(dom.designerCanvas, state.rawSource, sceneData, {
-      onChoiceMade: function (idx, text) {
-        // Update knot label and scene strip during playback
-        var current = window.designerRenderer.getCurrentKnot();
-        if (current) {
-          if (dom.sceneLabel) dom.sceneLabel.textContent = current + ' (playing)';
-          if (window.designerSceneStrip) window.designerSceneStrip.setActive(current);
-        }
+  function collectLocations() {
+    var knots = state.parsedData && state.parsedData.knots;
+    if (!knots) return [];
+    var locSet = {};
+    Object.keys(knots).forEach(function (name) {
+      var loc = TSCore.getKnotMeta(knots[name], 'LOCATION') || TSCore.getKnotMeta(knots[name], 'BACKGROUND');
+      if (loc) {
+        var key = loc.toLowerCase();
+        if (!locSet[key]) locSet[key] = { name: loc, knots: [] };
+        locSet[key].knots.push(name);
       }
     });
+    return Object.keys(locSet).map(function (k) { return locSet[k]; });
+  }
+
+  function renderLocationMap(container) {
+    var locations = collectLocations();
+    var styleDoc = window.designerStyleDoc ? window.designerStyleDoc.getStyleDoc() : null;
+    var locationMap = (styleDoc && styleDoc.background && styleDoc.background.locationMap) || {};
+
+    var html = '<div class="ds-location-map">';
+    html += '<div class="ds-location-header">Location &rarr; Background Mapping</div>';
+    html += '<p class="ds-location-desc">Map <code># LOCATION:</code> tags to background images. Auto-generated scenes use these mappings.</p>';
+
+    if (locations.length === 0) {
+      html += '<div class="ds-location-empty">No <code># LOCATION:</code> tags found in your story. Add tags like <code># LOCATION: forest</code> to your knots.</div>';
+      html += '</div>';
+      container.innerHTML = html;
+      return;
+    }
+
+    locations.forEach(function (loc) {
+      var key = loc.name.toLowerCase();
+      var currentRef = locationMap[key] || '';
+      var knotList = loc.knots.length <= 3 ? loc.knots.join(', ') : loc.knots.slice(0, 3).join(', ') + ' +' + (loc.knots.length - 3) + ' more';
+
+      html += '<div class="ds-location-item" data-location="' + TSCore.escapeHtml(key) + '">';
+      html += '<div class="ds-location-name">' + TSCore.escapeHtml(loc.name) + '</div>';
+      html += '<div class="ds-location-knots" title="' + TSCore.escapeHtml(loc.knots.join(', ')) + '">Used in: ' + TSCore.escapeHtml(knotList) + '</div>';
+      html += '<div class="ds-location-mapping">';
+      html += '<select class="ds-location-asset-picker" data-location="' + TSCore.escapeHtml(key) + '">';
+      html += '<option value="">— No background —</option>';
+      html += '</select>';
+      html += '<button class="ds-location-browse" data-location="' + TSCore.escapeHtml(key) + '" title="Import image file">Browse</button>';
+      html += '</div>';
+      if (currentRef) {
+        html += '<div class="ds-location-preview" data-location="' + TSCore.escapeHtml(key) + '"></div>';
+      }
+      html += '</div>';
+    });
+
+    html += '</div>';
+    container.innerHTML = html;
+
+    // Populate asset dropdowns asynchronously
+    if (window.assetStore) {
+      window.assetStore.getAll(function (err, allAssets) {
+        var imageAssets = (allAssets || []).filter(function (a) { return a.category === 'image'; });
+        var selects = container.querySelectorAll('.ds-location-asset-picker');
+        for (var s = 0; s < selects.length; s++) {
+          var sel = selects[s];
+          var locKey = sel.dataset.location;
+          var currentVal = locationMap[locKey] || '';
+          imageAssets.forEach(function (a) {
+            var opt = document.createElement('option');
+            opt.value = '#asset:' + a.id;
+            opt.textContent = a.name;
+            if (currentVal === '#asset:' + a.id) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          // Also allow raw URL/color if current value isn't an asset ref
+          if (currentVal && currentVal.indexOf('#asset:') !== 0) {
+            var customOpt = document.createElement('option');
+            customOpt.value = currentVal;
+            customOpt.textContent = '(custom) ' + (currentVal.length > 30 ? currentVal.slice(0, 27) + '...' : currentVal);
+            customOpt.selected = true;
+            sel.appendChild(customOpt);
+          }
+        }
+
+        // Render previews for mapped locations
+        var previews = container.querySelectorAll('.ds-location-preview');
+        for (var p = 0; p < previews.length; p++) {
+          var prev = previews[p];
+          var ref = locationMap[prev.dataset.location];
+          if (ref) {
+            (function (el, assetRef) {
+              window.assetStore.resolve(assetRef, function (err, url) {
+                if (url) {
+                  el.innerHTML = '<img src="' + url + '" class="ds-location-thumb" alt="Preview">';
+                }
+              });
+            })(prev, ref);
+          }
+        }
+      });
+    }
+
+    // Bind select change events
+    var selects = container.querySelectorAll('.ds-location-asset-picker');
+    for (var i = 0; i < selects.length; i++) {
+      selects[i].addEventListener('change', function () {
+        var locKey = this.dataset.location;
+        var ref = this.value;
+        if (window.designerStyleDoc) {
+          window.designerStyleDoc.setLocationMapping(locKey, ref || null);
+        }
+        renderLocationMap(container);
+      });
+    }
+
+    // Bind browse buttons
+    var browseBtns = container.querySelectorAll('.ds-location-browse');
+    for (var b = 0; b < browseBtns.length; b++) {
+      browseBtns[b].addEventListener('click', function () {
+        var locKey = this.dataset.location;
+        var input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = function () {
+          if (!input.files.length || !window.assetStore) return;
+          window.assetStore.importFile(input.files[0], { tags: ['background', locKey] }, function (err, meta) {
+            if (!meta) return;
+            var ref = '#asset:' + meta.id;
+            if (window.designerStyleDoc) {
+              window.designerStyleDoc.setLocationMapping(locKey, ref);
+            }
+            renderLocationMap(container);
+          });
+        };
+        input.click();
+      });
+    }
+  }
+
+  // ── Playback (delegated to designer-playback.js) ────────
+
+  function startPlayback() {
+    if (window.designerPlayback) window.designerPlayback.start();
   }
 
   function stopPlayback() {
-    _isPlaying = false;
-    window.designerRenderer.stopDirector();
-    if (dom.playBtn) dom.playBtn.style.display = '';
-    if (dom.stopBtn) dom.stopBtn.style.display = 'none';
+    if (window.designerPlayback) window.designerPlayback.stop();
+  }
 
-    if (_currentKnot) {
-      loadKnotScene(_currentKnot);
-    } else {
-      showEmptyState();
-    }
+  // ── Play Workspace ────────────────────────────────────────
+
+  function initPreviewWorkspace() {
+    if (window.designerPlayback) window.designerPlayback.init();
   }
 
   // ── Public API ─────────────────────────────────────────────
@@ -930,6 +2014,11 @@
     startPlayback: startPlayback,
     stopPlayback: stopPlayback,
     selectWidget: selectWidget,
+    addWidgetOfType: addWidgetOfType,
+    getWidgetDefaults: getWidgetDefaults,
+    generateCurrentScene: generateCurrentScene,
+    generateAllScenes: generateAllScenes,
+    updateWidgetPanel: function () { updateWidgetPanel(window.designerData.getScene(_currentKnot)); },
     get _currentKnot() { return _currentKnot; }
   };
 

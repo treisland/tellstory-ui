@@ -234,20 +234,57 @@
 
     _dragging._finalX = newX;
     _dragging._finalY = newY;
+    _dragging._lastClientX = e.clientX;
+    _dragging._lastClientY = e.clientY;
+
+    // Highlight zones under cursor during drag
+    if (window.designerZones && _containerEl) {
+      var zones = _containerEl.querySelectorAll('.ds-widget-zone');
+      for (var zi = 0; zi < zones.length; zi++) {
+        var zr = zones[zi].getBoundingClientRect();
+        var over = e.clientX >= zr.left && e.clientX <= zr.right && e.clientY >= zr.top && e.clientY <= zr.bottom;
+        zones[zi].classList.toggle('ds-zone-drag-over', over);
+      }
+    }
   }
 
   function endDrag() {
     if (!_dragging) return;
     _dragging.el.classList.remove('ds-dragging');
 
+    // Clear zone drag highlights
+    if (_containerEl) {
+      var highlighted = _containerEl.querySelectorAll('.ds-zone-drag-over');
+      for (var h = 0; h < highlighted.length; h++) highlighted[h].classList.remove('ds-zone-drag-over');
+    }
+
     var knotName = getCurrentKnot();
     if (_dragging._finalX !== undefined) {
       var oldRect = { x: _dragging.startRect.x, y: _dragging.startRect.y };
       var newRect = { x: _dragging._finalX, y: _dragging._finalY };
-      window.designerData.updateWidget(knotName, _dragging.widgetId, { rect: newRect });
-      if (window.designerHistory) {
-        window.designerHistory.pushWidgetChange(knotName, _dragging.widgetId, 'Move widget',
-          { rect: oldRect }, { rect: newRect });
+
+      // Check if dropped onto a zone
+      var widget = window.designerData.getWidget(knotName, _dragging.widgetId);
+      var zoneTarget = (window.designerZones && _dragging._lastClientX !== undefined)
+        ? window.designerZones.findZoneAtPoint(_dragging._lastClientX, _dragging._lastClientY, _containerEl)
+        : null;
+
+      // Reparent into zone (designerZones.reparentWidget handles circular nesting check)
+      if (zoneTarget && widget && zoneTarget !== _dragging.widgetId) {
+        // Reparent into zone
+        window.designerZones.reparentWidget(knotName, _dragging.widgetId, zoneTarget);
+        if (window.designerPanel) window.designerPanel.refreshPreview();
+      } else if (widget && widget.parentId && !zoneTarget) {
+        // Dragged out of a zone — detach
+        window.designerZones.detachWidget(knotName, _dragging.widgetId, newRect);
+        if (window.designerPanel) window.designerPanel.refreshPreview();
+      } else {
+        // Normal move
+        window.designerData.updateWidget(knotName, _dragging.widgetId, { rect: newRect });
+        if (window.designerHistory) {
+          window.designerHistory.pushWidgetChange(knotName, _dragging.widgetId, 'Move widget',
+            { rect: oldRect }, { rect: newRect });
+        }
       }
     }
 

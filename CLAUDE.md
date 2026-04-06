@@ -65,13 +65,18 @@ css/
 - `ai-panel.js` → `window.aiPanel` — Chat UI, streaming, buttons, modals. Display-only layer.
 - Settings/conversations stored in IndexedDB via `ai-store.js`.
 
-**Designer system** (`src/designer/`, 20 modules): Visual scene authoring layer. Three-layer architecture: Editor (Ink/what happens) → Director (when revealed) → Designer (where it appears). Key modules:
-- `designer-data.js` → `window.designerData` — Scene data model, CRUD, localStorage persistence
+**Asset store** (`src/core/asset-store.js` → `window.assetStore`): IndexedDB-backed binary asset storage. Three object stores: `assets` (metadata), `assetBinaries` (ArrayBuffer), `assetThumbs` (JPEG data URLs). Object URL caching for performance. API: `importFile`, `importDataUrl`, `importUrl`, `getAll`, `getMeta`, `resolve` (ref → URL), `getThumb`, `updateMeta`, `remove`, `exportBundle`, `importBundle`.
+
+**Designer system** (`src/designer/`, 20+ modules): Visual scene authoring layer. Three-layer architecture: Editor (Ink/what happens) → Director (when revealed) → Designer (where it appears). Key modules:
+- `designer-data.js` → `window.designerData` — Scene data model, CRUD, localStorage persistence, override layer for generated scenes
+- `designer-style-doc.js` → `window.designerStyleDoc` — 5 visual presets (visual-novel, comic, text-adventure, point-and-click, cinematic), per-project style rules, location→background mapping
+- `designer-scene-gen.js` → `window.designerSceneGen` — Rule-based scene auto-generation from Ink content + style doc. Deterministic widget IDs (`gen_` prefix). Batch generation via `generateAllScenes()`
+- `designer-scene-validate.js` → `window.designerSceneValidate` — Content drift detection (paragraph/choice count, character/location changes). Cached with invalidation on `story:edited`
 - `designer-renderer.js` → `window.designerRenderer` — DOM-based scene renderer + game playback
 - `designer-canvas.js` → `window.designerCanvas` — Drag/drop/resize, snap-to-grid, selection
 - `designer-director.js` → `window.designerDirector` — Step sequencer timeline, triggers, actions
-- `designer-panel.js` → `window.designerPanel` — Top-level orchestrator (must load last in designer group)
-- `designer-scene-strip.js` → `window.designerSceneStrip` — Scene navigation strip with BFS ordering
+- `designer-panel.js` → `window.designerPanel` — Top-level orchestrator, location map UI (must load last in designer group)
+- `designer-scene-strip.js` → `window.designerSceneStrip` — Scene navigation strip with BFS ordering, status dots (green=valid, orange=stale, blue=manual)
 
 ## Key Conventions
 

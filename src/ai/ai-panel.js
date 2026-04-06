@@ -95,9 +95,9 @@
       });
     }
 
-    // Sort all commands alphabetically by label
+    // Sort all commands alphabetically by command name
     commands.sort(function (a, b) {
-      return a.label.toLowerCase().localeCompare(b.label.toLowerCase());
+      return a.command.toLowerCase().localeCompare(b.command.toLowerCase());
     });
 
     return commands;
@@ -1889,6 +1889,18 @@
         hideSlashMenu();
         handleAction(cmdText);
         return;
+      }
+      // Match by slug (e.g. /dialogue → write_dialogue)
+      var slugMatch = '/' + text.substring(1).toLowerCase().trim();
+      var actionIds = Object.keys(actions);
+      for (var si = 0; si < actionIds.length; si++) {
+        var act = actions[actionIds[si]];
+        if (act && act.slug && act.slug === slugMatch) {
+          dom.aiInput.value = '';
+          hideSlashMenu();
+          handleAction(actionIds[si]);
+          return;
+        }
       }
       // Check co-write mode (alternate spellings)
       if (cmdText === 'co-write' || cmdText === 'co_write') {

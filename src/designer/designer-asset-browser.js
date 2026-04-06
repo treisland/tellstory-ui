@@ -10,6 +10,7 @@
   var _container = null;
   var _filter = 'all'; // 'all', 'image', 'audio', 'video'
   var _dragAssetId = null;
+  var _cachedAssets = [];  // last fetched asset list
 
   // ── Render ─────────────────────────────────────────────────
 
@@ -17,12 +18,28 @@
     if (container) _container = container;
     if (!_container) return;
 
-    var assets = window.designerData ? window.designerData.getAssets() : {};
-    var assetList = Object.keys(assets).map(function (id) { return assets[id]; });
+    // Use assetStore if available (IndexedDB), fall back to designerData
+    if (window.assetStore) {
+      window.assetStore.getAll(function (err, allMeta) {
+        _cachedAssets = allMeta || [];
+        _renderWithAssets(_cachedAssets);
+      });
+    } else {
+      var assets = window.designerData ? window.designerData.getAssets() : {};
+      _cachedAssets = Object.keys(assets).map(function (id) { return assets[id]; });
+      _renderWithAssets(_cachedAssets);
+    }
+  }
+
+  function _renderWithAssets(assetList) {
+    if (!_container) return;
 
     // Filter
+    var filtered = assetList;
     if (_filter !== 'all') {
-      assetList = assetList.filter(function (a) { return a.type === _filter; });
+      filtered = assetList.filter(function (a) {
+        return (a.category || a.type) === _filter;
+      });
     }
 
     var html = '';
@@ -36,21 +53,22 @@
     // Filter tabs
     html += '<div class="ds-asset-filter-tabs">';
     ['all', 'image', 'audio', 'video'].forEach(function (f) {
+      var count = f === 'all' ? assetList.length : assetList.filter(function (a) { return (a.category || a.type) === f; }).length;
       html += '<button class="ds-asset-filter' + (_filter === f ? ' active' : '') + '" data-filter="' + f + '">' +
-        f.charAt(0).toUpperCase() + f.slice(1) + (f === 'all' ? ' (' + Object.keys(assets).length + ')' : '') +
+        f.charAt(0).toUpperCase() + f.slice(1) + ' (' + count + ')' +
         '</button>';
     });
     html += '</div>';
 
     // Asset grid
-    if (assetList.length === 0) {
+    if (filtered.length === 0) {
       html += '<div class="ds-asset-empty">' +
         '<p>No assets imported yet.</p>' +
         '<p>Click <strong>+ Import</strong> to add images, audio, or video.</p>' +
         '</div>';
     } else {
       html += '<div class="ds-asset-grid">';
-      assetList.forEach(function (asset) {
+      filtered.forEach(function (asset) {
         html += renderAssetCard(asset);
       });
       html += '</div>';
@@ -58,37 +76,60 @@
 
     _container.innerHTML = html;
     bindEvents();
+
+    // Load thumbnails async for image assets
+    if (window.assetStore) {
+      filtered.forEach(function (asset) {
+        if ((asset.category || asset.type) === 'image') {
+          window.assetStore.getThumb(asset.id, function (err, thumbData) {
+            if (!thumbData) return;
+            var thumbEl = _container && _container.querySelector('.ds-asset-thumb-img[data-asset-id="' + asset.id + '"]');
+            if (thumbEl) thumbEl.src = thumbData;
+          });
+        }
+      });
+    }
   }
 
   function renderAssetCard(asset) {
+    var category = asset.category || asset.type || 'image';
     var thumb = '';
-    if (asset.type === 'image') {
-      var src = asset.thumbnail || asset.src;
-      thumb = '<img class="ds-asset-thumb-img" src="' + TSCore.escapeHtml(src) + '" alt="' + TSCore.escapeHtml(asset.name) + '" draggable="true">';
-    } else if (asset.type === 'audio') {
+    if (category === 'image') {
+      // Placeholder — thumbnail loaded async
+      thumb = '<img class="ds-asset-thumb-img" data-asset-id="' + asset.id + '" src="" alt="' + TSCore.escapeHtml(asset.name) + '" draggable="true">';
+    } else if (category === 'audio') {
       thumb = '<div class="ds-asset-thumb-icon">&#9835;</div>';
-    } else if (asset.type === 'video') {
+    } else if (category === 'video') {
       thumb = '<div class="ds-asset-thumb-icon">&#9654;</div>';
+    } else if (category === 'font') {
+      thumb = '<div class="ds-asset-thumb-icon">Aa</div>';
+    } else {
+      thumb = '<div class="ds-asset-thumb-icon">&#128196;</div>';
     }
 
     var meta = '';
-    if (asset.metadata) {
-      if (asset.metadata.width && asset.metadata.height) {
-        meta = asset.metadata.width + '×' + asset.metadata.height;
-      }
-      if (asset.metadata.fileSize) {
-        var kb = Math.round(asset.metadata.fileSize / 1024);
-        meta += (meta ? ' · ' : '') + (kb > 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB');
-      }
+    var w = asset.width || (asset.metadata && asset.metadata.width);
+    var h = asset.height || (asset.metadata && asset.metadata.height);
+    var size = asset.fileSize || (asset.metadata && asset.metadata.fileSize);
+    if (w && h) meta = w + '\u00D7' + h;
+    if (size) {
+      var kb = Math.round(size / 1024);
+      meta += (meta ? ' \u00B7 ' : '') + (kb > 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB');
     }
+
+    var tags = asset.tags && asset.tags.length > 0 ? '<div class="ds-asset-tags">' + asset.tags.map(function (t) {
+      return '<span class="ds-asset-tag">' + TSCore.escapeHtml(t) + '</span>';
+    }).join('') + '</div>' : '';
 
     return '<div class="ds-asset-card" data-asset-id="' + asset.id + '" draggable="true" title="' + TSCore.escapeHtml(asset.name) + '">' +
       '<div class="ds-asset-thumb">' + thumb + '</div>' +
       '<div class="ds-asset-info">' +
-        '<div class="ds-asset-name">' + TSCore.escapeHtml(asset.name) + '</div>' +
+        '<div class="ds-asset-name" data-asset-id="' + asset.id + '">' + TSCore.escapeHtml(asset.name) + '</div>' +
         (meta ? '<div class="ds-asset-meta">' + meta + '</div>' : '') +
+        tags +
       '</div>' +
       '<div class="ds-asset-actions">' +
+        '<button class="ds-asset-rename" data-asset-id="' + asset.id + '" title="Rename">&#9998;</button>' +
         '<button class="ds-asset-use-bg" data-asset-id="' + asset.id + '" title="Set as background">BG</button>' +
         '<button class="ds-asset-delete" data-asset-id="' + asset.id + '" title="Delete">&times;</button>' +
       '</div>' +
@@ -141,6 +182,15 @@
       bgBtns[k].addEventListener('click', function (e) {
         e.stopPropagation();
         setAsBackground(this.dataset.assetId);
+      });
+    }
+
+    // Rename buttons
+    var renameBtns = _container.querySelectorAll('.ds-asset-rename');
+    for (var r = 0; r < renameBtns.length; r++) {
+      renameBtns[r].addEventListener('click', function (e) {
+        e.stopPropagation();
+        renameAsset(this.dataset.assetId);
       });
     }
 
@@ -198,9 +248,43 @@
   }
 
   function deleteAsset(assetId) {
-    if (!window.designerData) return;
-    window.designerData.removeAsset(assetId);
-    render();
+    if (window.assetStore) {
+      window.assetStore.remove(assetId, function () {
+        // Also remove from designerData for backward compat
+        if (window.designerData) window.designerData.removeAsset(assetId);
+        render();
+      });
+    } else if (window.designerData) {
+      window.designerData.removeAsset(assetId);
+      render();
+    }
+  }
+
+  function renameAsset(assetId) {
+    // Find current name
+    var current = '';
+    for (var i = 0; i < _cachedAssets.length; i++) {
+      if (_cachedAssets[i].id === assetId) { current = _cachedAssets[i].name; break; }
+    }
+
+    var newName = prompt('Rename asset:', current);
+    if (!newName || !newName.trim() || newName.trim() === current) return;
+    newName = newName.trim();
+
+    if (window.assetStore) {
+      window.assetStore.updateMeta(assetId, { name: newName }, function () {
+        render();
+      });
+    }
+
+    // Also update in designerData
+    if (window.designerData) {
+      var entry = window.designerData.getAsset(assetId);
+      if (entry) {
+        entry.name = newName;
+        window.designerData.setAsset(assetId, entry);
+      }
+    }
   }
 
   // ── Canvas Drop Handler ────────────────────────────────────
@@ -210,25 +294,92 @@
     if (!canvasEl) return;
 
     canvasEl.addEventListener('dragover', function (e) {
-      if (_dragAssetId || (e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1)) {
+      // Accept asset drags, file drops, and widget palette drags
+      var hasData = _dragAssetId ||
+        (e.dataTransfer.types && (e.dataTransfer.types.indexOf('Files') !== -1 || e.dataTransfer.types.indexOf('text/plain') !== -1));
+      if (hasData) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         canvasEl.classList.add('ds-drop-active');
+
+        // Highlight frame and zone widgets under cursor
+        var frames = canvasEl.querySelectorAll('.ds-widget-frame');
+        for (var fi = 0; fi < frames.length; fi++) {
+          var fr = frames[fi].getBoundingClientRect();
+          var fover = e.clientX >= fr.left && e.clientX <= fr.right && e.clientY >= fr.top && e.clientY <= fr.bottom;
+          frames[fi].classList.toggle('ds-frame-drag-over', fover);
+        }
+        var zones = canvasEl.querySelectorAll('.ds-widget-zone');
+        for (var zi = 0; zi < zones.length; zi++) {
+          var zr = zones[zi].getBoundingClientRect();
+          var zover = e.clientX >= zr.left && e.clientX <= zr.right && e.clientY >= zr.top && e.clientY <= zr.bottom;
+          zones[zi].classList.toggle('ds-zone-drag-over', zover);
+        }
       }
     });
 
     canvasEl.addEventListener('dragleave', function () {
       canvasEl.classList.remove('ds-drop-active');
+      // Clear frame highlights
+      var highlighted = canvasEl.querySelectorAll('.ds-frame-drag-over');
+      for (var hi = 0; hi < highlighted.length; hi++) {
+        highlighted[hi].classList.remove('ds-frame-drag-over');
+      }
+      // Clear zone highlights
+      var zoneHighlighted = canvasEl.querySelectorAll('.ds-zone-drag-over');
+      for (var zhi = 0; zhi < zoneHighlighted.length; zhi++) {
+        zoneHighlighted[zhi].classList.remove('ds-zone-drag-over');
+      }
     });
 
     canvasEl.addEventListener('drop', function (e) {
       e.preventDefault();
       canvasEl.classList.remove('ds-drop-active');
+      // Clear frame highlights
+      var dragOverFrames = canvasEl.querySelectorAll('.ds-frame-drag-over');
+      for (var dfi = 0; dfi < dragOverFrames.length; dfi++) {
+        dragOverFrames[dfi].classList.remove('ds-frame-drag-over');
+      }
+
+      var data = e.dataTransfer.getData('text/plain');
+
+      // Dropped from widget palette
+      if (data && data.indexOf('widget-type:') === 0) {
+        var widgetType = data.substring(12);
+        createWidgetFromPalette(widgetType, e, canvasEl);
+        return;
+      }
+
+      // Ignore layer reorder drags on canvas
+      if (data && data.indexOf('layer:') === 0) return;
+
+      // Dropped from narrative shelf
+      if (data && data.indexOf('"source":"narrative-shelf"') !== -1) {
+        try {
+          var narrativeData = JSON.parse(data);
+          if (narrativeData.source === 'narrative-shelf' && window.designerNarrative) {
+            var canvasRect = canvasEl.querySelector('.ds-scene-container');
+            var cr = canvasRect ? canvasRect.getBoundingClientRect() : canvasEl.getBoundingClientRect();
+            var dropRect = {
+              x: Math.max(0, Math.min(80, ((e.clientX - cr.left) / cr.width) * 100)),
+              y: Math.max(0, Math.min(80, ((e.clientY - cr.top) / cr.height) * 100))
+            };
+            window.designerNarrative.handleCanvasDrop(narrativeData, dropRect);
+          }
+        } catch (err) { /* ignore parse errors */ }
+        return;
+      }
 
       // Dropped from asset browser
-      var data = e.dataTransfer.getData('text/plain');
       if (data && data.indexOf('asset:') === 0) {
         var assetId = data.substring(6);
+        // Check if dropped onto a frame widget — fill it instead of creating new widget
+        var frameTarget = findFrameAtPoint(e.clientX, e.clientY, canvasEl);
+        if (frameTarget) {
+          fillFrameWithAsset(frameTarget, assetId);
+          _dragAssetId = null;
+          return;
+        }
         createWidgetFromAsset(assetId, e, canvasEl);
         _dragAssetId = null;
         return;
@@ -237,47 +388,130 @@
       // Dropped from file system
       var files = e.dataTransfer.files;
       if (files && files.length > 0) {
+        var fileFrameTarget = findFrameAtPoint(e.clientX, e.clientY, canvasEl);
         for (var i = 0; i < files.length; i++) {
-          (function (file) {
+          (function (file, frameWidgetId, fileIdx) {
             window.designerAssets.importFromFile(file, function (err, entry) {
               if (entry) {
-                createWidgetFromAsset(entry.id, e, canvasEl);
+                if (frameWidgetId && fileIdx === 0) {
+                  fillFrameWithAsset(frameWidgetId, entry.id);
+                } else {
+                  createWidgetFromAsset(entry.id, e, canvasEl);
+                }
                 render(); // Refresh browser
               }
             });
-          })(files[i]);
+          })(files[i], fileFrameTarget, i);
         }
       }
     });
+  }
+
+  // Find a frame widget at a given screen coordinate by checking all frame rects
+  function findFrameAtPoint(clientX, clientY, canvasEl) {
+    var frames = canvasEl.querySelectorAll('.ds-widget-frame');
+    for (var i = frames.length - 1; i >= 0; i--) {
+      var rect = frames[i].getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right &&
+          clientY >= rect.top && clientY <= rect.bottom) {
+        return frames[i].dataset.widgetId || null;
+      }
+    }
+    return null;
+  }
+
+  function fillFrameWithAsset(widgetId, assetId) {
+    var knotName = window.designerPanel && window.designerPanel._currentKnot;
+    if (!knotName) return;
+
+    var assetRef = '#asset:' + assetId;
+
+    // Prewarm cache then update widget
+    if (window.assetStore) {
+      window.assetStore.resolve(assetRef, function () {
+        _doFillFrame(knotName, widgetId, assetRef);
+      });
+    } else {
+      _doFillFrame(knotName, widgetId, assetRef);
+    }
+  }
+
+  function _doFillFrame(knotName, widgetId, assetRef) {
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(knotName, 'Fill frame');
+    }
+    window.designerData.updateWidget(knotName, widgetId, {
+      props: { assetRef: assetRef }
+    });
+    if (window.designerPanel) {
+      window.designerPanel.refreshPreview();
+      if (window.designerPanel.loadKnotScene) {
+        window.designerPanel.loadKnotScene(knotName);
+      }
+    }
   }
 
   function createWidgetFromAsset(assetId, dropEvent, canvasEl) {
     var knotName = window.designerPanel && window.designerPanel._currentKnot;
     if (!knotName) return;
 
-    var asset = window.designerData.getAsset(assetId);
-    if (!asset) return;
+    // Detect zone target at drop time (before async — DOM is still valid)
+    var zoneTarget = window.designerZones
+      ? window.designerZones.findZoneAtPoint(dropEvent.clientX, dropEvent.clientY, canvasEl)
+      : null;
 
-    // Ensure scene exists
-    var scene = window.designerData.getScene(knotName);
-    if (!scene) {
-      scene = window.designerData.createDefaultScene(knotName, 'blank');
+    // Resolve asset category from assetStore or designerData
+    var doCreate = function (category) {
+      // Ensure scene exists
+      var scene = window.designerData.getScene(knotName);
+      if (!scene) {
+        scene = window.designerData.createDefaultScene(knotName, 'blank');
+      }
+
+      // Calculate drop position as percentage
+      var sceneEl = canvasEl.classList.contains('ds-scene-container')
+        ? canvasEl
+        : canvasEl.querySelector('.ds-scene-container');
+      var rect = sceneEl ? sceneEl.getBoundingClientRect() : canvasEl.getBoundingClientRect();
+      var dropX = ((dropEvent.clientX - rect.left) / rect.width) * 100;
+      var dropY = ((dropEvent.clientY - rect.top) / rect.height) * 100;
+
+      var widgetType = category === 'image' ? 'image' : 'media';
+      var assetRef = '#asset:' + assetId;
+
+      // Prewarm the asset in cache so it renders immediately
+      if (window.assetStore) {
+        window.assetStore.resolve(assetRef, function () {
+          _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY, zoneTarget);
+        });
+      } else {
+        _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY, zoneTarget);
+      }
+    };
+
+    // Try assetStore first (IndexedDB), fall back to designerData
+    if (window.assetStore) {
+      window.assetStore.getMeta(assetId, function (err, meta) {
+        doCreate(meta ? meta.category : 'image');
+      });
+    } else {
+      var asset = window.designerData.getAsset(assetId);
+      doCreate(asset ? (asset.type || asset.category || 'image') : 'image');
     }
+  }
 
-    // Calculate drop position as percentage
-    var sceneEl = canvasEl.classList.contains('ds-scene-container')
-      ? canvasEl
-      : canvasEl.querySelector('.ds-scene-container');
-    var rect = sceneEl ? sceneEl.getBoundingClientRect() : canvasEl.getBoundingClientRect();
-    var dropX = ((dropEvent.clientX - rect.left) / rect.width) * 100;
-    var dropY = ((dropEvent.clientY - rect.top) / rect.height) * 100;
-
-    // Create widget based on asset type
-    var widgetType = asset.type === 'image' ? 'image' : 'media';
+  function _finishCreate(knotName, widgetType, assetRef, category, dropX, dropY, zoneTarget) {
     var widget = window.designerData.createWidget(widgetType, {
       rect: { x: Math.max(0, dropX - 15), y: Math.max(0, dropY - 10), w: 30, h: 20 },
-      props: { assetRef: '#asset:' + assetId, fit: 'contain', controls: asset.type !== 'image' }
+      props: { assetRef: assetRef, fit: 'contain', controls: category !== 'image' }
     });
+
+    // Set parent zone if dropping into one
+    if (zoneTarget) {
+      widget.parentId = zoneTarget;
+      var siblings = window.designerData.getChildrenOf(knotName, zoneTarget);
+      widget.order = siblings.length;
+    }
 
     window.designerData.addWidget(knotName, widget);
 
@@ -287,12 +521,39 @@
 
     if (window.designerPanel) {
       window.designerPanel.refreshPreview();
-      var scene2 = window.designerData.getScene(knotName);
-      // Refresh widget list in panel
       if (window.designerPanel.loadKnotScene) {
         window.designerPanel.loadKnotScene(knotName);
       }
     }
+  }
+
+  // ── Create Widget from Palette Drop ─────────────────────────
+
+  function createWidgetFromPalette(widgetType, dropEvent, canvasEl) {
+    if (!window.designerPanel) return;
+
+    // Calculate drop position as percentage of canvas
+    var sceneEl = canvasEl.classList.contains('ds-scene-container')
+      ? canvasEl
+      : canvasEl.querySelector('.ds-scene-container');
+    var rect = sceneEl ? sceneEl.getBoundingClientRect() : canvasEl.getBoundingClientRect();
+    var dropX = ((dropEvent.clientX - rect.left) / rect.width) * 100;
+    var dropY = ((dropEvent.clientY - rect.top) / rect.height) * 100;
+
+    // Get default size for this type so we can center the widget on the drop point
+    var defaults = window.designerPanel.getWidgetDefaults(widgetType);
+    var defW = (defaults.rect && defaults.rect.w) || 30;
+    var defH = (defaults.rect && defaults.rect.h) || 20;
+
+    var x = Math.max(0, Math.min(100 - defW, dropX - defW / 2));
+    var y = Math.max(0, Math.min(100 - defH, dropY - defH / 2));
+
+    // Check if dropped onto a zone — create directly as child
+    var zoneTarget = (window.designerZones && widgetType !== 'zone')
+      ? window.designerZones.findZoneAtPoint(dropEvent.clientX, dropEvent.clientY, canvasEl)
+      : null;
+
+    var newWidget = window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y }, zoneTarget);
   }
 
   // ── Public API ─────────────────────────────────────────────

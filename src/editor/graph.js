@@ -528,18 +528,27 @@ console.log('[TellStory] graph.js v3 loaded');
     return typeof window.dagre !== 'undefined';
   }
 
-  // Infer day number from DAY: tag or knot name pattern
+  // Infer day number from DAY: tag (with chapter cascading) or knot name pattern
   function inferDay(name) {
-    // Check DAY: tag from parsed data first
     if (parsedData && parsedData.knots && parsedData.knots[name]) {
-      var dayTag = window.TSCore && window.TSCore.getKnotMeta(parsedData.knots[name], 'DAY');
+      var eMeta = window.TSCore && window.TSCore.getEffectiveKnotMeta;
+      var dayTag = eMeta
+        ? eMeta(parsedData.knots[name], 'DAY', parsedData)
+        : (window.TSCore && window.TSCore.getKnotMeta(parsedData.knots[name], 'DAY'));
       if (dayTag) return parseInt(dayTag, 10) || 0;
     }
-    // Fallback: name-based pattern
     var match = name.match(/day(\d+)/);
     if (match) return parseInt(match[1], 10);
     if (name === 'start') return 1;
-    return 0; // unknown
+    return 0;
+  }
+
+  // Infer chapter for a knot from the chapter map
+  function inferChapter(name) {
+    if (parsedData && parsedData._chapterMap) {
+      return parsedData._chapterMap[name] || null;
+    }
+    return null;
   }
 
   // Build character lanes dynamically from the loaded story
@@ -671,6 +680,35 @@ console.log('[TellStory] graph.js v3 loaded');
             return {
               x: day * 200 + subIdx * 50,
               y: laneIdx * 150
+            };
+          }
+        };
+
+      case 'chapter':
+        return {
+          name: 'preset',
+          fit: shouldFit,
+          padding: 60,
+          animate: false,
+          positions: function (node) {
+            var knots = parsedData ? parsedData.knots : {};
+            var chapterOrder = (parsedData && parsedData._chapterOrder) || [];
+            var chapterMap = (parsedData && parsedData._chapterMap) || {};
+
+            var ch = inferChapter(node.id());
+            var chIdx = ch ? chapterOrder.indexOf(ch) : chapterOrder.length;
+            if (chIdx === -1) chIdx = chapterOrder.length;
+
+            // Gather knots in the same chapter for vertical sub-ordering
+            var sameChapter = Object.keys(knots).filter(function (n) {
+              return inferChapter(n) === ch;
+            });
+            var subIdx = sameChapter.indexOf(node.id());
+            if (subIdx === -1) subIdx = 0;
+
+            return {
+              x: chIdx * 250,
+              y: subIdx * 60
             };
           }
         };

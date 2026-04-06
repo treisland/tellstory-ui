@@ -200,10 +200,18 @@
     html += '<button class="ds-strip-filter-btn" id="ds-strip-filter" title="Toggle: show all knots or only scenes">';
     html += _showAllKnots ? 'All' : 'Scenes';
     html += '</button>';
+    html += '<div class="ds-strip-sep"></div>';
+    html += '<button class="ds-strip-btn" id="ds-copy-layout-btn" title="Copy layout of current scene">&#128203; Copy</button>';
+    var hasCb = window.designerData && window.designerData.hasClipboardLayout();
+    html += '<button class="ds-strip-btn' + (hasCb ? '' : ' ds-strip-btn-disabled') + '" id="ds-paste-layout-btn" title="Paste layout to current scene"' + (hasCb ? '' : ' disabled') + '>&#128203; Paste</button>';
     html += '</div>';
 
     // Scrollable card area
     html += '<div class="ds-strip-scroll" id="ds-strip-scroll">';
+
+    var chapterMap = (state.parsedData && state.parsedData._chapterMap) || {};
+    var chapterMeta = (state.parsedData && state.parsedData._chapterMeta) || {};
+    var lastChapter = null;
 
     for (var i = 0; i < _orderedKnots.length; i++) {
       var name = _orderedKnots[i];
@@ -214,6 +222,24 @@
 
       // Filter: skip knots without scenes if filter is active
       if (!_showAllKnots && !hasScene) continue;
+
+      // Chapter divider: insert when entering a new chapter
+      var knotChapter = chapterMap[name] || null;
+      if (knotChapter && knotChapter !== lastChapter) {
+        lastChapter = knotChapter;
+        var chMeta = chapterMeta[knotChapter] || {};
+        var chTitle = chMeta.title || knotChapter;
+        var chBadges = '';
+        if (chMeta.location) chBadges += '<span class="ds-strip-chapter-badge">' + TSCore.escapeHtml(chMeta.location) + '</span>';
+        if (chMeta.day) chBadges += '<span class="ds-strip-chapter-badge">Day ' + TSCore.escapeHtml(chMeta.day) + '</span>';
+        html += '<div class="ds-strip-chapter-divider">';
+        html += '<span class="ds-strip-chapter-name">' + TSCore.escapeHtml(chTitle) + '</span>';
+        html += chBadges;
+        html += '</div>';
+      }
+
+      // Skip rendering chapter knots as regular cards (they're shown as dividers)
+      if (knot.type === 'chapter') continue;
 
       var displayName = TSCore.getKnotMeta(knot, 'DISPLAY_NAME') || humanizeName(name);
       var typeInfo = TSCore.KNOT_TYPE_REGISTRY[knot.type] || TSCore.KNOT_TYPE_REGISTRY.plot;
@@ -241,11 +267,22 @@
       // Name
       html += '<span class="ds-strip-name" title="' + TSCore.escapeHtml(name) + '">' + TSCore.escapeHtml(displayName) + '</span>';
 
-      // Scene indicator
+      // Scene status indicator (green=valid, orange=stale, blue=manual)
       if (hasScene) {
         var scene = window.designerData.getScene(name);
-        var templateLabel = scene.template || '';
-        html += '<span class="ds-strip-scene-badge" title="Has scene: ' + TSCore.escapeHtml(templateLabel) + '">&#9632;</span>';
+        var statusClass = 'ds-strip-status-manual';
+        var statusTitle = 'Manual scene';
+        if (scene.generated) {
+          var validation = window.designerSceneValidate ? window.designerSceneValidate.validateScene(name) : null;
+          if (validation && validation.stale) {
+            statusClass = 'ds-strip-status-stale';
+            statusTitle = 'Stale — Ink content changed';
+          } else {
+            statusClass = 'ds-strip-status-valid';
+            statusTitle = 'Auto-generated, up to date';
+          }
+        }
+        html += '<span class="ds-strip-status-dot ' + statusClass + '" title="' + TSCore.escapeHtml(statusTitle) + '">&#9679;</span>';
       }
 
       html += '</div>';
@@ -287,6 +324,13 @@
           navigateTo(knotName);
         }
       });
+
+      // Right-click context menu
+      cards[i].addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        var knotName = this.dataset.knot;
+        if (knotName) showStripContextMenu(e.clientX, e.clientY, knotName);
+      });
     }
 
     // Filter toggle
@@ -295,6 +339,52 @@
       filterBtn.addEventListener('click', function () {
         _showAllKnots = !_showAllKnots;
         render();
+      });
+    }
+
+    // Copy Layout button
+    var copyBtn = _containerEl.querySelector('#ds-copy-layout-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (_activeKnot && window.designerData) {
+          var ok = window.designerData.copyLayout(_activeKnot);
+          if (ok) {
+            // Enable paste button
+            var pasteBtn = _containerEl.querySelector('#ds-paste-layout-btn');
+            if (pasteBtn) {
+              pasteBtn.disabled = false;
+              pasteBtn.classList.remove('ds-strip-btn-disabled');
+            }
+            if (window.editor && window.editor.showToast) {
+              window.editor.showToast('Layout copied from "' + _activeKnot + '"');
+            }
+          } else {
+            if (window.editor && window.editor.showToast) {
+              window.editor.showToast('No widgets to copy');
+            }
+          }
+        }
+      });
+    }
+
+    // Paste Layout button
+    var pasteBtn = _containerEl.querySelector('#ds-paste-layout-btn');
+    if (pasteBtn) {
+      pasteBtn.addEventListener('click', function () {
+        if (_activeKnot && window.designerData && window.designerData.hasClipboardLayout()) {
+          var source = window.designerData.getClipboardSource();
+          if (source === _activeKnot) {
+            if (!confirm('Paste layout back onto the same scene ("' + _activeKnot + '")?')) return;
+          }
+          if (window.designerHistory) {
+            window.designerHistory.pushSceneSnapshot(_activeKnot, 'Paste layout');
+          }
+          window.designerData.pasteLayout(_activeKnot);
+          if (window.designerPanel) window.designerPanel.loadKnotScene(_activeKnot);
+          if (window.editor && window.editor.showToast) {
+            window.editor.showToast('Layout pasted to "' + _activeKnot + '"');
+          }
+        }
       });
     }
 
@@ -406,6 +496,174 @@
     }
     return false;
   }
+
+  // ── Strip Context Menu ─────────────────────────────────────
+
+  var _ctxKnot = null;
+
+  function showStripContextMenu(x, y, knotName) {
+    _ctxKnot = knotName;
+    var menu = document.getElementById('ds-strip-context-menu');
+    if (!menu) return;
+
+    // Show/hide regenerate based on whether scene gen is available
+    var regenItem = document.getElementById('ctx-strip-regenerate');
+    if (regenItem) {
+      regenItem.style.display = window.designerSceneGen ? '' : 'none';
+    }
+
+    // Show/hide copy based on whether scene has widgets
+    var copyItem = document.getElementById('ctx-strip-copy-layout');
+    if (copyItem) {
+      var sceneForCopy = window.designerData && window.designerData.getScene(knotName);
+      copyItem.style.display = (sceneForCopy && sceneForCopy.widgets && sceneForCopy.widgets.length > 0) ? '' : 'none';
+    }
+
+    // Show/hide paste based on clipboard state
+    var pasteItem = document.getElementById('ctx-strip-paste-layout');
+    if (pasteItem) {
+      pasteItem.style.display = (window.designerData && window.designerData.hasClipboardLayout()) ? '' : 'none';
+    }
+
+    // Show/hide delete based on whether scene exists
+    var deleteItem = document.getElementById('ctx-strip-delete-scene');
+    if (deleteItem) {
+      var hasScene = !!(window.designerData && window.designerData.getScene(knotName));
+      deleteItem.style.display = hasScene ? '' : 'none';
+    }
+
+    // Show offscreen to measure, then clamp to viewport
+    menu.style.left = '-9999px';
+    menu.style.top = '-9999px';
+    menu.hidden = false;
+    var rect = menu.getBoundingClientRect();
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    if (x + rect.width > vw) x = vw - rect.width - 4;
+    if (y + rect.height > vh) y = Math.max(4, y - rect.height);
+    if (x < 0) x = 4;
+    if (y < 0) y = 4;
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+  }
+
+  function hideStripContextMenu() {
+    var menu = document.getElementById('ds-strip-context-menu');
+    if (menu) menu.hidden = true;
+    _ctxKnot = null;
+  }
+
+  // Bind strip context menu items (once, on first init)
+  (function bindStripCtx() {
+    // Close on click outside or Escape
+    document.addEventListener('click', function (e) {
+      var menu = document.getElementById('ds-strip-context-menu');
+      if (menu && !menu.contains(e.target)) hideStripContextMenu();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideStripContextMenu();
+    });
+
+    // Edit Knot (open editor modal without leaving Designer)
+    var editBtn = document.getElementById('ctx-strip-edit-knot');
+    if (editBtn) {
+      editBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.editor && window.editor.openNodeEditor) {
+          window.editor.openNodeEditor(knot);
+        }
+      });
+    }
+
+    // Send to Editor
+    var sendBtn = document.getElementById('ctx-strip-send-to-editor');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('editor');
+          TSCore.emit('knot:selected', { name: knot });
+          // Focus the knot in the graph
+          if (window.storyGraph) {
+            var cy = window.storyGraph.getCy();
+            if (cy) {
+              var node = cy.getElementById(knot);
+              if (node.length) {
+                cy.animate({ center: { eles: node }, zoom: cy.zoom() }, { duration: 300 });
+                node.select();
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Regenerate Scene
+    var regenBtn = document.getElementById('ctx-strip-regenerate');
+    if (regenBtn) {
+      regenBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.designerPanel) {
+          navigateTo(knot);
+          window.designerPanel.generateCurrentScene();
+        }
+      });
+    }
+
+    // Copy Layout
+    var copyCtxBtn = document.getElementById('ctx-strip-copy-layout');
+    if (copyCtxBtn) {
+      copyCtxBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.designerData) {
+          window.designerData.copyLayout(knot);
+          render();
+          if (window.editor && window.editor.showToast) {
+            window.editor.showToast('Layout copied from "' + knot + '"');
+          }
+        }
+      });
+    }
+
+    // Paste Layout
+    var pasteCtxBtn = document.getElementById('ctx-strip-paste-layout');
+    if (pasteCtxBtn) {
+      pasteCtxBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.designerData && window.designerData.hasClipboardLayout()) {
+          if (window.designerHistory) window.designerHistory.pushSceneSnapshot(knot, 'Paste layout');
+          window.designerData.pasteLayout(knot);
+          if (window.designerPanel) window.designerPanel.loadKnotScene(knot);
+          if (window.editor && window.editor.showToast) {
+            window.editor.showToast('Layout pasted to "' + knot + '"');
+          }
+        }
+      });
+    }
+
+    // Delete Scene
+    var deleteBtn = document.getElementById('ctx-strip-delete-scene');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (knot && window.designerData) {
+          if (!confirm('Delete scene for "' + knot + '"? Widget data will be lost.')) return;
+          window.designerData.deleteScene(knot);
+          render();
+          if (knot === _activeKnot && window.designerPanel) {
+            window.designerPanel.loadKnotScene(knot);
+          }
+        }
+      });
+    }
+  })();
 
   // ── Public API ────────────────────────────────────────────
 

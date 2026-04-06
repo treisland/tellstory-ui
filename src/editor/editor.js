@@ -1552,9 +1552,11 @@ console.log('[TellStory] editor.js v4 loaded');
   // --- Tag system constants ---
   var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
   var KNOWN_TAG_PREFIXES = [
-    'TYPE', 'DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'DAY', 'GROUP',
+    'TYPE', 'DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'DAY',
+    'CHAPTER', 'GROUP', 'LOCATION', 'BACKGROUND', 'MUSIC', 'LAYOUT',
     'CHARACTER', 'ENDING', 'DECISION', 'SUBPLOT', 'FLASHBACK', 'INTRO',
-    'EXPLORATION', 'COMBAT', 'TRANSITION', 'MERGE', 'GATE'
+    'EXPLORATION', 'INVESTIGATION', 'COMBAT', 'TRANSITION', 'MERGE',
+    'GATE', 'TRIGGER', 'FACT_CHECK', 'FACT_CHECK_DONE'
   ];
   // Expose for validator.js
   window.KNOWN_TAG_PREFIXES = KNOWN_TAG_PREFIXES;
@@ -2708,10 +2710,16 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Preview button
+    // Preview button — switch to Preview workspace (scene-aware playback)
     var btnPreview = document.getElementById('btn-preview');
     if (btnPreview) {
-      btnPreview.addEventListener('click', openPreview);
+      btnPreview.addEventListener('click', function () {
+        if (window.workspace) {
+          window.workspace.switchTo('preview');
+        } else {
+          openPreview();
+        }
+      });
     }
     var previewClose = document.getElementById('preview-close');
     if (previewClose) {
@@ -4021,30 +4029,42 @@ console.log('[TellStory] editor.js v4 loaded');
       return itemHtml;
     }
 
-    // Build groups map
-    var groupsMap = {};
+    // Build chapter groups from parser's chapter map
+    var pd = state.parsedData;
+    var chapterMap = (pd && pd._chapterMap) || {};
+    var chapterOrder = (pd && pd._chapterOrder) || [];
+    var chapterMeta = (pd && pd._chapterMeta) || {};
+
+    var chapterGroups = {};
     var ungrouped = [];
     filtered.forEach(function (name) {
-      var knot = knots[name];
-      var group = getKnotMeta(knot, 'GROUP');
-      if (group) {
-        if (!groupsMap[group]) groupsMap[group] = [];
-        groupsMap[group].push(name);
+      var ch = chapterMap[name];
+      if (ch) {
+        if (!chapterGroups[ch]) chapterGroups[ch] = [];
+        // Don't list the chapter knot itself as a child
+        if (name !== ch) chapterGroups[ch].push(name);
       } else {
         ungrouped.push(name);
       }
     });
-    var groupNames = Object.keys(groupsMap).sort();
 
     var html = '';
-    var hasGroups = groupNames.length > 0;
+    var hasChapters = chapterOrder.length > 0;
 
-    if (hasGroups) {
-      groupNames.forEach(function (gName) {
-        html += '<li class="knot-group-header" data-group="' + escapeHtml(gName) + '">' +
-          '<span class="knot-group-toggle">&#9662;</span> ' + escapeHtml(gName) +
-          '<span class="knot-group-count">' + groupsMap[gName].length + '</span></li>';
-        groupsMap[gName].forEach(function (name) {
+    if (hasChapters) {
+      chapterOrder.forEach(function (chName) {
+        var members = chapterGroups[chName] || [];
+        var meta = chapterMeta[chName] || {};
+        var title = meta.title || chName;
+        var badges = '';
+        if (meta.location) badges += '<span class="knot-chapter-badge">' + escapeHtml(meta.location) + '</span>';
+        if (meta.day) badges += '<span class="knot-chapter-badge">Day ' + escapeHtml(meta.day) + '</span>';
+
+        html += '<li class="knot-group-header knot-chapter-header" data-group="' + escapeHtml(chName) + '">' +
+          '<span class="knot-group-toggle">&#9662;</span> ' + escapeHtml(title) +
+          badges +
+          '<span class="knot-group-count">' + members.length + '</span></li>';
+        members.forEach(function (name) {
           html += renderKnotItem(name, knots[name]);
         });
       });
@@ -4988,13 +5008,13 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // --- Group field ---
-    var inspGroup = document.getElementById('inspector-group');
-    if (inspGroup) {
-      inspGroup.addEventListener('change', function () {
+    // --- Chapter field ---
+    var inspChapter = document.getElementById('inspector-chapter');
+    if (inspChapter) {
+      inspChapter.addEventListener('change', function () {
         if (!state.selectedKnot) return;
-        pushUndo('set group on "' + state.selectedKnot + '"');
-        setKnotMeta(state.selectedKnot, 'GROUP', inspGroup.value.trim());
+        pushUndo('set chapter on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'CHAPTER', inspChapter.value.trim());
         reprocessAfterEdit(state.selectedKnot);
       });
     }
@@ -5468,7 +5488,12 @@ console.log('[TellStory] editor.js v4 loaded');
       // Show warning if narrative contains inline conditionals
       var existingWarning = seNarrative.parentNode.querySelector('.se-conditional-warning');
       if (existingWarning) existingWarning.remove();
-      if (parsed.hasConditionals) {
+      // Show conditional tip for narrative knots, but not for chapter/gate/utility knots
+      // which use conditionals structurally (routing, gating)
+      var knot = state.parsedData && state.parsedData.knots && state.parsedData.knots[knotName];
+      var knotType = knot && knot.type;
+      var isStructuralType = knotType === 'chapter' || knotType === 'gate' || knotType === 'utility';
+      if (parsed.hasConditionals && !isStructuralType) {
         var warning = document.createElement('div');
         warning.className = 'se-conditional-warning';
         warning.innerHTML = '<strong>Tip:</strong> This scene contains conditional text (<code>{variable: text}</code>). ' +
@@ -6864,9 +6889,19 @@ console.log('[TellStory] editor.js v4 loaded');
       if (nodeItems) nodeItems.hidden = mode !== 'node';
       if (edgeItems) edgeItems.hidden = mode !== 'edge';
       if (typeSubmenu) typeSubmenu.hidden = true;
+      // Show offscreen to measure, then clamp to viewport
+      menu.style.left = '-9999px';
+      menu.style.top = '-9999px';
+      menu.hidden = false;
+      var rect = menu.getBoundingClientRect();
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      if (x + rect.width > vw) x = vw - rect.width - 4;
+      if (y + rect.height > vh) y = Math.max(4, y - rect.height);
+      if (x < 0) x = 4;
+      if (y < 0) y = 4;
       menu.style.left = x + 'px';
       menu.style.top = y + 'px';
-      menu.hidden = false;
     }
 
     function hideMenu() {
@@ -6924,6 +6959,22 @@ console.log('[TellStory] editor.js v4 loaded');
         selectKnot(contextTarget);
       }
     });
+
+    // Send to Designer
+    var sendToDesignerBtn = document.getElementById('ctx-send-to-designer');
+    if (sendToDesignerBtn) {
+      sendToDesignerBtn.addEventListener('click', function () {
+        var knot = contextTarget;
+        hideMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('designer');
+          if (window.designerPanel) {
+            window.designerPanel.loadKnotScene(knot);
+          }
+        }
+      });
+    }
 
     // Edge items
     document.getElementById('ctx-edge-info').addEventListener('click', function () {
