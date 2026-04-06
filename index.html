@@ -26,7 +26,6 @@
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-export">Export .ink</button>
           <button class="menu-action" id="btn-export-png">Export as Image</button>
-          <button class="menu-action" id="btn-export-book">Export Book...</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-version-history">Version History</button>
           <div class="menu-separator"></div>
@@ -128,7 +127,6 @@
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor">&#10003;</span> Editor</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
           <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Play</button>
-          <button class="menu-action ws-menu-item" data-ws-switch="book"><span class="menu-check ws-menu-check" data-ws-active="book"></span> Book</button>
         </div>
       </div>
     </nav>
@@ -138,7 +136,6 @@
       <button class="ws-mode-btn active" data-ws="editor" title="Ink Editor">Editor</button>
       <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
       <button class="ws-mode-btn" data-ws="preview" title="Play Test">Play</button>
-      <button class="ws-mode-btn" data-ws="book" title="Book Export">Book</button>
     </div>
     <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
@@ -346,15 +343,6 @@
         </div>
       </div>
 
-      <!-- Book Left: Table of Contents -->
-      <div data-ws="book" data-ws-slot="left" id="book-left-panel" class="panel" style="display:none">
-        <div class="panel-header">
-          <h3>Contents</h3>
-        </div>
-        <div id="book-readiness" class="book-readiness"></div>
-        <div id="book-toc" class="book-toc-panel"></div>
-      </div>
-
       <!-- Play Center: Full-screen playback -->
       <div data-ws="preview" data-ws-slot="center" id="preview-container" class="preview-container" style="display:none">
         <div class="preview-toolbar">
@@ -370,42 +358,6 @@
           <span id="preview-knot-label" class="designer-scene-label"></span>
         </div>
         <div id="preview-canvas" class="preview-canvas"></div>
-      </div>
-
-      <!-- Book Center: Page preview + toolbar -->
-      <div data-ws="book" data-ws-slot="center" id="book-center" class="book-mode-center" style="display:none">
-        <div class="book-toolbar">
-          <select id="book-preset-select" class="form-input form-input-sm">
-            <option value="">Choose Preset...</option>
-            <option value="children">Children's Picture Book</option>
-            <option value="illustrated">Illustrated Novel</option>
-            <option value="cyoa">Choose Your Adventure</option>
-            <option value="comic">Comic / Graphic Novel</option>
-            <option value="visual-novel">Visual Novel</option>
-            <option value="text-only">Text Only</option>
-          </select>
-          <div class="ds-toolbar-sep"></div>
-          <select id="book-format-select" class="form-input form-input-sm">
-            <option value="pdf">Print Book (PDF)</option>
-            <option value="epub">Digital Book (EPUB)</option>
-            <option value="visual">Visual Storybook (PDF)</option>
-          </select>
-          <div class="ds-toolbar-sep"></div>
-          <select id="book-pagesize-select" class="form-input form-input-sm">
-            <option value="6x9">6" x 9" (KDP Standard)</option>
-            <option value="5.5x8.5">5.5" x 8.5" (KDP Small)</option>
-            <option value="8.5x11">8.5" x 11" (Letter)</option>
-            <option value="8x8">8" x 8" (Square)</option>
-            <option value="10x8">10" x 8" (Landscape)</option>
-            <option value="a5">A5</option>
-          </select>
-          <div class="designer-toolbar-spacer"></div>
-          <span id="book-page-label" class="designer-scene-label"></span>
-          <button class="btn btn-accent btn-small" id="book-export-btn">Export</button>
-        </div>
-        <div id="book-preview-area" class="book-preview-area">
-          <div id="book-preview-page" class="book-preview-page"></div>
-        </div>
       </div>
     </div><!-- /ws-center -->
 
@@ -632,24 +584,6 @@
           </div>
         </div>
       </aside>
-
-      <!-- Book Right: Properties + Book Info -->
-      <aside data-ws="book" data-ws-slot="right" id="book-right-panel" class="panel" style="display:none">
-        <div class="panel-tabs">
-          <button class="panel-tab active" data-book-rtab="page">Page</button>
-          <button class="panel-tab" data-book-rtab="book-info">Book Info</button>
-          <button class="panel-tab" data-book-rtab="credits">Credits</button>
-        </div>
-        <div class="book-rtab-content active" data-book-rtab-content="page">
-          <div id="book-page-properties" class="book-properties-panel"></div>
-        </div>
-        <div class="book-rtab-content" data-book-rtab-content="book-info" style="display:none">
-          <div id="book-info-panel" class="book-properties-panel"></div>
-        </div>
-        <div class="book-rtab-content" data-book-rtab-content="credits" style="display:none">
-          <div id="book-credits-panel" class="book-properties-panel"></div>
-        </div>
-      </aside>
     </div><!-- /ws-right -->
 
   <!-- AI Assistant Panel (full-height flex panel) -->
@@ -693,9 +627,6 @@
 
   <!-- DESIGNER: Scene Navigation Strip (full-width, only visible in designer workspace) -->
   <div data-ws="designer" data-ws-slot="bottom" id="designer-scene-strip" class="designer-scene-strip designer-scene-strip-bottom" style="display:none"></div>
-
-  <!-- BOOK: Page Thumbnail Strip (full-width, only visible in book workspace) -->
-  <div data-ws="book" data-ws-slot="bottom" id="book-page-strip" class="book-page-strip" style="display:none"></div>
 
   <!-- VALIDATION PANEL (Bottom bar, collapsible) -->
   <div id="validation-panel" class="panel validation-panel collapsed">
@@ -1260,13 +1191,6 @@
   <script src="src/designer/designer-layers.js?v=1"></script>
   <script src="src/designer/designer-zones.js?v=1"></script>
   <script src="src/designer/designer-panel.js?v=5"></script>
-  <!-- Book Export -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.3/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="src/editor/book-export-core.js?v=1"></script>
-  <script src="src/editor/book-export-formats.js?v=1"></script>
-  <script src="src/editor/book-designer.js?v=1"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=18"></script>
   <script src="src/ai/settings.js?v=18"></script>
