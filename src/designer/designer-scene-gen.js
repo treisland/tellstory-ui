@@ -12,14 +12,17 @@
 
   function extractKnotMeta(parsedKnot) {
     if (!parsedKnot) return {};
+    var pd = state.parsedData;
+    // Use getEffectiveKnotMeta for cascading properties (inherits from chapter)
+    var eMeta = TSCore.getEffectiveKnotMeta || TSCore.getKnotMeta;
     var meta = {
       type: TSCore.getKnotMeta(parsedKnot, 'TYPE') || parsedKnot.classifiedType || null,
       character: TSCore.getKnotMeta(parsedKnot, 'CHARACTER') || null,
-      mood: TSCore.getKnotMeta(parsedKnot, 'MOOD') || null,
-      location: TSCore.getKnotMeta(parsedKnot, 'LOCATION') || TSCore.getKnotMeta(parsedKnot, 'BACKGROUND') || null,
-      day: TSCore.getKnotMeta(parsedKnot, 'DAY') || null,
+      mood: eMeta(parsedKnot, 'MOOD', pd) || null,
+      location: eMeta(parsedKnot, 'LOCATION', pd) || eMeta(parsedKnot, 'BACKGROUND', pd) || null,
+      day: eMeta(parsedKnot, 'DAY', pd) || null,
       displayName: TSCore.getKnotMeta(parsedKnot, 'DISPLAY_NAME') || null,
-      music: TSCore.getKnotMeta(parsedKnot, 'MUSIC') || null,
+      music: eMeta(parsedKnot, 'MUSIC', pd) || null,
       layout: TSCore.getKnotMeta(parsedKnot, 'LAYOUT') || null
     };
     return meta;

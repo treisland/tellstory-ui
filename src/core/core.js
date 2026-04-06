@@ -90,7 +90,8 @@
     merge:       { displayName: 'Path Join',     shape: 'rectangle',      defaultColor: '#FF7043' },
     exploration: { displayName: 'Exploration',   shape: 'ellipse',        defaultColor: '#26A69A' },
     combat:      { displayName: 'Combat',        shape: 'ellipse',        defaultColor: '#FFB300' },
-    intro:       { displayName: 'Intro',         shape: 'barrel',         defaultColor: '#F5A623' }
+    intro:       { displayName: 'Intro',         shape: 'barrel',         defaultColor: '#F5A623' },
+    chapter:     { displayName: 'Chapter',       shape: 'barrel',         defaultColor: '#E8A838' }
   };
 
   var ALL_KNOT_TYPES = Object.keys(KNOT_TYPE_REGISTRY);
@@ -105,7 +106,7 @@
     TYPE_DISPLAY_NAMES[k] = KNOT_TYPE_REGISTRY[k].displayName;
   });
 
-  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP', 'BACKGROUND', 'MUSIC', 'LAYOUT'];
+  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'CHAPTER', 'BACKGROUND', 'MUSIC', 'LAYOUT', 'LOCATION', 'DAY'];
 
   // ── Shared Helpers ───────────────────────────────────────
 
@@ -115,12 +116,40 @@
 
   function getKnotMeta(knot, prefix) {
     var tags = knot.tags || [];
+    var upperPrefix = prefix.toUpperCase();
     for (var i = 0; i < tags.length; i++) {
-      if (tags[i].toUpperCase().indexOf(prefix.toUpperCase() + ':') === 0) {
+      if (tags[i].toUpperCase().indexOf(upperPrefix + ':') === 0) {
         return tags[i].substring(prefix.length + 1).trim();
       }
     }
+    // Backwards compat: CHAPTER falls back to GROUP
+    if (upperPrefix === 'CHAPTER') {
+      for (var j = 0; j < tags.length; j++) {
+        if (tags[j].toUpperCase().indexOf('GROUP:') === 0) {
+          return tags[j].substring(6).trim();
+        }
+      }
+    }
     return null;
+  }
+
+  // Cascading prefixes — these inherit from the parent chapter when not set on the knot
+  var CASCADING_PREFIXES = ['LOCATION', 'BACKGROUND', 'MUSIC', 'MOOD', 'DAY'];
+
+  function getEffectiveKnotMeta(knot, prefix, parsedData) {
+    // Check the knot's own tags first
+    var own = getKnotMeta(knot, prefix);
+    if (own) return own;
+
+    // For cascading prefixes, check the parent chapter
+    if (CASCADING_PREFIXES.indexOf(prefix.toUpperCase()) === -1) return null;
+    if (!parsedData || !parsedData._chapterMap || !parsedData.knots) return null;
+
+    var knotName = knot.name || knot.id || '';
+    var chapterName = parsedData._chapterMap[knotName];
+    if (!chapterName || !parsedData.knots[chapterName]) return null;
+
+    return getKnotMeta(parsedData.knots[chapterName], prefix);
   }
 
   function isMetadataTag(tagStr) {
@@ -146,6 +175,7 @@
     escapeHtml: escapeHtml,
     getTypeDisplayName: getTypeDisplayName,
     getKnotMeta: getKnotMeta,
+    getEffectiveKnotMeta: getEffectiveKnotMeta,
     isMetadataTag: isMetadataTag,
     countKnotWords: countKnotWords,
     KNOT_TYPE_REGISTRY: KNOT_TYPE_REGISTRY,

@@ -166,21 +166,21 @@
     var mediaEl = document.getElementById('inspector-media');
     if (mediaEl) mediaEl.value = media;
 
-    // Group
-    var group = getKnotMeta(knot, 'GROUP') || '';
-    var groupEl = document.getElementById('inspector-group');
-    if (groupEl) {
-      groupEl.value = group;
-      var groupDl = document.getElementById('group-suggestions');
-      if (groupDl) {
-        var existingGroups = {};
+    // Chapter
+    var chapter = getKnotMeta(knot, 'CHAPTER') || '';
+    var chapterEl = document.getElementById('inspector-chapter');
+    if (chapterEl) {
+      chapterEl.value = chapter;
+      var chapterDl = document.getElementById('chapter-suggestions');
+      if (chapterDl) {
+        var existingChapters = {};
         var allKnots = state.parsedData.knots;
         Object.keys(allKnots).forEach(function (n) {
-          var g = getKnotMeta(allKnots[n], 'GROUP');
-          if (g) existingGroups[g] = true;
+          var c = getKnotMeta(allKnots[n], 'CHAPTER');
+          if (c) existingChapters[c] = true;
         });
-        groupDl.innerHTML = Object.keys(existingGroups).sort().map(function (g) {
-          return '<option value="' + escapeHtml(g) + '">';
+        chapterDl.innerHTML = Object.keys(existingChapters).sort().map(function (c) {
+          return '<option value="' + escapeHtml(c) + '">';
         }).join('');
       }
     }

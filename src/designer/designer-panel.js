@@ -1422,6 +1422,7 @@
     for (var i = 0; i < inputs.length; i++) {
       inputs[i].addEventListener('change', function () {
         if (this.classList.contains('ds-paragraph-mode')) return; // handled separately
+        if (!this.dataset.path) return; // skip inputs without a path
         applyPropertyChange(widgetId, this.dataset.path, this.type === 'checkbox' ? this.checked : this.value, this.dataset.inputType || 'text');
       });
     }
@@ -1973,127 +1974,20 @@
     }
   }
 
-  // ── Playback (Designer canvas) ──────────────────────────────
+  // ── Playback (delegated to designer-playback.js) ────────
 
   function startPlayback() {
-    if (!dom.designerCanvas || !state.rawSource) return;
-
-    _isPlaying = true;
-    if (dom.playBtn) dom.playBtn.style.display = 'none';
-    if (dom.stopBtn) dom.stopBtn.style.display = '';
-
-    var sceneData = window.designerData ? window.designerData.getSceneFile() : null;
-
-    window.designerRenderer.startGame(dom.designerCanvas, state.rawSource, sceneData, {
-      onChoiceMade: function (idx, text) {
-        // Update knot label and scene strip during playback
-        var current = window.designerRenderer.getCurrentKnot();
-        if (current) {
-          if (dom.sceneLabel) dom.sceneLabel.textContent = current + ' (playing)';
-          if (window.designerSceneStrip) window.designerSceneStrip.setActive(current);
-        }
-      }
-    });
+    if (window.designerPlayback) window.designerPlayback.start();
   }
 
   function stopPlayback() {
-    _isPlaying = false;
-    window.designerRenderer.stopDirector();
-    if (dom.playBtn) dom.playBtn.style.display = '';
-    if (dom.stopBtn) dom.stopBtn.style.display = 'none';
-
-    if (_currentKnot) {
-      loadKnotScene(_currentKnot);
-    } else {
-      showEmptyState();
-    }
+    if (window.designerPlayback) window.designerPlayback.stop();
   }
 
-  // ── Play Workspace (standalone playback) ─────────────────
-
-  var _previewPlaying = false;
-  var _playMode = 'game'; // 'story' or 'game'
+  // ── Play Workspace ────────────────────────────────────────
 
   function initPreviewWorkspace() {
-    var playBtn = document.getElementById('preview-play-btn');
-    var stopBtn = document.getElementById('preview-stop-btn');
-    var restartBtn = document.getElementById('preview-restart-btn');
-    var canvas = document.getElementById('preview-canvas');
-    var knotLabel = document.getElementById('preview-knot-label');
-    var storyModeBtn = document.getElementById('play-mode-story');
-    var gameModeBtn = document.getElementById('play-mode-game');
-
-    // Mode toggle
-    function setPlayMode(mode) {
-      _playMode = mode;
-      if (storyModeBtn) storyModeBtn.classList.toggle('active', mode === 'story');
-      if (gameModeBtn) gameModeBtn.classList.toggle('active', mode === 'game');
-      // Restart playback in new mode if currently playing
-      if (_previewPlaying) {
-        startPreviewPlayback();
-      }
-    }
-
-    if (storyModeBtn) {
-      storyModeBtn.addEventListener('click', function () { setPlayMode('story'); });
-    }
-    if (gameModeBtn) {
-      gameModeBtn.addEventListener('click', function () { setPlayMode('game'); });
-    }
-
-    function startPreviewPlayback() {
-      if (!state.rawSource || !canvas) return;
-      _previewPlaying = true;
-      if (playBtn) playBtn.style.display = 'none';
-      if (stopBtn) stopBtn.style.display = '';
-      if (restartBtn) restartBtn.style.display = '';
-
-      var sceneData = window.designerData ? window.designerData.getSceneFile() : null;
-      window.designerRenderer.startGame(canvas, state.rawSource, sceneData, {
-        textOnly: _playMode === 'story',
-        onChoiceMade: function (idx, text) {
-          var current = window.designerRenderer.getCurrentKnot();
-          if (current && knotLabel) knotLabel.textContent = current;
-        }
-      });
-    }
-
-    function stopPreviewPlayback() {
-      _previewPlaying = false;
-      window.designerRenderer.stopDirector();
-      if (playBtn) playBtn.style.display = '';
-      if (stopBtn) stopBtn.style.display = 'none';
-      if (restartBtn) restartBtn.style.display = 'none';
-      if (canvas) canvas.innerHTML = '';
-      if (knotLabel) knotLabel.textContent = '';
-    }
-
-    if (playBtn) {
-      playBtn.addEventListener('click', startPreviewPlayback);
-    }
-
-    if (stopBtn) {
-      stopBtn.addEventListener('click', stopPreviewPlayback);
-    }
-
-    if (restartBtn) {
-      restartBtn.addEventListener('click', function () {
-        stopPreviewPlayback();
-        startPreviewPlayback();
-      });
-    }
-
-    // Register workspace hooks
-    if (window.workspace) {
-      window.workspace.onActivate('preview', function () {
-        // Auto-play on workspace activation
-        if (state.rawSource) startPreviewPlayback();
-      });
-      window.workspace.onDeactivate('preview', function () {
-        // Stop playback when leaving
-        if (_previewPlaying) stopPreviewPlayback();
-      });
-    }
+    if (window.designerPlayback) window.designerPlayback.init();
   }
 
   // ── Public API ─────────────────────────────────────────────

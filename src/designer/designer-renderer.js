@@ -63,6 +63,17 @@
 
   // ── Collect Ink Content for Current Knot ───────────────────
 
+  /**
+   * Collect Ink content from the current story position.
+   * @param {object} story - inkjs Story instance
+   * @param {object} [options] - optional settings
+   * @param {boolean} [options.detectKnot] - track knot name from path and stop at knot boundaries
+   * @returns {object} { paragraphs, choices, tags, tagInfo, canContinue, knotName }
+   */
+  /**
+   * Collect Ink content from the current story position until choices or end.
+   * Plain content collection — no knot detection (that's done externally).
+   */
   function collectKnotContent(story) {
     var paragraphs = [];
     var allTags = [];
@@ -664,9 +675,9 @@
       container.appendChild(layerEl);
     });
 
-    // Collect Ink content
-    var content = null;
-    if (story) {
+    // Collect Ink content (use pre-collected if provided via opts.content)
+    var content = (opts && opts.content) || null;
+    if (!content && story) {
       content = collectKnotContent(story);
     }
 
@@ -695,220 +706,7 @@
     return container;
   }
 
-  // ── Speaker Portrait Resolution for Fallback ────────────────
-
-  function buildPortraitMap() {
-    var map = {};
-    var characters = window.TSCore.state.characters || [];
-    for (var i = 0; i < characters.length; i++) {
-      var ch = characters[i];
-      var key = (ch.key || ch.name || '').toLowerCase();
-      var name = ch.name || key;
-      if (!key) continue;
-      var src = '';
-      if (ch.portraits && ch.portraits['default']) {
-        src = resolveAssetSrc(ch.portraits['default']);
-      }
-      map[key] = { name: name, src: src, color: ch.color || '#4A90D9' };
-      // Also map by full name
-      if (name.toLowerCase() !== key) {
-        map[name.toLowerCase()] = map[key];
-      }
-    }
-    return map;
-  }
-
-  function detectSpeaker(text, charNames) {
-    if (charNames.length === 0) return null;
-    var plain = text.replace(/<[^>]+>/g, '');
-    var hasDialogue = /[""\u201C\u201D]/.test(plain);
-    var hasAction = /\b(?:says?|asks?|whispers?|shouts?|laughs?|sighs?|nods?|smiles?|turns?|looks?)\b/i.test(plain);
-    if (!hasDialogue && !hasAction) return null;
-
-    for (var i = 0; i < charNames.length; i++) {
-      var re = new RegExp('\\b' + charNames[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
-      if (re.test(plain)) return charNames[i].toLowerCase();
-    }
-    return null;
-  }
-
-  // ── Fallback Text Renderer ─────────────────────────────────
-  // Text-only with speaker portraits — mirrors preview.js visual style
-
-  function renderFallback(container, story) {
-    _story = story;
-    _editMode = false;
-    container.innerHTML = '';
-    container.style.cssText = '';
-    container.className = 'ds-scene-container ds-fallback';
-
-    var content = collectKnotContent(story);
-    var portraits = buildPortraitMap();
-    var charNames = Object.keys(portraits);
-    var tagSpeaker = (content.tagInfo && content.tagInfo.speaker) ? content.tagInfo.speaker.toLowerCase() : null;
-
-    // Render paragraphs with speaker detection
-    var lastSpeaker = null;
-    content.paragraphs.forEach(function (p) {
-      var lineSpeaker = detectSpeaker(p, charNames);
-      var speaker = lineSpeaker || tagSpeaker;
-
-      // For bare dialogue, inherit last speaker
-      if (!speaker && /[""\u201C\u201D]/.test(p) && lastSpeaker) {
-        speaker = lastSpeaker;
-      }
-
-      var speakerData = speaker ? portraits[speaker] : null;
-
-      if (speakerData && speaker !== lastSpeaker) {
-        // New speaker — portrait + name + text
-        var wrapper = document.createElement('div');
-        wrapper.className = 'ds-fallback-speaker-row';
-        if (speakerData.src) {
-          var img = document.createElement('img');
-          img.className = 'ds-fallback-portrait';
-          img.src = speakerData.src;
-          img.alt = speakerData.name;
-          img.style.borderColor = speakerData.color;
-          img.onerror = function () { this.style.display = 'none'; };
-          wrapper.appendChild(img);
-        }
-        var bubble = document.createElement('div');
-        bubble.className = 'ds-fallback-bubble';
-        var nameEl = document.createElement('span');
-        nameEl.className = 'ds-fallback-speaker-name';
-        nameEl.textContent = speakerData.name;
-        nameEl.style.color = speakerData.color;
-        bubble.appendChild(nameEl);
-        var textEl = document.createElement('p');
-        textEl.className = 'ds-fallback-speaker-text';
-        textEl.textContent = p;
-        bubble.appendChild(textEl);
-        wrapper.appendChild(bubble);
-        container.appendChild(wrapper);
-        lastSpeaker = speaker;
-      } else if (speakerData && speaker === lastSpeaker) {
-        // Continued speaker — indented text
-        var contDiv = document.createElement('div');
-        contDiv.className = 'ds-fallback-continued';
-        contDiv.textContent = p;
-        container.appendChild(contDiv);
-      } else {
-        // No speaker — plain passage
-        var div = document.createElement('div');
-        div.className = 'ds-fallback-passage';
-        div.textContent = p;
-        container.appendChild(div);
-        lastSpeaker = null;
-      }
-    });
-
-    // Render choices
-    if (content.choices.length > 0) {
-      var choicesDiv = document.createElement('div');
-      choicesDiv.className = 'ds-fallback-choices';
-      content.choices.forEach(function (choice, i) {
-        var btn = document.createElement('button');
-        btn.className = 'ds-fallback-choice';
-        btn.textContent = choice.text;
-        btn.addEventListener('click', function () {
-          if (!_story || !_story.currentChoices || _story.currentChoices.length === 0) {
-            console.warn('[Designer] Choice click ignored — no current choices on story');
-            return;
-          }
-          if (i >= _story.currentChoices.length) {
-            console.warn('[Designer] Choice index', i, 'out of range, only', _story.currentChoices.length, 'choices');
-            return;
-          }
-          _story.ChooseChoiceIndex(i);
-          if (_onChoiceCallback) _onChoiceCallback(i, choice.text);
-          if (!_editMode) {
-            advanceStory(container);
-          }
-        });
-        choicesDiv.appendChild(btn);
-      });
-      container.appendChild(choicesDiv);
-    } else if (!story.canContinue) {
-      var endDiv = document.createElement('div');
-      endDiv.className = 'ds-end-card';
-      endDiv.innerHTML = '<h3>THE END</h3><p>Story complete.</p>';
-      container.appendChild(endDiv);
-    }
-  }
-
-  // ── Story Advancement ──────────────────────────────────────
-
-  function advanceStory(container) {
-    if (!_story || !container) return;
-
-    stopDirector();
-
-    // Detect current knot from Ink path
-    var detectedKnot = '';
-    var savedState = _story.state.ToJson();
-    var knots = window.TSCore.state.parsedData && window.TSCore.state.parsedData.knots;
-
-    var prePath = _story.state.currentPathString || '';
-    if (prePath) {
-      var preCandidate = prePath.split('.')[0] || '';
-      if (knots && knots[preCandidate]) detectedKnot = preCandidate;
-    }
-
-    // Continue (possibly multiple times) to follow diverts into a knot
-    var peekAttempts = 0;
-    while (!detectedKnot && _story.canContinue && peekAttempts < 5) {
-      _story.Continue();
-      var postPath = _story.state.currentPathString || '';
-      var postKnot = postPath.split('.')[0] || '';
-      if (knots && knots[postKnot]) detectedKnot = postKnot;
-      peekAttempts++;
-    }
-
-    // Restore state so the renderer gets full content
-    _story.state.LoadJson(savedState);
-    _currentKnot = detectedKnot;
-
-    if (detectedKnot) {
-      TSCore.emit('playback:knot-changed', { name: detectedKnot });
-    }
-
-    // Check for designed scene
-    var scene = null;
-    if (detectedKnot && window.designerData) {
-      scene = window.designerData.getScene(detectedKnot);
-    }
-    // Auto-generate from style doc if no scene exists (defaults to visual-novel)
-    if (!scene && detectedKnot && window.designerSceneGen && window.designerStyleDoc) {
-      window.designerStyleDoc.ensureStyleDoc();
-      var generated = window.designerSceneGen.generateScene(detectedKnot);
-      if (generated) {
-        window.designerData.applyGeneration(detectedKnot, generated);
-        scene = window.designerData.getScene(detectedKnot);
-      }
-    }
-    if (scene) {
-      _editMode = false;
-      renderScene(container, scene, _story);
-
-      // Rebind choice buttons to use scene-aware advancement
-      var choiceBtns = container.querySelectorAll('.ds-choice-btn');
-      for (var ci = 0; ci < choiceBtns.length; ci++) {
-        (function (btn, idx) {
-          var newBtn = btn.cloneNode(true);
-          btn.parentNode.replaceChild(newBtn, btn);
-          newBtn.addEventListener('click', function () {
-            if (!_story.currentChoices || _story.currentChoices.length === 0) return;
-            _story.ChooseChoiceIndex(idx);
-            if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
-            advanceStory(container);
-          });
-        })(choiceBtns[ci], ci);
-      }
-    } else {
-      renderFallback(container, _story);
-    }
-  }
+  // ── Game Playback (removed — will be rebuilt) ──────────────
 
   // ── Director Execution Engine ──────────────────────────────
 
@@ -1092,322 +890,6 @@
     _activeDirector = null;
   }
 
-  // ── Full Game Playback ─────────────────────────────────────
-
-  function startGame(container, inkSource, sceneData, options) {
-    var opts = options || {};
-    var textOnly = opts.textOnly || false;
-    stopDirector();
-
-    // Prewarm character portrait assets before rendering
-    prewarmPortraits(function () {});
-
-    try {
-      var source = ensureTopDivert(inkSource);
-      var story = compileInk(source);
-      _story = story;
-      _onChoiceCallback = opts.onChoiceMade || null;
-
-      if (sceneData && !textOnly) {
-        window.TSCore.state.sceneData = sceneData;
-      }
-
-      // Ensure style doc is ready before any scene rendering
-      if (!textOnly && window.designerStyleDoc) {
-        window.designerStyleDoc.ensureStyleDoc();
-      }
-
-      // Pre-generate scenes for all knots so the first scene is ready
-      if (!textOnly && window.designerSceneGen && window.designerStyleDoc) {
-        window.designerSceneGen.generateAllScenes({ skipExisting: true });
-      }
-
-      // Scene-aware render loop.
-      // After each Continue cycle, detect knot name from Ink path.
-      // If knot has a designed scene, render it; otherwise use text fallback.
-      var _lastPlaybackKnot = null;
-
-      function renderWithTransition() {
-        // Check if the outgoing scene has a transition, fall back to default
-        var transConfig = null;
-        if (window.designerTransitions) {
-          if (_lastPlaybackKnot) {
-            transConfig = window.designerTransitions.getTransition(_lastPlaybackKnot);
-          }
-          // Fall back to scene file default transition
-          if (!transConfig && window.designerData) {
-            var sf = window.designerData.getSceneFile();
-            if (sf.defaultTransition) transConfig = sf.defaultTransition;
-          }
-        }
-
-        if (transConfig && transConfig.type !== 'none') {
-          window.designerTransitions.executeTransition(container, transConfig, function () {
-            renderPlayback();
-          });
-        } else {
-          renderPlayback();
-        }
-      }
-
-      function restartGame() {
-        story = compileInk(source);
-        _story = story;
-        renderTitleScreen(container, function () {
-          renderPlayback();
-        });
-      }
-
-      function isKnownKnot(name) {
-        if (!name) return false;
-        var pd = window.TSCore.state.parsedData;
-        return !!(pd && pd.knots && pd.knots[name]);
-      }
-
-      function renderPlayback() {
-        // Check if story is completely done (no content, no choices)
-        if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
-          renderEndScreen(container, restartGame);
-          return;
-        }
-
-        // Save state, peek to detect knot, then decide renderer
-        var savedState = story.state.ToJson();
-        var detectedKnot = '';
-
-        // Try to detect current knot from path before continuing
-        var prePath = story.state.currentPathString || '';
-        if (prePath) {
-          var candidate = prePath.split('.')[0] || '';
-          if (isKnownKnot(candidate)) detectedKnot = candidate;
-        }
-
-        // Continue (possibly multiple times) to follow diverts and enter a knot
-        var peekAttempts = 0;
-        while (!detectedKnot && story.canContinue && peekAttempts < 5) {
-          story.Continue();
-          var path = story.state.currentPathString || '';
-          var postKnot = path.split('.')[0] || '';
-          if (isKnownKnot(postKnot)) detectedKnot = postKnot;
-          peekAttempts++;
-        }
-
-        // Fallback: use the parsed start knot if detection still failed
-        if (!detectedKnot && window.TSCore.state.parsedData) {
-          var startKnot = window.TSCore.state.parsedData.startKnot || 'start';
-          if (isKnownKnot(startKnot)) detectedKnot = startKnot;
-        }
-
-        // Restore so the chosen renderer gets full content
-        story.state.LoadJson(savedState);
-        _lastPlaybackKnot = detectedKnot;
-        _currentKnot = detectedKnot;
-
-        // Notify strip and UI of current playback knot
-        if (detectedKnot) {
-          TSCore.emit('playback:knot-changed', { name: detectedKnot });
-        }
-
-        // Check for designed scene, or auto-generate (skip in text-only mode)
-        var scene = null;
-        if (!textOnly) {
-          if (detectedKnot && window.designerData) {
-            scene = window.designerData.getScene(detectedKnot);
-          }
-          // Auto-generate from style doc if no scene (defaults to visual-novel)
-          if (!scene && detectedKnot && window.designerSceneGen && window.designerStyleDoc) {
-            window.designerStyleDoc.ensureStyleDoc();
-            var generated = window.designerSceneGen.generateScene(detectedKnot);
-            if (generated) {
-              window.designerData.applyGeneration(detectedKnot, generated);
-              scene = window.designerData.getScene(detectedKnot);
-            }
-          }
-        }
-
-        if (scene) {
-          // Render with visual template — wire choices to renderPlayback
-          _editMode = false;
-          _onChoiceCallback = opts.onChoiceMade || null;
-          renderScene(container, scene, story);
-
-          // Rebind all choice buttons in the scene to use renderPlayback
-          var choiceBtns = container.querySelectorAll('.ds-choice-btn');
-          for (var ci = 0; ci < choiceBtns.length; ci++) {
-            (function (btn, idx) {
-              // Clone to remove old listeners
-              var newBtn = btn.cloneNode(true);
-              btn.parentNode.replaceChild(newBtn, btn);
-              newBtn.addEventListener('click', function () {
-                if (!story.currentChoices || story.currentChoices.length === 0) return;
-                story.ChooseChoiceIndex(idx);
-                if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
-                renderWithTransition();
-              });
-            })(choiceBtns[ci], ci);
-          }
-
-          // If story ended after rendering this scene (no choices, can't continue),
-          // show end screen after a brief pause to let the player read the last text
-          if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
-            var noChoiceBtns = container.querySelectorAll('.ds-choice-btn');
-            if (noChoiceBtns.length === 0) {
-              // No choices rendered — add a continue button overlaid on the scene
-              var endOverlay = document.createElement('div');
-              endOverlay.className = 'ds-end-overlay';
-              endOverlay.innerHTML = '<button class="ds-end-continue-btn">Continue...</button>';
-              container.appendChild(endOverlay);
-              endOverlay.querySelector('.ds-end-continue-btn').addEventListener('click', function () {
-                renderEndScreen(container, restartGame);
-              });
-            }
-          }
-        } else {
-          // Text fallback with speaker portraits
-          renderFallback(container, story);
-
-          // Rebind fallback choice buttons to use renderWithTransition
-          var fallbackBtns = container.querySelectorAll('.ds-fallback-choice');
-          for (var fi = 0; fi < fallbackBtns.length; fi++) {
-            (function (btn, idx) {
-              var newBtn = btn.cloneNode(true);
-              btn.parentNode.replaceChild(newBtn, btn);
-              newBtn.addEventListener('click', function () {
-                story.ChooseChoiceIndex(idx);
-                if (_onChoiceCallback) _onChoiceCallback(idx, newBtn.textContent);
-                renderWithTransition();
-              });
-            })(fallbackBtns[fi], fi);
-          }
-
-          // Same end detection for fallback mode
-          if (!story.canContinue && (!story.currentChoices || story.currentChoices.length === 0)) {
-            var endOverlayFb = document.createElement('div');
-            endOverlayFb.className = 'ds-end-overlay';
-            endOverlayFb.innerHTML = '<button class="ds-end-continue-btn">Continue...</button>';
-            endOverlayFb.querySelector('.ds-end-continue-btn').addEventListener('click', function () {
-              renderEndScreen(container, restartGame);
-            });
-            container.appendChild(endOverlayFb);
-          }
-        }
-      }
-
-      // Show title screen first, then start playback on click
-      renderTitleScreen(container, function () {
-        renderPlayback();
-      });
-    } catch (e) {
-      container.innerHTML = '<div class="ds-error"><strong>Compile Error</strong><pre>' +
-        TSCore.escapeHtml(e.message) + '</pre></div>';
-    }
-  }
-
-  // ── Title & End Screens ──────────────────────────────────
-
-  function getStoryTitle() {
-    var state = window.TSCore.state;
-    if (state.fileName) {
-      // Strip extension and humanize
-      var name = state.fileName.replace(/\.ink$/, '').replace(/[_-]/g, ' ');
-      return name.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-    }
-    return 'Untitled Story';
-  }
-
-  function getStoryAuthor() {
-    // Check for VAR author in parsed data
-    var pd = window.TSCore.state.parsedData;
-    if (pd && pd.variables) {
-      if (pd.variables.author) return pd.variables.author;
-      if (pd.variables.AUTHOR) return pd.variables.AUTHOR;
-    }
-    return '';
-  }
-
-  function renderTitleScreen(container, onStart) {
-    container.innerHTML = '';
-    container.style.cssText = '';
-
-    var styleDoc = window.designerStyleDoc ? window.designerStyleDoc.getStyleDoc() : null;
-    var bgColor = (styleDoc && styleDoc.background && styleDoc.background.fallbackColor) || '#0e0e1a';
-    var accentColor = (styleDoc && styleDoc.activeTheme && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme] && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors)
-      ? window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors.accent
-      : '#4A90D9';
-
-    var title = getStoryTitle();
-    var author = getStoryAuthor();
-
-    var screen = document.createElement('div');
-    screen.className = 'ds-title-screen';
-    screen.style.backgroundColor = bgColor;
-
-    var html = '<div class="ds-title-content">';
-    html += '<h1 class="ds-title-name">' + TSCore.escapeHtml(title) + '</h1>';
-    if (author) {
-      html += '<p class="ds-title-author">by ' + TSCore.escapeHtml(author) + '</p>';
-    }
-    html += '<button class="ds-title-start-btn" style="border-color: ' + accentColor + '; color: ' + accentColor + ';">Begin</button>';
-    html += '</div>';
-    screen.innerHTML = html;
-
-    container.appendChild(screen);
-
-    var startBtn = screen.querySelector('.ds-title-start-btn');
-    if (startBtn) {
-      startBtn.addEventListener('click', function () {
-        onStart();
-      });
-    }
-
-    // Also allow Enter or Space to start
-    function onKey(e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        document.removeEventListener('keydown', onKey);
-        onStart();
-      }
-    }
-    document.addEventListener('keydown', onKey);
-  }
-
-  function renderEndScreen(container, onRestart) {
-    container.innerHTML = '';
-    container.style.cssText = '';
-
-    var styleDoc = window.designerStyleDoc ? window.designerStyleDoc.getStyleDoc() : null;
-    var bgColor = (styleDoc && styleDoc.background && styleDoc.background.fallbackColor) || '#0e0e1a';
-    var accentColor = (styleDoc && styleDoc.activeTheme && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme] && window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors)
-      ? window.designerStyleDoc.THEME_COLORS[styleDoc.activeTheme].colors.accent
-      : '#4A90D9';
-
-    var title = getStoryTitle();
-
-    var screen = document.createElement('div');
-    screen.className = 'ds-end-screen';
-    screen.style.backgroundColor = bgColor;
-
-    var html = '<div class="ds-end-content">';
-    html += '<h2 class="ds-end-heading">The End</h2>';
-    html += '<p class="ds-end-title">' + TSCore.escapeHtml(title) + '</p>';
-    if (onRestart) {
-      html += '<button class="ds-end-restart-btn" style="border-color: ' + accentColor + '; color: ' + accentColor + ';">Play Again</button>';
-    }
-    html += '</div>';
-    screen.innerHTML = html;
-
-    container.appendChild(screen);
-
-    if (onRestart) {
-      var restartBtn = screen.querySelector('.ds-end-restart-btn');
-      if (restartBtn) {
-        restartBtn.addEventListener('click', function () {
-          onRestart();
-        });
-      }
-    }
-  }
-
   // ── Single Knot Preview ────────────────────────────────────
 
   function previewKnot(container, knotName, options) {
@@ -1537,13 +1019,11 @@
     prewarmScene: prewarmScene,
     renderScene: renderScene,
     renderWidgetInZone: renderWidgetInZone,
-    renderFallback: renderFallback,
-    advanceStory: advanceStory,
-    startGame: startGame,
     previewKnot: previewKnot,
     collectKnotContent: collectKnotContent,
     parseTags: parseTags,
     compileInk: compileInk,
+    ensureTopDivert: ensureTopDivert,
     setEditMode: setEditMode,
     highlightWidget: highlightWidget,
     getWidgetElement: getWidgetElement,
@@ -1574,8 +1054,7 @@
       });
     },
     onChoiceMade: function (cb) { _onChoiceCallback = cb; },
-    getCurrentKnot: function () { return _currentKnot; },
-    getStory: function () { return _story; }
+    getCurrentKnot: function () { return _currentKnot; }
   };
 
   console.log('[TellStory] designer-renderer.js loaded');

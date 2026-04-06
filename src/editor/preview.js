@@ -299,7 +299,8 @@
 
   window.storyPreview = {
     openPreview: openPreview,
-    closePreview: closePreview
+    closePreview: closePreview,
+    buildPreviewHtml: buildPreviewHtml
   };
 
   console.log('[TellStory] preview.js loaded');

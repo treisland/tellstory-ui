@@ -90,10 +90,79 @@
       knots[kn].type = classifyKnot(kn, knots[kn].tags, knots[kn], storyCharacters);
     });
 
+    // ── Pass 4: Build chapter membership map ──────────────
+    var _chapterMap = {};    // knotName → chapterKnotName
+    var _chapterOrder = [];  // chapter knot names in source order
+    var _chapterMeta = {};   // chapterName → { location, background, music, mood, day }
+
+    // Collect chapter knots in source line order
+    var allKnotNames = Object.keys(knots);
+    var chapterKnots = allKnotNames.filter(function (kn) { return knots[kn].type === 'chapter'; });
+    chapterKnots.sort(function (a, b) { return (knots[a].line || 0) - (knots[b].line || 0); });
+    _chapterOrder = chapterKnots;
+
+    // Cache chapter metadata
+    var getMeta = window.TSCore ? window.TSCore.getKnotMeta : function () { return null; };
+    chapterKnots.forEach(function (chName) {
+      var chKnot = knots[chName];
+      _chapterMeta[chName] = {
+        title: getMeta(chKnot, 'CHAPTER') || getMeta(chKnot, 'DISPLAY_NAME') || chName,
+        location: getMeta(chKnot, 'LOCATION') || null,
+        background: getMeta(chKnot, 'BACKGROUND') || null,
+        music: getMeta(chKnot, 'MUSIC') || null,
+        mood: getMeta(chKnot, 'MOOD') || null,
+        day: getMeta(chKnot, 'DAY') || null
+      };
+    });
+
+    // BFS from each chapter to assign membership (first-reach wins)
+    var assigned = {};
+    chapterKnots.forEach(function (chName) {
+      var queue = [chName];
+      assigned[chName] = true;
+      _chapterMap[chName] = chName;
+      while (queue.length > 0) {
+        var current = queue.shift();
+        var kn = knots[current];
+        if (!kn) continue;
+        // Follow choices and diverts
+        var targets = [];
+        (kn.choices || []).forEach(function (c) { if (c.target) targets.push(c.target); });
+        (kn.diverts || []).forEach(function (d) { targets.push(d); });
+        for (var ti = 0; ti < targets.length; ti++) {
+          var t = targets[ti];
+          if (!assigned[t] && knots[t] && knots[t].type !== 'chapter') {
+            assigned[t] = true;
+            _chapterMap[t] = chName;
+            queue.push(t);
+          }
+        }
+      }
+    });
+
+    // Backwards compat: if no chapter knots but GROUP tags exist, build from GROUP
+    if (chapterKnots.length === 0) {
+      var groupMap = {};
+      allKnotNames.forEach(function (kn) {
+        var groupTag = getMeta(knots[kn], 'GROUP') || getMeta(knots[kn], 'CHAPTER');
+        if (groupTag) {
+          _chapterMap[kn] = groupTag;
+          if (!groupMap[groupTag]) {
+            groupMap[groupTag] = true;
+            _chapterOrder.push(groupTag);
+            _chapterMeta[groupTag] = { title: groupTag, location: null, background: null, music: null, mood: null, day: null };
+          }
+        }
+      });
+    }
+
     return {
       knots: knots,
       variables: variables,
       startKnot: startKnot,
+      _chapterMap: _chapterMap,
+      _chapterOrder: _chapterOrder,
+      _chapterMeta: _chapterMeta,
       metadata: {
         totalKnots: Object.keys(knots).length,
         totalChoices: totalChoices,
@@ -452,7 +521,13 @@
       }
     }
 
-    // 2. Semantic tag detection
+    // 2. Chapter detection: # CHAPTER: tag or name pattern
+    for (var ch = 0; ch < tags.length; ch++) {
+      if (tags[ch].toUpperCase().indexOf('CHAPTER:') === 0) return 'chapter';
+    }
+    if (name.match(/^chapter_/) || name.match(/^ch\d+/)) return 'chapter';
+
+    // 3. Semantic tag detection
     for (var t = 0; t < tags.length; t++) {
       var tag = tags[t];
       if (tag.match(/^ENDING:/)) return 'ending';

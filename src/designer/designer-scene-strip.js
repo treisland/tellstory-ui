@@ -209,6 +209,10 @@
     // Scrollable card area
     html += '<div class="ds-strip-scroll" id="ds-strip-scroll">';
 
+    var chapterMap = (state.parsedData && state.parsedData._chapterMap) || {};
+    var chapterMeta = (state.parsedData && state.parsedData._chapterMeta) || {};
+    var lastChapter = null;
+
     for (var i = 0; i < _orderedKnots.length; i++) {
       var name = _orderedKnots[i];
       var knot = knots[name];
@@ -218,6 +222,24 @@
 
       // Filter: skip knots without scenes if filter is active
       if (!_showAllKnots && !hasScene) continue;
+
+      // Chapter divider: insert when entering a new chapter
+      var knotChapter = chapterMap[name] || null;
+      if (knotChapter && knotChapter !== lastChapter) {
+        lastChapter = knotChapter;
+        var chMeta = chapterMeta[knotChapter] || {};
+        var chTitle = chMeta.title || knotChapter;
+        var chBadges = '';
+        if (chMeta.location) chBadges += '<span class="ds-strip-chapter-badge">' + TSCore.escapeHtml(chMeta.location) + '</span>';
+        if (chMeta.day) chBadges += '<span class="ds-strip-chapter-badge">Day ' + TSCore.escapeHtml(chMeta.day) + '</span>';
+        html += '<div class="ds-strip-chapter-divider">';
+        html += '<span class="ds-strip-chapter-name">' + TSCore.escapeHtml(chTitle) + '</span>';
+        html += chBadges;
+        html += '</div>';
+      }
+
+      // Skip rendering chapter knots as regular cards (they're shown as dividers)
+      if (knot.type === 'chapter') continue;
 
       var displayName = TSCore.getKnotMeta(knot, 'DISPLAY_NAME') || humanizeName(name);
       var typeInfo = TSCore.KNOT_TYPE_REGISTRY[knot.type] || TSCore.KNOT_TYPE_REGISTRY.plot;

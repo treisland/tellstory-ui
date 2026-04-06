@@ -65,6 +65,7 @@
               <button class="menu-action" data-layout="grid">Grid</button>
               <button class="menu-action" data-layout="timeline">Timeline (by day)</button>
               <button class="menu-action" data-layout="character-lanes">Character lanes</button>
+              <button class="menu-action" data-layout="chapter">Chapter clusters</button>
             </div>
           </div>
           <button class="menu-action" id="btn-auto-layout">Re-run Layout</button>
@@ -184,6 +185,7 @@
       <option value="grid">Grid</option>
       <option value="timeline">Timeline (by day)</option>
       <option value="character-lanes">Character lanes</option>
+      <option value="chapter">Chapter clusters</option>
     </select>
     <select id="view-mode-select" class="layout-select" hidden>
       <option value="standard">Standard</option>
@@ -334,8 +336,6 @@
           <div class="ds-toolbar-sep"></div>
           <div id="ds-align-toolbar-container"></div>
           <div class="designer-toolbar-spacer"></div>
-          <button class="btn btn-small" id="designer-play-btn" title="Play from start">&#9654; Play</button>
-          <button class="btn btn-small" id="designer-stop-btn" title="Stop playback" style="display:none">&#9632; Stop</button>
         </div>
         <div id="ds-stale-warning" class="ds-stale-warning" style="display:none"></div>
         <div class="designer-canvas-area">
@@ -346,16 +346,12 @@
       <!-- Play Center: Full-screen playback -->
       <div data-ws="preview" data-ws-slot="center" id="preview-container" class="preview-container" style="display:none">
         <div class="preview-toolbar">
-          <div class="play-mode-toggle">
-            <button class="play-mode-btn" id="play-mode-story" title="Text-only story playthrough">Story</button>
-            <button class="play-mode-btn active" id="play-mode-game" title="Play with designed scenes and layouts">Game</button>
-          </div>
-          <div class="ds-toolbar-sep"></div>
-          <button class="btn btn-small btn-accent" id="preview-play-btn">&#9654; Play from Start</button>
+          <button class="btn btn-small preview-mode-btn active" id="preview-mode-story" title="Text-only story playthrough">Story</button>
+          <button class="btn btn-small preview-mode-btn" id="preview-mode-game" title="Play with designed scenes">Game</button>
+          <span class="preview-mode-sep"></span>
+          <button class="btn btn-small btn-accent" id="preview-play-btn">&#9654; Play</button>
           <button class="btn btn-small" id="preview-stop-btn" style="display:none">&#9632; Stop</button>
           <button class="btn btn-small" id="preview-restart-btn" style="display:none" title="Restart from beginning">&#8635; Restart</button>
-          <div class="designer-toolbar-spacer"></div>
-          <span id="preview-knot-label" class="designer-scene-label"></span>
         </div>
         <div id="preview-canvas" class="preview-canvas"></div>
       </div>
@@ -452,10 +448,10 @@
                 <option value="needs-review">Needs Review</option>
                 <option value="complete">Complete</option>
               </select>
-              <label class="form-label-inline">Group</label>
-              <input type="text" id="inspector-group" class="form-input form-input-sm" placeholder="e.g. Act 1, Chapter 2" list="group-suggestions">
+              <label class="form-label-inline">Chapter</label>
+              <input type="text" id="inspector-chapter" class="form-input form-input-sm" placeholder="e.g. The Arrival, Act 1" list="chapter-suggestions">
             </div>
-            <datalist id="group-suggestions"></datalist>
+            <datalist id="chapter-suggestions"></datalist>
             <details class="inspector-details inspector-more-meta">
               <summary class="inspector-summary-sm">More</summary>
               <div class="inspector-metadata-grid">
@@ -1190,7 +1186,8 @@
   <script src="src/designer/designer-scene-strip.js?v=1"></script>
   <script src="src/designer/designer-layers.js?v=1"></script>
   <script src="src/designer/designer-zones.js?v=1"></script>
-  <script src="src/designer/designer-panel.js?v=5"></script>
+  <script src="src/designer/designer-playback.js?v=1"></script>
+  <script src="src/designer/designer-panel.js?v=6"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=18"></script>
   <script src="src/ai/settings.js?v=18"></script>
