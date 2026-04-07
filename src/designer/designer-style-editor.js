@@ -1017,8 +1017,8 @@
             var _sid = window.designerData ? window.designerData.getStoryId() : null;
             window.assetStore.importFile(this.files[0], { category: 'image', scope: 'story', storyId: _sid }, function (err, assetId) {
               if (err || !assetId) return;
-              window.assetStore.resolve('#asset:' + assetId, function (url) {
-                onPropertyChange(widget.id, 'style.backgroundImage', 'url(' + (url || '#asset:' + assetId) + ')');
+              window.assetStore.resolve('#asset:' + assetId, function () {
+                onPropertyChange(widget.id, 'style.backgroundImage', 'url(#asset:' + assetId + ')');
                 // Update dropdown
                 var sel = container.querySelector('.ds-bg-image-select');
                 if (sel) {
