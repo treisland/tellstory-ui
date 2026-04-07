@@ -171,8 +171,8 @@
 
   // ── Thumbnail Generation ─────────────────────────────────
 
-  var THUMB_SIZE = 120;
-  var THUMB_QUALITY = 0.6;
+  var THUMB_SIZE = 240;
+  var THUMB_QUALITY = 0.82;
 
   function generateThumb(src, callback) {
     var img = new Image();
