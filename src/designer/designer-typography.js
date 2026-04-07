@@ -75,7 +75,7 @@
     html += '<input type="number" class="ds-shadow-input ds-typo-shadow" data-part="x" value="' + shadow.x + '" placeholder="X">';
     html += '<input type="number" class="ds-shadow-input ds-typo-shadow" data-part="y" value="' + shadow.y + '" placeholder="Y">';
     html += '<input type="number" class="ds-shadow-input ds-typo-shadow" data-part="blur" value="' + shadow.blur + '" placeholder="Blur">';
-    html += '<input type="color" class="ds-color-swatch ds-typo-shadow" data-part="color" value="' + shadow.color + '">';
+    html += '<span class="ds-typo-shadow-color-slot"></span>';
     html += '</div></div>';
 
     // Text Outline (-webkit-text-stroke)
@@ -83,7 +83,7 @@
     html += '<div class="ds-shadow-control">';
     var outline = parseOutline(style.webkitTextStroke);
     html += '<input type="number" class="ds-shadow-input ds-typo-outline" data-part="width" value="' + outline.width + '" min="0" max="5" step="0.5" placeholder="Width">';
-    html += '<input type="color" class="ds-color-swatch ds-typo-outline" data-part="color" value="' + outline.color + '">';
+    html += '<span class="ds-typo-outline-color-slot"></span>';
     html += '</div></div>';
 
     html += '</div>';
@@ -117,28 +117,46 @@
       })(fields[i]);
     }
 
-    // Text shadow
-    var shadowInputs = container.querySelectorAll('.ds-typo-shadow');
-    for (var j = 0; j < shadowInputs.length; j++) {
-      shadowInputs[j].addEventListener('input', function () {
-        var x = container.querySelector('.ds-typo-shadow[data-part="x"]').value;
-        var y = container.querySelector('.ds-typo-shadow[data-part="y"]').value;
-        var blur = container.querySelector('.ds-typo-shadow[data-part="blur"]').value;
-        var color = container.querySelector('.ds-typo-shadow[data-part="color"]').value;
-        var val = x + 'px ' + y + 'px ' + blur + 'px ' + color;
-        onPropertyChange(widget.id, 'style.textShadow', val);
-      });
+    // Text shadow — color swatch with palette
+    var shadowColorSlot = container.querySelector('.ds-typo-shadow-color-slot');
+    var shadowColor = parseShadow(widget.style.textShadow).color;
+    if (shadowColorSlot && window.designerStyleEditor && window.designerStyleEditor.colorSwatch) {
+      shadowColorSlot.appendChild(window.designerStyleEditor.colorSwatch(shadowColor, function (hex) {
+        shadowColor = hex;
+        emitShadow();
+      }));
     }
 
-    // Text outline
+    function emitShadow() {
+      var x = container.querySelector('.ds-typo-shadow[data-part="x"]').value;
+      var y = container.querySelector('.ds-typo-shadow[data-part="y"]').value;
+      var blur = container.querySelector('.ds-typo-shadow[data-part="blur"]').value;
+      onPropertyChange(widget.id, 'style.textShadow', x + 'px ' + y + 'px ' + blur + 'px ' + shadowColor);
+    }
+
+    var shadowInputs = container.querySelectorAll('.ds-typo-shadow');
+    for (var j = 0; j < shadowInputs.length; j++) {
+      shadowInputs[j].addEventListener('input', emitShadow);
+    }
+
+    // Text outline — color swatch with palette
+    var outlineColorSlot = container.querySelector('.ds-typo-outline-color-slot');
+    var outlineColor = parseOutline(widget.style.webkitTextStroke).color;
+    if (outlineColorSlot && window.designerStyleEditor && window.designerStyleEditor.colorSwatch) {
+      outlineColorSlot.appendChild(window.designerStyleEditor.colorSwatch(outlineColor, function (hex) {
+        outlineColor = hex;
+        emitOutline();
+      }));
+    }
+
+    function emitOutline() {
+      var width = container.querySelector('.ds-typo-outline[data-part="width"]').value;
+      onPropertyChange(widget.id, 'style.webkitTextStroke', width + 'px ' + outlineColor);
+    }
+
     var outlineInputs = container.querySelectorAll('.ds-typo-outline');
     for (var k = 0; k < outlineInputs.length; k++) {
-      outlineInputs[k].addEventListener('input', function () {
-        var width = container.querySelector('.ds-typo-outline[data-part="width"]').value;
-        var color = container.querySelector('.ds-typo-outline[data-part="color"]').value;
-        var val = width + 'px ' + color;
-        onPropertyChange(widget.id, 'style.webkitTextStroke', val);
-      });
+      outlineInputs[k].addEventListener('input', emitOutline);
     }
   }
 
