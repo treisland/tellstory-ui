@@ -2374,32 +2374,30 @@
 
 .ds-palette-grid {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
+  grid-template-columns: repeat(10, 15px);
   gap: 1px;
 }
 
 .ds-palette-btn {
-  width: 100%;
-  aspect-ratio: 1;
-  min-width: 0;
-  min-height: 0;
+  width: 15px;
+  height: 15px;
   border: 1px solid rgba(255,255,255,0.06);
   border-radius: 1px;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.1s, border-color 0.1s;
+  box-sizing: border-box;
 }
 
 .ds-palette-btn:hover {
-  transform: scale(1.4);
   border-color: var(--text);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
   z-index: 1;
   position: relative;
 }
 
 .ds-palette-btn.ds-palette-active {
   border: 2px solid var(--accent);
-  transform: scale(1.2);
 }
 
 /* ── Border Presets ───────────────────────────────────────── */
