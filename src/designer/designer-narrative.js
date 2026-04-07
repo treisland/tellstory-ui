@@ -197,6 +197,11 @@
         if (isNaN(splitAt) || !_currentKnot) return;
         if (!window.editor || !window.editor.splitKnot) return;
         if (!confirm('Split "' + _currentKnot + '" after paragraph ' + splitAt + '?\n\nParagraphs ' + (splitAt + 1) + '+ and all choices will move to a new scene.')) return;
+
+        // Capture scene state before split for undo
+        var splitFromKnot = _currentKnot;
+        var beforeSceneJSON = window.designerData ? JSON.stringify(window.designerData.getSceneFile().scenes || {}) : '{}';
+
         if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var newKnot = window.editor.splitKnot(_currentKnot, splitAt);
         if (newKnot) {
@@ -205,9 +210,36 @@
             var scene2 = window.designerSceneGen.generateScene(newKnot);
             if (scene2) window.designerData.setScene(newKnot, scene2);
           }
-          // Refresh strip and narrative shelf (source knot now has fewer paragraphs)
+
+          // Capture scene state after split for redo
+          var afterSceneJSON = window.designerData ? JSON.stringify(window.designerData.getSceneFile().scenes || {}) : '{}';
+
+          // Push a combined undo entry: editor.undo() reverses Ink, scene restore reverses designer data
+          if (window.designerHistory) {
+            window.designerHistory.push('Split "' + splitFromKnot + '"',
+              function () {
+                // Undo: reverse the Ink source change via editor undo, then restore scenes
+                if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+                window.editor.undo();
+                var sf = window.designerData.getSceneFile();
+                sf.scenes = JSON.parse(beforeSceneJSON);
+                window.designerData.save();
+              },
+              function () {
+                // Redo: re-apply via editor redo, then restore scenes
+                if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+                window.editor.redo();
+                var sf = window.designerData.getSceneFile();
+                sf.scenes = JSON.parse(afterSceneJSON);
+                window.designerData.save();
+              }
+            );
+          }
+
+          // Refresh strip, narrative shelf, and preview
           if (window.designerSceneStrip) window.designerSceneStrip.render();
           render(_container, _currentKnot);
+          if (window.designerPanel) window.designerPanel.refreshPreview();
           if (window.editor.showToast) window.editor.showToast('Split into "' + _currentKnot + '" and "' + newKnot + '"');
         }
       });
