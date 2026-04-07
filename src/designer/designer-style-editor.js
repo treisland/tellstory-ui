@@ -227,6 +227,7 @@
 
     // Called when palette swatch is clicked — uses exact hex, not input value
     function onSelectColor(exactHex) {
+      console.log('[colorSwatch onSelectColor] hex:', exactHex, '| onChange target:', onChange.name || 'anon');
       previewBtn.style.background = exactHex;
       swatch.value = exactHex;
       addRecentColor(exactHex);
@@ -237,6 +238,7 @@
 
     previewBtn.addEventListener('click', function (e) {
       e.stopPropagation();
+      console.log('[colorSwatch] preview btn clicked');
       if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
         closePaletteDropdown();
       } else {
@@ -297,6 +299,7 @@
     // Palette toggle — opens body-level dropdown
     previewBtn.addEventListener('click', function (e) {
       e.stopPropagation();
+      console.log('[colorPicker] preview btn clicked, label:', label);
       if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
         closePaletteDropdown();
       } else {
