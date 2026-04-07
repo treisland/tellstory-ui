@@ -96,7 +96,7 @@
 
   function getAISettings() { return aiSettings; }
 
-  function setAISettings(s) { aiSettings = s; }
+  function setAISettings(s) { aiSettings = s; syncSettingsToCloud(); }
 
   function getLore() { return storyLore; }
 
@@ -886,9 +886,22 @@
     clearTimeout(_cloudSyncTimer);
     _cloudSyncTimer = setTimeout(function () {
       var data = {};
+      // General/editor settings
       var keys = Object.keys(DEFAULTS);
       for (var i = 0; i < keys.length; i++) {
         data[keys[i]] = cache[keys[i]];
+      }
+      // AI settings (provider, API keys, model, system prompt)
+      if (aiSettings) {
+        data.ai = {
+          provider: aiSettings.provider || 'anthropic',
+          providers: aiSettings.providers || {},
+          model: aiSettings.model || '',
+          systemPrompt: aiSettings.systemPrompt || '',
+          customSystemPrompt: aiSettings.customSystemPrompt || '',
+          temperature: aiSettings.temperature,
+          maxTokens: aiSettings.maxTokens
+        };
       }
       window.firebaseDB.saveSettings(data).then(function () {
         console.log('[Settings] Synced to cloud');
@@ -903,6 +916,8 @@
     window.firebaseDB.loadSettings().then(function (cloudData) {
       if (!cloudData) return;
       console.log('[Settings] Loaded from cloud');
+
+      // Merge general/editor settings
       var changed = false;
       var keys = Object.keys(DEFAULTS);
       for (var i = 0; i < keys.length; i++) {
@@ -912,6 +927,7 @@
           changed = true;
         }
       }
+
       if (changed) {
         // Persist to localStorage
         var keys2 = Object.keys(cache);
@@ -931,6 +947,44 @@
         applyFontSize(cache.fontSize);
         applyMinimap(cache.showMinimap);
         applyTypeFilters(cache.typeFilters);
+      }
+
+      // Merge AI settings (provider, API keys, model)
+      if (cloudData.ai && window.aiStore) {
+        var cloudAI = cloudData.ai;
+        // Load current local AI settings, merge cloud on top
+        window.aiStore.loadSettings().then(function (localAI) {
+          var merged = localAI || {};
+          if (cloudAI.provider) merged.provider = cloudAI.provider;
+          if (cloudAI.model) merged.model = cloudAI.model;
+          if (cloudAI.systemPrompt !== undefined) merged.systemPrompt = cloudAI.systemPrompt;
+          if (cloudAI.customSystemPrompt !== undefined) merged.customSystemPrompt = cloudAI.customSystemPrompt;
+          if (cloudAI.temperature !== undefined) merged.temperature = cloudAI.temperature;
+          if (cloudAI.maxTokens !== undefined) merged.maxTokens = cloudAI.maxTokens;
+          // Merge provider API keys (don't overwrite local keys with empty cloud keys)
+          if (cloudAI.providers) {
+            if (!merged.providers) merged.providers = {};
+            var providerIds = Object.keys(cloudAI.providers);
+            for (var p = 0; p < providerIds.length; p++) {
+              var pid = providerIds[p];
+              if (!merged.providers[pid]) merged.providers[pid] = {};
+              var cloudProv = cloudAI.providers[pid];
+              var provKeys = Object.keys(cloudProv);
+              for (var pk = 0; pk < provKeys.length; pk++) {
+                // Only overwrite if cloud value is non-empty
+                if (cloudProv[provKeys[pk]]) {
+                  merged.providers[pid][provKeys[pk]] = cloudProv[provKeys[pk]];
+                }
+              }
+            }
+          }
+          // Save merged settings locally
+          aiSettings = merged;
+          window.aiStore.saveSettings(merged);
+          // Notify AI panel to refresh
+          if (window.TSCore) window.TSCore.emit('settings:synced', cache);
+        });
+      } else if (changed) {
         if (window.TSCore) window.TSCore.emit('settings:synced', cache);
       }
     }).catch(function (err) {
@@ -947,11 +1001,17 @@
 
     // Load settings from cloud on sign-in
     if (window.TSCore) {
-      window.TSCore.on('auth:changed', function (user) {
+      window.TSCore.on('auth:changed', function (data) {
+        var user = data && data.user;
         if (user && user.uid) {
           loadSettingsFromCloud();
         }
       });
+    }
+
+    // Also check if already signed in (auth may have resolved before init)
+    if (window.firebaseAuth && window.firebaseAuth.isAuthenticated()) {
+      loadSettingsFromCloud();
     }
 
     console.log('[TellStory] settings.js loaded');
