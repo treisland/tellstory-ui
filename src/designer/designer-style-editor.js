@@ -237,6 +237,319 @@
     return { x: 0, y: 0, blur: 0, color: '#000000' };
   }
 
+  // ── Border Editor ──────────────────────────────────────────
+
+  var BORDER_STYLES = ['none', 'solid', 'dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset'];
+
+  function parseBorder(val) {
+    if (!val) return { width: 0, style: 'none', color: '#000000' };
+    var m = String(val).match(/^(\d+(?:\.\d+)?)px\s+(\w+)\s+(#[0-9a-fA-F]+|rgb[a]?\([^)]+\))/);
+    if (m) {
+      var parsed = parseColor(m[3]);
+      return { width: parseFloat(m[1]), style: m[2], color: parsed.hex };
+    }
+    // Try just "1px solid" without color
+    var m2 = String(val).match(/^(\d+(?:\.\d+)?)px\s+(\w+)/);
+    if (m2) return { width: parseFloat(m2[1]), style: m2[2], color: '#000000' };
+    return { width: 0, style: 'none', color: '#000000' };
+  }
+
+  function borderEditor(label, currentValue, onChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-style-row ds-style-compound ds-border-editor';
+
+    var parts = parseBorder(currentValue);
+
+    var stylesHtml = '';
+    for (var s = 0; s < BORDER_STYLES.length; s++) {
+      var sel = parts.style === BORDER_STYLES[s] ? ' selected' : '';
+      stylesHtml += '<option value="' + BORDER_STYLES[s] + '"' + sel + '>' + BORDER_STYLES[s] + '</option>';
+    }
+
+    container.innerHTML =
+      '<label class="ds-style-label">' + label + '</label>' +
+      '<div class="ds-border-control">' +
+        '<input type="number" class="ds-border-width" min="0" max="20" step="1" value="' + parts.width + '" title="Width (px)">' +
+        '<select class="ds-border-style">' + stylesHtml + '</select>' +
+        '<input type="color" class="ds-color-swatch ds-border-color" value="' + parts.color + '" title="Color">' +
+      '</div>';
+
+    var widthInput = container.querySelector('.ds-border-width');
+    var styleSelect = container.querySelector('.ds-border-style');
+    var colorInput = container.querySelector('.ds-border-color');
+
+    function emitBorder() {
+      var w = parseInt(widthInput.value, 10) || 0;
+      var st = styleSelect.value;
+      if (w === 0 || st === 'none') {
+        onChange(null);
+      } else {
+        onChange(w + 'px ' + st + ' ' + colorInput.value);
+      }
+    }
+
+    widthInput.addEventListener('input', emitBorder);
+    styleSelect.addEventListener('change', emitBorder);
+    colorInput.addEventListener('input', emitBorder);
+
+    return container;
+  }
+
+  function borderSidesEditor(widget, onPropertyChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-border-sides-editor';
+
+    var style = widget.style || {};
+    var sides = ['Top', 'Right', 'Bottom', 'Left'];
+
+    // Toggle between uniform and per-side mode
+    var hasPerSide = style.borderTop || style.borderRight || style.borderBottom || style.borderLeft;
+
+    var toggleRow = document.createElement('div');
+    toggleRow.className = 'ds-style-row';
+    toggleRow.innerHTML =
+      '<label class="ds-style-label">Per Side</label>' +
+      '<label class="ds-toggle"><input type="checkbox"' + (hasPerSide ? ' checked' : '') + '><span class="ds-toggle-slider"></span></label>';
+
+    container.appendChild(toggleRow);
+
+    var sidesContainer = document.createElement('div');
+    sidesContainer.className = 'ds-border-sides-list';
+    sidesContainer.style.display = hasPerSide ? '' : 'none';
+
+    for (var i = 0; i < sides.length; i++) {
+      (function (side) {
+        var prop = 'border' + side;
+        var row = borderEditor(side, style[prop] || '', function (val) {
+          onPropertyChange(widget.id, 'style.' + prop, val);
+        });
+        sidesContainer.appendChild(row);
+      })(sides[i]);
+    }
+
+    container.appendChild(sidesContainer);
+
+    var toggle = toggleRow.querySelector('input[type="checkbox"]');
+    toggle.addEventListener('change', function () {
+      sidesContainer.style.display = this.checked ? '' : 'none';
+      if (!this.checked) {
+        // Clear per-side borders when switching back to uniform
+        for (var j = 0; j < sides.length; j++) {
+          onPropertyChange(widget.id, 'style.border' + sides[j], null);
+        }
+      }
+    });
+
+    return container;
+  }
+
+  // ── Box Shadow Editor ─────────────────────────────────────
+
+  function parseBoxShadow(val) {
+    if (!val) return { x: 0, y: 0, blur: 0, spread: 0, color: '#000000', inset: false };
+    var str = String(val);
+    var inset = str.indexOf('inset') !== -1;
+    if (inset) str = str.replace('inset', '').trim();
+    var m = str.match(/([-\d.]+)px\s+([-\d.]+)px\s+([-\d.]+)px\s+([-\d.]+)px\s+(#[0-9a-fA-F]+|rgb[a]?\([^)]+\))/);
+    if (m) {
+      var parsed = parseColor(m[5]);
+      return { x: parseFloat(m[1]), y: parseFloat(m[2]), blur: parseFloat(m[3]), spread: parseFloat(m[4]), color: parsed.hex, inset: inset };
+    }
+    // Try without spread
+    var m2 = str.match(/([-\d.]+)px\s+([-\d.]+)px\s+([-\d.]+)px\s+(#[0-9a-fA-F]+|rgb[a]?\([^)]+\))/);
+    if (m2) {
+      var parsed2 = parseColor(m2[4]);
+      return { x: parseFloat(m2[1]), y: parseFloat(m2[2]), blur: parseFloat(m2[3]), spread: 0, color: parsed2.hex, inset: inset };
+    }
+    return { x: 0, y: 0, blur: 0, spread: 0, color: '#000000', inset: false };
+  }
+
+  function boxShadowEditor(label, currentValue, onChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-style-row ds-style-compound ds-shadow-editor';
+
+    var parts = parseBoxShadow(currentValue);
+
+    container.innerHTML =
+      '<label class="ds-style-label">' + label + '</label>' +
+      '<div class="ds-box-shadow-control">' +
+        '<div class="ds-shadow-row">' +
+          '<input type="number" class="ds-shadow-input" data-part="x" value="' + parts.x + '" title="X offset" placeholder="X">' +
+          '<input type="number" class="ds-shadow-input" data-part="y" value="' + parts.y + '" title="Y offset" placeholder="Y">' +
+          '<input type="number" class="ds-shadow-input" data-part="blur" value="' + parts.blur + '" title="Blur" placeholder="Blur" min="0">' +
+          '<input type="number" class="ds-shadow-input" data-part="spread" value="' + parts.spread + '" title="Spread" placeholder="Spread">' +
+        '</div>' +
+        '<div class="ds-shadow-row">' +
+          '<input type="color" class="ds-color-swatch ds-shadow-color" value="' + parts.color + '">' +
+          '<label class="ds-shadow-inset-label"><input type="checkbox" class="ds-shadow-inset"' + (parts.inset ? ' checked' : '') + '> Inset</label>' +
+        '</div>' +
+      '</div>';
+
+    var inputs = container.querySelectorAll('.ds-shadow-input, .ds-shadow-color, .ds-shadow-inset');
+    for (var i = 0; i < inputs.length; i++) {
+      inputs[i].addEventListener('input', emitShadow);
+      inputs[i].addEventListener('change', emitShadow);
+    }
+
+    function emitShadow() {
+      var x = container.querySelector('[data-part="x"]').value || '0';
+      var y = container.querySelector('[data-part="y"]').value || '0';
+      var blur = container.querySelector('[data-part="blur"]').value || '0';
+      var spread = container.querySelector('[data-part="spread"]').value || '0';
+      var color = container.querySelector('.ds-shadow-color').value;
+      var inset = container.querySelector('.ds-shadow-inset').checked;
+      if (x === '0' && y === '0' && blur === '0' && spread === '0') {
+        onChange(null);
+        return;
+      }
+      var val = (inset ? 'inset ' : '') + x + 'px ' + y + 'px ' + blur + 'px ' + spread + 'px ' + color;
+      onChange(val);
+    }
+
+    return container;
+  }
+
+  // ── Background Image Picker ───────────────────────────────
+
+  var BG_SIZE_OPTIONS = ['cover', 'contain', 'auto', '100% 100%'];
+  var BG_POSITION_OPTIONS = ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right'];
+
+  function backgroundImagePicker(widget, onPropertyChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-bg-image-picker';
+    var style = widget.style || {};
+
+    var currentRef = style.backgroundImage || '';
+    // Strip url('...') wrapper to get raw ref
+    var rawRef = currentRef.replace(/^url\(['"]?/, '').replace(/['"]?\)$/, '');
+
+    var html = '<div class="ds-prop-group-title">Background Image</div>';
+
+    // Current value display
+    if (rawRef) {
+      var displayRef = rawRef.length > 30 ? '...' + rawRef.slice(-25) : rawRef;
+      html += '<div class="ds-prop-row"><span class="ds-prop-label">Current</span><span class="ds-prop-value" style="font-size:10px;opacity:0.7">' +
+        (typeof TSCore !== 'undefined' ? TSCore.escapeHtml(displayRef) : displayRef) + '</span></div>';
+    }
+
+    // Asset dropdown
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Image</label>' +
+      '<select class="ds-prop-input ds-bg-image-select">' +
+      '<option value="">— None —</option></select></div>';
+
+    // Browse button
+    html += '<div class="ds-prop-row"><label class="ds-prop-label"></label>' +
+      '<button class="ds-asset-browse-btn ds-bg-image-browse">Browse...</button></div>';
+
+    // Background size
+    var bgSize = style.backgroundSize || 'cover';
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Size</label>' +
+      '<select class="ds-prop-input ds-bg-size-select">';
+    for (var s = 0; s < BG_SIZE_OPTIONS.length; s++) {
+      html += '<option value="' + BG_SIZE_OPTIONS[s] + '"' + (bgSize === BG_SIZE_OPTIONS[s] ? ' selected' : '') + '>' + BG_SIZE_OPTIONS[s] + '</option>';
+    }
+    html += '</select></div>';
+
+    // Background position
+    var bgPos = style.backgroundPosition || 'center';
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Position</label>' +
+      '<select class="ds-prop-input ds-bg-pos-select">';
+    for (var p = 0; p < BG_POSITION_OPTIONS.length; p++) {
+      html += '<option value="' + BG_POSITION_OPTIONS[p] + '"' + (bgPos === BG_POSITION_OPTIONS[p] ? ' selected' : '') + '>' + BG_POSITION_OPTIONS[p] + '</option>';
+    }
+    html += '</select></div>';
+
+    // Overlay color (tint over the image)
+    html += '<div class="ds-bg-overlay-row"></div>';
+
+    container.innerHTML = html;
+
+    // Populate asset dropdown asynchronously
+    if (window.assetStore) {
+      window.assetStore.getAll(function (err, allAssets) {
+        var assets = (allAssets || []).filter(function (a) { return a.category === 'image'; });
+        var select = container.querySelector('.ds-bg-image-select');
+        if (!select) return;
+        for (var i = 0; i < assets.length; i++) {
+          var opt = document.createElement('option');
+          opt.value = '#asset:' + assets[i].id;
+          opt.textContent = assets[i].name;
+          if (rawRef === '#asset:' + assets[i].id) opt.selected = true;
+          select.appendChild(opt);
+        }
+      });
+    }
+
+    // Bind asset select
+    var assetSelect = container.querySelector('.ds-bg-image-select');
+    if (assetSelect) {
+      assetSelect.addEventListener('change', function () {
+        var ref = this.value;
+        if (!ref) {
+          onPropertyChange(widget.id, 'style.backgroundImage', null);
+          return;
+        }
+        // Resolve and set as url()
+        if (window.assetStore) {
+          window.assetStore.resolve(ref, function (url) {
+            onPropertyChange(widget.id, 'style.backgroundImage', 'url(' + (url || ref) + ')');
+          });
+        } else {
+          onPropertyChange(widget.id, 'style.backgroundImage', 'url(' + ref + ')');
+        }
+      });
+    }
+
+    // Bind browse button
+    var browseBtn = container.querySelector('.ds-bg-image-browse');
+    if (browseBtn) {
+      browseBtn.addEventListener('click', function () {
+        var fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.addEventListener('change', function () {
+          if (!this.files || !this.files[0]) return;
+          if (window.assetStore) {
+            window.assetStore.importFile(this.files[0], { category: 'image' }, function (err, assetId) {
+              if (err || !assetId) return;
+              window.assetStore.resolve('#asset:' + assetId, function (url) {
+                onPropertyChange(widget.id, 'style.backgroundImage', 'url(' + (url || '#asset:' + assetId) + ')');
+                // Update dropdown
+                var sel = container.querySelector('.ds-bg-image-select');
+                if (sel) {
+                  var opt = document.createElement('option');
+                  opt.value = '#asset:' + assetId;
+                  opt.textContent = fileInput.files[0].name;
+                  opt.selected = true;
+                  sel.appendChild(opt);
+                }
+              });
+            });
+          }
+        });
+        fileInput.click();
+      });
+    }
+
+    // Bind size select
+    var sizeSelect = container.querySelector('.ds-bg-size-select');
+    if (sizeSelect) {
+      sizeSelect.addEventListener('change', function () {
+        onPropertyChange(widget.id, 'style.backgroundSize', this.value);
+      });
+    }
+
+    // Bind position select
+    var posSelect = container.querySelector('.ds-bg-pos-select');
+    if (posSelect) {
+      posSelect.addEventListener('change', function () {
+        onPropertyChange(widget.id, 'style.backgroundPosition', this.value);
+      });
+    }
+
+    return container;
+  }
+
   // ── Checkbox Toggle ────────────────────────────────────────
 
   function toggleSwitch(label, currentValue, onChange) {
@@ -316,8 +629,20 @@
     frag.appendChild(rangeSlider('Padding', 0, 50, 1, widget.style.padding || 0, 'px', changeHandler('style.padding')));
     frag.appendChild(rangeSlider('Radius', 0, 50, 1, widget.style.borderRadius || 0, 'px', changeHandler('style.borderRadius')));
 
+    // Border
+    frag.appendChild(borderEditor('Border', widget.style.border, changeHandler('style.border')));
+    frag.appendChild(borderSidesEditor(widget, onPropertyChange));
+
+    // Box Shadow
+    frag.appendChild(boxShadowEditor('Box Shadow', widget.style.boxShadow || '', changeHandler('style.boxShadow')));
+
     // Text Shadow
     frag.appendChild(textShadowEditor('Text Shadow', widget.style.textShadow || '', changeHandler('style.textShadow')));
+
+    // Background Image (for container-type widgets)
+    if (widget.type === 'panel' || widget.type === 'zone' || widget.type === 'frame' || widget.type === 'narration' || widget.type === 'choices') {
+      frag.appendChild(backgroundImagePicker(widget, onPropertyChange));
+    }
 
     // Display section
     var dispHeader = document.createElement('div');
@@ -340,10 +665,16 @@
     rangeSlider: rangeSlider,
     alignmentButtons: alignmentButtons,
     textShadowEditor: textShadowEditor,
+    borderEditor: borderEditor,
+    borderSidesEditor: borderSidesEditor,
+    boxShadowEditor: boxShadowEditor,
+    backgroundImagePicker: backgroundImagePicker,
     toggleSwitch: toggleSwitch,
     numberInput: numberInput,
     buildStylePanel: buildStylePanel,
     parseColor: parseColor,
+    parseBorder: parseBorder,
+    parseBoxShadow: parseBoxShadow,
     hexToRgba: hexToRgba,
     FONT_LIST: FONT_LIST
   };

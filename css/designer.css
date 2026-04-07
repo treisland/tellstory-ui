@@ -2310,6 +2310,148 @@
   height: 22px;
 }
 
+/* ── Border Editor ────────────────────────────────────────── */
+
+.ds-border-control {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  align-items: center;
+}
+
+.ds-border-width {
+  width: 40px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+}
+
+.ds-border-style {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-size: 10px;
+  min-width: 0;
+}
+
+.ds-border-color {
+  width: 24px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.ds-border-sides-editor {
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  margin: 2px 0 4px 4px;
+}
+
+.ds-border-sides-list .ds-style-row {
+  padding: 2px 0;
+  min-height: 22px;
+}
+
+.ds-border-sides-list .ds-style-label {
+  min-width: 50px;
+  font-size: 10px;
+}
+
+/* ── Box Shadow Editor ────────────────────────────────────── */
+
+.ds-box-shadow-control {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.ds-shadow-row {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.ds-shadow-row .ds-shadow-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-shadow-inset-label {
+  font-size: 10px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ds-shadow-inset-label input {
+  width: 12px;
+  height: 12px;
+}
+
+/* ── Background Image Picker ──────────────────────────────── */
+
+.ds-bg-image-picker {
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+.ds-bg-image-picker .ds-prop-group-title {
+  margin-bottom: 4px;
+}
+
+.ds-bg-image-picker .ds-prop-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  min-height: 24px;
+}
+
+.ds-bg-image-picker .ds-prop-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  min-width: 60px;
+  flex-shrink: 0;
+}
+
+.ds-bg-image-picker .ds-prop-input {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-size: 11px;
+  min-width: 0;
+}
+
+.ds-bg-image-browse {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  border-radius: 3px;
+  padding: 3px 10px;
+  font-size: 10px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+.ds-bg-image-browse:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 .ds-toggle {
   position: relative;
   display: inline-block;

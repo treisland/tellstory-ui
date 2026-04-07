@@ -1613,7 +1613,14 @@
     'style.backdropFilter': function (el, v) { el.style.backdropFilter = v || ''; el.style.webkitBackdropFilter = v || ''; },
     'style.mixBlendMode': function (el, v) { el.style.mixBlendMode = v || ''; },
     'style.fontFamily': function (el, v) { el.style.fontFamily = v || ''; },
-    'style.boxShadow': function (el, v) { el.style.boxShadow = v || ''; }
+    'style.boxShadow': function (el, v) { el.style.boxShadow = v || ''; },
+    'style.borderTop': function (el, v) { el.style.borderTop = v || ''; },
+    'style.borderRight': function (el, v) { el.style.borderRight = v || ''; },
+    'style.borderBottom': function (el, v) { el.style.borderBottom = v || ''; },
+    'style.borderLeft': function (el, v) { el.style.borderLeft = v || ''; },
+    'style.backgroundImage': function (el, v) { el.style.backgroundImage = v || ''; if (v) { el.style.backgroundRepeat = 'no-repeat'; } },
+    'style.backgroundSize': function (el, v) { el.style.backgroundSize = v || 'cover'; },
+    'style.backgroundPosition': function (el, v) { el.style.backgroundPosition = v || 'center'; }
   };
 
   function liveUpdateWidgetDOM(widgetId, path, value) {

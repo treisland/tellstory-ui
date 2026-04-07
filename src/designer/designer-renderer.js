@@ -269,6 +269,16 @@
     if (style.filter) el.style.filter = style.filter;
     if (style.backdropFilter) { el.style.backdropFilter = style.backdropFilter; el.style.webkitBackdropFilter = style.backdropFilter; }
     if (style.mixBlendMode) el.style.mixBlendMode = style.mixBlendMode;
+    if (style.borderTop) el.style.borderTop = style.borderTop;
+    if (style.borderRight) el.style.borderRight = style.borderRight;
+    if (style.borderBottom) el.style.borderBottom = style.borderBottom;
+    if (style.borderLeft) el.style.borderLeft = style.borderLeft;
+    if (style.backgroundImage) {
+      el.style.backgroundImage = style.backgroundImage;
+      el.style.backgroundSize = style.backgroundSize || 'cover';
+      el.style.backgroundPosition = style.backgroundPosition || 'center';
+      el.style.backgroundRepeat = 'no-repeat';
+    }
     if (style.cssClass) el.classList.add(style.cssClass);
     if (!_editMode) el.style.overflow = 'hidden';
     el.style.boxSizing = 'border-box';
