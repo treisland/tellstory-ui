@@ -705,6 +705,15 @@
 
   // ── Public API ─────────────────────────────────────────────
 
+  // Re-render when a new story loads (storyId changes)
+  if (window.TSCore) {
+    window.TSCore.on('scene:loaded', function () {
+      _cachedAssets = [];
+      _searchText = '';
+      if (_container) render();
+    });
+  }
+
   window.designerAssetBrowser = {
     render: render,
     setupCanvasDrop: setupCanvasDrop,

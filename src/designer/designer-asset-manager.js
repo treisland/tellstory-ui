@@ -34,6 +34,17 @@
         _selectedAssets = {};
       });
     }
+
+    // Clear cache when a new story loads
+    if (window.TSCore) {
+      window.TSCore.on('scene:loaded', function () {
+        _cachedAssets = [];
+        _usageMap = {};
+        _searchText = '';
+        _selectedAssets = {};
+        _detailAssetId = null;
+      });
+    }
   }
 
   // ── Render ────────────────────────────────────────────────
