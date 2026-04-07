@@ -391,6 +391,56 @@
   color: var(--accent, #4A90D9);
 }
 
+/* ── Toolbar Dropdown Menus ─────────────────────────────────── */
+
+.ds-toolbar-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.ds-toolbar-menu-trigger.active {
+  background: var(--bg-hover, rgba(255,255,255,0.08));
+  border-color: var(--accent, #4A90D9);
+}
+
+.ds-toolbar-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  min-width: 180px;
+  background: var(--bg-panel, #1a1a2e);
+  border: 1px solid var(--border, rgba(255,255,255,0.1));
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  padding: 4px 0;
+  margin-top: 2px;
+}
+
+.ds-toolbar-dropdown-item {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  color: var(--text, #e0e0e0);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ds-toolbar-dropdown-item:hover {
+  background: var(--bg-hover, rgba(255,255,255,0.06));
+  color: var(--accent, #4A90D9);
+}
+
+.ds-toolbar-dropdown-sep {
+  height: 1px;
+  background: var(--border, rgba(255,255,255,0.08));
+  margin: 4px 8px;
+}
+
 /* ── Design Ideas ──────────────────────────────────────────── */
 
 .ds-ideas-popover {

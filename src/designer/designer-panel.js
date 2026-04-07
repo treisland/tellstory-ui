@@ -110,6 +110,9 @@
     // Frame layout button
     initFrameLayoutDropdown();
 
+    // Designer toolbar dropdown menus
+    initToolbarDropdowns();
+
     // Regenerate / Generate All buttons
     var regenBtn = document.getElementById('ds-regen-btn');
     if (regenBtn) regenBtn.addEventListener('click', function () { generateCurrentScene(); });
@@ -2075,6 +2078,57 @@
         };
         input.click();
       });
+    }
+  }
+
+  // ── Toolbar Dropdown Menus ──────────────────────────────
+
+  function initToolbarDropdowns() {
+    var menus = document.querySelectorAll('.ds-toolbar-menu');
+    for (var i = 0; i < menus.length; i++) {
+      (function (menu) {
+        var trigger = menu.querySelector('.ds-toolbar-menu-trigger');
+        var dropdown = menu.querySelector('.ds-toolbar-dropdown');
+        if (!trigger || !dropdown) return;
+
+        trigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var wasOpen = !dropdown.hidden;
+          // Close all dropdowns first
+          closeAllToolbarDropdowns();
+          if (!wasOpen) {
+            dropdown.hidden = false;
+            trigger.classList.add('active');
+          }
+        });
+
+        // Close dropdown when an item is clicked
+        var items = dropdown.querySelectorAll('.ds-toolbar-dropdown-item');
+        for (var j = 0; j < items.length; j++) {
+          items[j].addEventListener('click', function () {
+            dropdown.hidden = true;
+            trigger.classList.remove('active');
+          });
+        }
+      })(menus[i]);
+    }
+
+    // Close all dropdowns on outside click
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.ds-toolbar-menu')) {
+        closeAllToolbarDropdowns();
+      }
+    });
+  }
+
+  function closeAllToolbarDropdowns() {
+    var dropdowns = document.querySelectorAll('.ds-toolbar-dropdown');
+    for (var i = 0; i < dropdowns.length; i++) {
+      dropdowns[i].hidden = true;
+    }
+    var triggers = document.querySelectorAll('.ds-toolbar-menu-trigger');
+    for (var j = 0; j < triggers.length; j++) {
+      triggers[j].classList.remove('active');
     }
   }
 
