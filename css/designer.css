@@ -391,6 +391,106 @@
   color: var(--accent, #4A90D9);
 }
 
+/* ── Design Ideas ──────────────────────────────────────────── */
+
+.ds-ideas-popover {
+  position: absolute;
+  top: 40px;
+  right: 10px;
+  z-index: 1000;
+  background: var(--bg-panel, #1a1a2e);
+  border: 1px solid var(--border, rgba(255,255,255,0.1));
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  width: 320px;
+  max-height: 80vh;
+  overflow-y: auto;
+  animation: ds-card-fade-in 0.2s ease;
+}
+
+.ds-ideas-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary, #8892a8);
+}
+
+.ds-ideas-close {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.ds-ideas-close:hover {
+  color: var(--text);
+}
+
+.ds-ideas-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+}
+
+.ds-idea-card {
+  border: 1px solid var(--border, rgba(255,255,255,0.06));
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+  background: rgba(255,255,255,0.02);
+}
+
+.ds-idea-card:hover {
+  border-color: var(--accent, #4A90D9);
+  transform: scale(1.03);
+}
+
+.ds-idea-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0a0a14;
+  overflow: hidden;
+}
+
+.ds-idea-rect {
+  position: absolute;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+
+.ds-idea-rect-narration {
+  background: #4A90D9;
+}
+
+.ds-idea-rect-choices {
+  background: #FFD700;
+}
+
+.ds-idea-rect-character {
+  background: #00BCD4;
+}
+
+.ds-idea-name {
+  padding: 5px 8px;
+  font-size: 10px;
+  color: var(--text-secondary, #8892a8);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ── Designer Toolbar ──────────────────────────────────────── */
 
 .designer-toolbar {

@@ -508,7 +508,7 @@
     if (!styleDoc) return null;
 
     var meta = extractKnotMeta(parsedKnot);
-    var rules = window.designerStyleDoc ? window.designerStyleDoc.getEffectiveRules(meta.type) : styleDoc;
+    var rules = options.rules || (window.designerStyleDoc ? window.designerStyleDoc.getEffectiveRules(meta.type) : styleDoc);
     var inkContent = estimateInkContent(parsedKnot);
 
     var widgets = generateWidgets(knotName, meta, rules, inkContent);

@@ -121,6 +121,8 @@
           (result.errors.length > 0 ? ', ' + result.errors.length + ' error(s)' : ''));
       }
     });
+    var ideasBtn = document.getElementById('ds-ideas-btn');
+    if (ideasBtn) ideasBtn.addEventListener('click', function () { showDesignIdeas(); });
 
     // Play/Stop buttons
     if (dom.playBtn) {
@@ -2073,6 +2075,118 @@
         };
         input.click();
       });
+    }
+  }
+
+  // ── Design Ideas ────────────────────────────────────────
+
+  var _ideasPanel = null;
+
+  function showDesignIdeas() {
+    if (!_currentKnot || !window.designerIdeas) return;
+
+    var ideas = window.designerIdeas.generateIdeas(_currentKnot);
+    if (!ideas || ideas.length === 0) {
+      if (window.editor && window.editor.showToast) {
+        window.editor.showToast('No design ideas available for this scene');
+      }
+      return;
+    }
+
+    // Create or reuse ideas popover
+    var existing = document.querySelector('.ds-ideas-popover');
+    if (existing) { existing.remove(); return; } // toggle off
+
+    var popover = document.createElement('div');
+    popover.className = 'ds-ideas-popover';
+
+    var header = document.createElement('div');
+    header.className = 'ds-ideas-header';
+    header.innerHTML = '<span>Design Ideas</span><button class="ds-ideas-close">&times;</button>';
+    popover.appendChild(header);
+
+    header.querySelector('.ds-ideas-close').addEventListener('click', function () {
+      popover.remove();
+    });
+
+    var grid = document.createElement('div');
+    grid.className = 'ds-ideas-grid';
+
+    for (var i = 0; i < ideas.length; i++) {
+      var card = buildIdeaCard(ideas[i]);
+      grid.appendChild(card);
+    }
+
+    popover.appendChild(grid);
+
+    // Position near the Ideas button
+    var btn = document.getElementById('ds-ideas-btn');
+    if (btn && dom.designerCanvas) {
+      dom.designerCanvas.parentNode.appendChild(popover);
+    } else {
+      document.body.appendChild(popover);
+    }
+
+    // Close on outside click (deferred to avoid immediate close)
+    setTimeout(function () {
+      document.addEventListener('click', function closeIdeas(e) {
+        if (!popover.contains(e.target) && e.target.id !== 'ds-ideas-btn') {
+          popover.remove();
+          document.removeEventListener('click', closeIdeas);
+        }
+      });
+    }, 50);
+  }
+
+  function buildIdeaCard(idea) {
+    var card = document.createElement('div');
+    card.className = 'ds-idea-card';
+    card.title = idea.description;
+
+    // Mini-layout preview
+    var preview = document.createElement('div');
+    preview.className = 'ds-idea-preview';
+
+    var rects = window.designerIdeas.getPreviewRects(idea.recipe);
+    for (var r = 0; r < rects.length; r++) {
+      var block = document.createElement('div');
+      block.className = 'ds-idea-rect ds-idea-rect-' + rects[r].type;
+      block.style.left = rects[r].rect.x + '%';
+      block.style.top = rects[r].rect.y + '%';
+      block.style.width = rects[r].rect.w + '%';
+      block.style.height = rects[r].rect.h + '%';
+      preview.appendChild(block);
+    }
+    card.appendChild(preview);
+
+    // Name
+    var name = document.createElement('div');
+    name.className = 'ds-idea-name';
+    name.textContent = idea.name;
+    card.appendChild(name);
+
+    // Click to apply
+    card.addEventListener('click', function () {
+      applyIdea(idea);
+      var popover = document.querySelector('.ds-ideas-popover');
+      if (popover) popover.remove();
+    });
+
+    return card;
+  }
+
+  function applyIdea(idea) {
+    if (!_currentKnot || !idea || !idea.scene) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply idea: ' + idea.name);
+    }
+
+    window.designerData.applyGeneration(_currentKnot, idea.scene);
+    loadKnotScene(_currentKnot);
+
+    if (window.editor && window.editor.showToast) {
+      window.editor.showToast('Applied: ' + idea.name);
     }
   }
 
