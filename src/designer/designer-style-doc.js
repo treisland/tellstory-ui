@@ -563,6 +563,142 @@
         return rects;
       },
       choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'diagonal-split': {
+      name: 'Diagonal Split',
+      description: 'Angled panel borders for action sequences',
+      panels: function (n) {
+        var count = Math.min(n, 4);
+        var rects = [];
+        var g = 1.5;
+        var pw = (96 - g * (count - 1)) / count;
+        for (var i = 0; i < count; i++) {
+          rects.push({
+            x: 2 + i * (pw + g), y: 2, w: pw, h: 68,
+            clipPath: i % 2 === 0 ? 'polygon(0 0, 100% 0, 85% 100%, 0% 100%)' : 'polygon(15% 0, 100% 0, 100% 100%, 0% 100%)'
+          });
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'inset': {
+      name: 'Inset Panel',
+      description: 'Large panel with small inset overlay (flashback/reaction)',
+      panels: function (n) {
+        var rects = [{ x: 2, y: 2, w: 96, h: 68 }];
+        if (n >= 2) rects.push({ x: 65, y: 5, w: 30, h: 28, zOffset: 5, border: '3px solid #ffffff' });
+        if (n >= 3) rects.push({ x: 5, y: 42, w: 28, h: 26, zOffset: 5, border: '3px solid #ffffff' });
+        return rects;
+      },
+      choiceRect: { x: 20, y: 74, w: 60, h: 24 }
+    },
+    'widescreen': {
+      name: 'Widescreen Strip',
+      description: 'Ultra-wide panels for panoramic moments',
+      panels: function (n) {
+        var count = Math.min(n, 3);
+        var g = 1.5;
+        var ph = (68 - g * (count - 1)) / count;
+        var rects = [];
+        for (var i = 0; i < count; i++) {
+          rects.push({ x: 2, y: 2 + i * (ph + g), w: 96, h: ph });
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'tall-sidebar': {
+      name: 'Tall + Sidebar',
+      description: 'Full-height panel with stacked squares beside it',
+      panels: function (n) {
+        var g = 1.5;
+        var sideCount = Math.min(Math.max(n - 1, 2), 3);
+        var sh = (68 - g * (sideCount - 1)) / sideCount;
+        var rects = [{ x: 2, y: 2, w: 62, h: 68 }];
+        for (var i = 0; i < sideCount; i++) {
+          rects.push({ x: 66, y: 2 + i * (sh + g), w: 32, h: sh });
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'irregular': {
+      name: 'Irregular Grid',
+      description: 'Deliberately unequal panels for visual variety',
+      panels: function (n) {
+        if (n <= 2) {
+          return [
+            { x: 2, y: 2, w: 58, h: 68 },
+            { x: 62, y: 2, w: 36, h: 68 }
+          ];
+        }
+        if (n === 3) {
+          return [
+            { x: 2, y: 2, w: 58, h: 68 },
+            { x: 62, y: 2, w: 36, h: 33 },
+            { x: 62, y: 37, w: 36, h: 33 }
+          ];
+        }
+        return [
+          { x: 2, y: 2, w: 58, h: 38 },
+          { x: 62, y: 2, w: 36, h: 38 },
+          { x: 2, y: 42, w: 36, h: 28 },
+          { x: 40, y: 42, w: 58, h: 28 }
+        ];
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'cascading': {
+      name: 'Cascading',
+      description: 'Overlapping panels like scattered photos',
+      panels: function (n) {
+        var count = Math.min(n, 4);
+        var rects = [];
+        var offsets = [
+          { x: 5, y: 3, w: 45, h: 42, transform: 'rotate(-2deg)' },
+          { x: 48, y: 5, w: 48, h: 40, transform: 'rotate(1.5deg)' },
+          { x: 8, y: 38, w: 46, h: 34, transform: 'rotate(1deg)' },
+          { x: 50, y: 36, w: 44, h: 36, transform: 'rotate(-1.5deg)' }
+        ];
+        for (var i = 0; i < count; i++) {
+          rects.push(offsets[i] || offsets[i % offsets.length]);
+        }
+        return rects;
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
+    },
+    'full-bleed': {
+      name: 'Full Bleed',
+      description: 'Edge-to-edge panel with no borders',
+      panels: function (n) {
+        return [{ x: 0, y: 0, w: 100, h: 72, border: 'none', borderRadius: 0 }];
+      },
+      choiceRect: { x: 20, y: 76, w: 60, h: 22 }
+    },
+    'manga-flow': {
+      name: 'Manga Flow',
+      description: 'Right-to-left panel reading order',
+      panels: function (n) {
+        var count = Math.min(n, 4);
+        var g = 1.5;
+        if (count <= 2) {
+          var pw = (96 - g) / 2;
+          return [
+            { x: 2 + pw + g, y: 2, w: pw, h: 68 },
+            { x: 2, y: 2, w: pw, h: 68 }
+          ];
+        }
+        var pw2 = (96 - g) / 2;
+        var ph = (68 - g) / 2;
+        return [
+          { x: 2 + pw2 + g, y: 2, w: pw2, h: ph },
+          { x: 2, y: 2, w: pw2, h: ph },
+          { x: 2 + pw2 + g, y: 2 + ph + g, w: pw2, h: ph },
+          { x: 2, y: 2 + ph + g, w: pw2, h: ph }
+        ];
+      },
+      choiceRect: { x: 15, y: 74, w: 70, h: 24 }
     }
   };
 
@@ -725,9 +861,10 @@
     if (paragraphCount <= 1) return 'splash-page';
     if (paragraphCount === 2) return '2-tall';
     if (paragraphCount === 3) return '3-strip';
-    if (paragraphCount <= 4) return '2x2-grid';
-    if (paragraphCount <= 5) return 'top-wide';
-    return '2x2-grid';
+    if (paragraphCount === 4) return '2x2-grid';
+    if (paragraphCount === 5) return 'top-wide';
+    if (paragraphCount === 6) return 'irregular';
+    return 'tall-sidebar';
   }
 
   // ── Theme Colors ──────────────────────────────────────────
@@ -998,6 +1135,181 @@
           { name: 'Narration', rect: { x: 5, y: 72, w: 60, h: 26 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['narration'] },
           { name: 'Choices', rect: { x: 68, y: 72, w: 30, h: 26 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
         ]
+      },
+      'splash-text': {
+        name: 'Splash + Text Bar',
+        description: 'Full-bleed splash panel with narration bar overlay',
+        zones: [
+          { name: 'Splash', rect: { x: 0, y: 0, w: 100, h: 100 }, layout: { direction: 'column', gap: 0, align: 'stretch' }, contains: ['frame', 'sprite'] },
+          { name: 'Text Bar', rect: { x: 5, y: 68, w: 90, h: 30 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speech-bubble', 'narration', 'choices'] }
+        ]
+      },
+      'manga': {
+        name: 'Manga',
+        description: 'Right-to-left panels, manga style',
+        zones: [
+          { name: 'Panels', rect: { x: 0, y: 0, w: 100, h: 72 }, layout: { direction: 'row-reverse', gap: 1.5, align: 'stretch', wrap: true }, contains: ['speech-bubble', 'frame'] },
+          { name: 'Choices', rect: { x: 15, y: 74, w: 70, h: 24 }, layout: { direction: 'row-reverse', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      }
+    },
+    'manga': {
+      'standard': {
+        name: 'Standard',
+        description: 'Right-to-left panels with choices below',
+        zones: [
+          { name: 'Panels', rect: { x: 0, y: 0, w: 100, h: 72 }, layout: { direction: 'row-reverse', gap: 0, align: 'stretch', wrap: true }, contains: ['speech-bubble', 'frame'] },
+          { name: 'Choices', rect: { x: 15, y: 74, w: 70, h: 24 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      },
+      'vertical-scroll': {
+        name: 'Webtoon / Vertical',
+        description: 'Long vertical scroll format',
+        zones: [
+          { name: 'Panels', rect: { x: 10, y: 2, w: 80, h: 96 }, layout: { direction: 'column', gap: 0, align: 'stretch' }, contains: ['speech-bubble', 'frame', 'choices'] }
+        ]
+      },
+      'splash-action': {
+        name: 'Splash Action',
+        description: 'Full page for dramatic reveals',
+        zones: [
+          { name: 'Page', rect: { x: 0, y: 0, w: 100, h: 80 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['frame', 'speech-bubble', 'sprite'] },
+          { name: 'Footer', rect: { x: 10, y: 82, w: 80, h: 16 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      }
+    },
+    'storybook': {
+      'standard': {
+        name: 'Standard',
+        description: 'Illustration above, text below',
+        zones: [
+          { name: 'Illustration', rect: { x: 5, y: 3, w: 90, h: 55 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['sprite'] },
+          { name: 'Text', rect: { x: 5, y: 58, w: 90, h: 40 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      },
+      'side-illustration': {
+        name: 'Side Illustration',
+        description: 'Illustration left, text right',
+        zones: [
+          { name: 'Illustration', rect: { x: 2, y: 2, w: 45, h: 96 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['sprite'] },
+          { name: 'Text', rect: { x: 50, y: 5, w: 48, h: 90 }, layout: { direction: 'column', gap: 3, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      },
+      'full-page': {
+        name: 'Full Page',
+        description: 'Text overlaid on full illustration',
+        zones: [
+          { name: 'Page', rect: { x: 0, y: 0, w: 100, h: 100 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['sprite'] },
+          { name: 'Caption', rect: { x: 15, y: 70, w: 70, h: 28 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      }
+    },
+    'chat': {
+      'standard': {
+        name: 'Standard',
+        description: 'Messages with quick-reply buttons below',
+        zones: [
+          { name: 'Chat Area', rect: { x: 2, y: 2, w: 96, h: 68 }, layout: { direction: 'column', gap: 1.5, align: 'flex-start' }, contains: ['sprite', 'speaker', 'narration'] },
+          { name: 'Quick Replies', rect: { x: 2, y: 72, w: 96, h: 26 }, layout: { direction: 'row', gap: 1, align: 'center', wrap: true }, contains: ['choices'] }
+        ]
+      },
+      'fullscreen': {
+        name: 'Fullscreen Chat',
+        description: 'Messages fill the entire canvas',
+        zones: [
+          { name: 'Chat', rect: { x: 2, y: 2, w: 96, h: 96 }, layout: { direction: 'column', gap: 1.5, align: 'flex-start' }, contains: ['sprite', 'speaker', 'narration', 'choices'] }
+        ]
+      },
+      'group-chat': {
+        name: 'Group Chat',
+        description: 'Avatar sidebar with message stream',
+        zones: [
+          { name: 'Avatars', rect: { x: 0, y: 0, w: 12, h: 70 }, layout: { direction: 'column', gap: 1, align: 'center' }, contains: ['sprite'] },
+          { name: 'Messages', rect: { x: 12, y: 0, w: 88, h: 70 }, layout: { direction: 'column', gap: 1.5, align: 'flex-start' }, contains: ['speaker', 'narration'] },
+          { name: 'Input', rect: { x: 2, y: 72, w: 96, h: 26 }, layout: { direction: 'row', gap: 1, align: 'center', wrap: true }, contains: ['choices'] }
+        ]
+      }
+    },
+    'rpg': {
+      'standard': {
+        name: 'Standard',
+        description: 'Portrait corner with dialogue box',
+        zones: [
+          { name: 'Scene', rect: { x: 0, y: 0, w: 100, h: 65 }, layout: { direction: 'row', gap: 0, align: 'flex-end' }, contains: ['sprite'] },
+          { name: 'Dialogue', rect: { x: 0, y: 65, w: 100, h: 35 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      },
+      'sidebar-stats': {
+        name: 'Sidebar Stats',
+        description: 'Side panel for character info, main dialogue area',
+        zones: [
+          { name: 'Portrait', rect: { x: 0, y: 0, w: 22, h: 100 }, layout: { direction: 'column', gap: 2, align: 'center' }, contains: ['sprite', 'speaker'] },
+          { name: 'Main', rect: { x: 22, y: 0, w: 78, h: 65 }, layout: { direction: 'column', gap: 0, align: 'stretch' }, contains: [] },
+          { name: 'Dialogue', rect: { x: 22, y: 65, w: 78, h: 35 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['narration', 'choices'] }
+        ]
+      },
+      'top-hud': {
+        name: 'Top HUD',
+        description: 'Status bar at top, full scene below',
+        zones: [
+          { name: 'HUD', rect: { x: 0, y: 0, w: 100, h: 8 }, layout: { direction: 'row', gap: 2, align: 'center' }, contains: ['speaker'] },
+          { name: 'Scene', rect: { x: 0, y: 8, w: 100, h: 58 }, layout: { direction: 'row', gap: 0, align: 'flex-end' }, contains: ['sprite'] },
+          { name: 'Dialogue', rect: { x: 5, y: 68, w: 90, h: 30 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['narration', 'choices'] }
+        ]
+      }
+    },
+    'newspaper': {
+      'standard': {
+        name: 'Standard',
+        description: 'Headline, body, footer',
+        zones: [
+          { name: 'Headline', rect: { x: 3, y: 2, w: 94, h: 14 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['speaker'] },
+          { name: 'Body', rect: { x: 3, y: 17, w: 94, h: 55 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['narration'] },
+          { name: 'Footer', rect: { x: 3, y: 74, w: 94, h: 24 }, layout: { direction: 'row', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      },
+      'two-column': {
+        name: 'Two Column',
+        description: 'Newspaper-style two columns with headline',
+        zones: [
+          { name: 'Headline', rect: { x: 3, y: 2, w: 94, h: 14 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['speaker'] },
+          { name: 'Left Column', rect: { x: 3, y: 17, w: 46, h: 55 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['narration'] },
+          { name: 'Right Column', rect: { x: 51, y: 17, w: 46, h: 55 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['sprite'] },
+          { name: 'Footer', rect: { x: 3, y: 74, w: 94, h: 24 }, layout: { direction: 'row', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
+      },
+      'broadsheet': {
+        name: 'Broadsheet',
+        description: 'Full-width text with minimal chrome',
+        zones: [
+          { name: 'Page', rect: { x: 8, y: 5, w: 84, h: 90 }, layout: { direction: 'column', gap: 3, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      }
+    },
+    'screenplay': {
+      'standard': {
+        name: 'Standard',
+        description: 'Centered script page',
+        zones: [
+          { name: 'Page', rect: { x: 15, y: 5, w: 70, h: 90 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      },
+      'wide': {
+        name: 'Wide Format',
+        description: 'Wider page with smaller margins',
+        zones: [
+          { name: 'Page', rect: { x: 8, y: 5, w: 84, h: 90 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+        ]
+      },
+      'dual-dialogue': {
+        name: 'Dual Dialogue',
+        description: 'Two columns for simultaneous speakers',
+        zones: [
+          { name: 'Header', rect: { x: 15, y: 5, w: 70, h: 10 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['speaker'] },
+          { name: 'Left Speaker', rect: { x: 8, y: 18, w: 42, h: 52 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['narration'] },
+          { name: 'Right Speaker', rect: { x: 52, y: 18, w: 42, h: 52 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: [] },
+          { name: 'Actions', rect: { x: 15, y: 72, w: 70, h: 26 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+        ]
       }
     }
   };
@@ -1056,13 +1368,587 @@
     };
   }
 
+  // ── New Preset Factories ───────────────────────────────────
+
+  function createMangaPreset() {
+    return {
+      version: 1,
+      preset: 'manga',
+      name: 'Manga',
+      description: 'Right-to-left panels, large character art, screentone aesthetics.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: {
+        mode: 'per-paragraph',
+        rect: { x: 5, y: 5, w: 90, h: 88 },
+        style: {
+          backgroundColor: 'rgba(255, 255, 255, 0.95)',
+          borderRadius: 0,
+          fontSize: 15,
+          color: '#000000',
+          padding: 12,
+          fontFamily: '"Noto Sans JP", "Segoe UI", sans-serif',
+          lineHeight: '1.6',
+          border: '2px solid #000000'
+        },
+        zIndex: 10,
+        props: {}
+      },
+
+      speaker: {
+        show: true,
+        rect: { x: 5, y: 0, w: 20, h: 5 },
+        style: {
+          backgroundColor: '#000000',
+          borderRadius: 0,
+          fontSize: 11,
+          fontWeight: '800',
+          color: '#ffffff',
+          padding: 3,
+          textTransform: 'uppercase',
+          letterSpacing: '1px',
+          fontFamily: '"Noto Sans JP", "Segoe UI", sans-serif'
+        },
+        zIndex: 11
+      },
+
+      characters: {
+        layout: 'single-speaker',
+        maxSlots: 1,
+        positions: [
+          { rect: { x: 5, y: 5, w: 40, h: 65 }, flipX: false }
+        ]
+      },
+
+      choices: {
+        rect: { x: 15, y: 74, w: 70, h: 24 },
+        style: { fontSize: 14, color: '#000000' },
+        layout: 'vertical',
+        buttonStyle: {
+          backgroundColor: '#ffffff',
+          borderRadius: 0,
+          border: '2px solid #000000',
+          padding: 10,
+          fontWeight: '700'
+        },
+        mode: 'buttons',
+        zIndex: 20
+      },
+
+      background: {
+        fallbackColor: '#f5f5f0',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"Noto Sans JP", "Segoe UI", sans-serif',
+        narrationFontSize: 15,
+        speakerFontSize: 11,
+        choiceFontSize: 14
+      },
+
+      transitions: {
+        defaultTransition: 'fade',
+        defaultDurationMs: 150,
+        enterSequence: 'staggered',
+        staggerDelayMs: 100
+      },
+
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Panels', rect: { x: 0, y: 0, w: 100, h: 72 }, layout: { direction: 'row-reverse', gap: 0, align: 'stretch', wrap: true }, contains: ['speech-bubble', 'frame'] },
+        { name: 'Choices', rect: { x: 15, y: 74, w: 70, h: 24 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['choices'] }
+      ]
+    };
+  }
+
+  function createStorybookPreset() {
+    return {
+      version: 1,
+      preset: 'storybook',
+      name: 'Storybook',
+      description: 'Large illustration area with text below, decorative page feel.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: {
+        rect: { x: 8, y: 62, w: 84, h: 34 },
+        style: {
+          backgroundColor: 'rgba(245, 237, 214, 0.95)',
+          borderRadius: 6,
+          fontSize: 18,
+          color: '#3b2f1e',
+          padding: 20,
+          fontFamily: '"Caveat", "Patrick Hand", cursive, serif',
+          lineHeight: '1.9',
+          textAlign: 'center',
+          border: '1px solid rgba(120, 80, 40, 0.2)'
+        },
+        binding: { source: 'passage', paragraphRange: [0, -1] },
+        zIndex: 10,
+        props: { autoScroll: true }
+      },
+
+      speaker: {
+        show: true,
+        rect: { x: 30, y: 57, w: 40, h: 5 },
+        style: {
+          backgroundColor: 'rgba(120, 80, 40, 0.85)',
+          borderRadius: 10,
+          fontSize: 13,
+          fontWeight: '600',
+          color: '#f5edd6',
+          padding: 4,
+          textAlign: 'center',
+          fontFamily: '"Caveat", cursive, serif'
+        },
+        zIndex: 11
+      },
+
+      characters: {
+        layout: 'single-speaker',
+        maxSlots: 1,
+        positions: [
+          { rect: { x: 30, y: 5, w: 40, h: 50 }, flipX: false }
+        ]
+      },
+
+      choices: {
+        rect: { x: 20, y: 70, w: 60, h: 26 },
+        style: { fontSize: 16, color: '#3b2f1e' },
+        layout: 'vertical',
+        buttonStyle: {
+          backgroundColor: 'rgba(255, 248, 230, 0.9)',
+          borderRadius: 8,
+          border: '1px solid rgba(120, 80, 40, 0.3)',
+          padding: 12,
+          textAlign: 'center',
+          fontFamily: '"Caveat", cursive, serif'
+        },
+        mode: 'buttons',
+        zIndex: 20
+      },
+
+      background: {
+        fallbackColor: '#f5edd6',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"Caveat", "Patrick Hand", cursive, serif',
+        narrationFontSize: 18,
+        speakerFontSize: 13,
+        choiceFontSize: 16
+      },
+
+      transitions: {
+        defaultTransition: 'fade',
+        defaultDurationMs: 500,
+        enterSequence: 'staggered',
+        staggerDelayMs: 200
+      },
+
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Illustration', rect: { x: 5, y: 3, w: 90, h: 55 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['sprite'] },
+        { name: 'Text', rect: { x: 5, y: 58, w: 90, h: 40 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+      ]
+    };
+  }
+
+  function createChatPreset() {
+    return {
+      version: 1,
+      preset: 'chat',
+      name: 'Chat / Messenger',
+      description: 'Message bubbles with character avatars, phone-style interface.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: {
+        rect: { x: 12, y: 8, w: 76, h: 60 },
+        style: {
+          backgroundColor: 'rgba(0, 132, 255, 0.9)',
+          borderRadius: 18,
+          fontSize: 15,
+          color: '#ffffff',
+          padding: 14,
+          fontFamily: '"SF Pro Text", "Segoe UI", -apple-system, sans-serif',
+          lineHeight: '1.5'
+        },
+        binding: { source: 'passage', paragraphRange: [0, -1] },
+        zIndex: 10,
+        props: { autoScroll: true }
+      },
+
+      speaker: {
+        show: true,
+        rect: { x: 12, y: 3, w: 30, h: 5 },
+        style: {
+          backgroundColor: 'transparent',
+          borderRadius: 0,
+          fontSize: 11,
+          fontWeight: '600',
+          color: '#8e8e93',
+          padding: 2,
+          fontFamily: '"SF Pro Text", "Segoe UI", sans-serif'
+        },
+        zIndex: 11
+      },
+
+      characters: {
+        layout: 'single-speaker',
+        maxSlots: 1,
+        positions: [
+          { rect: { x: 2, y: 12, w: 8, h: 11 }, flipX: false }
+        ]
+      },
+
+      choices: {
+        rect: { x: 5, y: 72, w: 90, h: 25 },
+        style: { fontSize: 14, color: '#0084ff' },
+        layout: 'horizontal',
+        buttonStyle: {
+          backgroundColor: '#ffffff',
+          borderRadius: 20,
+          border: '1.5px solid #0084ff',
+          padding: 10,
+          textAlign: 'center',
+          fontFamily: '"SF Pro Text", "Segoe UI", sans-serif'
+        },
+        mode: 'buttons',
+        zIndex: 20
+      },
+
+      background: {
+        fallbackColor: '#f0f0f0',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"SF Pro Text", "Segoe UI", -apple-system, sans-serif',
+        narrationFontSize: 15,
+        speakerFontSize: 11,
+        choiceFontSize: 14
+      },
+
+      transitions: {
+        defaultTransition: 'fade',
+        defaultDurationMs: 200,
+        enterSequence: 'staggered',
+        staggerDelayMs: 80
+      },
+
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Chat Area', rect: { x: 2, y: 2, w: 96, h: 68 }, layout: { direction: 'column', gap: 1.5, align: 'flex-start' }, contains: ['sprite', 'speaker', 'narration'] },
+        { name: 'Quick Replies', rect: { x: 2, y: 72, w: 96, h: 26 }, layout: { direction: 'row', gap: 1, align: 'center', wrap: true }, contains: ['choices'] }
+      ]
+    };
+  }
+
+  function createRPGPreset() {
+    return {
+      version: 1,
+      preset: 'rpg',
+      name: 'RPG / Game UI',
+      description: 'Character portrait, dialogue box, fantasy UI frame aesthetic.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: {
+        rect: { x: 22, y: 70, w: 76, h: 28 },
+        style: {
+          backgroundColor: 'rgba(15, 12, 30, 0.94)',
+          borderRadius: 4,
+          fontSize: 16,
+          color: '#e0dcc8',
+          padding: 16,
+          fontFamily: '"Merriweather", "Georgia", serif',
+          lineHeight: '1.7',
+          border: '2px solid rgba(180, 150, 80, 0.6)',
+          boxShadow: 'inset 0 0 20px rgba(0,0,0,0.3)'
+        },
+        binding: { source: 'passage', paragraphRange: [0, -1] },
+        zIndex: 10,
+        props: { autoScroll: true }
+      },
+
+      speaker: {
+        show: true,
+        rect: { x: 24, y: 65, w: 25, h: 5 },
+        style: {
+          backgroundColor: 'rgba(120, 90, 30, 0.9)',
+          borderRadius: 2,
+          fontSize: 12,
+          fontWeight: '700',
+          color: '#f5e6b8',
+          padding: 4,
+          fontFamily: '"Merriweather", serif',
+          border: '1px solid rgba(180, 150, 80, 0.5)'
+        },
+        zIndex: 11
+      },
+
+      characters: {
+        layout: 'single-speaker',
+        maxSlots: 1,
+        positions: [
+          { rect: { x: 1, y: 55, w: 20, h: 43 }, flipX: false }
+        ]
+      },
+
+      choices: {
+        rect: { x: 22, y: 70, w: 76, h: 28 },
+        style: { fontSize: 15, color: '#e0dcc8' },
+        layout: 'vertical',
+        buttonStyle: {
+          backgroundColor: 'rgba(25, 20, 45, 0.9)',
+          borderRadius: 2,
+          border: '1px solid rgba(180, 150, 80, 0.4)',
+          padding: 12,
+          fontFamily: '"Merriweather", serif'
+        },
+        mode: 'buttons',
+        zIndex: 20
+      },
+
+      background: {
+        fallbackColor: '#0a0812',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"Merriweather", "Georgia", serif',
+        narrationFontSize: 16,
+        speakerFontSize: 12,
+        choiceFontSize: 15
+      },
+
+      transitions: {
+        defaultTransition: 'fade',
+        defaultDurationMs: 250,
+        enterSequence: 'staggered',
+        staggerDelayMs: 150
+      },
+
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Scene', rect: { x: 0, y: 0, w: 100, h: 65 }, layout: { direction: 'row', gap: 0, align: 'flex-end' }, contains: ['sprite'] },
+        { name: 'Dialogue', rect: { x: 0, y: 65, w: 100, h: 35 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+      ]
+    };
+  }
+
+  function createNewspaperPreset() {
+    return {
+      version: 1,
+      preset: 'newspaper',
+      name: 'Newspaper',
+      description: 'Multi-column text layout with headlines and pull-quotes.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: {
+        rect: { x: 5, y: 16, w: 90, h: 55 },
+        style: {
+          backgroundColor: 'rgba(255, 252, 245, 0.98)',
+          borderRadius: 0,
+          fontSize: 14,
+          color: '#1a1a1a',
+          padding: 20,
+          fontFamily: '"Libre Baskerville", "Georgia", serif',
+          lineHeight: '1.7',
+          textAlign: 'justify',
+          borderTop: '2px solid #1a1a1a',
+          borderBottom: '1px solid #cccccc'
+        },
+        binding: { source: 'passage', paragraphRange: [0, -1] },
+        zIndex: 10,
+        props: { autoScroll: true }
+      },
+
+      speaker: {
+        show: true,
+        rect: { x: 5, y: 2, w: 90, h: 14 },
+        style: {
+          backgroundColor: 'transparent',
+          borderRadius: 0,
+          fontSize: 28,
+          fontWeight: '900',
+          color: '#1a1a1a',
+          padding: 8,
+          fontFamily: '"Playfair Display", "Georgia", serif',
+          textAlign: 'center',
+          textTransform: 'uppercase',
+          letterSpacing: '2px',
+          borderBottom: '3px double #1a1a1a'
+        },
+        zIndex: 11
+      },
+
+      characters: {
+        layout: 'single-speaker',
+        maxSlots: 0,
+        positions: []
+      },
+
+      choices: {
+        rect: { x: 5, y: 74, w: 90, h: 24 },
+        style: { fontSize: 13, color: '#1a1a1a' },
+        layout: 'horizontal',
+        buttonStyle: {
+          backgroundColor: '#ffffff',
+          borderRadius: 0,
+          border: '1px solid #1a1a1a',
+          padding: 10,
+          fontFamily: '"Libre Baskerville", serif',
+          textAlign: 'center'
+        },
+        mode: 'buttons',
+        zIndex: 20
+      },
+
+      background: {
+        fallbackColor: '#f5f0e0',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"Libre Baskerville", "Georgia", serif',
+        narrationFontSize: 14,
+        speakerFontSize: 28,
+        choiceFontSize: 13
+      },
+
+      transitions: {
+        defaultTransition: 'none',
+        defaultDurationMs: 0,
+        enterSequence: 'simultaneous',
+        staggerDelayMs: 0
+      },
+
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Headline', rect: { x: 3, y: 2, w: 94, h: 14 }, layout: { direction: 'column', gap: 0, align: 'center' }, contains: ['speaker'] },
+        { name: 'Body', rect: { x: 3, y: 17, w: 94, h: 55 }, layout: { direction: 'column', gap: 2, align: 'stretch' }, contains: ['narration'] },
+        { name: 'Footer', rect: { x: 3, y: 74, w: 94, h: 24 }, layout: { direction: 'row', gap: 1, align: 'stretch' }, contains: ['choices'] }
+      ]
+    };
+  }
+
+  function createScreenplayPreset() {
+    return {
+      version: 1,
+      preset: 'screenplay',
+      name: 'Screenplay',
+      description: 'Script format: wide margins, centered dialogue, Courier font.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: {
+        rect: { x: 20, y: 20, w: 60, h: 50 },
+        style: {
+          backgroundColor: 'rgba(255, 255, 255, 0.98)',
+          borderRadius: 0,
+          fontSize: 14,
+          color: '#000000',
+          padding: 24,
+          fontFamily: '"Courier Prime", "Courier New", monospace',
+          lineHeight: '2.0',
+          textAlign: 'left'
+        },
+        binding: { source: 'passage', paragraphRange: [0, -1] },
+        zIndex: 10,
+        props: { autoScroll: true }
+      },
+
+      speaker: {
+        show: true,
+        rect: { x: 35, y: 14, w: 30, h: 6 },
+        style: {
+          backgroundColor: 'transparent',
+          borderRadius: 0,
+          fontSize: 14,
+          fontWeight: '400',
+          color: '#000000',
+          padding: 4,
+          fontFamily: '"Courier Prime", "Courier New", monospace',
+          textTransform: 'uppercase',
+          textAlign: 'center',
+          letterSpacing: '1px'
+        },
+        zIndex: 11
+      },
+
+      characters: {
+        layout: 'single-speaker',
+        maxSlots: 0,
+        positions: []
+      },
+
+      choices: {
+        rect: { x: 20, y: 72, w: 60, h: 26 },
+        style: { fontSize: 13, color: '#000000' },
+        layout: 'vertical',
+        buttonStyle: {
+          backgroundColor: '#ffffff',
+          borderRadius: 0,
+          border: '1px solid #cccccc',
+          padding: 8,
+          fontFamily: '"Courier Prime", "Courier New", monospace',
+          textAlign: 'left'
+        },
+        mode: 'buttons',
+        zIndex: 20
+      },
+
+      background: {
+        fallbackColor: '#e8e4dc',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"Courier Prime", "Courier New", monospace',
+        narrationFontSize: 14,
+        speakerFontSize: 14,
+        choiceFontSize: 13
+      },
+
+      transitions: {
+        defaultTransition: 'none',
+        defaultDurationMs: 0,
+        enterSequence: 'simultaneous',
+        staggerDelayMs: 0
+      },
+
+      knotTypeOverrides: {},
+
+      zones: [
+        { name: 'Page', rect: { x: 15, y: 5, w: 70, h: 90 }, layout: { direction: 'column', gap: 1, align: 'stretch' }, contains: ['speaker', 'narration', 'choices'] }
+      ]
+    };
+  }
+
   var PRESETS = {
     'blank': createBlankPreset,
     'visual-novel': createVisualNovelPreset,
     'comic': createComicPreset,
+    'manga': createMangaPreset,
     'text-adventure': createTextAdventurePreset,
     'point-and-click': createPointAndClickPreset,
-    'cinematic': createCinematicPreset
+    'cinematic': createCinematicPreset,
+    'storybook': createStorybookPreset,
+    'chat': createChatPreset,
+    'rpg': createRPGPreset,
+    'newspaper': createNewspaperPreset,
+    'screenplay': createScreenplayPreset
   };
 
   function getPresetList() {

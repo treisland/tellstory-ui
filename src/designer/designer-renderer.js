@@ -279,6 +279,8 @@
       el.style.backgroundPosition = style.backgroundPosition || 'center';
       el.style.backgroundRepeat = 'no-repeat';
     }
+    if (style.clipPath) el.style.clipPath = style.clipPath;
+    if (style.transform) el.style.transform = style.transform;
     if (style.cssClass) el.classList.add(style.cssClass);
     if (!_editMode) el.style.overflow = 'hidden';
     el.style.boxSizing = 'border-box';

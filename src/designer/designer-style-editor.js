@@ -101,6 +101,7 @@
   function addColorToPalette(paletteId, hex) {
     var p = getPalette(paletteId);
     if (!p) return;
+    if (!hex || hex.charAt(0) !== '#' || hex.length < 4) return;
     hex = hex.substring(0, 7).toLowerCase();
     if (p.colors.indexOf(hex) === -1) p.colors.push(hex);
     saveCustomPalettes();
@@ -109,6 +110,7 @@
   function removeColorFromPalette(paletteId, hex) {
     var p = getPalette(paletteId);
     if (!p) return;
+    if (!hex || hex.charAt(0) !== '#' || hex.length < 4) return;
     hex = hex.substring(0, 7).toLowerCase();
     p.colors = p.colors.filter(function (c) { return c !== hex; });
     saveCustomPalettes();
@@ -117,7 +119,7 @@
   function getCustomPalettes() { return _customPalettes; }
 
   function addRecentColor(hex) {
-    if (!hex) return;
+    if (!hex || hex.charAt(0) !== '#' || hex.length < 4) return;
     hex = hex.substring(0, 7).toLowerCase();
     var idx = _recentColors.indexOf(hex);
     if (idx !== -1) _recentColors.splice(idx, 1);
@@ -186,7 +188,7 @@
       var pal = _customPalettes[pi];
       if (pal.colors.length === 0) continue;
       html += '<div class="ds-palette-section"><span class="ds-palette-section-label">' +
-        (pal.name.length > 20 ? pal.name.substring(0, 20) + '...' : pal.name) + '</span>';
+        TSCore.escapeHtml(pal.name.length > 20 ? pal.name.substring(0, 20) + '...' : pal.name) + '</span>';
       html += '<div class="ds-palette-grid">';
       for (var pc = 0; pc < pal.colors.length; pc++) html += swatchBtn(pal.colors[pc]);
       html += '</div></div>';
@@ -307,7 +309,7 @@
       for (var i = 0; i < _customPalettes.length; i++) {
         var p = _customPalettes[i];
         html += '<div class="ds-palette-manage-item" data-palette-id="' + p.id + '">';
-        html += '<span class="ds-palette-manage-name">' + (p.name.length > 18 ? p.name.substring(0, 18) + '...' : p.name) + '</span>';
+        html += '<span class="ds-palette-manage-name">' + TSCore.escapeHtml(p.name.length > 18 ? p.name.substring(0, 18) + '...' : p.name) + '</span>';
         html += '<span class="ds-palette-manage-count">' + p.colors.length + ' colors</span>';
         html += '<button class="ds-palette-manage-action" data-manage="rename" data-id="' + p.id + '" title="Rename">&#9998;</button>';
         html += '<button class="ds-palette-manage-action ds-danger" data-manage="delete" data-id="' + p.id + '" title="Delete">&times;</button>';
@@ -1093,6 +1095,39 @@
     return container;
   }
 
+  // ── Select Input ────────────────────────────────────────────
+
+  function selectInput(label, options, currentValue, onChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-style-row';
+    var html = '<label class="ds-style-label">' + label + '</label>';
+    html += '<select class="ds-font-select">';
+    for (var i = 0; i < options.length; i++) {
+      var o = options[i];
+      html += '<option value="' + o.value + '"' + (currentValue === o.value ? ' selected' : '') + '>' + TSCore.escapeHtml(o.label) + '</option>';
+    }
+    html += '</select>';
+    container.innerHTML = html;
+    container.querySelector('select').addEventListener('change', function () {
+      onChange(this.value || null);
+    });
+    return container;
+  }
+
+  // ── Text Input ─────────────────────────────────────────────
+
+  function textInput(label, currentValue, placeholder, onChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-style-row';
+    container.innerHTML =
+      '<label class="ds-style-label">' + label + '</label>' +
+      '<input type="text" class="ds-prop-input" value="' + TSCore.escapeHtml(currentValue || '') + '" placeholder="' + TSCore.escapeHtml(placeholder || '') + '">';
+    container.querySelector('input').addEventListener('change', function () {
+      onChange(this.value || null);
+    });
+    return container;
+  }
+
   // ── Build Full Style Panel ─────────────────────────────────
   // Renders a complete style editor for a widget, replacing raw propRow() calls
 
@@ -1147,6 +1182,45 @@
       frag.appendChild(backgroundImagePicker(widget, onPropertyChange));
     }
 
+    // Transform section (for frame, zone, image, sprite)
+    if (widget.type === 'frame' || widget.type === 'zone' || widget.type === 'image' || widget.type === 'sprite' || widget.type === 'narration' || widget.type === 'choices') {
+      var txHeader = document.createElement('div');
+      txHeader.className = 'ds-prop-group-title';
+      txHeader.textContent = 'Transform';
+      frag.appendChild(txHeader);
+
+      frag.appendChild(selectInput('Clip Path', [
+        { value: '', label: '— None —' },
+        { value: 'polygon(0 0, 100% 0, 85% 100%, 0% 100%)', label: 'Slant Right' },
+        { value: 'polygon(15% 0, 100% 0, 100% 100%, 0% 100%)', label: 'Slant Left' },
+        { value: 'polygon(5% 0, 100% 0, 95% 100%, 0% 100%)', label: 'Parallelogram' },
+        { value: 'polygon(50% 0, 100% 50%, 50% 100%, 0% 50%)', label: 'Diamond' },
+        { value: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)', label: 'Hexagon' },
+        { value: 'polygon(0 0, 100% 0, 100% 85%, 85% 100%, 0 100%)', label: 'Notched Corner' },
+        { value: 'circle(50% at 50% 50%)', label: 'Circle' },
+        { value: 'ellipse(50% 45% at 50% 50%)', label: 'Ellipse' },
+        { value: 'inset(2% round 12px)', label: 'Rounded Inset' }
+      ], widget.style.clipPath || '', changeHandler('style.clipPath')));
+
+      frag.appendChild(textInput('Custom Clip', widget.style.clipPath, 'polygon(...) or circle(...)', changeHandler('style.clipPath')));
+
+      frag.appendChild(selectInput('Transform', [
+        { value: '', label: '— None —' },
+        { value: 'rotate(2deg)', label: 'Tilt Right 2°' },
+        { value: 'rotate(-2deg)', label: 'Tilt Left 2°' },
+        { value: 'rotate(5deg)', label: 'Tilt Right 5°' },
+        { value: 'rotate(-5deg)', label: 'Tilt Left 5°' },
+        { value: 'skewX(3deg)', label: 'Skew Right' },
+        { value: 'skewX(-3deg)', label: 'Skew Left' },
+        { value: 'scale(1.05)', label: 'Scale Up 5%' },
+        { value: 'scale(0.95)', label: 'Scale Down 5%' },
+        { value: 'perspective(800px) rotateY(5deg)', label: 'Perspective Right' },
+        { value: 'perspective(800px) rotateY(-5deg)', label: 'Perspective Left' }
+      ], widget.style.transform || '', changeHandler('style.transform')));
+
+      frag.appendChild(textInput('Custom Transform', widget.style.transform, 'rotate(...) skew(...) scale(...)', changeHandler('style.transform')));
+    }
+
     // Display section
     var dispHeader = document.createElement('div');
     dispHeader.className = 'ds-prop-group-title';
@@ -1174,6 +1248,8 @@
     borderSidesEditor: borderSidesEditor,
     boxShadowEditor: boxShadowEditor,
     backgroundImagePicker: backgroundImagePicker,
+    selectInput: selectInput,
+    textInput: textInput,
     BORDER_PRESETS: BORDER_PRESETS,
     THEME_PALETTES: THEME_PALETTES,
     STANDARD_COLORS: STANDARD_COLORS,
