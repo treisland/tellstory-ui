@@ -779,6 +779,8 @@
         loadKnotScene(_currentKnot);
         if (window.editor && window.editor.showToast) window.editor.showToast('Re-layout applied');
       }
+      // Reset picker back to default
+      dom.layoutPicker.value = '';
       return;
     }
 
@@ -888,14 +890,11 @@
       window.designerHistory.pushSceneSnapshot(_currentKnot, 'Generate scene');
     }
 
-    // Delete old scene first to ensure clean slate (prevents stale overrides)
-    window.designerData.deleteScene(_currentKnot);
-
     var scene = window.designerSceneGen.generateScene(_currentKnot);
     if (scene) {
-      window.designerData.setScene(_currentKnot, scene);
+      window.designerData.applyGeneration(_currentKnot, scene);
+      loadKnotScene(_currentKnot);
     }
-    loadKnotScene(_currentKnot);
   }
 
   function generateAllScenes() {

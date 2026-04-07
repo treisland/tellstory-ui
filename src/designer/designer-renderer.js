@@ -928,15 +928,7 @@
           if (opts.onRendered) opts.onRendered();
         });
       } else {
-        // Simple text fallback for knots without designed scenes
-        container.innerHTML = '';
-        container.style.cssText = 'padding:24px;color:#e0e0e0;font-family:var(--font-sans);';
-        var fallbackContent = collectKnotContent(_story);
-        (fallbackContent.paragraphs || []).forEach(function (p) {
-          var div = document.createElement('p');
-          div.textContent = p;
-          container.appendChild(div);
-        });
+        renderFallback(container, _story);
         if (opts.onRendered) opts.onRendered();
       }
     } catch (e) {
