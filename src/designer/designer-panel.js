@@ -946,6 +946,23 @@
       }
     }
 
+    // Update layout picker to reflect current scene's layout
+    if (dom.layoutPicker && scene && scene.widgets) {
+      var appliedLayout = '';
+      for (var li = 0; li < scene.widgets.length; li++) {
+        var lw = scene.widgets[li];
+        if (lw.type === 'zone' && lw.layout && lw.layout.appliedLayout) {
+          appliedLayout = lw.layout.appliedLayout;
+          break;
+        }
+      }
+      if (appliedLayout) {
+        dom.layoutPicker.value = 'style:' + appliedLayout;
+      } else {
+        dom.layoutPicker.value = '';
+      }
+    }
+
     // Show stale scene warning
     showStaleWarning(knotName);
 
