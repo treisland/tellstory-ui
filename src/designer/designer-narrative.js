@@ -200,16 +200,14 @@
         if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var newKnot = window.editor.splitKnot(_currentKnot, splitAt);
         if (newKnot) {
-          // Auto-generate scenes for both knots
+          // Only generate scene for the NEW knot — preserve source knot's existing layout
           if (window.designerSceneGen && window.designerData) {
-            var scene1 = window.designerSceneGen.generateScene(_currentKnot);
-            if (scene1) window.designerData.applyGeneration(_currentKnot, scene1);
             var scene2 = window.designerSceneGen.generateScene(newKnot);
             if (scene2) window.designerData.setScene(newKnot, scene2);
           }
-          // Refresh strip and load the original knot's updated scene
+          // Refresh strip and narrative shelf (source knot now has fewer paragraphs)
           if (window.designerSceneStrip) window.designerSceneStrip.render();
-          if (window.designerPanel) window.designerPanel.loadKnotScene(_currentKnot);
+          render(_container, _currentKnot);
           if (window.editor.showToast) window.editor.showToast('Split into "' + _currentKnot + '" and "' + newKnot + '"');
         }
       });
