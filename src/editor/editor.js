@@ -2759,6 +2759,9 @@ console.log('[TellStory] editor.js v4 loaded');
                 var currentKnot = window.designerPanel._currentKnot;
                 if (currentKnot) window.designerPanel.loadKnotScene(currentKnot);
               }
+              // Refresh asset browsers
+              if (window.designerAssetBrowser) window.designerAssetBrowser.render();
+              if (window.designerAssetManager) window.designerAssetManager.refresh();
               btnRefresh.disabled = false;
               showToast('Refreshed from cloud');
             }).catch(function () {
