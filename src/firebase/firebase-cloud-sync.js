@@ -220,10 +220,28 @@
     }, DEBOUNCE_MS);
   }
 
+  // ── Auto-Load from Cloud on Refresh ──────────────────────
+  // When the app loads with a story from auto-save, check if cloud
+  // has the same story and sync scene data from it.
+
+  function checkCloudOnLoad() {
+    var state = window.TSCore && window.TSCore.state;
+    if (!state || !state.fileName) return;
+    if (!window.firebaseAuth || !window.firebaseAuth.isAuthenticated()) return;
+    if (!window.firebaseDB) return;
+
+    var docId = sanitizeDocId(state.fileName);
+    // Load scene data from cloud (silently — don't overwrite Ink source,
+    // just pull designer data that may not be in localStorage)
+    loadSceneData(docId).catch(function () {
+      // No cloud data — that's fine
+    });
+  }
+
   // ── Story Lifecycle Hooks ───────────────────────────────
 
-  // When a story is saved to cloud, also sync scene data
   if (window.TSCore) {
+    // When a story is saved to cloud, also sync scene data
     window.TSCore.on('cloud:saved', function (data) {
       if (data && data.docId) {
         saveSceneDataDebounced();
@@ -236,6 +254,24 @@
         loadSceneData(data.docId).catch(function (err) {
           console.warn('[CloudSync] Scene data load after cloud:loaded failed:', err.message);
         });
+      }
+    });
+
+    // When a story is loaded locally (from file or auto-save), check cloud for scene data
+    window.TSCore.on('story:loaded', function () {
+      // Delay slightly to let auth resolve
+      setTimeout(function () {
+        checkCloudOnLoad();
+      }, 1500);
+    });
+
+    // When auth resolves after page load, check if we have a story that needs cloud scene data
+    window.TSCore.on('auth:changed', function (data) {
+      var user = data && data.user;
+      if (user && user.uid) {
+        setTimeout(function () {
+          checkCloudOnLoad();
+        }, 1000);
       }
     });
   }

@@ -6348,6 +6348,9 @@ console.log('[TellStory] editor.js v4 loaded');
       renderKnotList();
       renderCharacters();
       renderValidation();
+      isDirty = true;
+      autoSave();
+      if (window.TSCore) window.TSCore.emit('story:edited', null);
       showToast('Deleted knot "' + knotName + '"');
     });
   }
