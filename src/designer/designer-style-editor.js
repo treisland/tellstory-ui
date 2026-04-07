@@ -152,13 +152,16 @@
       if (!btn || !_paletteOwner) return;
       var color = btn.dataset.color;
       if (!color) return;
+      console.log('[Palette] clicked swatch:', color, '| button bg:', btn.style.background, '| title:', btn.title);
       _paletteOwner.swatch.value = color;
       _paletteOwner.previewBtn.style.background = color;
       addRecentColor(color);
       // Use direct callback if available, otherwise fall back to emitChange
       if (_paletteOwner.onSelectColor) {
+        console.log('[Palette] calling onSelectColor with:', color);
         _paletteOwner.onSelectColor(color);
       } else {
+        console.log('[Palette] calling emitChange, swatch.value:', _paletteOwner.swatch.value);
         _paletteOwner.emitChange();
       }
       closePaletteDropdown();
@@ -273,6 +276,7 @@
       previewBtn.style.background = hexToRgba(hex, opacity);
       addRecentColor(hex);
       var rgba = hexToRgba(hex, opacity);
+      console.log('[colorPicker emitChange] label:', label, '| swatch.value:', hex, '| opacity:', opacity, '| final:', rgba);
       onChange(rgba);
     }
 
@@ -280,9 +284,11 @@
     function onSelectColor(exactHex) {
       swatch.value = exactHex;
       var opacity = parseInt(slider.value, 10) / 100;
-      previewBtn.style.background = hexToRgba(exactHex, opacity);
+      var final_rgba = hexToRgba(exactHex, opacity);
+      previewBtn.style.background = final_rgba;
       addRecentColor(exactHex);
-      onChange(hexToRgba(exactHex, opacity));
+      console.log('[colorPicker onSelectColor] label:', label, '| exactHex:', exactHex, '| opacity:', opacity, '| final:', final_rgba);
+      onChange(final_rgba);
     }
 
     swatch.addEventListener('input', emitChange);

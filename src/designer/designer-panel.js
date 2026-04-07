@@ -1536,6 +1536,9 @@
     current[parts[parts.length - 1]] = value;
 
     // Live-update DOM immediately (no delay)
+    if (path.indexOf('Color') !== -1 || path.indexOf('color') !== -1 || path.indexOf('ackground') !== -1) {
+      console.log('[applyPropertyChange] path:', path, '| value:', value, '| inputType:', inputType);
+    }
     liveUpdateWidgetDOM(widgetId, path, value);
 
     // Debounce persistence + undo: batch rapid changes (color pickers, sliders)
@@ -1629,7 +1632,13 @@
 
     var handler = LIVE_STYLE_MAP[path];
     if (handler) {
+      if (path.indexOf('Color') !== -1 || path.indexOf('color') !== -1 || path.indexOf('ackground') !== -1) {
+        console.log('[liveUpdateDOM] path:', path, '| value:', value, '| el:', el.dataset.widgetId, '| before:', el.style[path.split('.').pop()]);
+      }
       handler(el, value);
+      if (path.indexOf('Color') !== -1 || path.indexOf('color') !== -1 || path.indexOf('ackground') !== -1) {
+        console.log('[liveUpdateDOM] after:', el.style[path.split('.').pop()]);
+      }
     } else if (path.indexOf('binding.') === 0 || path.indexOf('props.') === 0) {
       refreshPreview();
     }
