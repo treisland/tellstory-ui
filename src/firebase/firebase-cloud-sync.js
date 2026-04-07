@@ -214,8 +214,9 @@
 
     clearTimeout(_saveTimer);
     _saveTimer = setTimeout(function () {
-      saveSceneData().catch(function (err) {
-        console.warn('[CloudSync] Auto-save scene data failed:', err.message);
+      // Use syncStory (not just saveSceneData) so pending asset uploads also fire
+      syncStory().catch(function (err) {
+        console.warn('[CloudSync] Auto-sync failed:', err.message);
       });
     }, DEBOUNCE_MS);
   }
