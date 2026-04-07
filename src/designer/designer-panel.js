@@ -2006,7 +2006,8 @@
           input.accept = accept;
           input.onchange = function () {
             if (!input.files.length) return;
-            window.assetStore.importFile(input.files[0], {}, function (err, meta) {
+            var _sid = window.designerData ? window.designerData.getStoryId() : null;
+            window.assetStore.importFile(input.files[0], { scope: 'story', storyId: _sid }, function (err, meta) {
               if (!meta) return;
               var ref = '#asset:' + meta.id;
               window.designerData.updateWidget(_currentKnot, widgetId, { props: { assetRef: ref } });
@@ -2225,7 +2226,8 @@
         input.accept = 'image/*';
         input.onchange = function () {
           if (!input.files.length || !window.assetStore) return;
-          window.assetStore.importFile(input.files[0], { tags: ['background', locKey] }, function (err, meta) {
+          var _sid2 = window.designerData ? window.designerData.getStoryId() : null;
+          window.assetStore.importFile(input.files[0], { tags: ['background', locKey], scope: 'story', storyId: _sid2 }, function (err, meta) {
             if (!meta) return;
             var ref = '#asset:' + meta.id;
             if (window.designerStyleDoc) {

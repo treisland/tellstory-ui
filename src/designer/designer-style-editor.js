@@ -1014,7 +1014,8 @@
         fileInput.addEventListener('change', function () {
           if (!this.files || !this.files[0]) return;
           if (window.assetStore) {
-            window.assetStore.importFile(this.files[0], { category: 'image' }, function (err, assetId) {
+            var _sid = window.designerData ? window.designerData.getStoryId() : null;
+            window.assetStore.importFile(this.files[0], { category: 'image', scope: 'story', storyId: _sid }, function (err, assetId) {
               if (err || !assetId) return;
               window.assetStore.resolve('#asset:' + assetId, function (url) {
                 onPropertyChange(widget.id, 'style.backgroundImage', 'url(' + (url || '#asset:' + assetId) + ')');
