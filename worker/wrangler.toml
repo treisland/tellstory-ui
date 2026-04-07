@@ -1,0 +1,11 @@
+name = "tellstory-assets"
+main = "src/index.js"
+compatibility_date = "2024-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "tellstory-ui"
+CORS_ORIGIN = "https://tellstory-ui.web.app"
+
+[[r2_buckets]]
+binding = "ASSETS_BUCKET"
+bucket_name = "tellstory-assets"
