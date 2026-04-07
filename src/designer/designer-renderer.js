@@ -366,7 +366,8 @@
         var chars = window.TSCore.state.characters;
         for (var i = 0; i < chars.length; i++) {
           if ((chars[i].key || '').toLowerCase() === charKey || (chars[i].name || '').toLowerCase() === charKey) {
-            portraitRef = (chars[i].portraits && chars[i].portraits[mood]) || '';
+            var p = chars[i].portraits;
+            portraitRef = (p && (p[mood] || p['default'])) || '';
             break;
           }
         }

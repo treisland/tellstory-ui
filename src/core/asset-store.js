@@ -18,8 +18,34 @@
     thumbs: 'assetThumbs'
   };
 
-  // Object URL cache: assetId -> objectUrl
-  var _urlCache = {};
+  // Object URL cache with LRU eviction
+  var MAX_CACHED_URLS = 100;
+  var _urlCache = {};       // assetId -> objectUrl
+  var _urlAccessOrder = []; // most-recently-used at end
+
+  function _cacheUrl(assetId, url) {
+    // If already cached, just update access order
+    if (_urlCache[assetId]) {
+      _touchCache(assetId);
+      return;
+    }
+    _urlCache[assetId] = url;
+    _urlAccessOrder.push(assetId);
+    // Evict oldest if over limit
+    while (_urlAccessOrder.length > MAX_CACHED_URLS) {
+      var evictId = _urlAccessOrder.shift();
+      if (_urlCache[evictId]) {
+        URL.revokeObjectURL(_urlCache[evictId]);
+        delete _urlCache[evictId];
+      }
+    }
+  }
+
+  function _touchCache(assetId) {
+    var idx = _urlAccessOrder.indexOf(assetId);
+    if (idx !== -1) _urlAccessOrder.splice(idx, 1);
+    _urlAccessOrder.push(assetId);
+  }
 
   // Predefined tag list (user can add custom tags too)
   var KNOWN_TAGS = [
@@ -85,10 +111,68 @@
     return 'image';
   }
 
+  // ── Image Auto-Resize ────────────────────────────────────
+  // Resizes images larger than MAX dimensions on import to save storage.
+
+  var MAX_IMAGE_WIDTH = 1920;
+  var MAX_IMAGE_HEIGHT = 1080;
+  var RESIZE_QUALITY = 0.92;
+
+  function resizeImageIfNeeded(arrayBuf, mimeType, maxW, maxH, callback) {
+    if (!mimeType || mimeType.indexOf('image') !== 0) { callback(arrayBuf); return; }
+    // Don't resize SVGs or GIFs (animated)
+    if (mimeType === 'image/svg+xml' || mimeType === 'image/gif') { callback(arrayBuf); return; }
+
+    var blob = new Blob([arrayBuf], { type: mimeType });
+    var objUrl = URL.createObjectURL(blob);
+    var img = new Image();
+    img.onload = function () {
+      var w = img.width;
+      var h = img.height;
+      if (w <= maxW && h <= maxH) {
+        // No resize needed
+        URL.revokeObjectURL(objUrl);
+        callback(arrayBuf);
+        return;
+      }
+      var scale = Math.min(maxW / w, maxH / h);
+      var newW = Math.round(w * scale);
+      var newH = Math.round(h * scale);
+      try {
+        var canvas = document.createElement('canvas');
+        canvas.width = newW;
+        canvas.height = newH;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, newW, newH);
+        var outType = (mimeType === 'image/png') ? 'image/png' : 'image/jpeg';
+        canvas.toBlob(function (resizedBlob) {
+          URL.revokeObjectURL(objUrl);
+          if (!resizedBlob) { callback(arrayBuf); return; }
+          var reader = new FileReader();
+          reader.onload = function () {
+            console.log('[AssetStore] Resized ' + w + 'x' + h + ' -> ' + newW + 'x' + newH +
+              ' (' + Math.round(arrayBuf.byteLength / 1024) + 'KB -> ' + Math.round(reader.result.byteLength / 1024) + 'KB)');
+            callback(reader.result, newW, newH);
+          };
+          reader.onerror = function () { callback(arrayBuf); };
+          reader.readAsArrayBuffer(resizedBlob);
+        }, outType, RESIZE_QUALITY);
+      } catch (e) {
+        URL.revokeObjectURL(objUrl);
+        callback(arrayBuf);
+      }
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(objUrl);
+      callback(arrayBuf);
+    };
+    img.src = objUrl;
+  }
+
   // ── Thumbnail Generation ─────────────────────────────────
 
-  var THUMB_SIZE = 120;
-  var THUMB_QUALITY = 0.6;
+  var THUMB_SIZE = 240;
+  var THUMB_QUALITY = 0.82;
 
   function generateThumb(src, callback) {
     var img = new Image();
@@ -212,64 +296,79 @@
   }
 
   function _proceedImportFile(assetId, arrayBuf, hash, file, opts, category, callback) {
-      var meta = {
-        id: assetId,
-        name: opts.name || file.name || 'Untitled',
-        mimeType: file.type || 'application/octet-stream',
-        fileSize: file.size,
-        category: category,
-        tags: opts.tags || [],
-        width: null,
-        height: null,
-        durationMs: null,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        source: 'file',
-        sourceUrl: null,
-        hasBinary: true,
-        contentHash: hash,
-        scope: opts.scope || 'story',
-        storyId: opts.storyId || null,
-        cloudUrl: null,
-        syncState: 'local'
+      var mimeType = file.type || 'application/octet-stream';
+
+      // Auto-resize large images before storing
+      var maxW = opts.maxWidth || MAX_IMAGE_WIDTH;
+      var maxH = opts.maxHeight || MAX_IMAGE_HEIGHT;
+      var doResize = category === 'image' && opts.skipResize !== true;
+
+      var afterResize = function (finalBuf, resizedW, resizedH) {
+        var meta = {
+          id: assetId,
+          name: opts.name || file.name || 'Untitled',
+          mimeType: mimeType,
+          fileSize: finalBuf.byteLength,
+          category: category,
+          tags: opts.tags || [],
+          width: resizedW || null,
+          height: resizedH || null,
+          durationMs: null,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          source: 'file',
+          sourceUrl: null,
+          hasBinary: true,
+          contentHash: hash,
+          scope: opts.scope || 'story',
+          storyId: opts.storyId || null,
+          cloudUrl: null,
+          syncState: 'local'
+        };
+
+        // Get dimensions if not already set by resize
+        if (category === 'image' && !meta.width) {
+          var blob = new Blob([finalBuf], { type: mimeType });
+          var objUrl = URL.createObjectURL(blob);
+          var img = new Image();
+          img.onload = function () {
+            meta.width = img.width;
+            meta.height = img.height;
+            URL.revokeObjectURL(objUrl);
+            _storeBinaryAndMeta(assetId, finalBuf, meta, callback);
+          };
+          img.onerror = function () {
+            URL.revokeObjectURL(objUrl);
+            _storeBinaryAndMeta(assetId, finalBuf, meta, callback);
+          };
+          img.src = objUrl;
+        } else if (category === 'audio' || category === 'video') {
+          var mediaBlob = new Blob([finalBuf], { type: mimeType });
+          var mediaUrl = URL.createObjectURL(mediaBlob);
+          var mediaEl = document.createElement(category === 'video' ? 'video' : 'audio');
+          mediaEl.onloadedmetadata = function () {
+            meta.durationMs = Math.round(mediaEl.duration * 1000);
+            if (category === 'video') {
+              meta.width = mediaEl.videoWidth;
+              meta.height = mediaEl.videoHeight;
+            }
+            URL.revokeObjectURL(mediaUrl);
+            _storeBinaryAndMeta(assetId, finalBuf, meta, callback);
+          };
+          mediaEl.onerror = function () {
+            URL.revokeObjectURL(mediaUrl);
+            _storeBinaryAndMeta(assetId, finalBuf, meta, callback);
+          };
+          mediaEl.src = mediaUrl;
+        } else {
+          _storeBinaryAndMeta(assetId, finalBuf, meta, callback);
+        }
       };
 
-      // Get dimensions for images, duration for audio/video
-      if (category === 'image') {
-        var blob = new Blob([arrayBuf], { type: meta.mimeType });
-        var objUrl = URL.createObjectURL(blob);
-        var img = new Image();
-        img.onload = function () {
-          meta.width = img.width;
-          meta.height = img.height;
-          URL.revokeObjectURL(objUrl);
-          _storeBinaryAndMeta(assetId, arrayBuf, meta, callback);
-        };
-        img.onerror = function () {
-          URL.revokeObjectURL(objUrl);
-          _storeBinaryAndMeta(assetId, arrayBuf, meta, callback);
-        };
-        img.src = objUrl;
-      } else if (category === 'audio' || category === 'video') {
-        var mediaBlob = new Blob([arrayBuf], { type: meta.mimeType });
-        var mediaUrl = URL.createObjectURL(mediaBlob);
-        var mediaEl = document.createElement(category === 'video' ? 'video' : 'audio');
-        mediaEl.onloadedmetadata = function () {
-          meta.durationMs = Math.round(mediaEl.duration * 1000);
-          if (category === 'video') {
-            meta.width = mediaEl.videoWidth;
-            meta.height = mediaEl.videoHeight;
-          }
-          URL.revokeObjectURL(mediaUrl);
-          _storeBinaryAndMeta(assetId, arrayBuf, meta, callback);
-        };
-        mediaEl.onerror = function () {
-          URL.revokeObjectURL(mediaUrl);
-          _storeBinaryAndMeta(assetId, arrayBuf, meta, callback);
-        };
-        mediaEl.src = mediaUrl;
+      if (doResize) {
+        resizeImageIfNeeded(arrayBuf, mimeType, maxW, maxH, afterResize);
       } else {
-        _storeBinaryAndMeta(assetId, arrayBuf, meta, callback);
+        afterResize(arrayBuf);
       }
   }
 
@@ -401,6 +500,7 @@
       tx.objectStore(STORES.assets).put(meta);
       tx.objectStore(STORES.binaries).put({ id: assetId, data: arrayBuf });
       tx.oncomplete = function () {
+        _checkStorageQuota();
         // Generate thumbnail async (fire-and-forget for images)
         if (meta.category === 'image') {
           var objUrl = URL.createObjectURL(new Blob([arrayBuf], { type: meta.mimeType }));
@@ -523,6 +623,7 @@
 
     // Cache hit
     if (_urlCache[assetId]) {
+      _touchCache(assetId);
       callback(null, _urlCache[assetId]);
       return;
     }
@@ -533,7 +634,7 @@
       // URL-only asset
       if (!meta.hasBinary) {
         var url = meta.sourceUrl || '';
-        _urlCache[assetId] = url;
+        _cacheUrl(assetId, url);
         callback(null, url);
         return;
       }
@@ -546,7 +647,7 @@
           if (!req.result || !req.result.data) { callback(null, ''); return; }
           var blob = new Blob([req.result.data], { type: meta.mimeType || 'application/octet-stream' });
           var objUrl = URL.createObjectURL(blob);
-          _urlCache[assetId] = objUrl;
+          _cacheUrl(assetId, objUrl);
           callback(null, objUrl);
         };
         req.onerror = function () { callback(null, ''); };
@@ -559,7 +660,9 @@
   function resolveSync(ref) {
     if (!ref) return '';
     if (ref.indexOf('#asset:') !== 0) return ref;
-    return _urlCache[ref.substring(7)] || '';
+    var id = ref.substring(7);
+    if (_urlCache[id]) _touchCache(id);
+    return _urlCache[id] || '';
   }
 
   // ── Prewarm Cache ────────────────────────────────────────
@@ -635,10 +738,12 @@
       tx.objectStore(STORES.binaries).delete(assetId);
       tx.objectStore(STORES.thumbs).delete(assetId);
 
-      // Revoke cached object URL
+      // Revoke cached object URL and remove from LRU
       if (_urlCache[assetId]) {
         URL.revokeObjectURL(_urlCache[assetId]);
         delete _urlCache[assetId];
+        var idx = _urlAccessOrder.indexOf(assetId);
+        if (idx !== -1) _urlAccessOrder.splice(idx, 1);
       }
 
       tx.oncomplete = function () { callback(null); };
@@ -654,6 +759,7 @@
       URL.revokeObjectURL(_urlCache[ids[i]]);
     }
     _urlCache = {};
+    _urlAccessOrder = [];
   }
 
   // ── Bundle Export ────────────────────────────────────────
@@ -875,6 +981,96 @@
     });
   }
 
+  // ── Asset Usage Tracking ─────────────────────────────────
+  // Scans scene data and characters for #asset: references.
+
+  function getUsageMap(callback) {
+    var usageMap = {}; // assetId -> { scenes: [], characters: [], count: 0 }
+
+    // Scan scene data
+    if (window.designerData) {
+      var sf = window.designerData.getSceneFile();
+      if (sf && sf.scenes) {
+        Object.keys(sf.scenes).forEach(function (knotName) {
+          var scene = sf.scenes[knotName];
+          if (!scene) return;
+          // Canvas background
+          _trackRef(usageMap, scene.canvas && scene.canvas.background, 'scene', knotName);
+          // Widget refs
+          if (scene.widgets) {
+            scene.widgets.forEach(function (w) {
+              _trackRef(usageMap, w.props && w.props.assetRef, 'scene', knotName);
+              _trackRef(usageMap, w.style && w.style.backgroundImage, 'scene', knotName);
+            });
+          }
+        });
+      }
+      // Location map
+      if (sf && sf.styleDoc && sf.styleDoc.background && sf.styleDoc.background.locationMap) {
+        Object.keys(sf.styleDoc.background.locationMap).forEach(function (loc) {
+          _trackRef(usageMap, sf.styleDoc.background.locationMap[loc], 'location', loc);
+        });
+      }
+    }
+
+    // Scan character portraits
+    var state = window.TSCore && window.TSCore.state;
+    if (state && state.characters) {
+      state.characters.forEach(function (ch) {
+        if (!ch.portraits) return;
+        Object.keys(ch.portraits).forEach(function (tier) {
+          _trackRef(usageMap, ch.portraits[tier], 'character', (ch.key || ch.name) + '/' + tier);
+        });
+      });
+    }
+
+    callback(null, usageMap);
+  }
+
+  function _trackRef(map, ref, type, context) {
+    if (!ref || ref.indexOf('#asset:') !== 0) return;
+    var id = ref.substring(7);
+    if (!map[id]) map[id] = { scenes: [], characters: [], locations: [], count: 0 };
+    if (type === 'scene' && map[id].scenes.indexOf(context) === -1) map[id].scenes.push(context);
+    if (type === 'character' && map[id].characters.indexOf(context) === -1) map[id].characters.push(context);
+    if (type === 'location' && map[id].locations.indexOf(context) === -1) map[id].locations.push(context);
+    map[id].count++;
+  }
+
+  function getOrphanedAssets(callback) {
+    getUsageMap(function (err, usageMap) {
+      getAll(function (err, all) {
+        var orphaned = all.filter(function (a) {
+          return !usageMap[a.id];
+        });
+        callback(null, orphaned);
+      });
+    });
+  }
+
+  // ── Storage Quota Warning ────────────────────────────────
+
+  var QUOTA_WARN_PERCENT = 80;
+  var _lastQuotaWarn = 0;
+
+  function _checkStorageQuota() {
+    // Only check once per minute to avoid spamming
+    if (Date.now() - _lastQuotaWarn < 60000) return;
+    getStorageEstimate(function (err, est) {
+      if (!est || !est.quota || est.quota === 0) return;
+      if (est.percentUsed >= QUOTA_WARN_PERCENT) {
+        _lastQuotaWarn = Date.now();
+        var usedMB = (est.used / (1024 * 1024)).toFixed(1);
+        var quotaMB = (est.quota / (1024 * 1024)).toFixed(0);
+        var msg = 'Storage ' + est.percentUsed + '% full (' + usedMB + 'MB / ' + quotaMB + 'MB). Consider removing unused assets.';
+        console.warn('[AssetStore] ' + msg);
+        if (window.editor && window.editor.showToast) {
+          window.editor.showToast(msg);
+        }
+      }
+    });
+  }
+
   // ── Storage Estimate ─────────────────────────────────────
 
   function getStorageEstimate(callback) {
@@ -937,6 +1133,10 @@
 
     // Migration
     migrateFromLegacy: migrateFromLegacy,
+
+    // Usage tracking
+    getUsageMap: getUsageMap,
+    getOrphanedAssets: getOrphanedAssets,
 
     // Utility
     getStorageEstimate: getStorageEstimate,
