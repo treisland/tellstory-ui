@@ -137,7 +137,8 @@
     { id: 'general', label: 'General',      icon: '\u2699' },
     { id: 'editor',  label: 'Editor',       icon: '\u270E' },
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
-    { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' }
+    { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' },
+    { id: 'cloud',   label: 'Cloud',         icon: '\u2601' }
   ];
 
   var AVAILABLE_THEMES = [
@@ -379,6 +380,47 @@
     '</section>';
   }
 
+  function buildCloudSection() {
+    var isAuth = window.firebaseAuth && window.firebaseAuth.isAuthenticated();
+    var user = window.firebaseAuth && window.firebaseAuth.getUser();
+    var hasWorker = !!(window.firebaseConfig && window.firebaseConfig.workerUrl);
+
+    var statusHTML = '';
+    if (isAuth && user) {
+      statusHTML = '<div class="cloud-status cloud-connected">' +
+        '<span class="cloud-status-dot">&#9679;</span> Signed in as <strong>' + esc(user.displayName || user.email || 'User') + '</strong></div>';
+    } else {
+      statusHTML = '<div class="cloud-status cloud-disconnected">' +
+        '<span class="cloud-status-dot">&#9675;</span> Not signed in — cloud sync disabled</div>';
+    }
+
+    return '<section id="settings-cloud" class="settings-section" hidden>' +
+      statusHTML +
+      '<div class="form-group" style="margin-top:12px">' +
+        '<label class="form-label">Sync Settings</label>' +
+        '<p class="form-hint">Settings (theme, font, AI keys) sync automatically when signed in.</p>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Scene Data Sync</label>' +
+        '<p class="form-hint">Designer layouts, widgets, and style docs sync with your stories. Changes save within 3 seconds.</p>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Asset Storage</label>' +
+        (hasWorker
+          ? '<p class="form-hint">Assets upload to cloud storage when you save. On other devices, assets download on first view.</p>'
+          : '<p class="form-hint">Cloud asset storage not configured. Assets remain local only.</p>') +
+      '</div>' +
+      '<div class="form-group" style="margin-top:12px">' +
+        '<button class="btn btn-accent btn-small" id="settings-cloud-sync-now">Sync Now</button>' +
+        '<span id="settings-cloud-sync-status" class="form-hint" style="margin-left:8px"></span>' +
+      '</div>' +
+      '<div class="form-group" style="margin-top:8px">' +
+        '<label class="form-label">Storage Usage</label>' +
+        '<div id="settings-cloud-storage" class="form-hint">Checking...</div>' +
+      '</div>' +
+    '</section>';
+  }
+
   // ── Modal HTML ────────────────────────────────────────────
 
   function buildModalHTML() {
@@ -406,6 +448,7 @@
             buildEditorSection() +
             buildAISection() +
             buildStorySection() +
+            buildCloudSection() +
           '</div>' +
         '</div>' +
         '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
@@ -646,6 +689,39 @@
             aiExtractBtn.disabled = false;
           }
         });
+      });
+    }
+
+    // --- Cloud section ---
+    var syncNowBtn = modalEl.querySelector('#settings-cloud-sync-now');
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-cloud-sync-status');
+        if (!window.cloudSync) {
+          if (statusEl) statusEl.textContent = 'Cloud sync not available';
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Syncing...';
+        syncNowBtn.disabled = true;
+        window.cloudSync.syncStory().then(function () {
+          if (statusEl) statusEl.textContent = 'Synced!';
+          syncNowBtn.disabled = false;
+          setTimeout(function () { if (statusEl) statusEl.textContent = ''; }, 3000);
+        }).catch(function (err) {
+          if (statusEl) statusEl.textContent = 'Error: ' + err.message;
+          syncNowBtn.disabled = false;
+        });
+      });
+    }
+    // Populate storage usage
+    if (window.assetStore && window.assetStore.getStorageEstimate) {
+      var storageEl = modalEl.querySelector('#settings-cloud-storage');
+      window.assetStore.getStorageEstimate(function (err, est) {
+        if (storageEl && est) {
+          var usedMB = (est.used / (1024 * 1024)).toFixed(1);
+          var quotaMB = (est.quota / (1024 * 1024)).toFixed(0);
+          storageEl.textContent = usedMB + ' MB used / ' + quotaMB + ' MB available (' + est.percentUsed + '%)';
+        }
       });
     }
   }

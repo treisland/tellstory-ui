@@ -20,7 +20,12 @@
     var container = document.getElementById('sync-status');
     var label = document.getElementById('sync-label');
     if (!container || !label) return;
-    var labels = { local: 'Local', unsaved: 'Unsaved', saving: 'Saving...', saved: 'Saved', error: 'Sync Error', offline: 'Offline' };
+    var labels = {
+      local: 'Local', unsaved: 'Unsaved', saving: 'Saving...', saved: 'Saved',
+      error: 'Sync Error', offline: 'Offline',
+      'syncing-assets': 'Syncing Assets...', 'syncing-scenes': 'Syncing Scenes...',
+      synced: 'Synced'
+    };
     container.className = 'sync-status sync-' + newStatus;
     container.title = labels[newStatus] || newStatus;
     label.textContent = labels[newStatus] || newStatus;
@@ -414,13 +419,21 @@
     }
 
     // ── Sync indicator event listeners ──────────────────────
-    // These events come from firebase-db.js saveStory()
     TSCore.on('cloud:saving', function () { setSyncStatus('saving'); });
     TSCore.on('cloud:saved', function () { setSyncStatus('saved'); });
     TSCore.on('cloud:error', function () { setSyncStatus('error'); });
-
-    // When a story loads from cloud, it's in sync
     TSCore.on('cloud:loaded', function () { setSyncStatus('saved'); });
+
+    // Asset and scene sync events from firebase-cloud-sync.js
+    TSCore.on('cloud:scene-saving', function () { setSyncStatus('syncing-scenes'); });
+    TSCore.on('cloud:scene-saved', function () { setSyncStatus('synced'); });
+    TSCore.on('cloud:asset-uploading', function (data) {
+      setSyncStatus('syncing-assets');
+      var label = document.getElementById('sync-label');
+      if (label && data && data.name) label.textContent = 'Uploading ' + data.name + '...';
+    });
+    TSCore.on('cloud:asset-uploaded', function () { /* individual asset done, wait for full sync */ });
+    TSCore.on('cloud:synced', function () { setSyncStatus('synced'); });
 
     // Auth state changes
     TSCore.on('auth:changed', function (data) {

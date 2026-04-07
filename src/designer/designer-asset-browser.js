@@ -173,7 +173,15 @@
       return '<span class="ds-asset-tag">' + TSCore.escapeHtml(t) + '</span>';
     }).join('') + '</div>' : '';
 
+    // Sync badge
+    var syncBadge = '';
+    if (asset.syncState === 'synced') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud" title="Synced to cloud">&#9729;</span>';
+    else if (asset.syncState === 'cloud-only') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud-only" title="Cloud only (not cached locally)">&#8595;</span>';
+    else if (asset.syncState === 'cached') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cached" title="Cached from cloud">&#9729;</span>';
+    else syncBadge = '<span class="ds-asset-sync-badge ds-sync-local" title="Local only">&#9679;</span>';
+
     return '<div class="ds-asset-card" data-asset-id="' + asset.id + '" draggable="true" title="' + TSCore.escapeHtml(asset.name) + '">' +
+      syncBadge +
       '<div class="ds-asset-thumb">' + thumb + '</div>' +
       '<div class="ds-asset-info">' +
         '<div class="ds-asset-name" data-asset-id="' + asset.id + '">' + TSCore.escapeHtml(asset.name) + '</div>' +

@@ -2923,6 +2923,7 @@
 }
 
 .ds-asset-card {
+  position: relative;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -3009,6 +3010,44 @@
   font-size: 9px;
   line-height: 1.4;
 }
+
+/* Asset sync badges */
+.ds-asset-sync-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 10px;
+  z-index: 1;
+  opacity: 0.7;
+}
+.ds-sync-cloud { color: #4A90D9; }
+.ds-sync-cloud-only { color: #F5A623; }
+.ds-sync-cached { color: #50C878; }
+.ds-sync-local { color: var(--text-secondary); }
+
+/* Cloud settings */
+.cloud-status {
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.cloud-connected {
+  background: rgba(80, 200, 120, 0.1);
+  color: #50C878;
+}
+.cloud-disconnected {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+}
+.cloud-status-dot {
+  margin-right: 6px;
+}
+
+/* Sync status extended */
+.sync-syncing-assets .sync-dot,
+.sync-syncing-scenes .sync-dot { background: #F5A623; animation: sync-pulse 1s infinite; }
+.sync-synced .sync-dot { background: #50C878; }
+@keyframes sync-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
 .ds-asset-empty {
   text-align: center;
