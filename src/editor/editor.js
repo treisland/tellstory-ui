@@ -2721,6 +2721,40 @@ console.log('[TellStory] editor.js v4 loaded');
         }
       });
     }
+    // Refresh from cloud button
+    var btnRefresh = document.getElementById('btn-refresh');
+    if (btnRefresh) {
+      btnRefresh.addEventListener('click', function () {
+        if (!state.fileName) {
+          showToast('No story loaded');
+          return;
+        }
+        if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) {
+          showToast('Sign in to refresh from cloud');
+          return;
+        }
+        var docId = state.fileName.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 100);
+        showToast('Refreshing from cloud...');
+        window.firebaseDB.loadStory(docId).then(function (data) {
+          if (!data || !data.rawSource) {
+            showToast('No cloud version found');
+            return;
+          }
+          state.fileName = data.fileName || state.fileName;
+          processSource(data.rawSource);
+          if (window.cloudSync) {
+            window.cloudSync.loadStory(docId).then(function () {
+              showToast('Refreshed from cloud');
+            });
+          } else {
+            showToast('Refreshed story from cloud');
+          }
+        }).catch(function (err) {
+          showToast('Refresh failed: ' + err.message);
+        });
+      });
+    }
+
     var previewClose = document.getElementById('preview-close');
     if (previewClose) {
       previewClose.addEventListener('click', closePreview);
