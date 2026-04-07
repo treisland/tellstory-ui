@@ -1296,15 +1296,33 @@
 
     propPanel.style.display = '';
     propPanel.innerHTML = '<div class="ds-prop-header">' +
-      (widget.label || getWidgetTypeLabel(widget.type)) + ' Properties' +
+      '<span>' + (widget.label || getWidgetTypeLabel(widget.type)) + ' Properties</span>' +
+      '<span class="ds-prop-actions">' +
+      '<button class="ds-prop-action-btn" id="ds-copy-style" title="Copy style">Copy</button>' +
+      '<button class="ds-prop-action-btn" id="ds-paste-style" title="Paste style"' +
+      (_styleClipboard ? '' : ' disabled') + '>Paste</button>' +
       '<button class="ds-reset-btn" id="ds-reset-widget" title="Reset to defaults">Reset</button>' +
-      '</div>';
+      '</span></div>';
 
     // Bind reset button
     var resetBtn = propPanel.querySelector('#ds-reset-widget');
     if (resetBtn) {
       resetBtn.addEventListener('click', function () {
         resetWidgetToDefaults(widgetId);
+      });
+    }
+
+    // Bind copy/paste style buttons
+    var copyBtn = propPanel.querySelector('#ds-copy-style');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        copyWidgetStyle(widgetId);
+      });
+    }
+    var pasteBtn = propPanel.querySelector('#ds-paste-style');
+    if (pasteBtn) {
+      pasteBtn.addEventListener('click', function () {
+        pasteWidgetStyle(widgetId);
       });
     }
 
@@ -1487,6 +1505,11 @@
       '</div>';
   }
 
+  // Debounce timer for persisting property changes (undo + data model).
+  // Live DOM updates happen instantly; persistence is batched.
+  var _propCommitTimer = null;
+  var _propCommitPending = null;
+
   function applyPropertyChange(widgetId, path, value, inputType) {
     if (!_currentKnot || !widgetId) return;
 
@@ -1507,60 +1530,125 @@
     }
     current[parts[parts.length - 1]] = value;
 
-    // Capture old value for undo
-    if (window.designerHistory) {
+    // Live-update DOM immediately (no delay)
+    liveUpdateWidgetDOM(widgetId, path, value);
+
+    // Debounce persistence + undo: batch rapid changes (color pickers, sliders)
+    // into a single undo entry and data write
+    if (_propCommitTimer) clearTimeout(_propCommitTimer);
+
+    // Capture the first old value for undo (before any changes in this batch)
+    if (!_propCommitPending || _propCommitPending.widgetId !== widgetId || _propCommitPending.path !== path) {
       var widget = window.designerData.getWidget(_currentKnot, widgetId);
+      var oldVal = widget;
       if (widget) {
-        var oldVal = widget;
         for (var p = 0; p < parts.length; p++) {
           oldVal = oldVal && oldVal[parts[p]];
         }
-        var oldUpdate = {};
-        var oldCurrent = oldUpdate;
-        for (var q = 0; q < parts.length - 1; q++) {
-          oldCurrent[parts[q]] = {};
-          oldCurrent = oldCurrent[parts[q]];
-        }
-        oldCurrent[parts[parts.length - 1]] = oldVal;
-        window.designerHistory.pushWidgetChange(_currentKnot, widgetId, 'Change ' + path, oldUpdate, update);
       }
+      _propCommitPending = { widgetId: widgetId, path: path, oldValue: oldVal, knotName: _currentKnot };
     }
 
-    window.designerData.updateWidget(_currentKnot, widgetId, update);
+    // Store latest value for the debounced commit
+    _propCommitPending.newValue = value;
+    _propCommitPending.update = update;
 
-    // Live-update the widget element without full re-render
+    _propCommitTimer = setTimeout(function () {
+      commitPropertyChange();
+    }, 250);
+  }
+
+  function commitPropertyChange() {
+    if (!_propCommitPending) return;
+    var pending = _propCommitPending;
+    _propCommitPending = null;
+    _propCommitTimer = null;
+
+    // Build undo entry from first old value → final new value
+    if (window.designerHistory) {
+      var parts = pending.path.split('.');
+      var oldUpdate = {};
+      var oldCurrent = oldUpdate;
+      for (var q = 0; q < parts.length - 1; q++) {
+        oldCurrent[parts[q]] = {};
+        oldCurrent = oldCurrent[parts[q]];
+      }
+      oldCurrent[parts[parts.length - 1]] = pending.oldValue;
+      window.designerHistory.pushWidgetChange(pending.knotName, pending.widgetId,
+        'Change ' + pending.path, oldUpdate, pending.update);
+    }
+
+    // Persist to data model
+    window.designerData.updateWidget(pending.knotName, pending.widgetId, pending.update);
+  }
+
+  // Live DOM update map — applies style changes instantly without re-render
+  var LIVE_STYLE_MAP = {
+    'rect.x': function (el, v) { el.style.left = v + '%'; },
+    'rect.y': function (el, v) { el.style.top = v + '%'; },
+    'rect.w': function (el, v) { el.style.width = v + '%'; },
+    'rect.h': function (el, v) { el.style.height = v + '%'; },
+    'style.opacity': function (el, v) { el.style.opacity = v; },
+    'style.backgroundColor': function (el, v) { el.style.backgroundColor = v; },
+    'style.border': function (el, v) { el.style.border = v; },
+    'style.borderRadius': function (el, v) { el.style.borderRadius = v + 'px'; },
+    'style.fontSize': function (el, v) { el.style.fontSize = v + 'px'; },
+    'style.color': function (el, v) { el.style.color = v; },
+    'style.padding': function (el, v) { el.style.padding = v + 'px'; },
+    'zIndex': function (el, v) { el.style.zIndex = v; },
+    'visible': function (el, v) { el.style.opacity = v ? '1' : '0'; el.style.pointerEvents = v ? '' : 'none'; },
+    'style.textAlign': function (el, v) { el.style.textAlign = v; },
+    'style.textShadow': function (el, v) { el.style.textShadow = v || ''; },
+    'style.lineHeight': function (el, v) { el.style.lineHeight = v; },
+    'style.letterSpacing': function (el, v) { el.style.letterSpacing = v; },
+    'style.fontWeight': function (el, v) { el.style.fontWeight = v; },
+    'style.textTransform': function (el, v) { el.style.textTransform = v || ''; },
+    'style.webkitTextStroke': function (el, v) { el.style.webkitTextStroke = v || ''; },
+    'style.filter': function (el, v) { el.style.filter = v || ''; },
+    'style.backdropFilter': function (el, v) { el.style.backdropFilter = v || ''; el.style.webkitBackdropFilter = v || ''; },
+    'style.mixBlendMode': function (el, v) { el.style.mixBlendMode = v || ''; },
+    'style.fontFamily': function (el, v) { el.style.fontFamily = v || ''; },
+    'style.boxShadow': function (el, v) { el.style.boxShadow = v || ''; }
+  };
+
+  function liveUpdateWidgetDOM(widgetId, path, value) {
     var el = dom.designerCanvas && dom.designerCanvas.querySelector('[data-widget-id="' + widgetId + '"]');
-    if (el) {
-      if (path === 'rect.x') el.style.left = value + '%';
-      else if (path === 'rect.y') el.style.top = value + '%';
-      else if (path === 'rect.w') el.style.width = value + '%';
-      else if (path === 'rect.h') el.style.height = value + '%';
-      else if (path === 'style.opacity') el.style.opacity = value;
-      else if (path === 'style.backgroundColor') el.style.backgroundColor = value;
-      else if (path === 'style.border') el.style.border = value;
-      else if (path === 'style.borderRadius') el.style.borderRadius = value + 'px';
-      else if (path === 'style.fontSize') el.style.fontSize = value + 'px';
-      else if (path === 'style.color') el.style.color = value;
-      else if (path === 'style.padding') el.style.padding = value + 'px';
-      else if (path === 'zIndex') el.style.zIndex = value;
-      else if (path === 'visible') { el.style.opacity = value ? '1' : '0'; el.style.pointerEvents = value ? '' : 'none'; }
-      else if (path === 'style.textAlign') el.style.textAlign = value;
-      else if (path === 'style.textShadow') el.style.textShadow = value || '';
-      else if (path === 'style.lineHeight') el.style.lineHeight = value;
-      else if (path === 'style.letterSpacing') el.style.letterSpacing = value;
-      else if (path === 'style.fontWeight') el.style.fontWeight = value;
-      else if (path === 'style.textTransform') el.style.textTransform = value || '';
-      else if (path === 'style.webkitTextStroke') el.style.webkitTextStroke = value || '';
-      else if (path === 'style.filter') el.style.filter = value || '';
-      else if (path === 'style.backdropFilter') { el.style.backdropFilter = value || ''; el.style.webkitBackdropFilter = value || ''; }
-      else if (path === 'style.mixBlendMode') el.style.mixBlendMode = value || '';
-      else if (path === 'style.fontFamily') el.style.fontFamily = value || '';
-      else if (path === 'style.boxShadow') el.style.boxShadow = value || '';
-      else if (path.indexOf('binding.') === 0 || path.indexOf('props.') === 0) {
-        // Binding and prop changes affect rendered content — need full re-render
-        refreshPreview();
-      }
+    if (!el) return;
+
+    var handler = LIVE_STYLE_MAP[path];
+    if (handler) {
+      handler(el, value);
+    } else if (path.indexOf('binding.') === 0 || path.indexOf('props.') === 0) {
+      refreshPreview();
     }
+  }
+
+  // ── Copy / Paste Widget Style ─────────────────────────────
+
+  var _styleClipboard = null;
+
+  function copyWidgetStyle(widgetId) {
+    if (!_currentKnot || !widgetId) return;
+    var widget = window.designerData.getWidget(_currentKnot, widgetId);
+    if (!widget || !widget.style) return;
+    _styleClipboard = JSON.parse(JSON.stringify(widget.style));
+    // Re-render inspector to enable paste button
+    showPropertyInspector(widgetId);
+  }
+
+  function pasteWidgetStyle(widgetId) {
+    if (!_currentKnot || !widgetId || !_styleClipboard) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Paste style onto widget');
+    }
+
+    window.designerData.updateWidget(_currentKnot, widgetId, {
+      style: JSON.parse(JSON.stringify(_styleClipboard))
+    });
+
+    refreshPreview();
+    showPropertyInspector(widgetId);
   }
 
   // ── Reset Widget to Defaults ────────────────────────────────
@@ -2018,6 +2106,9 @@
     getWidgetDefaults: getWidgetDefaults,
     generateCurrentScene: generateCurrentScene,
     generateAllScenes: generateAllScenes,
+    flushPropertyChanges: function () {
+      if (_propCommitTimer) { clearTimeout(_propCommitTimer); commitPropertyChange(); }
+    },
     updateWidgetPanel: function () { updateWidgetPanel(window.designerData.getScene(_currentKnot)); },
     get _currentKnot() { return _currentKnot; }
   };
