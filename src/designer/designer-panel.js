@@ -1540,11 +1540,13 @@
     }
     current[parts[parts.length - 1]] = value;
 
-    // Live-update DOM immediately (no delay)
-    if (path.indexOf('Color') !== -1 || path.indexOf('color') !== -1 || path.indexOf('ackground') !== -1) {
-      console.log('[applyPropertyChange] path:', path, '| value:', value, '| inputType:', inputType);
+    // Check if this path has a live DOM handler (style.*, rect.*, etc.)
+    var hasLiveHandler = !!LIVE_STYLE_MAP[path];
+
+    // Live-update DOM immediately for mapped paths
+    if (hasLiveHandler) {
+      liveUpdateWidgetDOM(widgetId, path, value);
     }
-    liveUpdateWidgetDOM(widgetId, path, value);
 
     // Debounce persistence + undo: batch rapid changes (color pickers, sliders)
     // into a single undo entry and data write
@@ -1566,9 +1568,17 @@
     _propCommitPending.newValue = value;
     _propCommitPending.update = update;
 
-    _propCommitTimer = setTimeout(function () {
+    if (!hasLiveHandler) {
+      // Props/binding paths have no live DOM handler — commit immediately
+      // so refreshPreview() sees the updated data model
       commitPropertyChange();
-    }, 250);
+      refreshPreview();
+    } else {
+      // Style paths: debounce to batch rapid slider/picker changes
+      _propCommitTimer = setTimeout(function () {
+        commitPropertyChange();
+      }, 250);
+    }
   }
 
   function commitPropertyChange() {
