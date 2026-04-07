@@ -4573,6 +4573,8 @@ console.log('[TellStory] editor.js v4 loaded');
         if (window.settingsManager) window.settingsManager.openModal('general');
         return;
       }
+      // Don't handle undo/redo when designer mode is active (designer-history handles it)
+      if (state.designerMode && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'y')) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();

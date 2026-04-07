@@ -11,6 +11,7 @@
   var dom = {};
   var _currentKnot = null;
   var _isPlaying = false;
+  var _suppressStoryEdited = false;
 
   // ── Initialization ─────────────────────────────────────────
 
@@ -171,6 +172,7 @@
 
     // Listen for story edits (e.g. editor modal save) — refresh canvas live
     TSCore.on('story:edited', function () {
+      if (_suppressStoryEdited) { _suppressStoryEdited = false; return; }
       if (state.designerMode && _currentKnot && !_isPlaying) {
         loadKnotScene(_currentKnot);
       }
@@ -2602,7 +2604,8 @@
       if (_propCommitTimer) { clearTimeout(_propCommitTimer); commitPropertyChange(); }
     },
     updateWidgetPanel: function () { updateWidgetPanel(window.designerData.getScene(_currentKnot)); },
-    get _currentKnot() { return _currentKnot; }
+    get _currentKnot() { return _currentKnot; },
+    suppressNextStoryEdited: function () { _suppressStoryEdited = true; }
   };
 
   console.log('[TellStory] designer-panel.js loaded');

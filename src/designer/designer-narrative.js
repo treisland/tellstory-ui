@@ -197,6 +197,7 @@
         if (isNaN(splitAt) || !_currentKnot) return;
         if (!window.editor || !window.editor.splitKnot) return;
         if (!confirm('Split "' + _currentKnot + '" after paragraph ' + splitAt + '?\n\nParagraphs ' + (splitAt + 1) + '+ and all choices will move to a new scene.')) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var newKnot = window.editor.splitKnot(_currentKnot, splitAt);
         if (newKnot) {
           // Auto-generate scenes for both knots
@@ -224,6 +225,7 @@
         var choiceIdx = parseInt(targetDiv.dataset.choiceIndex, 10);
         if (isNaN(choiceIdx) || !_currentKnot) return;
         if (!window.editor || !window.editor.createChoiceTarget) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var targetName = window.editor.createChoiceTarget(_currentKnot, choiceIdx);
         if (targetName) {
           // Auto-generate scene for the new target

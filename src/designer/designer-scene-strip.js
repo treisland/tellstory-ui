@@ -592,6 +592,7 @@
           alert('A knot named "' + newName + '" already exists.');
           return;
         }
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var ok = window.editor.renameKnot(knot, newName);
         if (ok) {
           // Update scene data: rename scene key
@@ -691,6 +692,7 @@
         if (!name || !name.trim()) return;
         name = name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
         if (!name) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var created = window.editor.insertKnot(knot, { name: name, divert: 'END' });
         if (created) {
           // Regenerate source knot scene (it now has a continue choice)
@@ -720,6 +722,7 @@
         if (!knot || !window.editor || !window.editor.addChoice) return;
         var text = prompt('Choice text:', 'Continue');
         if (!text || !text.trim()) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
         var result = window.editor.addChoice(knot, text.trim(), null, { createTarget: true });
         if (result && result.target) {
           // Auto-generate scene for the target knot
