@@ -115,11 +115,8 @@
     if (colorSchemeBtn) {
       colorSchemeBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        console.log('[ColorScheme] Button clicked, _currentKnot:', _currentKnot);
         openColorSchemePanel();
       });
-    } else {
-      console.warn('[ColorScheme] Button #ds-color-scheme-btn not found');
     }
 
     // Designer toolbar dropdown menus
@@ -513,8 +510,8 @@
     populateThemePicker();
     populateLayoutPicker();
 
-    // Generate all scenes with the new style
-    var result = generateAllScenes();
+    // Generate all scenes with the new style (force regeneration of existing)
+    var result = generateAllScenes({ skipExisting: false });
 
     // Also apply the selected layout variation if one is chosen
     var layoutVal = dom.layoutPicker ? dom.layoutPicker.value : '';
@@ -914,9 +911,9 @@
     }
   }
 
-  function generateAllScenes() {
+  function generateAllScenes(opts) {
     if (!window.designerSceneGen) return;
-    var result = window.designerSceneGen.generateAllScenes({});
+    var result = window.designerSceneGen.generateAllScenes(opts || {});
     if (window.designerSceneStrip) window.designerSceneStrip.render();
     if (_currentKnot) loadKnotScene(_currentKnot);
     return result;
@@ -2383,8 +2380,7 @@
 
   function applyColorScheme(knotName, scheme) {
     var scene = window.designerData.getScene(knotName);
-    if (!scene) { console.log('[ColorScheme] No scene for', knotName); return; }
-    console.log('[ColorScheme] Scene has', (scene.widgets || []).length, 'widgets');
+    if (!scene) return;
     // Canvas background
     if (scheme.canvasBg) {
       scene.canvas.background = scheme.canvasBg;
@@ -2401,10 +2397,7 @@
       } else if (w.type === 'textbox' && w.binding && w.binding.source === 'character') {
         update = { style: { backgroundColor: scheme.speakerBg, color: scheme.speakerText } };
       }
-      if (update) {
-        console.log('[ColorScheme] Updating', w.type, w.id, JSON.stringify(update));
-        window.designerData.updateWidget(knotName, w.id, update);
-      }
+      if (update) window.designerData.updateWidget(knotName, w.id, update);
     }
   }
 
@@ -2481,7 +2474,6 @@
     // Bind actions
     panel.querySelector('#ds-scheme-apply-current').addEventListener('click', function () {
       if (!_currentKnot) return;
-      console.log('[ColorScheme] Applying to', _currentKnot, 'scheme:', JSON.stringify(scheme));
       if (window.designerHistory) window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply color scheme');
       applyColorScheme(_currentKnot, scheme);
       refreshPreview();
