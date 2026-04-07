@@ -2721,6 +2721,64 @@ console.log('[TellStory] editor.js v4 loaded');
         }
       });
     }
+    // Refresh from cloud button
+    var btnRefresh = document.getElementById('btn-refresh');
+    if (btnRefresh) {
+      btnRefresh.addEventListener('click', function () {
+        if (!state.fileName) {
+          showToast('No story loaded');
+          return;
+        }
+        if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) {
+          showToast('Sign in to refresh from cloud');
+          return;
+        }
+        var docId = state.fileName.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 100);
+        showToast('Refreshing from cloud...');
+        btnRefresh.disabled = true;
+        window.firebaseDB.loadStory(docId).then(function (data) {
+          if (!data || !data.rawSource) {
+            showToast('No cloud version found');
+            btnRefresh.disabled = false;
+            return;
+          }
+          state.fileName = data.fileName || state.fileName;
+          processSource(data.rawSource);
+
+          // Refresh all UI: graph, knot list, validation, characters
+          if (window.storyGraph) window.storyGraph.render(state.parsedData, state.validationResults);
+          renderKnotList();
+          renderValidation();
+          renderCharacters();
+
+          if (window.cloudSync) {
+            window.cloudSync.loadStory(docId).then(function () {
+              // Refresh designer if active
+              if (state.designerMode && window.designerPanel) {
+                if (window.designerSceneStrip) window.designerSceneStrip.render();
+                var currentKnot = window.designerPanel._currentKnot;
+                if (currentKnot) window.designerPanel.loadKnotScene(currentKnot);
+              }
+              // Refresh asset browsers
+              if (window.designerAssetBrowser) window.designerAssetBrowser.render();
+              if (window.designerAssetManager) window.designerAssetManager.refresh();
+              btnRefresh.disabled = false;
+              showToast('Refreshed from cloud');
+            }).catch(function () {
+              btnRefresh.disabled = false;
+              showToast('Story refreshed (scene data unavailable)');
+            });
+          } else {
+            btnRefresh.disabled = false;
+            showToast('Refreshed story from cloud');
+          }
+        }).catch(function (err) {
+          btnRefresh.disabled = false;
+          showToast('Refresh failed: ' + err.message);
+        });
+      });
+    }
+
     var previewClose = document.getElementById('preview-close');
     if (previewClose) {
       previewClose.addEventListener('click', closePreview);
@@ -6348,6 +6406,9 @@ console.log('[TellStory] editor.js v4 loaded');
       renderKnotList();
       renderCharacters();
       renderValidation();
+      isDirty = true;
+      autoSave();
+      if (window.TSCore) window.TSCore.emit('story:edited', null);
       showToast('Deleted knot "' + knotName + '"');
     });
   }

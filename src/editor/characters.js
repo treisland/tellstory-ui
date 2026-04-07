@@ -539,21 +539,7 @@ function renderPortraitGrid(portraits, charKey) {
           });
         });
       } else {
-        // Fallback: embed as data URL (legacy)
-        if (file.size > 200 * 1024) {
-          alert('Portrait image should be under 200KB for best performance. This image is ' + Math.round(file.size / 1024) + 'KB.');
-          return;
-        }
-        var reader = new FileReader();
-        reader.onload = function (re) {
-          var dataUrl = re.target.result;
-          var pathInput = grid.querySelector('input.portrait-path[data-tier="' + tier + '"]');
-          if (pathInput) pathInput.value = dataUrl;
-          var currentPortraits = collectPortraitData();
-          currentPortraits[tier] = dataUrl;
-          renderPortraitGrid(currentPortraits, ck);
-        };
-        reader.readAsDataURL(file);
+        alert('Asset store not available. Please refresh the page and try again.');
       }
     });
   });

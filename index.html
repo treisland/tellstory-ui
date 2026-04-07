@@ -6,7 +6,7 @@
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/editor.css?v=20">
-  <link rel="stylesheet" href="css/designer.css?v=10">
+  <link rel="stylesheet" href="css/designer.css?v=11">
 </head>
 <body>
   <div id="app-layout">
@@ -128,6 +128,7 @@
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor">&#10003;</span> Editor</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
           <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Play</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="assets"><span class="menu-check ws-menu-check" data-ws-active="assets"></span> Assets</button>
         </div>
       </div>
     </nav>
@@ -137,6 +138,7 @@
       <button class="ws-mode-btn active" data-ws="editor" title="Ink Editor">Editor</button>
       <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
       <button class="ws-mode-btn" data-ws="preview" title="Play Test">Play</button>
+      <button class="ws-mode-btn" data-ws="assets" title="Asset Manager">Assets</button>
     </div>
     <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
@@ -153,6 +155,11 @@
       </button>
     </div>
     <div class="toolbar-right">
+      <button class="btn btn-icon btn-small" id="btn-refresh" title="Refresh from cloud">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M13.65 2.35A7.96 7.96 0 008 0C3.58 0 .01 3.58.01 8S3.58 16 8 16c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 018 14 6 6 0 012 8a6 6 0 016-6c1.66 0 3.14.69 4.22 1.78L9 7h7V0l-2.35 2.35z"/>
+        </svg>
+      </button>
       <div id="sync-status" class="sync-status sync-local" title="Local only">
         <span id="sync-dot" class="sync-dot"></span>
         <span id="sync-label" class="sync-label">Local</span>
@@ -373,6 +380,10 @@
           <button class="btn btn-small" id="preview-restart-btn" style="display:none" title="Restart from beginning">&#8635; Restart</button>
         </div>
         <div id="preview-canvas" class="preview-canvas"></div>
+      </div>
+
+      <!-- Assets Center: Full-screen asset manager -->
+      <div data-ws="assets" data-ws-slot="center" id="asset-manager-container" class="asset-manager-container" style="display:none">
       </div>
     </div><!-- /ws-center -->
 
@@ -1169,7 +1180,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="src/firebase/firebase-config.js?v=1"></script>
   <script src="src/firebase/firebase-auth.js?v=1"></script>
-  <script src="src/firebase/firebase-db.js?v=1"></script>
+  <script src="src/firebase/firebase-db.js?v=2"></script>
+  <script src="src/firebase/firebase-cloud-sync.js?v=1"></script>
   <!-- Vendor -->
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
@@ -1195,7 +1207,8 @@
   <script src="src/designer/designer-renderer.js?v=4"></script>
   <script src="src/designer/designer-canvas.js?v=2"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
-  <script src="src/designer/designer-asset-browser.js?v=3"></script>
+  <script src="src/designer/designer-asset-browser.js?v=4"></script>
+  <script src="src/designer/designer-asset-manager.js?v=1"></script>
   <script src="src/designer/designer-style-editor.js?v=12"></script>
   <script src="src/designer/designer-backgrounds.js?v=1"></script>
   <script src="src/designer/designer-characters.js?v=1"></script>

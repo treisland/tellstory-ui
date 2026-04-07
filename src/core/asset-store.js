@@ -218,14 +218,18 @@
 
   // Check if an asset with the same content hash already exists.
   // Returns the existing meta if found, null otherwise.
-  function findByHash(hash, callback) {
+  function findByHash(hash, scope, storyId, callback) {
     if (!hash) { callback(null); return; }
+    // Support legacy 2-arg call: findByHash(hash, callback)
+    if (typeof scope === 'function') { callback = scope; scope = null; storyId = null; }
     getAll(function (err, all) {
       for (var i = 0; i < all.length; i++) {
-        if (all[i].contentHash === hash) {
-          callback(all[i]);
-          return;
-        }
+        if (all[i].contentHash !== hash) continue;
+        // If scope filter provided, only match within same scope+storyId
+        if (scope && all[i].scope !== scope) continue;
+        if (scope === 'story' && storyId && all[i].storyId !== storyId) continue;
+        callback(all[i]);
+        return;
       }
       callback(null);
     });
@@ -275,10 +279,9 @@
       computeHash(arrayBuf, function (hash) {
         // Check for duplicate
         if (hash && !opts.skipDedup) {
-          findByHash(hash, function (existing) {
+          findByHash(hash, opts.scope || 'story', opts.storyId || null, function (existing) {
             if (existing) {
-              // Return existing asset instead of storing duplicate
-              console.log('[AssetStore] Dedup: reusing "' + existing.name + '" (hash match)');
+              console.log('[AssetStore] Dedup: reusing "' + existing.name + '" (hash match, same scope)');
               callback(null, existing);
               return;
             }
@@ -386,7 +389,7 @@
     // Compute hash and check for dedup
     computeHash(arrayBuf, function (hash) {
       if (hash && !opts.skipDedup) {
-        findByHash(hash, function (existing) {
+        findByHash(hash, opts.scope || 'story', opts.storyId || null, function (existing) {
           if (existing) {
             callback(null, existing);
             return;
@@ -631,28 +634,94 @@
     getMeta(assetId, function (err, meta) {
       if (!meta) { callback(null, ''); return; }
 
-      // URL-only asset
-      if (!meta.hasBinary) {
+      // URL-only asset (no binary stored)
+      if (!meta.hasBinary && !meta.cloudUrl) {
         var url = meta.sourceUrl || '';
         _cacheUrl(assetId, url);
         callback(null, url);
         return;
       }
 
-      // Fetch binary and create object URL
+      // Cloud-only asset (binary not stored locally, fetch from R2)
+      if (!meta.hasBinary && meta.cloudUrl) {
+        _fetchFromCloud(assetId, meta, callback);
+        return;
+      }
+
+      // Fetch binary from local IndexedDB
       open().then(function (d) {
         var tx = d.transaction(STORES.binaries, 'readonly');
         var req = tx.objectStore(STORES.binaries).get(assetId);
         req.onsuccess = function () {
-          if (!req.result || !req.result.data) { callback(null, ''); return; }
+          if (!req.result || !req.result.data) {
+            // Binary missing locally — try cloud fallback
+            if (meta.cloudUrl) {
+              _fetchFromCloud(assetId, meta, callback);
+              return;
+            }
+            callback(null, '');
+            return;
+          }
           var blob = new Blob([req.result.data], { type: meta.mimeType || 'application/octet-stream' });
           var objUrl = URL.createObjectURL(blob);
           _cacheUrl(assetId, objUrl);
           callback(null, objUrl);
         };
-        req.onerror = function () { callback(null, ''); };
-      }).catch(function () { callback(null, ''); });
+        req.onerror = function () {
+          if (meta.cloudUrl) {
+            _fetchFromCloud(assetId, meta, callback);
+          } else {
+            callback(null, '');
+          }
+        };
+      }).catch(function () {
+        if (meta.cloudUrl) {
+          _fetchFromCloud(assetId, meta, callback);
+        } else {
+          callback(null, '');
+        }
+      });
     });
+  }
+
+  // ── Cloud Fallback ───────────────────────────────────────
+  // Fetches asset binary from R2 via cloudUrl, caches locally.
+
+  function _fetchFromCloud(assetId, meta, callback) {
+    if (!meta.cloudUrl) { callback(null, ''); return; }
+
+    console.log('[AssetStore] Fetching from cloud:', meta.name || assetId);
+    if (window.TSCore) window.TSCore.emit('cloud:asset-downloading', { assetId: assetId });
+
+    fetch(meta.cloudUrl)
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('Cloud fetch failed: ' + resp.status);
+        return resp.arrayBuffer();
+      })
+      .then(function (arrayBuf) {
+        // Cache binary locally in IndexedDB
+        open().then(function (d) {
+          var tx = d.transaction(STORES.binaries, 'readwrite');
+          tx.objectStore(STORES.binaries).put({ id: assetId, data: arrayBuf });
+          tx.oncomplete = function () {
+            // Update metadata to reflect local binary
+            updateMeta(assetId, { hasBinary: true, syncState: 'cached' }, function () {});
+          };
+        });
+
+        // Create object URL and return immediately
+        var blob = new Blob([arrayBuf], { type: meta.mimeType || 'application/octet-stream' });
+        var objUrl = URL.createObjectURL(blob);
+        _cacheUrl(assetId, objUrl);
+
+        if (window.TSCore) window.TSCore.emit('cloud:asset-downloaded', { assetId: assetId });
+        console.log('[AssetStore] Cached from cloud:', meta.name || assetId);
+        callback(null, objUrl);
+      })
+      .catch(function (err) {
+        console.warn('[AssetStore] Cloud fetch failed:', err.message);
+        callback(null, '');
+      });
   }
 
   // Synchronous resolve — returns cached URL or empty string.

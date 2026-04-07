@@ -10,6 +10,8 @@
   var _container = null;
   var _filter = 'all'; // 'all', 'image', 'audio', 'video'
   var _scope = 'story'; // 'story', 'global', 'all'
+  var _searchText = '';
+  var _searchTimer = null;
   var _dragAssetId = null;
   var _cachedAssets = [];  // last fetched asset list
 
@@ -56,11 +58,18 @@
   function _doRender(assetList) {
     if (!_container) return;
 
-    // Filter
+    // Filter by category
     var filtered = assetList;
     if (_filter !== 'all') {
       filtered = assetList.filter(function (a) {
         return (a.category || a.type) === _filter;
+      });
+    }
+    // Filter by search text
+    if (_searchText) {
+      var lower = _searchText.toLowerCase();
+      filtered = filtered.filter(function (a) {
+        return (a.name || '').toLowerCase().indexOf(lower) !== -1;
       });
     }
 
@@ -71,6 +80,12 @@
     html += '<button class="ds-asset-import-btn" id="ds-asset-import-btn" title="Import files">+ Import</button>';
     html += '<button class="ds-asset-url-btn" id="ds-asset-url-btn" title="Import from URL">URL</button>';
     html += '<button class="ds-asset-cleanup-btn" id="ds-asset-cleanup-btn" title="Find and remove unused assets">Clean Up</button>';
+    html += '</div>';
+
+    // Search
+    html += '<div class="ds-asset-search">';
+    html += '<input type="text" class="ds-asset-search-input" id="ds-asset-search" placeholder="Search assets..." value="' + TSCore.escapeHtml(_searchText) + '">';
+    if (_searchText) html += '<button class="ds-asset-search-clear" id="ds-asset-search-clear">&times;</button>';
     html += '</div>';
 
     // Scope tabs
@@ -158,7 +173,15 @@
       return '<span class="ds-asset-tag">' + TSCore.escapeHtml(t) + '</span>';
     }).join('') + '</div>' : '';
 
+    // Sync badge
+    var syncBadge = '';
+    if (asset.syncState === 'synced') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud" title="Synced to cloud">&#9729;</span>';
+    else if (asset.syncState === 'cloud-only') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud-only" title="Cloud only (not cached locally)">&#8595;</span>';
+    else if (asset.syncState === 'cached') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cached" title="Cached from cloud">&#9729;</span>';
+    else syncBadge = '<span class="ds-asset-sync-badge ds-sync-local" title="Local only">&#9679;</span>';
+
     return '<div class="ds-asset-card" data-asset-id="' + asset.id + '" draggable="true" title="' + TSCore.escapeHtml(asset.name) + '">' +
+      syncBadge +
       '<div class="ds-asset-thumb">' + thumb + '</div>' +
       '<div class="ds-asset-info">' +
         '<div class="ds-asset-name" data-asset-id="' + asset.id + '">' + TSCore.escapeHtml(asset.name) + '</div>' +
@@ -179,6 +202,29 @@
 
   function bindEvents() {
     if (!_container) return;
+
+    // Search input
+    var searchInput = _container.querySelector('#ds-asset-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        var val = this.value;
+        clearTimeout(_searchTimer);
+        _searchTimer = setTimeout(function () {
+          _searchText = val;
+          _doRender(_cachedAssets);
+          // Restore focus
+          var inp = _container && _container.querySelector('#ds-asset-search');
+          if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; }
+        }, 50);
+      });
+    }
+    var searchClear = _container.querySelector('#ds-asset-search-clear');
+    if (searchClear) {
+      searchClear.addEventListener('click', function () {
+        _searchText = '';
+        _doRender(_cachedAssets);
+      });
+    }
 
     // Import button
     var importBtn = _container.querySelector('#ds-asset-import-btn');
@@ -358,10 +404,17 @@
 
   function deleteAsset(assetId) {
     if (window.assetStore) {
-      window.assetStore.remove(assetId, function () {
-        // Also remove from designerData for backward compat
-        if (window.designerData) window.designerData.removeAsset(assetId);
-        render();
+      // Get metadata before deleting (needed for cloud cleanup)
+      window.assetStore.getMeta(assetId, function (err, meta) {
+        window.assetStore.remove(assetId, function () {
+          // Remove from designerData for backward compat
+          if (window.designerData) window.designerData.removeAsset(assetId);
+          // Remove from cloud (Firestore metadata + R2 binary)
+          if (window.cloudSync && meta) {
+            window.cloudSync.deleteAssetFromCloud(assetId, meta);
+          }
+          render();
+        });
       });
     } else if (window.designerData) {
       window.designerData.removeAsset(assetId);
@@ -666,6 +719,15 @@
   }
 
   // ── Public API ─────────────────────────────────────────────
+
+  // Re-render when a new story loads (storyId changes)
+  if (window.TSCore) {
+    window.TSCore.on('scene:loaded', function () {
+      _cachedAssets = [];
+      _searchText = '';
+      if (_container) render();
+    });
+  }
 
   window.designerAssetBrowser = {
     render: render,

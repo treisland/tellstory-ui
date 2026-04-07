@@ -88,6 +88,7 @@
 
     if (old !== value && window.TSCore) {
       window.TSCore.emit('settings:changed', { key: key, value: value, old: old });
+      syncSettingsToCloud();
     }
   }
 
@@ -95,7 +96,7 @@
 
   function getAISettings() { return aiSettings; }
 
-  function setAISettings(s) { aiSettings = s; }
+  function setAISettings(s) { aiSettings = s; syncSettingsToCloud(); }
 
   function getLore() { return storyLore; }
 
@@ -136,7 +137,8 @@
     { id: 'general', label: 'General',      icon: '\u2699' },
     { id: 'editor',  label: 'Editor',       icon: '\u270E' },
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
-    { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' }
+    { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' },
+    { id: 'cloud',   label: 'Cloud',         icon: '\u2601' }
   ];
 
   var AVAILABLE_THEMES = [
@@ -378,6 +380,47 @@
     '</section>';
   }
 
+  function buildCloudSection() {
+    var isAuth = window.firebaseAuth && window.firebaseAuth.isAuthenticated();
+    var user = window.firebaseAuth && window.firebaseAuth.getUser();
+    var hasWorker = !!(window.firebaseConfig && window.firebaseConfig.workerUrl);
+
+    var statusHTML = '';
+    if (isAuth && user) {
+      statusHTML = '<div class="cloud-status cloud-connected">' +
+        '<span class="cloud-status-dot">&#9679;</span> Signed in as <strong>' + esc(user.displayName || user.email || 'User') + '</strong></div>';
+    } else {
+      statusHTML = '<div class="cloud-status cloud-disconnected">' +
+        '<span class="cloud-status-dot">&#9675;</span> Not signed in — cloud sync disabled</div>';
+    }
+
+    return '<section id="settings-cloud" class="settings-section" hidden>' +
+      statusHTML +
+      '<div class="form-group" style="margin-top:12px">' +
+        '<label class="form-label">Sync Settings</label>' +
+        '<p class="form-hint">Settings (theme, font, AI keys) sync automatically when signed in.</p>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Scene Data Sync</label>' +
+        '<p class="form-hint">Designer layouts, widgets, and style docs sync with your stories. Changes save within 3 seconds.</p>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Asset Storage</label>' +
+        (hasWorker
+          ? '<p class="form-hint">Assets upload to cloud storage when you save. On other devices, assets download on first view.</p>'
+          : '<p class="form-hint">Cloud asset storage not configured. Assets remain local only.</p>') +
+      '</div>' +
+      '<div class="form-group" style="margin-top:12px">' +
+        '<button class="btn btn-accent btn-small" id="settings-cloud-sync-now">Sync Now</button>' +
+        '<span id="settings-cloud-sync-status" class="form-hint" style="margin-left:8px"></span>' +
+      '</div>' +
+      '<div class="form-group" style="margin-top:8px">' +
+        '<label class="form-label">Storage Usage</label>' +
+        '<div id="settings-cloud-storage" class="form-hint">Checking...</div>' +
+      '</div>' +
+    '</section>';
+  }
+
   // ── Modal HTML ────────────────────────────────────────────
 
   function buildModalHTML() {
@@ -405,6 +448,7 @@
             buildEditorSection() +
             buildAISection() +
             buildStorySection() +
+            buildCloudSection() +
           '</div>' +
         '</div>' +
         '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
@@ -647,6 +691,39 @@
         });
       });
     }
+
+    // --- Cloud section ---
+    var syncNowBtn = modalEl.querySelector('#settings-cloud-sync-now');
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-cloud-sync-status');
+        if (!window.cloudSync) {
+          if (statusEl) statusEl.textContent = 'Cloud sync not available';
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Syncing...';
+        syncNowBtn.disabled = true;
+        window.cloudSync.syncStory().then(function () {
+          if (statusEl) statusEl.textContent = 'Synced!';
+          syncNowBtn.disabled = false;
+          setTimeout(function () { if (statusEl) statusEl.textContent = ''; }, 3000);
+        }).catch(function (err) {
+          if (statusEl) statusEl.textContent = 'Error: ' + err.message;
+          syncNowBtn.disabled = false;
+        });
+      });
+    }
+    // Populate storage usage
+    if (window.assetStore && window.assetStore.getStorageEstimate) {
+      var storageEl = modalEl.querySelector('#settings-cloud-storage');
+      window.assetStore.getStorageEstimate(function (err, est) {
+        if (storageEl && est) {
+          var usedMB = (est.used / (1024 * 1024)).toFixed(1);
+          var quotaMB = (est.quota / (1024 * 1024)).toFixed(0);
+          storageEl.textContent = usedMB + ' MB used / ' + quotaMB + ' MB available (' + est.percentUsed + '%)';
+        }
+      });
+    }
   }
 
   // ── AI provider logic ─────────────────────────────────────
@@ -875,12 +952,144 @@
     }
   }
 
+  // ── Cloud Settings Sync ────────────────────────────────────
+
+  var _cloudSyncTimer = null;
+  var CLOUD_SYNC_DEBOUNCE = 5000; // 5s debounce
+
+  function syncSettingsToCloud() {
+    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) return;
+    clearTimeout(_cloudSyncTimer);
+    _cloudSyncTimer = setTimeout(function () {
+      var data = {};
+      // General/editor settings
+      var keys = Object.keys(DEFAULTS);
+      for (var i = 0; i < keys.length; i++) {
+        data[keys[i]] = cache[keys[i]];
+      }
+      // AI settings (provider, API keys, model, system prompt)
+      if (aiSettings) {
+        data.ai = {
+          provider: aiSettings.provider || 'anthropic',
+          providers: aiSettings.providers || {},
+          model: aiSettings.model || '',
+          systemPrompt: aiSettings.systemPrompt || '',
+          customSystemPrompt: aiSettings.customSystemPrompt || '',
+          temperature: aiSettings.temperature,
+          maxTokens: aiSettings.maxTokens
+        };
+      }
+      window.firebaseDB.saveSettings(data).then(function () {
+        console.log('[Settings] Synced to cloud');
+      }).catch(function (err) {
+        console.warn('[Settings] Cloud sync failed:', err.message);
+      });
+    }, CLOUD_SYNC_DEBOUNCE);
+  }
+
+  function loadSettingsFromCloud() {
+    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) return;
+    window.firebaseDB.loadSettings().then(function (cloudData) {
+      if (!cloudData) return;
+      console.log('[Settings] Loaded from cloud');
+
+      // Merge general/editor settings
+      var changed = false;
+      var keys = Object.keys(DEFAULTS);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (cloudData[k] !== undefined && cloudData[k] !== cache[k]) {
+          cache[k] = cloudData[k];
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        // Persist to localStorage
+        var keys2 = Object.keys(cache);
+        for (var j = 0; j < keys2.length; j++) {
+          var k2 = keys2[j];
+          var lsKey = k2.replace(/([A-Z])/g, function (m) { return '_' + m.toLowerCase(); });
+          if (typeof cache[k2] === 'boolean') {
+            lsSet(lsKey, cache[k2] ? '1' : '0');
+          } else if (typeof cache[k2] === 'object' && cache[k2] !== null) {
+            lsSet(lsKey, JSON.stringify(cache[k2]));
+          } else if (cache[k2] !== null && cache[k2] !== undefined) {
+            lsSet(lsKey, String(cache[k2]));
+          }
+        }
+        // Apply visual settings
+        applyTheme(cache.theme);
+        applyFontSize(cache.fontSize);
+        applyMinimap(cache.showMinimap);
+        applyTypeFilters(cache.typeFilters);
+      }
+
+      // Merge AI settings (provider, API keys, model)
+      if (cloudData.ai && window.aiStore) {
+        var cloudAI = cloudData.ai;
+        // Load current local AI settings, merge cloud on top
+        window.aiStore.getSettings().then(function (localAI) {
+          var merged = localAI || {};
+          if (cloudAI.provider) merged.provider = cloudAI.provider;
+          if (cloudAI.model) merged.model = cloudAI.model;
+          if (cloudAI.systemPrompt !== undefined) merged.systemPrompt = cloudAI.systemPrompt;
+          if (cloudAI.customSystemPrompt !== undefined) merged.customSystemPrompt = cloudAI.customSystemPrompt;
+          if (cloudAI.temperature !== undefined) merged.temperature = cloudAI.temperature;
+          if (cloudAI.maxTokens !== undefined) merged.maxTokens = cloudAI.maxTokens;
+          // Merge provider API keys (don't overwrite local keys with empty cloud keys)
+          if (cloudAI.providers) {
+            if (!merged.providers) merged.providers = {};
+            var providerIds = Object.keys(cloudAI.providers);
+            for (var p = 0; p < providerIds.length; p++) {
+              var pid = providerIds[p];
+              if (!merged.providers[pid]) merged.providers[pid] = {};
+              var cloudProv = cloudAI.providers[pid];
+              var provKeys = Object.keys(cloudProv);
+              for (var pk = 0; pk < provKeys.length; pk++) {
+                // Only overwrite if cloud value is non-empty
+                if (cloudProv[provKeys[pk]]) {
+                  merged.providers[pid][provKeys[pk]] = cloudProv[provKeys[pk]];
+                }
+              }
+            }
+          }
+          // Save merged settings locally
+          aiSettings = merged;
+          window.aiStore.saveSettings(merged);
+          // Notify AI panel to refresh
+          if (window.TSCore) window.TSCore.emit('settings:synced', cache);
+        });
+      } else if (changed) {
+        if (window.TSCore) window.TSCore.emit('settings:synced', cache);
+      }
+    }).catch(function (err) {
+      console.warn('[Settings] Cloud load failed:', err.message);
+    });
+  }
+
   // ── Init ──────────────────────────────────────────────────
 
   function init() {
     loadCache();
     applyMinimap(cache.showMinimap);
     applyTypeFilters(cache.typeFilters);
+
+    // Load settings from cloud on sign-in
+    if (window.TSCore) {
+      window.TSCore.on('auth:changed', function (data) {
+        var user = data && data.user;
+        if (user && user.uid) {
+          loadSettingsFromCloud();
+        }
+      });
+    }
+
+    // Also check if already signed in (auth may have resolved before init)
+    if (window.firebaseAuth && window.firebaseAuth.isAuthenticated()) {
+      loadSettingsFromCloud();
+    }
+
     console.log('[TellStory] settings.js loaded');
   }
 

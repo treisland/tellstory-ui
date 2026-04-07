@@ -9,7 +9,7 @@
   'use strict';
 
   var COLLECTION = 'stories';
-  var DEBOUNCE_MS = 30000; // 30s minimum between cloud auto-saves
+  var DEBOUNCE_MS = 3000; // 3s minimum between cloud auto-saves
   var lastCloudSave = 0;
   var pendingSave = null;
 
@@ -215,6 +215,39 @@
     return snapRef.doc(snapshotId).delete();
   }
 
+  // ── Settings Sync ───────────────────────────────────────
+
+  function saveSettings(settings) {
+    var db = getDb();
+    var user = window.firebaseAuth && window.firebaseAuth.getUser();
+    if (!db || !user) return Promise.reject(new Error('Not authenticated'));
+
+    var data = {};
+    var keys = Object.keys(settings);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      // Skip functions, undefined, and overly large values
+      if (typeof settings[k] === 'function') continue;
+      if (settings[k] === undefined) continue;
+      data[k] = settings[k];
+    }
+    data.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+
+    return db.collection('users').doc(user.uid).collection('settings').doc('prefs').set(data, { merge: true });
+  }
+
+  function loadSettings() {
+    var db = getDb();
+    var user = window.firebaseAuth && window.firebaseAuth.getUser();
+    if (!db || !user) return Promise.reject(new Error('Not authenticated'));
+
+    return db.collection('users').doc(user.uid).collection('settings').doc('prefs').get()
+      .then(function (doc) {
+        if (doc.exists) return doc.data();
+        return null;
+      });
+  }
+
   // ── Public API ──────────────────────────────────────────
   window.firebaseDB = {
     saveStory: saveStory,
@@ -226,6 +259,9 @@
     saveCloudSnapshot: saveCloudSnapshot,
     listCloudSnapshots: listCloudSnapshots,
     deleteCloudSnapshot: deleteCloudSnapshot,
+    // Settings
+    saveSettings: saveSettings,
+    loadSettings: loadSettings,
     isAuthenticated: function () {
       return window.firebaseAuth && window.firebaseAuth.isAuthenticated();
     }
