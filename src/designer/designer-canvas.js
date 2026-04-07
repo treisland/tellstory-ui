@@ -299,63 +299,101 @@
     var widget = window.designerData.getWidget(knotName, widgetId);
     if (!widget || widget.locked) return;
 
+    // Detect if this is a flex child (zone child inside a parent zone)
+    var isFlexChild = widgetEl.classList.contains('ds-zone-child');
+    var parentLayout = null;
+    if (isFlexChild && widget.parentId) {
+      var parent = window.designerData.getWidget(knotName, widget.parentId);
+      if (parent && parent.layout) parentLayout = parent.layout;
+    }
+
     _resizing = {
       widgetId: widgetId,
       handle: handle,
       startX: e.clientX,
       startY: e.clientY,
       startRect: { x: widget.rect.x, y: widget.rect.y, w: widget.rect.w, h: widget.rect.h },
-      el: widgetEl
+      el: widgetEl,
+      isFlexChild: isFlexChild,
+      parentLayout: parentLayout
     };
     widgetEl.classList.add('ds-resizing');
 
-    // Prevent text selection during resize
     e.preventDefault();
   }
 
   function doResize(e) {
     if (!_resizing) return;
-    var canvasRect = getCanvasRect();
-    if (!canvasRect) return;
 
-    var dx = ((e.clientX - _resizing.startX) / canvasRect.width) * 100;
-    var dy = ((e.clientY - _resizing.startY) / canvasRect.height) * 100;
+    // For flex children, use the parent zone's bounds for calculations
+    var refRect;
+    if (_resizing.isFlexChild) {
+      var parentEl = _resizing.el.closest('.ds-zone-inner');
+      refRect = parentEl ? parentEl.getBoundingClientRect() : getCanvasRect();
+    } else {
+      refRect = getCanvasRect();
+    }
+    if (!refRect) return;
+
+    var dx = ((e.clientX - _resizing.startX) / refRect.width) * 100;
+    var dy = ((e.clientY - _resizing.startY) / refRect.height) * 100;
     var r = _resizing.startRect;
     var handle = _resizing.handle;
 
-    var newX = r.x, newY = r.y, newW = r.w, newH = r.h;
+    if (_resizing.isFlexChild && _resizing.parentLayout) {
+      // Flex child: only resize along the flex axis via flex-basis
+      var dir = _resizing.parentLayout.direction || 'column';
+      var delta;
+      if (dir === 'row') {
+        // Horizontal flex — resize width only
+        delta = dx;
+        if (handle.indexOf('w') !== -1) delta = -dx;
+        else if (handle.indexOf('e') === -1) return; // only e/w handles work in row
+        var newW = Math.max(MIN_WIDGET_SIZE, r.w + delta);
+        if (!e.altKey) newW = snapToGrid(newW);
+        _resizing.el.style.flex = '0 0 ' + newW + '%';
+        _resizing._finalRect = { x: r.x, y: r.y, w: newW, h: r.h };
+      } else {
+        // Vertical flex — resize height only
+        delta = dy;
+        if (handle.indexOf('n') !== -1) delta = -dy;
+        else if (handle.indexOf('s') === -1) return; // only n/s handles work in column
+        var newH = Math.max(MIN_WIDGET_SIZE, r.h + delta);
+        if (!e.altKey) newH = snapToGrid(newH);
+        _resizing.el.style.flex = '0 0 ' + newH + '%';
+        _resizing._finalRect = { x: r.x, y: r.y, w: r.w, h: newH };
+      }
+    } else {
+      // Standard absolute-positioned resize
+      var newX = r.x, newY = r.y, newW = r.w, newH = r.h;
 
-    // Apply resize based on handle direction
-    if (handle.indexOf('e') !== -1) { newW = r.w + dx; }
-    if (handle.indexOf('w') !== -1) { newX = r.x + dx; newW = r.w - dx; }
-    if (handle.indexOf('s') !== -1) { newH = r.h + dy; }
-    if (handle.indexOf('n') !== -1) { newY = r.y + dy; newH = r.h - dy; }
+      if (handle.indexOf('e') !== -1) { newW = r.w + dx; }
+      if (handle.indexOf('w') !== -1) { newX = r.x + dx; newW = r.w - dx; }
+      if (handle.indexOf('s') !== -1) { newH = r.h + dy; }
+      if (handle.indexOf('n') !== -1) { newY = r.y + dy; newH = r.h - dy; }
 
-    // Snap
-    if (!e.altKey) {
-      newX = snapToGrid(newX);
-      newY = snapToGrid(newY);
-      newW = snapToGrid(newW);
-      newH = snapToGrid(newH);
+      if (!e.altKey) {
+        newX = snapToGrid(newX);
+        newY = snapToGrid(newY);
+        newW = snapToGrid(newW);
+        newH = snapToGrid(newH);
+      }
+
+      if (newW < MIN_WIDGET_SIZE) { newW = MIN_WIDGET_SIZE; if (handle.indexOf('w') !== -1) newX = r.x + r.w - MIN_WIDGET_SIZE; }
+      if (newH < MIN_WIDGET_SIZE) { newH = MIN_WIDGET_SIZE; if (handle.indexOf('n') !== -1) newY = r.y + r.h - MIN_WIDGET_SIZE; }
+
+      newX = Math.max(0, newX);
+      newY = Math.max(0, newY);
+      if (newX + newW > 100) newW = 100 - newX;
+      if (newY + newH > 100) newH = 100 - newY;
+
+      _resizing.el.style.left = newX + '%';
+      _resizing.el.style.top = newY + '%';
+      _resizing.el.style.width = newW + '%';
+      _resizing.el.style.height = newH + '%';
+
+      _resizing._finalRect = { x: newX, y: newY, w: newW, h: newH };
     }
-
-    // Enforce minimums
-    if (newW < MIN_WIDGET_SIZE) { newW = MIN_WIDGET_SIZE; if (handle.indexOf('w') !== -1) newX = r.x + r.w - MIN_WIDGET_SIZE; }
-    if (newH < MIN_WIDGET_SIZE) { newH = MIN_WIDGET_SIZE; if (handle.indexOf('n') !== -1) newY = r.y + r.h - MIN_WIDGET_SIZE; }
-
-    // Clamp
-    newX = Math.max(0, newX);
-    newY = Math.max(0, newY);
-    if (newX + newW > 100) newW = 100 - newX;
-    if (newY + newH > 100) newH = 100 - newY;
-
-    // Live update
-    _resizing.el.style.left = newX + '%';
-    _resizing.el.style.top = newY + '%';
-    _resizing.el.style.width = newW + '%';
-    _resizing.el.style.height = newH + '%';
-
-    _resizing._finalRect = { x: newX, y: newY, w: newW, h: newH };
   }
 
   function endResize() {
