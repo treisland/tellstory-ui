@@ -146,25 +146,27 @@
     _paletteDropdown.style.display = 'none';
     document.body.appendChild(_paletteDropdown);
 
-    // Swatch clicks — pass exact hex directly, don't read back from input
+    // Swatch clicks — call onSelectColor directly with the exact hex.
+    // Do NOT set swatch.value before calling — some browsers fire input
+    // events on programmatic value changes, causing the OLD value to apply.
     _paletteDropdown.addEventListener('click', function (e) {
       var btn = e.target.closest('.ds-palette-btn');
       if (!btn || !_paletteOwner) return;
       var color = btn.dataset.color;
       if (!color) return;
-      console.log('[Palette] clicked swatch:', color, '| button bg:', btn.style.background, '| title:', btn.title);
-      _paletteOwner.swatch.value = color;
-      _paletteOwner.previewBtn.style.background = color;
-      addRecentColor(color);
-      // Use direct callback if available, otherwise fall back to emitChange
-      if (_paletteOwner.onSelectColor) {
-        console.log('[Palette] calling onSelectColor with:', color);
-        _paletteOwner.onSelectColor(color);
-      } else {
-        console.log('[Palette] calling emitChange, swatch.value:', _paletteOwner.swatch.value);
-        _paletteOwner.emitChange();
-      }
+      console.log('[Palette] clicked:', color);
+      // Grab references before closing (closePaletteDropdown nulls _paletteOwner)
+      var owner = _paletteOwner;
       closePaletteDropdown();
+      if (owner.onSelectColor) {
+        owner.onSelectColor(color);
+      } else {
+        // Fallback: set input then emit
+        owner.swatch.value = color;
+        owner.previewBtn.style.background = color;
+        addRecentColor(color);
+        owner.emitChange();
+      }
     });
 
     // Close on outside click
