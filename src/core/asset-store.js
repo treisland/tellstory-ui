@@ -218,14 +218,18 @@
 
   // Check if an asset with the same content hash already exists.
   // Returns the existing meta if found, null otherwise.
-  function findByHash(hash, callback) {
+  function findByHash(hash, scope, storyId, callback) {
     if (!hash) { callback(null); return; }
+    // Support legacy 2-arg call: findByHash(hash, callback)
+    if (typeof scope === 'function') { callback = scope; scope = null; storyId = null; }
     getAll(function (err, all) {
       for (var i = 0; i < all.length; i++) {
-        if (all[i].contentHash === hash) {
-          callback(all[i]);
-          return;
-        }
+        if (all[i].contentHash !== hash) continue;
+        // If scope filter provided, only match within same scope+storyId
+        if (scope && all[i].scope !== scope) continue;
+        if (scope === 'story' && storyId && all[i].storyId !== storyId) continue;
+        callback(all[i]);
+        return;
       }
       callback(null);
     });
@@ -275,10 +279,9 @@
       computeHash(arrayBuf, function (hash) {
         // Check for duplicate
         if (hash && !opts.skipDedup) {
-          findByHash(hash, function (existing) {
+          findByHash(hash, opts.scope || 'story', opts.storyId || null, function (existing) {
             if (existing) {
-              // Return existing asset instead of storing duplicate
-              console.log('[AssetStore] Dedup: reusing "' + existing.name + '" (hash match)');
+              console.log('[AssetStore] Dedup: reusing "' + existing.name + '" (hash match, same scope)');
               callback(null, existing);
               return;
             }
@@ -386,7 +389,7 @@
     // Compute hash and check for dedup
     computeHash(arrayBuf, function (hash) {
       if (hash && !opts.skipDedup) {
-        findByHash(hash, function (existing) {
+        findByHash(hash, opts.scope || 'story', opts.storyId || null, function (existing) {
           if (existing) {
             callback(null, existing);
             return;
