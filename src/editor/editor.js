@@ -6418,6 +6418,310 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   // ============================================================
+  // Knot Mutation API — for programmatic knot creation/splitting
+  // Used by designer to modify Ink source without switching views
+  // ============================================================
+
+  /**
+   * Generate a unique knot name based on a base name.
+   */
+  function generateUniqueKnotName(baseName) {
+    baseName = baseName.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    if (!baseName) baseName = 'scene';
+    var name = baseName;
+    var counter = 1;
+    while (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
+      counter++;
+      name = baseName + '_' + counter;
+    }
+    return name;
+  }
+
+  /**
+   * Insert a new knot after a specified knot in the source.
+   * @param {string} afterKnot — knot name to insert after (null = append at end)
+   * @param {Object} opts — { name, tags[], content, choices[], divert }
+   * @returns {string|null} — the created knot name, or null on failure
+   */
+  function insertKnot(afterKnot, opts) {
+    if (!state.parsedData) return null;
+    opts = opts || {};
+
+    var name = generateUniqueKnotName(opts.name || 'new_scene');
+
+    // Build knot source
+    var lines = ['=== ' + name + ' ==='];
+
+    // Tags
+    if (opts.tags && opts.tags.length) {
+      for (var t = 0; t < opts.tags.length; t++) {
+        lines.push('# ' + opts.tags[t]);
+      }
+    }
+
+    // Content
+    if (opts.content) {
+      lines.push(opts.content);
+    } else {
+      lines.push('Your story continues here...');
+    }
+
+    // Choices
+    if (opts.choices && opts.choices.length) {
+      lines.push('');
+      for (var c = 0; c < opts.choices.length; c++) {
+        var ch = opts.choices[c];
+        var choiceLine = (ch.sticky ? '+ ' : '* ') + '[' + (ch.text || 'Continue') + ']';
+        if (ch.target) choiceLine += ' -> ' + ch.target;
+        lines.push(choiceLine);
+      }
+    } else if (opts.divert) {
+      lines.push('');
+      lines.push('-> ' + opts.divert);
+    } else {
+      lines.push('');
+      lines.push('-> END');
+    }
+
+    var newSource = lines.join('\n');
+
+    pushUndo('insert knot "' + name + '"');
+
+    if (afterKnot && state.parsedData.knots[afterKnot]) {
+      // Insert after the specified knot
+      var sourceLines = state.rawSource.split('\n');
+      var knot = state.parsedData.knots[afterKnot];
+      var startIdx = knot.line - 1;
+      var endIdx = sourceLines.length;
+      for (var i = startIdx + 1; i < sourceLines.length; i++) {
+        if (sourceLines[i].match(/^===\s*\w+\s*===\s*$/)) {
+          endIdx = i;
+          break;
+        }
+      }
+      // Insert new knot source at endIdx
+      sourceLines.splice(endIdx, 0, '', newSource, '');
+      state.rawSource = sourceLines.join('\n');
+    } else {
+      // Append at end
+      state.rawSource = state.rawSource.trimEnd() + '\n\n' + newSource + '\n';
+    }
+
+    reprocessAfterEdit(name);
+    return name;
+  }
+
+  /**
+   * Split a knot at a paragraph boundary, creating a new continuation knot.
+   * @param {string} knotName — knot to split
+   * @param {number} atParagraph — paragraph index to split at (content after this index goes to new knot)
+   * @returns {string|null} — the new knot name, or null on failure
+   */
+  function splitKnot(knotName, atParagraph) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return null;
+    var knot = state.parsedData.knots[knotName];
+
+    // Parse knot body into segments: tags, content lines, choices, diverts
+    var rawLines = (knot.rawSource || '').split('\n');
+    if (rawLines.length === 0) return null;
+
+    var header = rawLines[0]; // === name ===
+    var tagLines = [];
+    var contentLines = [];
+    var choiceLines = [];
+    var divertLine = null;
+    var inChoices = false;
+
+    for (var i = 1; i < rawLines.length; i++) {
+      var line = rawLines[i];
+      var trimmed = line.trim();
+
+      if (trimmed.match(/^#\s+\w+:/)) {
+        tagLines.push(line);
+      } else if (trimmed.match(/^[*+]\s/)) {
+        inChoices = true;
+        choiceLines.push(line);
+      } else if (trimmed.match(/^->\s/) && !inChoices) {
+        divertLine = line;
+      } else if (inChoices) {
+        choiceLines.push(line);
+      } else if (trimmed !== '' || contentLines.length > 0) {
+        contentLines.push(line);
+      }
+    }
+
+    // Remove trailing empty lines from content
+    while (contentLines.length > 0 && contentLines[contentLines.length - 1].trim() === '') {
+      contentLines.pop();
+    }
+
+    // Validate split point
+    // Count actual paragraphs (non-empty content lines)
+    var paragraphs = [];
+    var currentPara = [];
+    for (var p = 0; p < contentLines.length; p++) {
+      if (contentLines[p].trim() === '') {
+        if (currentPara.length > 0) {
+          paragraphs.push(currentPara);
+          currentPara = [];
+        }
+      } else {
+        currentPara.push(contentLines[p]);
+      }
+    }
+    if (currentPara.length > 0) paragraphs.push(currentPara);
+
+    if (atParagraph < 1 || atParagraph >= paragraphs.length) return null;
+
+    // Generate new knot name
+    var newName = generateUniqueKnotName(knotName + '_continued');
+
+    pushUndo('split knot "' + knotName + '" at paragraph ' + atParagraph);
+
+    // Build first half: header + tags + paragraphs[0..atParagraph-1] + divert to new knot
+    var firstLines = [header];
+    firstLines = firstLines.concat(tagLines);
+    for (var f = 0; f < atParagraph; f++) {
+      if (f > 0) firstLines.push('');
+      firstLines = firstLines.concat(paragraphs[f]);
+    }
+    firstLines.push('');
+    firstLines.push('-> ' + newName);
+
+    // Build second half: new header + remaining paragraphs + original choices/divert
+    var secondLines = ['=== ' + newName + ' ==='];
+    // Inherit chapter tag if present
+    for (var ti = 0; ti < tagLines.length; ti++) {
+      if (tagLines[ti].trim().match(/^#\s+(CHAPTER|LOCATION|DAY|MOOD|MUSIC):/i)) {
+        secondLines.push(tagLines[ti]);
+      }
+    }
+    for (var s = atParagraph; s < paragraphs.length; s++) {
+      if (s > atParagraph) secondLines.push('');
+      secondLines = secondLines.concat(paragraphs[s]);
+    }
+    if (choiceLines.length > 0) {
+      secondLines.push('');
+      secondLines = secondLines.concat(choiceLines);
+    } else if (divertLine) {
+      secondLines.push('');
+      secondLines.push(divertLine);
+    } else {
+      secondLines.push('');
+      secondLines.push('-> END');
+    }
+
+    // Replace old knot in source and insert new knot after it
+    knot.rawSource = firstLines.join('\n');
+    knot._modified = true;
+
+    // Insert new knot source after the original
+    var sourceLines = state.rawSource.split('\n');
+    var startIdx = knot.line - 1;
+    var endIdx = sourceLines.length;
+    for (var si = startIdx + 1; si < sourceLines.length; si++) {
+      if (sourceLines[si].match(/^===\s*\w+\s*===\s*$/)) {
+        endIdx = si;
+        break;
+      }
+    }
+    // Insert new knot at endIdx
+    sourceLines.splice(endIdx, 0, '', secondLines.join('\n'), '');
+    state.rawSource = sourceLines.join('\n');
+
+    reprocessAfterEdit(knotName);
+    return newName;
+  }
+
+  /**
+   * Add a choice to an existing knot, optionally creating the target knot.
+   * @param {string} knotName — knot to add choice to
+   * @param {string} choiceText — choice display text
+   * @param {string|null} target — target knot name (null = create new)
+   * @param {Object} opts — { sticky, createTarget, targetContent }
+   * @returns {Object|null} — { choiceText, target } or null on failure
+   */
+  function addChoice(knotName, choiceText, target, opts) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return null;
+    opts = opts || {};
+    var knot = state.parsedData.knots[knotName];
+
+    // Generate or validate target name
+    if (!target && opts.createTarget !== false) {
+      var targetBase = choiceText.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+      target = generateUniqueKnotName(targetBase || knotName + '_choice');
+    }
+
+    pushUndo('add choice to "' + knotName + '"');
+
+    // Add choice line to knot source
+    var choiceLine = (opts.sticky ? '+ ' : '* ') + '[' + choiceText + ']';
+    if (target) choiceLine += ' -> ' + target;
+
+    var src = (knot.rawSource || '').trimEnd();
+    // Remove terminal -> END if present (we're adding choices instead)
+    src = src.replace(/\n->\s*END\s*$/, '');
+    knot.rawSource = src.trimEnd() + '\n' + choiceLine;
+    knot._modified = true;
+
+    // Create target knot if needed
+    if (target && opts.createTarget !== false && (!state.parsedData.knots[target])) {
+      var targetSource = '=== ' + target + ' ===\n' + (opts.targetContent || 'Your story continues here...') + '\n\n-> END';
+      state.rawSource = state.rawSource.trimEnd() + '\n\n' + targetSource + '\n';
+    }
+
+    reprocessAfterEdit(knotName);
+    return { choiceText: choiceText, target: target };
+  }
+
+  /**
+   * Create a target knot for an existing choice that has no target or a missing target.
+   * @param {string} knotName — knot containing the choice
+   * @param {number} choiceIndex — index of the choice
+   * @returns {string|null} — the created target knot name
+   */
+  function createChoiceTarget(knotName, choiceIndex) {
+    if (!state.parsedData || !state.parsedData.knots[knotName]) return null;
+    var knot = state.parsedData.knots[knotName];
+    if (!knot.choices || choiceIndex >= knot.choices.length) return null;
+
+    var choice = knot.choices[choiceIndex];
+    // If target already exists, return it
+    if (choice.target && state.parsedData.knots[choice.target]) return choice.target;
+
+    // Generate target name from choice text
+    var targetBase = (choice.text || '').toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    var targetName = generateUniqueKnotName(targetBase || knotName + '_target');
+
+    pushUndo('create target for choice in "' + knotName + '"');
+
+    // Update the choice line in knot source to add divert
+    var rawLines = (knot.rawSource || '').split('\n');
+    var choiceCount = 0;
+    for (var i = 0; i < rawLines.length; i++) {
+      if (rawLines[i].trim().match(/^[*+]\s/)) {
+        if (choiceCount === choiceIndex) {
+          var line = rawLines[i].trimEnd();
+          // Remove existing broken divert if any
+          line = line.replace(/\s*->\s*\w*\s*$/, '');
+          rawLines[i] = line + ' -> ' + targetName;
+          break;
+        }
+        choiceCount++;
+      }
+    }
+    knot.rawSource = rawLines.join('\n');
+    knot._modified = true;
+
+    // Create the target knot
+    var targetSource = '=== ' + targetName + ' ===\nYour story continues here...\n\n-> END';
+    state.rawSource = state.rawSource.trimEnd() + '\n\n' + targetSource + '\n';
+
+    reprocessAfterEdit(knotName);
+    return targetName;
+  }
+
+  // ============================================================
   // Confirm Dialog
   // ============================================================
 
@@ -7893,6 +8197,13 @@ console.log('[TellStory] editor.js v4 loaded');
     deleteChoice: deleteChoice,
     showConfirmDialog: showConfirmDialog,
     deleteVarMutation: deleteVarMutation,
+
+    // Knot mutation API (used by designer)
+    insertKnot: insertKnot,
+    splitKnot: splitKnot,
+    addChoice: addChoice,
+    createChoiceTarget: createChoiceTarget,
+    generateUniqueKnotName: generateUniqueKnotName,
 
     // Theme & appearance
     setTheme: setTheme,

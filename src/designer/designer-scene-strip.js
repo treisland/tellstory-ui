@@ -647,6 +647,59 @@
       });
     }
 
+    // Add Scene After
+    var addAfterBtn = document.getElementById('ctx-strip-add-scene-after');
+    if (addAfterBtn) {
+      addAfterBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (!knot || !window.editor || !window.editor.insertKnot) return;
+        var name = prompt('New scene name:', knot + '_continued');
+        if (!name || !name.trim()) return;
+        name = name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        if (!name) return;
+        var created = window.editor.insertKnot(knot, { name: name, divert: 'END' });
+        if (created) {
+          // Auto-generate scene for the new knot
+          if (window.designerSceneGen) {
+            var scene = window.designerSceneGen.generateScene(created);
+            if (scene && window.designerData) window.designerData.setScene(created, scene);
+          }
+          render();
+          navigateTo(created);
+          if (window.editor.showToast) window.editor.showToast('Created scene "' + created + '"');
+        }
+      });
+    }
+
+    // Add Branch / Choice
+    var addBranchBtn = document.getElementById('ctx-strip-add-branch');
+    if (addBranchBtn) {
+      addBranchBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (!knot || !window.editor || !window.editor.addChoice) return;
+        var text = prompt('Choice text:', 'Continue');
+        if (!text || !text.trim()) return;
+        var result = window.editor.addChoice(knot, text.trim(), null, { createTarget: true });
+        if (result && result.target) {
+          // Auto-generate scene for the target knot
+          if (window.designerSceneGen) {
+            var scene = window.designerSceneGen.generateScene(result.target);
+            if (scene && window.designerData) window.designerData.setScene(result.target, scene);
+          }
+          // Regenerate current scene (it now has new choices)
+          if (window.designerSceneGen && window.designerData) {
+            var currentScene = window.designerSceneGen.generateScene(knot);
+            if (currentScene) window.designerData.applyGeneration(knot, currentScene);
+          }
+          render();
+          if (window.designerPanel) window.designerPanel.loadKnotScene(knot);
+          if (window.editor.showToast) window.editor.showToast('Added choice "' + text.trim() + '" → ' + result.target);
+        }
+      });
+    }
+
     // Delete Scene
     var deleteBtn = document.getElementById('ctx-strip-delete-scene');
     if (deleteBtn) {

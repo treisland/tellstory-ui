@@ -391,6 +391,65 @@
   color: var(--accent, #4A90D9);
 }
 
+/* ── Narrative Split Dividers ──────────────────────────────── */
+
+.ds-narrative-split-divider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+.ds-narrative-split-divider:hover {
+  opacity: 1;
+}
+.ds-narrative-split-line {
+  flex: 1;
+  height: 1px;
+  background: var(--accent, #4A90D9);
+}
+.ds-narrative-split-btn {
+  background: none;
+  border: 1px dashed var(--accent, #4A90D9);
+  color: var(--accent, #4A90D9);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.ds-narrative-split-btn:hover {
+  background: var(--accent, #4A90D9);
+  color: #ffffff;
+}
+
+/* ── Narrative Choice Target ──────────────────────────────── */
+
+.ds-narrative-choice-target {
+  padding: 2px 8px 4px 28px;
+  font-size: 10px;
+}
+.ds-narrative-target-label {
+  color: var(--text-secondary, #888);
+}
+.ds-narrative-create-target-btn {
+  background: none;
+  border: 1px dashed var(--text-secondary, #888);
+  color: var(--text-secondary, #888);
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.ds-narrative-create-target-btn:hover {
+  border-color: var(--accent, #4A90D9);
+  color: var(--accent, #4A90D9);
+}
+
 /* ── Toolbar Dropdown Menus ─────────────────────────────────── */
 
 .ds-toolbar-menu {
