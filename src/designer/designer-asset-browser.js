@@ -9,6 +9,7 @@
 
   var _container = null;
   var _filter = 'all'; // 'all', 'image', 'audio', 'video'
+  var _scope = 'story'; // 'story', 'global', 'all'
   var _dragAssetId = null;
   var _cachedAssets = [];  // last fetched asset list
 
@@ -20,7 +21,11 @@
 
     // Use assetStore if available (IndexedDB), fall back to designerData
     if (window.assetStore) {
-      window.assetStore.getAll(function (err, allMeta) {
+      var storyId = window.designerData ? window.designerData.getStoryId() : null;
+      var fetchFn = _scope === 'all' ? window.assetStore.getAll :
+                    _scope === 'global' ? function (cb) { window.assetStore.getByScope('global', null, cb); } :
+                    function (cb) { window.assetStore.getForStory(storyId, cb); };
+      fetchFn(function (err, allMeta) {
         _cachedAssets = allMeta || [];
         _renderWithAssets(_cachedAssets);
       });
@@ -48,6 +53,14 @@
     html += '<div class="ds-asset-toolbar">';
     html += '<button class="ds-asset-import-btn" id="ds-asset-import-btn" title="Import files">+ Import</button>';
     html += '<button class="ds-asset-url-btn" id="ds-asset-url-btn" title="Import from URL">URL</button>';
+    html += '</div>';
+
+    // Scope tabs
+    html += '<div class="ds-asset-scope-tabs">';
+    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All' };
+    ['story', 'global', 'all'].forEach(function (s) {
+      html += '<button class="ds-asset-scope' + (_scope === s ? ' active' : '') + '" data-scope="' + s + '">' + scopeLabels[s] + '</button>';
+    });
     html += '</div>';
 
     // Filter tabs
@@ -131,6 +144,8 @@
       '<div class="ds-asset-actions">' +
         '<button class="ds-asset-rename" data-asset-id="' + asset.id + '" title="Rename">&#9998;</button>' +
         '<button class="ds-asset-use-bg" data-asset-id="' + asset.id + '" title="Set as background">BG</button>' +
+        (asset.scope === 'story' ? '<button class="ds-asset-promote" data-asset-id="' + asset.id + '" title="Make global">&#9733;</button>' :
+         asset.scope === 'global' ? '<button class="ds-asset-demote" data-asset-id="' + asset.id + '" title="Copy to story">&#8595;</button>' : '') +
         '<button class="ds-asset-delete" data-asset-id="' + asset.id + '" title="Delete">&times;</button>' +
       '</div>' +
       '</div>';
@@ -154,6 +169,15 @@
     if (urlBtn) {
       urlBtn.addEventListener('click', function () {
         importFromUrl();
+      });
+    }
+
+    // Scope tabs
+    var scopeBtns = _container.querySelectorAll('.ds-asset-scope');
+    for (var si = 0; si < scopeBtns.length; si++) {
+      scopeBtns[si].addEventListener('click', function () {
+        _scope = this.dataset.scope;
+        render();
       });
     }
 
@@ -200,6 +224,37 @@
       delBtns[l].addEventListener('click', function (e) {
         e.stopPropagation();
         deleteAsset(this.dataset.assetId);
+      });
+    }
+
+    // Promote (story → global)
+    var promoteBtns = _container.querySelectorAll('.ds-asset-promote');
+    for (var pi = 0; pi < promoteBtns.length; pi++) {
+      promoteBtns[pi].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = this.dataset.assetId;
+        if (window.assetStore) {
+          window.assetStore.updateMeta(id, { scope: 'global', storyId: null }, function () {
+            render();
+            if (window.editor && window.editor.showToast) window.editor.showToast('Asset promoted to Global');
+          });
+        }
+      });
+    }
+
+    // Demote (global → copy to story)
+    var demoteBtns = _container.querySelectorAll('.ds-asset-demote');
+    for (var di = 0; di < demoteBtns.length; di++) {
+      demoteBtns[di].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = this.dataset.assetId;
+        var storyId = window.designerData ? window.designerData.getStoryId() : null;
+        if (window.assetStore) {
+          window.assetStore.updateMeta(id, { scope: 'story', storyId: storyId }, function () {
+            render();
+            if (window.editor && window.editor.showToast) window.editor.showToast('Asset moved to This Story');
+          });
+        }
       });
     }
   }

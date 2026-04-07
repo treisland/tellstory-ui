@@ -17,6 +17,7 @@
   function createSceneFile() {
     return {
       version: 1,
+      storyId: 'story_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8),
       defaultTemplate: 'visual-novel',
       assets: {},
       scenes: {}
@@ -751,6 +752,14 @@
 
     // Scene file
     getSceneFile: getSceneFile,
+    getStoryId: function () {
+      var sf = getSceneFile();
+      // Ensure storyId exists (backwards compat for old scene files)
+      if (!sf.storyId) {
+        sf.storyId = 'story_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+      }
+      return sf.storyId;
+    },
     getScene: getScene,
     getSceneRaw: getSceneRaw,
     setScene: setScene,

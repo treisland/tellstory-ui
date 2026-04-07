@@ -33,7 +33,8 @@
     var store = window.assetStore;
     if (!store) { callback(new Error('Asset store not initialized')); return; }
 
-    store.importFile(file, {}, function (err, meta) {
+    var storyId = window.designerData ? window.designerData.getStoryId() : null;
+    store.importFile(file, { scope: 'story', storyId: storyId }, function (err, meta) {
       if (err) { callback(err); return; }
 
       // Also register in designerData for backward compat
@@ -49,9 +50,12 @@
     var store = window.assetStore;
     if (!store) { callback(new Error('Asset store not initialized')); return; }
 
+    var storyId = window.designerData ? window.designerData.getStoryId() : null;
     store.importUrl(url, {
       name: name || url.split('/').pop().split('?')[0] || 'asset',
-      category: type || null
+      category: type || null,
+      scope: 'story',
+      storyId: storyId
     }, function (err, meta) {
       if (err) { callback(err); return; }
 

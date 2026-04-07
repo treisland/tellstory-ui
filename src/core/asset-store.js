@@ -111,6 +111,42 @@
     img.src = src;
   }
 
+  // ── Content Hash (SHA-256) ────────────────────────────────
+  // Computes SHA-256 hash of an ArrayBuffer for dedup and cloud-readiness.
+
+  function computeHash(arrayBuf, callback) {
+    if (window.crypto && window.crypto.subtle) {
+      window.crypto.subtle.digest('SHA-256', arrayBuf).then(function (hashBuf) {
+        var bytes = new Uint8Array(hashBuf);
+        var hex = '';
+        for (var i = 0; i < bytes.length; i++) {
+          hex += ('00' + bytes[i].toString(16)).slice(-2);
+        }
+        callback(hex);
+      }).catch(function () {
+        callback(null);
+      });
+    } else {
+      // Fallback: no SubtleCrypto (insecure context / old browser)
+      callback(null);
+    }
+  }
+
+  // Check if an asset with the same content hash already exists.
+  // Returns the existing meta if found, null otherwise.
+  function findByHash(hash, callback) {
+    if (!hash) { callback(null); return; }
+    getAll(function (err, all) {
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].contentHash === hash) {
+          callback(all[i]);
+          return;
+        }
+      }
+      callback(null);
+    });
+  }
+
   // ── Data URL Helpers ─────────────────────────────────────
 
   function dataUrlToArrayBuffer(dataUrl) {
@@ -151,6 +187,31 @@
     reader.onload = function (e) {
       var arrayBuf = e.target.result;
 
+      // Compute content hash for dedup
+      computeHash(arrayBuf, function (hash) {
+        // Check for duplicate
+        if (hash && !opts.skipDedup) {
+          findByHash(hash, function (existing) {
+            if (existing) {
+              // Return existing asset instead of storing duplicate
+              console.log('[AssetStore] Dedup: reusing "' + existing.name + '" (hash match)');
+              callback(null, existing);
+              return;
+            }
+            _proceedImportFile(assetId, arrayBuf, hash, file, opts, category, callback);
+          });
+        } else {
+          _proceedImportFile(assetId, arrayBuf, hash, file, opts, category, callback);
+        }
+      });
+    };
+    reader.onerror = function () {
+      callback(new Error('Failed to read file'));
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function _proceedImportFile(assetId, arrayBuf, hash, file, opts, category, callback) {
       var meta = {
         id: assetId,
         name: opts.name || file.name || 'Untitled',
@@ -165,12 +226,18 @@
         updatedAt: Date.now(),
         source: 'file',
         sourceUrl: null,
-        hasBinary: true
+        hasBinary: true,
+        contentHash: hash,
+        scope: opts.scope || 'story',
+        storyId: opts.storyId || null,
+        cloudUrl: null,
+        syncState: 'local'
       };
 
       // Get dimensions for images, duration for audio/video
       if (category === 'image') {
-        var objUrl = URL.createObjectURL(file);
+        var blob = new Blob([arrayBuf], { type: meta.mimeType });
+        var objUrl = URL.createObjectURL(blob);
         var img = new Image();
         img.onload = function () {
           meta.width = img.width;
@@ -184,8 +251,9 @@
         };
         img.src = objUrl;
       } else if (category === 'audio' || category === 'video') {
+        var mediaBlob = new Blob([arrayBuf], { type: meta.mimeType });
+        var mediaUrl = URL.createObjectURL(mediaBlob);
         var mediaEl = document.createElement(category === 'video' ? 'video' : 'audio');
-        var mediaUrl = URL.createObjectURL(file);
         mediaEl.onloadedmetadata = function () {
           meta.durationMs = Math.round(mediaEl.duration * 1000);
           if (category === 'video') {
@@ -203,11 +271,6 @@
       } else {
         _storeBinaryAndMeta(assetId, arrayBuf, meta, callback);
       }
-    };
-    reader.onerror = function () {
-      callback(new Error('Failed to read file'));
-    };
-    reader.readAsArrayBuffer(file);
   }
 
   // ── Import Data URL (for migration) ──────────────────────
@@ -221,6 +284,23 @@
     var arrayBuf = dataUrlToArrayBuffer(dataUrl);
     var assetId = generateId();
 
+    // Compute hash and check for dedup
+    computeHash(arrayBuf, function (hash) {
+      if (hash && !opts.skipDedup) {
+        findByHash(hash, function (existing) {
+          if (existing) {
+            callback(null, existing);
+            return;
+          }
+          _proceedImportDataUrl(assetId, dataUrl, arrayBuf, hash, name, opts, mimeType, category, callback);
+        });
+      } else {
+        _proceedImportDataUrl(assetId, dataUrl, arrayBuf, hash, name, opts, mimeType, category, callback);
+      }
+    });
+  }
+
+  function _proceedImportDataUrl(assetId, dataUrl, arrayBuf, hash, name, opts, mimeType, category, callback) {
     var meta = {
       id: assetId,
       name: name || 'Migrated asset',
@@ -235,7 +315,12 @@
       updatedAt: Date.now(),
       source: opts.source || 'migrated',
       sourceUrl: null,
-      hasBinary: true
+      hasBinary: true,
+      contentHash: hash,
+      scope: opts.scope || 'story',
+      storyId: opts.storyId || null,
+      cloudUrl: null,
+      syncState: 'local'
     };
 
     // Get image dimensions if applicable
@@ -279,7 +364,12 @@
       updatedAt: Date.now(),
       source: 'url',
       sourceUrl: url,
-      hasBinary: false
+      hasBinary: false,
+      contentHash: null,
+      scope: opts.scope || 'story',
+      storyId: opts.storyId || null,
+      cloudUrl: null,
+      syncState: 'local'
     };
 
     // Try to get image dimensions and thumbnail
@@ -385,6 +475,26 @@
     getAll(function (err, all) {
       var filtered = all.filter(function (a) {
         return a.tags && a.tags.indexOf(tag) !== -1;
+      });
+      callback(null, filtered);
+    });
+  }
+
+  function getByScope(scope, storyId, callback) {
+    getAll(function (err, all) {
+      var filtered = all.filter(function (a) {
+        if (scope === 'global') return a.scope === 'global';
+        if (scope === 'story') return a.scope === 'story' && a.storyId === storyId;
+        return true;
+      });
+      callback(null, filtered);
+    });
+  }
+
+  function getForStory(storyId, callback) {
+    getAll(function (err, all) {
+      var filtered = all.filter(function (a) {
+        return a.scope === 'global' || (a.scope === 'story' && a.storyId === storyId);
       });
       callback(null, filtered);
     });
@@ -503,6 +613,8 @@
       if (changes.name !== undefined) meta.name = changes.name;
       if (changes.tags !== undefined) meta.tags = changes.tags;
       if (changes.category !== undefined) meta.category = changes.category;
+      if (changes.scope !== undefined) meta.scope = changes.scope;
+      if (changes.storyId !== undefined) meta.storyId = changes.storyId;
       meta.updatedAt = Date.now();
 
       open().then(function (d) {
@@ -549,7 +661,7 @@
   function exportBundle(assetIds, callback) {
     var fetchIds = assetIds;
     var doExport = function (ids) {
-      var bundle = { version: 2, assets: [] };
+      var bundle = { version: 3, assets: [] };
       if (ids.length === 0) { callback(null, bundle); return; }
 
       var pending = ids.length;
@@ -603,6 +715,21 @@
     }
   }
 
+  // ── Export Story Bundle ───────────────────────────────────
+  // Exports only assets scoped to a specific story (+ optionally global).
+
+  function exportStoryBundle(storyId, includeGlobal, callback) {
+    var filter = function (a) {
+      if (a.scope === 'story' && a.storyId === storyId) return true;
+      if (includeGlobal && a.scope === 'global') return true;
+      return false;
+    };
+    getAll(function (err, all) {
+      var ids = all.filter(filter).map(function (a) { return a.id; });
+      exportBundle(ids, callback);
+    });
+  }
+
   // ── Bundle Import ────────────────────────────────────────
 
   function importBundle(bundle, callback) {
@@ -613,11 +740,16 @@
     if (pending === 0) { callback(null, imported); return; }
 
     bundle.assets.forEach(function (entry) {
+      var opts = {
+        tags: entry.meta.tags,
+        category: entry.meta.category,
+        scope: entry.meta.scope || 'story',
+        storyId: entry.meta.storyId || null
+      };
+
       if (entry.data) {
-        importDataUrl(entry.data, entry.meta.name, {
-          tags: entry.meta.tags,
-          category: entry.meta.category
-        }, function (err, meta) {
+        // Dedup is handled inside importDataUrl via contentHash
+        importDataUrl(entry.data, entry.meta.name, opts, function (err, meta) {
           if (meta) imported.push(meta);
           pending--;
           if (pending === 0) callback(null, imported);
@@ -625,8 +757,10 @@
       } else if (entry.meta.sourceUrl) {
         importUrl(entry.meta.sourceUrl, {
           name: entry.meta.name,
-          tags: entry.meta.tags,
-          category: entry.meta.category
+          tags: opts.tags,
+          category: opts.category,
+          scope: opts.scope,
+          storyId: opts.storyId
         }, function (err, meta) {
           if (meta) imported.push(meta);
           pending--;
@@ -774,7 +908,10 @@
     getAll: getAll,
     getByCategory: getByCategory,
     getByTag: getByTag,
+    getByScope: getByScope,
+    getForStory: getForStory,
     getMeta: getMeta,
+    findByHash: findByHash,
 
     // Resolution
     resolve: resolve,
@@ -795,6 +932,7 @@
 
     // Bundle export/import
     exportBundle: exportBundle,
+    exportStoryBundle: exportStoryBundle,
     importBundle: importBundle,
 
     // Migration
