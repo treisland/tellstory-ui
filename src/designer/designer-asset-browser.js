@@ -36,7 +36,24 @@
     }
   }
 
+  var _usageMap = {};
+
   function _renderWithAssets(assetList) {
+    if (!_container) return;
+
+    // Fetch usage map
+    if (window.assetStore && window.assetStore.getUsageMap) {
+      window.assetStore.getUsageMap(function (err, map) {
+        _usageMap = map || {};
+        _doRender(assetList);
+      });
+    } else {
+      _usageMap = {};
+      _doRender(assetList);
+    }
+  }
+
+  function _doRender(assetList) {
     if (!_container) return;
 
     // Filter
@@ -53,6 +70,7 @@
     html += '<div class="ds-asset-toolbar">';
     html += '<button class="ds-asset-import-btn" id="ds-asset-import-btn" title="Import files">+ Import</button>';
     html += '<button class="ds-asset-url-btn" id="ds-asset-url-btn" title="Import from URL">URL</button>';
+    html += '<button class="ds-asset-cleanup-btn" id="ds-asset-cleanup-btn" title="Find and remove unused assets">Clean Up</button>';
     html += '</div>';
 
     // Scope tabs
@@ -129,6 +147,12 @@
       var kb = Math.round(size / 1024);
       meta += (meta ? ' \u00B7 ' : '') + (kb > 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB');
     }
+    var usage = _usageMap[asset.id];
+    if (usage) {
+      meta += (meta ? ' \u00B7 ' : '') + usage.count + ' use' + (usage.count !== 1 ? 's' : '');
+    } else {
+      meta += (meta ? ' \u00B7 ' : '') + '<span style="color:var(--warning,#F5A623)">unused</span>';
+    }
 
     var tags = asset.tags && asset.tags.length > 0 ? '<div class="ds-asset-tags">' + asset.tags.map(function (t) {
       return '<span class="ds-asset-tag">' + TSCore.escapeHtml(t) + '</span>';
@@ -161,6 +185,36 @@
     if (importBtn) {
       importBtn.addEventListener('click', function () {
         importFiles();
+      });
+    }
+
+    // Clean up button
+    var cleanupBtn = _container.querySelector('#ds-asset-cleanup-btn');
+    if (cleanupBtn) {
+      cleanupBtn.addEventListener('click', function () {
+        if (!window.assetStore || !window.assetStore.getOrphanedAssets) return;
+        window.assetStore.getOrphanedAssets(function (err, orphaned) {
+          if (!orphaned || orphaned.length === 0) {
+            if (window.editor && window.editor.showToast) window.editor.showToast('No unused assets found');
+            return;
+          }
+          var totalKB = 0;
+          for (var o = 0; o < orphaned.length; o++) {
+            totalKB += (orphaned[o].fileSize || 0) / 1024;
+          }
+          var sizeStr = totalKB > 1024 ? (totalKB / 1024).toFixed(1) + 'MB' : Math.round(totalKB) + 'KB';
+          if (!confirm('Found ' + orphaned.length + ' unused asset(s) (' + sizeStr + '). Delete them?')) return;
+          var pending = orphaned.length;
+          for (var d = 0; d < orphaned.length; d++) {
+            window.assetStore.remove(orphaned[d].id, function () {
+              pending--;
+              if (pending === 0) {
+                render();
+                if (window.editor && window.editor.showToast) window.editor.showToast('Removed ' + orphaned.length + ' unused asset(s)');
+              }
+            });
+          }
+        });
       });
     }
 

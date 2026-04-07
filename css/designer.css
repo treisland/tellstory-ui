@@ -2823,7 +2823,8 @@
 }
 
 .ds-asset-import-btn,
-.ds-asset-url-btn {
+.ds-asset-url-btn,
+.ds-asset-cleanup-btn {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   color: var(--text-secondary);
@@ -2835,7 +2836,8 @@
 }
 
 .ds-asset-import-btn:hover,
-.ds-asset-url-btn:hover {
+.ds-asset-url-btn:hover,
+.ds-asset-cleanup-btn:hover {
   border-color: var(--accent);
   color: var(--text);
 }
