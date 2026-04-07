@@ -145,6 +145,61 @@
 
   // ── Color Picker with Opacity ──────────────────────────────
 
+  // Shared singleton dropdown — appended to body to avoid overflow clipping
+  var _paletteDropdown = null;
+  var _paletteOwner = null; // { swatch, previewBtn, emitChange }
+
+  function ensurePaletteDropdown() {
+    if (_paletteDropdown) return _paletteDropdown;
+    _paletteDropdown = document.createElement('div');
+    _paletteDropdown.className = 'ds-color-palette-dropdown';
+    _paletteDropdown.style.display = 'none';
+    document.body.appendChild(_paletteDropdown);
+
+    // Swatch clicks
+    _paletteDropdown.addEventListener('click', function (e) {
+      var btn = e.target.closest('.ds-palette-btn');
+      if (!btn || !_paletteOwner) return;
+      var color = btn.dataset.color;
+      if (!color) return;
+      _paletteOwner.swatch.value = color;
+      _paletteOwner.previewBtn.style.background = color;
+      addRecentColor(color);
+      _paletteOwner.emitChange();
+      closePaletteDropdown();
+    });
+
+    // Close on outside click
+    document.addEventListener('click', function (e) {
+      if (_paletteDropdown && _paletteDropdown.style.display !== 'none' &&
+          !_paletteDropdown.contains(e.target) &&
+          (!_paletteOwner || !_paletteOwner.previewBtn.contains(e.target))) {
+        closePaletteDropdown();
+      }
+    });
+
+    return _paletteDropdown;
+  }
+
+  function openPaletteDropdown(previewBtn, currentHex, swatch, emitChange) {
+    var dd = ensurePaletteDropdown();
+    _paletteOwner = { swatch: swatch, previewBtn: previewBtn, emitChange: emitChange };
+    dd.innerHTML = buildPaletteHtml(currentHex);
+
+    // Position below the preview button
+    var rect = previewBtn.getBoundingClientRect();
+    dd.style.top = (rect.bottom + 2) + 'px';
+    dd.style.left = rect.left + 'px';
+    dd.style.display = '';
+  }
+
+  function closePaletteDropdown() {
+    if (_paletteDropdown) {
+      _paletteDropdown.style.display = 'none';
+      _paletteOwner = null;
+    }
+  }
+
   function colorPicker(label, currentValue, onChange) {
     var container = document.createElement('div');
     container.className = 'ds-style-row ds-color-picker-row';
@@ -159,16 +214,12 @@
         '<input type="color" class="ds-color-swatch" value="' + parsed.hex + '">' +
         '<input type="range" class="ds-opacity-slider" min="0" max="100" value="' + Math.round(parsed.opacity * 100) + '" title="Opacity: ' + Math.round(parsed.opacity * 100) + '%">' +
         '<span class="ds-opacity-label">' + Math.round(parsed.opacity * 100) + '%</span>' +
-      '</div>' +
-      '<div class="ds-color-palette-dropdown" style="display:none">' +
-        buildPaletteHtml(parsed.hex) +
       '</div>';
 
     var swatch = container.querySelector('.ds-color-swatch');
     var slider = container.querySelector('.ds-opacity-slider');
     var opLabel = container.querySelector('.ds-opacity-label');
     var previewBtn = container.querySelector('.ds-color-preview-btn');
-    var dropdown = container.querySelector('.ds-color-palette-dropdown');
 
     function emitChange() {
       var hex = swatch.value;
@@ -184,30 +235,13 @@
     swatch.addEventListener('input', emitChange);
     slider.addEventListener('input', emitChange);
 
-    // Palette toggle
+    // Palette toggle — opens body-level dropdown
     previewBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      var isOpen = dropdown.style.display !== 'none';
-      dropdown.style.display = isOpen ? 'none' : '';
-    });
-
-    // Palette swatch clicks
-    dropdown.addEventListener('click', function (e) {
-      var btn = e.target.closest('.ds-palette-btn');
-      if (!btn) return;
-      var color = btn.dataset.color;
-      if (!color) return;
-      swatch.value = color;
-      previewBtn.style.background = color;
-      addRecentColor(color);
-      emitChange();
-      dropdown.style.display = 'none';
-    });
-
-    // Close on outside click
-    document.addEventListener('click', function (e) {
-      if (!container.contains(e.target)) {
-        dropdown.style.display = 'none';
+      if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
+        closePaletteDropdown();
+      } else {
+        openPaletteDropdown(previewBtn, swatch.value, swatch, emitChange);
       }
     });
 

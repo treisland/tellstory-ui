@@ -2333,17 +2333,14 @@
 }
 
 .ds-color-palette-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 70px;
-  z-index: 100;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  position: fixed;
+  z-index: 10000;
+  background: var(--bg-surface, #1e1e2e);
+  border: 1px solid var(--border, #444);
   border-radius: 6px;
   padding: 8px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
   width: 210px;
-  margin-top: 2px;
 }
 
 .ds-palette-section {
