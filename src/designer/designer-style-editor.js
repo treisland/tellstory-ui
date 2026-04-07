@@ -146,7 +146,7 @@
     _paletteDropdown.style.display = 'none';
     document.body.appendChild(_paletteDropdown);
 
-    // Swatch clicks
+    // Swatch clicks — pass exact hex directly, don't read back from input
     _paletteDropdown.addEventListener('click', function (e) {
       var btn = e.target.closest('.ds-palette-btn');
       if (!btn || !_paletteOwner) return;
@@ -155,7 +155,12 @@
       _paletteOwner.swatch.value = color;
       _paletteOwner.previewBtn.style.background = color;
       addRecentColor(color);
-      _paletteOwner.emitChange();
+      // Use direct callback if available, otherwise fall back to emitChange
+      if (_paletteOwner.onSelectColor) {
+        _paletteOwner.onSelectColor(color);
+      } else {
+        _paletteOwner.emitChange();
+      }
       closePaletteDropdown();
     });
 
@@ -171,9 +176,9 @@
     return _paletteDropdown;
   }
 
-  function openPaletteDropdown(previewBtn, currentHex, swatch, emitChange) {
+  function openPaletteDropdown(previewBtn, currentHex, swatch, emitChange, onSelectColor) {
     var dd = ensurePaletteDropdown();
-    _paletteOwner = { swatch: swatch, previewBtn: previewBtn, emitChange: emitChange };
+    _paletteOwner = { swatch: swatch, previewBtn: previewBtn, emitChange: emitChange, onSelectColor: onSelectColor || null };
     dd.innerHTML = buildPaletteHtml(currentHex);
 
     // Position below the preview button
@@ -210,10 +215,19 @@
     var previewBtn = span.querySelector('.ds-color-preview-btn');
     var swatch = span.querySelector('.ds-color-swatch');
 
+    // Called when native input changes
     function emit() {
       previewBtn.style.background = swatch.value;
       addRecentColor(swatch.value);
       onChange(swatch.value);
+    }
+
+    // Called when palette swatch is clicked — uses exact hex, not input value
+    function onSelectColor(exactHex) {
+      previewBtn.style.background = exactHex;
+      swatch.value = exactHex;
+      addRecentColor(exactHex);
+      onChange(exactHex);
     }
 
     swatch.addEventListener('input', emit);
@@ -223,7 +237,7 @@
       if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
         closePaletteDropdown();
       } else {
-        openPaletteDropdown(previewBtn, swatch.value, swatch, emit);
+        openPaletteDropdown(previewBtn, swatch.value, swatch, emit, onSelectColor);
       }
     });
 
@@ -262,6 +276,15 @@
       onChange(rgba);
     }
 
+    // Called when palette swatch is clicked — uses exact hex, not input value
+    function onSelectColor(exactHex) {
+      swatch.value = exactHex;
+      var opacity = parseInt(slider.value, 10) / 100;
+      previewBtn.style.background = hexToRgba(exactHex, opacity);
+      addRecentColor(exactHex);
+      onChange(hexToRgba(exactHex, opacity));
+    }
+
     swatch.addEventListener('input', emitChange);
     slider.addEventListener('input', emitChange);
 
@@ -271,7 +294,7 @@
       if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
         closePaletteDropdown();
       } else {
-        openPaletteDropdown(previewBtn, swatch.value, swatch, emitChange);
+        openPaletteDropdown(previewBtn, swatch.value, swatch, emitChange, onSelectColor);
       }
     });
 
