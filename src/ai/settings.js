@@ -953,7 +953,7 @@
       if (cloudData.ai && window.aiStore) {
         var cloudAI = cloudData.ai;
         // Load current local AI settings, merge cloud on top
-        window.aiStore.loadSettings().then(function (localAI) {
+        window.aiStore.getSettings().then(function (localAI) {
           var merged = localAI || {};
           if (cloudAI.provider) merged.provider = cloudAI.provider;
           if (cloudAI.model) merged.model = cloudAI.model;
