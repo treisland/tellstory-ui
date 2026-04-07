@@ -82,9 +82,9 @@
   function buildStyleFields(prefix, style) {
     var html = '';
     html += '<div class="ds-prop-row"><label class="ds-style-label">Background</label>';
-    html += '<input type="color" class="ds-color-swatch ds-choice-field" data-prefix="' + prefix + '" data-field="backgroundColor" value="' + colorToHex(style.backgroundColor || '#16213e') + '"></div>';
+    html += '<span class="ds-choice-color-slot" data-prefix="' + prefix + '" data-field="backgroundColor" data-value="' + colorToHex(style.backgroundColor || '#16213e') + '"></span></div>';
     html += '<div class="ds-prop-row"><label class="ds-style-label">Text Color</label>';
-    html += '<input type="color" class="ds-color-swatch ds-choice-field" data-prefix="' + prefix + '" data-field="color" value="' + colorToHex(style.color || '#e0e0e0') + '"></div>';
+    html += '<span class="ds-choice-color-slot" data-prefix="' + prefix + '" data-field="color" data-value="' + colorToHex(style.color || '#e0e0e0') + '"></span></div>';
     html += '<div class="ds-prop-row"><label class="ds-style-label">Border</label>';
     html += '<input type="text" class="ds-prop-input ds-choice-field" data-prefix="' + prefix + '" data-field="border" value="' + TSCore.escapeHtml(style.border || '1px solid #2a2a4a') + '"></div>';
     html += '<div class="ds-prop-row"><label class="ds-style-label">Radius</label>';
@@ -131,6 +131,33 @@
       gapInput.addEventListener('change', function () {
         onPropertyChange(widget.id, 'props.gap', parseInt(this.value, 10) || 8);
       });
+    }
+
+    // Populate color swatch slots with palette-enabled swatches
+    var colorSlots = container.querySelectorAll('.ds-choice-color-slot');
+    for (var cs = 0; cs < colorSlots.length; cs++) {
+      (function (slot) {
+        var prefix = slot.dataset.prefix;
+        var field = slot.dataset.field;
+        var initialColor = slot.dataset.value || '#000000';
+
+        if (window.designerStyleEditor && window.designerStyleEditor.colorSwatch) {
+          slot.appendChild(window.designerStyleEditor.colorSwatch(initialColor, function (hex) {
+            var propKey = prefix === 'btn' ? 'props.buttonStyle' : (prefix === 'hover' ? 'props.hoverStyle' : 'props.activeStyle');
+            var currentWidget = window.designerData.getWidget(knotName, widget.id);
+            if (!currentWidget) return;
+            var styleObj = prefix === 'btn' ? (currentWidget.props.buttonStyle || {}) :
+                           prefix === 'hover' ? (currentWidget.props.hoverStyle || {}) :
+                           (currentWidget.props.activeStyle || {});
+            styleObj[field] = hex;
+            if (onPropertyChange) {
+              onPropertyChange(widget.id, propKey, styleObj);
+            }
+            var refreshedWidget = window.designerData.getWidget(knotName, widget.id);
+            if (refreshedWidget) updatePreview(container, refreshedWidget);
+          }));
+        }
+      })(colorSlots[cs]);
     }
 
     // Style fields
