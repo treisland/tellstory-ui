@@ -29,11 +29,125 @@
     { family: 'Press Start 2P', category: 'display' }
   ];
 
+  // ── Color Presets & Palette ─────────────────────────────────
+
+  // Theme color rows — each theme provides a base row; tints/shades derived
+  var THEME_PALETTES = {
+    'midnight':    ['#080c18', '#141e3c', '#3c64b4', '#6090d0', '#c8d0e0'],
+    'parchment':   ['#3b2f1e', '#8b5e3c', '#d8ccb0', '#f5edd6', '#fffcf5'],
+    'neon':        ['#08001a', '#1e0a32', '#b400ff', '#00ffc8', '#e0d0ff'],
+    'blood':       ['#0e0505', '#2d0f0f', '#a01e1e', '#d44040', '#d4b8b8'],
+    'forest':      ['#060e05', '#12230f', '#3c7828', '#60b040', '#c8d8c0'],
+    'clean-light': ['#1a1a2e', '#4a90d9', '#a0c4f0', '#f0f2f5', '#ffffff']
+  };
+
+  // Standard colors (Office-style)
+  var STANDARD_COLORS = [
+    '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050',
+    '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0'
+  ];
+
+  // Grayscale row
+  var GRAYSCALE = [
+    '#000000', '#1a1a1a', '#333333', '#4d4d4d', '#666666',
+    '#808080', '#999999', '#b3b3b3', '#cccccc', '#e6e6e6', '#f2f2f2', '#ffffff'
+  ];
+
+  // Recent colors (shared across session)
+  var _recentColors = [];
+  var MAX_RECENT = 10;
+
+  function addRecentColor(hex) {
+    if (!hex) return;
+    hex = hex.substring(0, 7).toLowerCase();
+    var idx = _recentColors.indexOf(hex);
+    if (idx !== -1) _recentColors.splice(idx, 1);
+    _recentColors.unshift(hex);
+    if (_recentColors.length > MAX_RECENT) _recentColors.pop();
+  }
+
+  function generateTints(hex, count) {
+    var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (!result) return [];
+    var r = parseInt(result[1], 16), g = parseInt(result[2], 16), b = parseInt(result[3], 16);
+    var tints = [];
+    for (var i = 1; i <= count; i++) {
+      var factor = i / (count + 1);
+      var tr = Math.round(r + (255 - r) * factor);
+      var tg = Math.round(g + (255 - g) * factor);
+      var tb = Math.round(b + (255 - b) * factor);
+      tints.push(rgbToHex(tr, tg, tb));
+    }
+    return tints;
+  }
+
+  function generateShades(hex, count) {
+    var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (!result) return [];
+    var r = parseInt(result[1], 16), g = parseInt(result[2], 16), b = parseInt(result[3], 16);
+    var shades = [];
+    for (var i = count; i >= 1; i--) {
+      var factor = i / (count + 1);
+      var sr = Math.round(r * factor);
+      var sg = Math.round(g * factor);
+      var sb = Math.round(b * factor);
+      shades.push(rgbToHex(sr, sg, sb));
+    }
+    return shades;
+  }
+
+  function buildPaletteHtml(currentHex) {
+    var html = '';
+
+    // Theme colors (each row = 5 base + shades/tints grid)
+    html += '<div class="ds-palette-section"><span class="ds-palette-section-label">Theme Colors</span>';
+    html += '<div class="ds-palette-grid">';
+    var themeKeys = Object.keys(THEME_PALETTES);
+    for (var t = 0; t < themeKeys.length; t++) {
+      var row = THEME_PALETTES[themeKeys[t]];
+      for (var c = 0; c < row.length; c++) {
+        var active = currentHex && currentHex.toLowerCase() === row[c].toLowerCase() ? ' ds-palette-active' : '';
+        html += '<button class="ds-palette-btn' + active + '" data-color="' + row[c] + '" title="' + row[c] + '" style="background:' + row[c] + '"></button>';
+      }
+    }
+    html += '</div></div>';
+
+    // Standard colors
+    html += '<div class="ds-palette-section"><span class="ds-palette-section-label">Standard Colors</span>';
+    html += '<div class="ds-palette-grid ds-palette-standard">';
+    for (var s = 0; s < STANDARD_COLORS.length; s++) {
+      var active2 = currentHex && currentHex.toLowerCase() === STANDARD_COLORS[s].toLowerCase() ? ' ds-palette-active' : '';
+      html += '<button class="ds-palette-btn' + active2 + '" data-color="' + STANDARD_COLORS[s] + '" title="' + STANDARD_COLORS[s] + '" style="background:' + STANDARD_COLORS[s] + '"></button>';
+    }
+    html += '</div></div>';
+
+    // Grayscale
+    html += '<div class="ds-palette-section"><span class="ds-palette-section-label">Grayscale</span>';
+    html += '<div class="ds-palette-grid ds-palette-grayscale">';
+    for (var g = 0; g < GRAYSCALE.length; g++) {
+      var active3 = currentHex && currentHex.toLowerCase() === GRAYSCALE[g].toLowerCase() ? ' ds-palette-active' : '';
+      html += '<button class="ds-palette-btn' + active3 + '" data-color="' + GRAYSCALE[g] + '" title="' + GRAYSCALE[g] + '" style="background:' + GRAYSCALE[g] + '"></button>';
+    }
+    html += '</div></div>';
+
+    // Recent colors
+    if (_recentColors.length > 0) {
+      html += '<div class="ds-palette-section"><span class="ds-palette-section-label">Recent</span>';
+      html += '<div class="ds-palette-grid ds-palette-recent">';
+      for (var rc = 0; rc < _recentColors.length; rc++) {
+        html += '<button class="ds-palette-btn" data-color="' + _recentColors[rc] + '" title="' + _recentColors[rc] + '" style="background:' + _recentColors[rc] + '"></button>';
+      }
+      html += '</div></div>';
+    }
+
+    return html;
+  }
+
   // ── Color Picker with Opacity ──────────────────────────────
 
   function colorPicker(label, currentValue, onChange) {
     var container = document.createElement('div');
-    container.className = 'ds-style-row';
+    container.className = 'ds-style-row ds-color-picker-row';
 
     // Parse current value
     var parsed = parseColor(currentValue);
@@ -41,26 +155,61 @@
     container.innerHTML =
       '<label class="ds-style-label">' + label + '</label>' +
       '<div class="ds-color-control">' +
+        '<button class="ds-color-preview-btn" title="Open palette" style="background:' + (currentValue || '#000000') + '"></button>' +
         '<input type="color" class="ds-color-swatch" value="' + parsed.hex + '">' +
         '<input type="range" class="ds-opacity-slider" min="0" max="100" value="' + Math.round(parsed.opacity * 100) + '" title="Opacity: ' + Math.round(parsed.opacity * 100) + '%">' +
         '<span class="ds-opacity-label">' + Math.round(parsed.opacity * 100) + '%</span>' +
+      '</div>' +
+      '<div class="ds-color-palette-dropdown" style="display:none">' +
+        buildPaletteHtml(parsed.hex) +
       '</div>';
 
     var swatch = container.querySelector('.ds-color-swatch');
     var slider = container.querySelector('.ds-opacity-slider');
     var opLabel = container.querySelector('.ds-opacity-label');
+    var previewBtn = container.querySelector('.ds-color-preview-btn');
+    var dropdown = container.querySelector('.ds-color-palette-dropdown');
 
     function emitChange() {
       var hex = swatch.value;
       var opacity = parseInt(slider.value, 10) / 100;
       opLabel.textContent = slider.value + '%';
       slider.title = 'Opacity: ' + slider.value + '%';
+      previewBtn.style.background = hexToRgba(hex, opacity);
+      addRecentColor(hex);
       var rgba = hexToRgba(hex, opacity);
       onChange(rgba);
     }
 
     swatch.addEventListener('input', emitChange);
     slider.addEventListener('input', emitChange);
+
+    // Palette toggle
+    previewBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var isOpen = dropdown.style.display !== 'none';
+      dropdown.style.display = isOpen ? 'none' : '';
+    });
+
+    // Palette swatch clicks
+    dropdown.addEventListener('click', function (e) {
+      var btn = e.target.closest('.ds-palette-btn');
+      if (!btn) return;
+      var color = btn.dataset.color;
+      if (!color) return;
+      swatch.value = color;
+      previewBtn.style.background = color;
+      addRecentColor(color);
+      emitChange();
+      dropdown.style.display = 'none';
+    });
+
+    // Close on outside click
+    document.addEventListener('click', function (e) {
+      if (!container.contains(e.target)) {
+        dropdown.style.display = 'none';
+      }
+    });
 
     return container;
   }
@@ -291,6 +440,76 @@
     widthInput.addEventListener('input', emitBorder);
     styleSelect.addEventListener('change', emitBorder);
     colorInput.addEventListener('input', emitBorder);
+
+    return container;
+  }
+
+  // ── Border Presets ──────────────────────────────────────────
+
+  var BORDER_PRESETS = [
+    { id: 'none', name: 'None', icon: '[ ]',
+      border: null, borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'box', name: 'Box', icon: '[#]',
+      border: '1px solid rgba(255,255,255,0.3)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'rounded', name: 'Rounded', icon: '(#)',
+      border: '1px solid rgba(255,255,255,0.3)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 12, boxShadow: null },
+    { id: 'thick', name: 'Thick', icon: '[=]',
+      border: '3px solid rgba(255,255,255,0.5)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'bottom-line', name: 'Bottom Line', icon: '[_]',
+      border: null, borderTop: null, borderRight: null, borderBottom: '2px solid rgba(255,255,255,0.4)', borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'top-bottom', name: 'Top + Bottom', icon: '[-]',
+      border: null, borderTop: '1px solid rgba(255,255,255,0.3)', borderRight: null, borderBottom: '1px solid rgba(255,255,255,0.3)', borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'left-accent', name: 'Left Accent', icon: '[|]',
+      border: null, borderTop: null, borderRight: null, borderBottom: null, borderLeft: '3px solid rgba(74,144,217,0.8)', borderRadius: 0, boxShadow: null },
+    { id: 'dashed', name: 'Dashed', icon: '[:]',
+      border: '1px dashed rgba(255,255,255,0.3)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'double', name: 'Double', icon: '[||]',
+      border: '3px double rgba(255,255,255,0.4)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 0, boxShadow: null },
+    { id: 'shadow-box', name: 'Shadow Box', icon: '[/]',
+      border: '1px solid rgba(255,255,255,0.15)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 4, boxShadow: '2px 2px 8px 0px rgba(0,0,0,0.5)' },
+    { id: 'glow', name: 'Glow', icon: '[*]',
+      border: '1px solid rgba(74,144,217,0.4)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 8, boxShadow: '0px 0px 12px 2px rgba(74,144,217,0.3)' },
+    { id: 'inset', name: 'Inset', icon: '[v]',
+      border: '1px solid rgba(0,0,0,0.3)', borderTop: null, borderRight: null, borderBottom: null, borderLeft: null, borderRadius: 2, boxShadow: 'inset 0px 2px 6px 0px rgba(0,0,0,0.4)' }
+  ];
+
+  function borderPresetsPanel(widget, onPropertyChange) {
+    var container = document.createElement('div');
+    container.className = 'ds-border-presets';
+
+    var html = '<div class="ds-palette-section-label">Border Presets</div>';
+    html += '<div class="ds-border-presets-grid">';
+    for (var i = 0; i < BORDER_PRESETS.length; i++) {
+      var p = BORDER_PRESETS[i];
+      html += '<button class="ds-border-preset-btn" data-preset="' + p.id + '" title="' + p.name + '">' +
+        '<span class="ds-border-preset-icon">' + p.icon + '</span>' +
+        '<span class="ds-border-preset-name">' + p.name + '</span></button>';
+    }
+    html += '</div>';
+
+    container.innerHTML = html;
+
+    container.addEventListener('click', function (e) {
+      var btn = e.target.closest('.ds-border-preset-btn');
+      if (!btn) return;
+      var presetId = btn.dataset.preset;
+      var preset = null;
+      for (var j = 0; j < BORDER_PRESETS.length; j++) {
+        if (BORDER_PRESETS[j].id === presetId) { preset = BORDER_PRESETS[j]; break; }
+      }
+      if (!preset) return;
+
+      // Apply all border properties from the preset
+      onPropertyChange(widget.id, 'style.border', preset.border);
+      onPropertyChange(widget.id, 'style.borderTop', preset.borderTop);
+      onPropertyChange(widget.id, 'style.borderRight', preset.borderRight);
+      onPropertyChange(widget.id, 'style.borderBottom', preset.borderBottom);
+      onPropertyChange(widget.id, 'style.borderLeft', preset.borderLeft);
+      onPropertyChange(widget.id, 'style.borderRadius', preset.borderRadius);
+      if (preset.boxShadow !== undefined) {
+        onPropertyChange(widget.id, 'style.boxShadow', preset.boxShadow);
+      }
+    });
 
     return container;
   }
@@ -629,7 +848,8 @@
     frag.appendChild(rangeSlider('Padding', 0, 50, 1, widget.style.padding || 0, 'px', changeHandler('style.padding')));
     frag.appendChild(rangeSlider('Radius', 0, 50, 1, widget.style.borderRadius || 0, 'px', changeHandler('style.borderRadius')));
 
-    // Border
+    // Border presets + editor
+    frag.appendChild(borderPresetsPanel(widget, onPropertyChange));
     frag.appendChild(borderEditor('Border', widget.style.border, changeHandler('style.border')));
     frag.appendChild(borderSidesEditor(widget, onPropertyChange));
 
@@ -666,9 +886,13 @@
     alignmentButtons: alignmentButtons,
     textShadowEditor: textShadowEditor,
     borderEditor: borderEditor,
+    borderPresetsPanel: borderPresetsPanel,
     borderSidesEditor: borderSidesEditor,
     boxShadowEditor: boxShadowEditor,
     backgroundImagePicker: backgroundImagePicker,
+    BORDER_PRESETS: BORDER_PRESETS,
+    THEME_PALETTES: THEME_PALETTES,
+    STANDARD_COLORS: STANDARD_COLORS,
     toggleSwitch: toggleSwitch,
     numberInput: numberInput,
     buildStylePanel: buildStylePanel,
