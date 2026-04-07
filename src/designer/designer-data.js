@@ -67,6 +67,8 @@
         backgroundImage: null,
         backgroundSize: null,
         backgroundPosition: null,
+        clipPath: null,
+        transform: null,
         cssClass: null
       },
       binding: null,

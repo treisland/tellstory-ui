@@ -576,6 +576,40 @@
       });
     }
 
+    // Rename Knot
+    var renameBtn = document.getElementById('ctx-strip-rename-knot');
+    if (renameBtn) {
+      renameBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (!knot || !window.editor || !window.editor.renameKnot) return;
+        var newName = prompt('Rename "' + knot + '" to:', knot);
+        if (!newName || !newName.trim() || newName.trim() === knot) return;
+        newName = newName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        if (!newName) return;
+        // Check uniqueness
+        if (state.parsedData && state.parsedData.knots && state.parsedData.knots[newName]) {
+          alert('A knot named "' + newName + '" already exists.');
+          return;
+        }
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+        var ok = window.editor.renameKnot(knot, newName);
+        if (ok) {
+          // Update scene data: rename scene key
+          if (window.designerData) {
+            var scene = window.designerData.getScene(knot);
+            if (scene) {
+              window.designerData.deleteScene(knot);
+              scene.id = newName;
+              window.designerData.setScene(newName, scene);
+            }
+          }
+          render();
+          navigateTo(newName);
+        }
+      });
+    }
+
     // Send to Editor
     var sendBtn = document.getElementById('ctx-strip-send-to-editor');
     if (sendBtn) {
@@ -643,6 +677,67 @@
           if (window.editor && window.editor.showToast) {
             window.editor.showToast('Layout pasted to "' + knot + '"');
           }
+        }
+      });
+    }
+
+    // Add Scene After
+    var addAfterBtn = document.getElementById('ctx-strip-add-scene-after');
+    if (addAfterBtn) {
+      addAfterBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (!knot || !window.editor || !window.editor.insertKnot) return;
+        var name = prompt('New scene name:', knot + '_continued');
+        if (!name || !name.trim()) return;
+        name = name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        if (!name) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+        var created = window.editor.insertKnot(knot, { name: name, divert: 'END' });
+        if (created) {
+          // Regenerate source knot scene (it now has a continue choice)
+          if (window.designerSceneGen && window.designerData) {
+            var sourceScene = window.designerSceneGen.generateScene(knot);
+            if (sourceScene) window.designerData.applyGeneration(knot, sourceScene);
+          }
+          // Auto-generate scene for the new knot
+          if (window.designerSceneGen && window.designerData) {
+            var scene = window.designerSceneGen.generateScene(created);
+            if (scene) window.designerData.setScene(created, scene);
+          }
+          render();
+          if (window.designerPanel) window.designerPanel.loadKnotScene(knot);
+          navigateTo(created);
+          if (window.editor.showToast) window.editor.showToast('Created scene "' + created + '" after "' + knot + '"');
+        }
+      });
+    }
+
+    // Add Branch / Choice
+    var addBranchBtn = document.getElementById('ctx-strip-add-branch');
+    if (addBranchBtn) {
+      addBranchBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (!knot || !window.editor || !window.editor.addChoice) return;
+        var text = prompt('Choice text:', 'Continue');
+        if (!text || !text.trim()) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+        var result = window.editor.addChoice(knot, text.trim(), null, { createTarget: true });
+        if (result && result.target) {
+          // Auto-generate scene for the target knot
+          if (window.designerSceneGen) {
+            var scene = window.designerSceneGen.generateScene(result.target);
+            if (scene && window.designerData) window.designerData.setScene(result.target, scene);
+          }
+          // Regenerate current scene (it now has new choices)
+          if (window.designerSceneGen && window.designerData) {
+            var currentScene = window.designerSceneGen.generateScene(knot);
+            if (currentScene) window.designerData.applyGeneration(knot, currentScene);
+          }
+          render();
+          if (window.designerPanel) window.designerPanel.loadKnotScene(knot);
+          if (window.editor.showToast) window.editor.showToast('Added choice "' + text.trim() + '" → ' + result.target);
         }
       });
     }

@@ -201,12 +201,17 @@
           var pRect = panelRects[p % panelRects.length] || computePanelRect(p, pCount);
 
           // Frame widget for panel background image (drop target)
+          var frameStyle = { backgroundColor: rules.background.fallbackColor || '#0f1628', border: '2px solid rgba(255,255,255,0.08)', borderRadius: 4 };
+          if (pRect.clipPath) frameStyle.clipPath = pRect.clipPath;
+          if (pRect.transform) frameStyle.transform = pRect.transform;
+          if (pRect.border !== undefined) frameStyle.border = pRect.border;
+          if (pRect.borderRadius !== undefined) frameStyle.borderRadius = pRect.borderRadius;
           widgets.push(createWidget(prefix + 'frame_p' + p, 'frame', {
-            rect: pRect,
-            zIndex: (rules.narration.zIndex || 10) + p,
-            style: { backgroundColor: rules.background.fallbackColor || '#0f1628', border: '2px solid rgba(255,255,255,0.08)', borderRadius: 4 },
+            rect: { x: pRect.x, y: pRect.y, w: pRect.w, h: pRect.h },
+            zIndex: (rules.narration.zIndex || 10) + p + (pRect.zOffset || 0),
+            style: frameStyle,
             binding: { source: 'passage', paragraphIndex: p },
-            props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', focalPoint: 'center' }
+            props: { assetRef: null, fillMode: 'cover', maskShape: pRect.maskShape || 'rectangle', focalPoint: 'center' }
           }));
 
           // Speech bubble overlaid on the frame
@@ -576,9 +581,9 @@
       }
 
       // Skip pinned scenes
-      if (skipPinned && window.designerData) {
+      if (window.designerData) {
         var existing = window.designerData.getScene(knotName);
-        if (existing && existing.pinned) {
+        if (skipPinned && existing && existing.pinned) {
           result.skipped++;
           return;
         }
@@ -592,10 +597,12 @@
       try {
         var scene = generateScene(knotName, { parsedKnot: knots[knotName] });
         if (scene && window.designerData) {
-          // Preserve existing overrides
-          var old = window.designerData.getScene(knotName);
-          if (old && old.overrides) {
-            scene.overrides = old.overrides;
+          // Preserve existing overrides only for incremental generation
+          if (skipExisting) {
+            var old = window.designerData.getScene(knotName);
+            if (old && old.overrides && Object.keys(old.overrides).length > 0) {
+              scene.overrides = old.overrides;
+            }
           }
           window.designerData.setScene(knotName, scene);
           result.generated++;

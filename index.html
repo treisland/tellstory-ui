@@ -6,7 +6,7 @@
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/editor.css?v=20">
-  <link rel="stylesheet" href="css/designer.css?v=7">
+  <link rel="stylesheet" href="css/designer.css?v=8">
 </head>
 <body>
   <div id="app-layout">
@@ -336,8 +336,11 @@
           <div class="ds-toolbar-menu">
             <button class="btn btn-small ds-toolbar-menu-trigger" id="ds-custom-menu-btn">Custom &#9662;</button>
             <div class="ds-toolbar-dropdown" id="ds-custom-dropdown" hidden>
-              <button class="ds-toolbar-dropdown-item" id="ds-save-style-btn">&#128190; Save Style</button>
-              <button class="ds-toolbar-dropdown-item" id="ds-manage-styles-btn">Manage Styles...</button>
+              <button class="ds-toolbar-dropdown-item" id="ds-save-style-btn">&#128190; Save Layout</button>
+              <button class="ds-toolbar-dropdown-item" id="ds-manage-styles-btn">Manage Layouts...</button>
+              <div class="ds-toolbar-dropdown-sep"></div>
+              <button class="ds-toolbar-dropdown-item" id="ds-copy-layout-btn">&#128203; Copy Layout</button>
+              <button class="ds-toolbar-dropdown-item" id="ds-paste-layout-btn" disabled>&#128203; Paste Layout</button>
               <div class="ds-toolbar-dropdown-sep"></div>
               <button class="ds-toolbar-dropdown-item" id="ds-frame-layout-btn">&#128444; Insert Frames</button>
               <div class="ds-frame-layout-dropdown" id="ds-frame-layout-dropdown" hidden></div>
@@ -830,7 +833,11 @@
   <!-- Designer Strip Context Menu -->
   <div id="ds-strip-context-menu" class="context-menu" hidden>
     <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Knot...</div>
+    <div class="context-menu-item" id="ctx-strip-rename-knot">Rename Knot...</div>
     <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Editor</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item" id="ctx-strip-add-scene-after">Add Scene After</div>
+    <div class="context-menu-item" id="ctx-strip-add-branch">Add Branch / Choice</div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" id="ctx-strip-copy-layout">Copy Layout</div>
     <div class="context-menu-item" id="ctx-strip-paste-layout">Paste Layout</div>
@@ -1172,7 +1179,7 @@
   <script src="src/core/validator.js?v=18"></script>
   <script src="src/editor/graph.js?v=20"></script>
   <script src="src/editor/patterns.js?v=18"></script>
-  <script src="src/editor/editor.js?v=19"></script>
+  <script src="src/editor/editor.js?v=20"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=18"></script>
   <script src="src/editor/preview.js?v=18"></script>
@@ -1183,13 +1190,13 @@
   <script src="src/editor/export.js?v=18"></script>
   <script src="ink-full.js?v=18"></script>
   <!-- Designer -->
-  <script src="src/designer/designer-data.js?v=2"></script>
+  <script src="src/designer/designer-data.js?v=3"></script>
   <script src="src/designer/designer-assets.js?v=1"></script>
-  <script src="src/designer/designer-renderer.js?v=2"></script>
+  <script src="src/designer/designer-renderer.js?v=3"></script>
   <script src="src/designer/designer-canvas.js?v=2"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
   <script src="src/designer/designer-asset-browser.js?v=1"></script>
-  <script src="src/designer/designer-style-editor.js?v=10"></script>
+  <script src="src/designer/designer-style-editor.js?v=12"></script>
   <script src="src/designer/designer-backgrounds.js?v=1"></script>
   <script src="src/designer/designer-characters.js?v=1"></script>
   <script src="src/designer/designer-alignment.js?v=1"></script>
@@ -1200,16 +1207,16 @@
   <script src="src/designer/designer-comic.js?v=1"></script>
   <script src="src/designer/designer-audio.js?v=1"></script>
   <script src="src/designer/designer-director.js?v=1"></script>
-  <script src="src/designer/designer-style-doc.js?v=1"></script>
-  <script src="src/designer/designer-scene-gen.js?v=1"></script>
+  <script src="src/designer/designer-style-doc.js?v=2"></script>
+  <script src="src/designer/designer-scene-gen.js?v=3"></script>
   <script src="src/designer/designer-scene-validate.js?v=1"></script>
-  <script src="src/designer/designer-scene-strip.js?v=1"></script>
+  <script src="src/designer/designer-scene-strip.js?v=2"></script>
   <script src="src/designer/designer-layers.js?v=1"></script>
-  <script src="src/designer/designer-narrative.js?v=1"></script>
+  <script src="src/designer/designer-narrative.js?v=2"></script>
   <script src="src/designer/designer-ideas.js?v=1"></script>
   <script src="src/designer/designer-zones.js?v=1"></script>
   <script src="src/designer/designer-playback.js?v=1"></script>
-  <script src="src/designer/designer-panel.js?v=16"></script>
+  <script src="src/designer/designer-panel.js?v=18"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=18"></script>
   <script src="src/ai/settings.js?v=18"></script>

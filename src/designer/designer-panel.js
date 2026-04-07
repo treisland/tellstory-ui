@@ -11,6 +11,7 @@
   var dom = {};
   var _currentKnot = null;
   var _isPlaying = false;
+  var _suppressStoryEdited = false;
 
   // ── Initialization ─────────────────────────────────────────
 
@@ -102,6 +103,12 @@
     var manageStylesBtn = document.getElementById('ds-manage-styles-btn');
     if (manageStylesBtn) manageStylesBtn.addEventListener('click', function () { showManageStylesDialog(); });
 
+    // Copy / Paste Layout buttons
+    var copyLayoutBtn = document.getElementById('ds-copy-layout-btn');
+    var pasteLayoutBtn = document.getElementById('ds-paste-layout-btn');
+    if (copyLayoutBtn) copyLayoutBtn.addEventListener('click', function () { copyCurrentLayout(); });
+    if (pasteLayoutBtn) pasteLayoutBtn.addEventListener('click', function () { pasteCurrentLayout(); });
+
     // Refresh picker when custom styles change
     TSCore.on('customStyles:changed', function () {
       populateTemplatePicker();
@@ -165,6 +172,7 @@
 
     // Listen for story edits (e.g. editor modal save) — refresh canvas live
     TSCore.on('story:edited', function () {
+      if (_suppressStoryEdited) { _suppressStoryEdited = false; return; }
       if (state.designerMode && _currentKnot && !_isPlaying) {
         loadKnotScene(_currentKnot);
       }
@@ -408,7 +416,7 @@
       var customStyles = window.designerData.getCustomStyles();
       if (customStyles.length > 0) {
         var customGroup = document.createElement('optgroup');
-        customGroup.label = 'Custom Styles';
+        customGroup.label = 'Custom Layouts';
         customStyles.forEach(function (cs) {
           var opt = document.createElement('option');
           opt.value = 'custom:' + cs.id;
@@ -484,7 +492,7 @@
       });
       if (window.designerSceneStrip) window.designerSceneStrip.render();
       loadKnotScene(_currentKnot);
-      if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom style to ' + applied + ' scene(s)');
+      if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom layout to ' + applied + ' scene(s)');
       return;
     }
 
@@ -552,6 +560,42 @@
     if (window.editor && window.editor.showToast) window.editor.showToast('Reset "' + _currentKnot + '" to defaults');
   }
 
+  // ── Copy / Paste Layout ─────────────────────────────────────
+
+  function copyCurrentLayout() {
+    if (!_currentKnot || !window.designerData) return;
+    var ok = window.designerData.copyLayout(_currentKnot);
+    var pasteBtn = document.getElementById('ds-paste-layout-btn');
+    if (ok) {
+      if (pasteBtn) pasteBtn.disabled = false;
+      if (window.editor && window.editor.showToast) window.editor.showToast('Copied layout from "' + _currentKnot + '"');
+    } else {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No widgets to copy');
+    }
+  }
+
+  function pasteCurrentLayout() {
+    if (!_currentKnot || !window.designerData) return;
+    if (!window.designerData.hasClipboardLayout()) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No layout copied');
+      return;
+    }
+    var source = window.designerData.getClipboardSource();
+    var scene = window.designerData.getScene(_currentKnot);
+    var widgetCount = scene && scene.widgets ? scene.widgets.length : 0;
+    if (widgetCount > 0) {
+      if (!confirm('Replace ' + widgetCount + ' widget(s) in "' + _currentKnot + '" with layout from "' + source + '"?')) return;
+    }
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Paste layout');
+    }
+    var ok = window.designerData.pasteLayout(_currentKnot);
+    if (ok) {
+      loadKnotScene(_currentKnot);
+      if (window.editor && window.editor.showToast) window.editor.showToast('Pasted layout from "' + source + '"');
+    }
+  }
+
   // ── Custom Styles ──────────────────────────────────────────
 
   function applyCustomStyleToScene(styleId) {
@@ -565,7 +609,7 @@
     }
     window.designerData.applyCustomStyle(_currentKnot, styleId);
     loadKnotScene(_currentKnot);
-    if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom style');
+    if (window.editor && window.editor.showToast) window.editor.showToast('Applied custom layout');
   }
 
   function saveCurrentAsCustomStyle() {
@@ -578,12 +622,12 @@
       if (window.editor && window.editor.showToast) window.editor.showToast('Current scene has no widgets to save');
       return;
     }
-    var name = prompt('Name for this custom style:');
+    var name = prompt('Name for this custom layout:');
     if (!name || !name.trim()) return;
     var style = window.designerData.saveCustomStyle(_currentKnot, name.trim());
     if (style) {
       populateTemplatePicker();
-      if (window.editor && window.editor.showToast) window.editor.showToast('Saved "' + style.name + '" as custom style');
+      if (window.editor && window.editor.showToast) window.editor.showToast('Saved "' + style.name + '" as custom layout');
     }
   }
 
@@ -594,7 +638,7 @@
 
     var styles = window.designerData ? window.designerData.getCustomStyles() : [];
     if (styles.length === 0) {
-      if (window.editor && window.editor.showToast) window.editor.showToast('No custom styles saved yet');
+      if (window.editor && window.editor.showToast) window.editor.showToast('No custom layouts saved yet');
       return;
     }
 
@@ -607,7 +651,7 @@
     function renderList() {
       var freshStyles = window.designerData.getCustomStyles();
       var html = '<div class="ds-manage-modal-header">' +
-        '<h3>Custom Styles (' + freshStyles.length + ')</h3>' +
+        '<h3>Custom Layouts (' + freshStyles.length + ')</h3>' +
         '<button class="ds-manage-close-btn" title="Close">&times;</button>' +
         '</div>';
       html += '<div class="ds-manage-modal-body">';
@@ -1668,7 +1712,9 @@
     'style.borderLeft': function (el, v) { el.style.borderLeft = v || ''; },
     'style.backgroundImage': function (el, v) { el.style.backgroundImage = v || ''; if (v) { el.style.backgroundRepeat = 'no-repeat'; } },
     'style.backgroundSize': function (el, v) { el.style.backgroundSize = v || 'cover'; },
-    'style.backgroundPosition': function (el, v) { el.style.backgroundPosition = v || 'center'; }
+    'style.backgroundPosition': function (el, v) { el.style.backgroundPosition = v || 'center'; },
+    'style.clipPath': function (el, v) { el.style.clipPath = v || ''; },
+    'style.transform': function (el, v) { el.style.transform = v || ''; }
   };
 
   function liveUpdateWidgetDOM(widgetId, path, value) {
@@ -1687,6 +1733,7 @@
 
   var _styleClipboard = null;
   var _styleClipboardType = null;
+  var _toolbarDropdownsInitialized = false;
 
   function copyWidgetStyle(widgetId) {
     if (!_currentKnot || !widgetId) return;
@@ -1720,12 +1767,16 @@
 
     // Count matches first
     var count = 0;
+    var genCount = 0;
     var knotNames = Object.keys(sf.scenes);
     for (var i = 0; i < knotNames.length; i++) {
       var scene = window.designerData.getScene(knotNames[i]);
       if (!scene || !scene.widgets) continue;
       for (var j = 0; j < scene.widgets.length; j++) {
-        if (scene.widgets[j].type === _styleClipboardType) count++;
+        if (scene.widgets[j].type === _styleClipboardType) {
+          count++;
+          if (scene.widgets[j].id.indexOf('gen_') === 0) genCount++;
+        }
       }
     }
 
@@ -1734,7 +1785,9 @@
       return;
     }
 
-    if (!confirm('Paste style to all ' + count + ' ' + getWidgetTypeLabel(_styleClipboardType) + ' widget(s) across ' + knotNames.length + ' scene(s)?')) return;
+    var msg = 'Paste style to all ' + count + ' ' + getWidgetTypeLabel(_styleClipboardType) + ' widget(s) across ' + knotNames.length + ' scene(s)?';
+    if (genCount > 0) msg += '\n\nNote: ' + genCount + ' of these are auto-generated and will reset on scene regeneration.';
+    if (!confirm(msg)) return;
 
     if (window.designerHistory) {
       window.designerHistory.pushSceneSnapshot(_currentKnot, 'Paste style to all ' + _styleClipboardType);
@@ -2213,12 +2266,15 @@
       })(menus[i]);
     }
 
-    // Close all dropdowns on outside click
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest('.ds-toolbar-menu')) {
-        closeAllToolbarDropdowns();
-      }
-    });
+    // Close all dropdowns on outside click (only register once)
+    if (!_toolbarDropdownsInitialized) {
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest('.ds-toolbar-menu')) {
+          closeAllToolbarDropdowns();
+        }
+      });
+      _toolbarDropdownsInitialized = true;
+    }
   }
 
   function closeAllToolbarDropdowns() {
@@ -2497,6 +2553,7 @@
 
     panel.querySelector('#ds-scheme-apply-all').addEventListener('click', function () {
       var sf = window.designerData.getSceneFile();
+      if (!sf || !sf.scenes) return;
       var knotNames = Object.keys(sf.scenes);
       if (!confirm('Apply color scheme to all ' + knotNames.length + ' scenes?')) return;
       if (window.designerHistory) window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply color scheme to all');
@@ -2547,7 +2604,8 @@
       if (_propCommitTimer) { clearTimeout(_propCommitTimer); commitPropertyChange(); }
     },
     updateWidgetPanel: function () { updateWidgetPanel(window.designerData.getScene(_currentKnot)); },
-    get _currentKnot() { return _currentKnot; }
+    get _currentKnot() { return _currentKnot; },
+    suppressNextStoryEdited: function () { _suppressStoryEdited = true; }
   };
 
   console.log('[TellStory] designer-panel.js loaded');

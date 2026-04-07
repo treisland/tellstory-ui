@@ -111,7 +111,7 @@
       null, placed.allPassage, 'narration', JSON.stringify({ source: 'passage', paragraphRange: [0, -1] }));
     html += '</div>';
 
-    // Individual paragraphs
+    // Individual paragraphs with split dividers
     if (_paragraphs.length > 0) {
       html += '<div class="ds-narrative-section">';
       html += '<div class="ds-narrative-section-label">Paragraphs</div>';
@@ -120,6 +120,14 @@
         html += buildCard('para-' + p, preview, 'P' + (p + 1),
           placed.paragraphs[p] || placed.allPassage, 'narration',
           JSON.stringify({ source: 'passage', paragraphIndex: p }));
+        // Split divider between paragraphs (need 2+ paragraphs, show between them)
+        if (_paragraphs.length > 1 && p < _paragraphs.length - 1) {
+          html += '<div class="ds-narrative-split-divider" data-split-at="' + (p + 1) + '" title="Split knot here — content below moves to a new scene">';
+          html += '<span class="ds-narrative-split-line"></span>';
+          html += '<button class="ds-narrative-split-btn">&#9986; Split Here</button>';
+          html += '<span class="ds-narrative-split-line"></span>';
+          html += '</div>';
+        }
       }
       html += '</div>';
     }
@@ -131,10 +139,22 @@
       html += buildCard('choices-all', choices.length + ' choice' + (choices.length > 1 ? 's' : ''),
         null, placed.choices, 'choices', JSON.stringify({ source: 'choices' }));
       for (var c = 0; c < choices.length; c++) {
-        var cText = choices[c].text || ('Choice ' + (c + 1));
+        var choice = choices[c];
+        var cText = choice.text || ('Choice ' + (c + 1));
         if (cText.length > 60) cText = cText.substring(0, 60) + '...';
         html += buildCard('choice-' + c, cText, 'C' + (c + 1),
           false, 'button', JSON.stringify({ source: 'choice', choiceIndex: c }));
+        // Show target info and create-target button if missing
+        var hasTarget = choice.target && state.parsedData.knots[choice.target];
+        if (!hasTarget) {
+          html += '<div class="ds-narrative-choice-target" data-choice-index="' + c + '">';
+          html += '<button class="ds-narrative-create-target-btn" title="Create target scene for this choice">+ Create Target Scene</button>';
+          html += '</div>';
+        } else {
+          html += '<div class="ds-narrative-choice-target ds-narrative-choice-target-exists" data-choice-index="' + c + '">';
+          html += '<span class="ds-narrative-target-label">&rarr; ' + escapeHtml(choice.target) + '</span>';
+          html += '</div>';
+        }
       }
       html += '</div>';
     }
@@ -163,6 +183,95 @@
         e.stopPropagation();
         var card = this.closest('.ds-narrative-card');
         if (card) addWidgetFromCard(card);
+      });
+    }
+
+    // Bind split-here buttons
+    var splitBtns = container.querySelectorAll('.ds-narrative-split-btn');
+    for (var sb = 0; sb < splitBtns.length; sb++) {
+      splitBtns[sb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var divider = this.closest('.ds-narrative-split-divider');
+        if (!divider) return;
+        var splitAt = parseInt(divider.dataset.splitAt, 10);
+        if (isNaN(splitAt) || !_currentKnot) return;
+        if (!window.editor || !window.editor.splitKnot) return;
+        if (!confirm('Split "' + _currentKnot + '" after paragraph ' + splitAt + '?\n\nParagraphs ' + (splitAt + 1) + '+ and all choices will move to a new scene.')) return;
+
+        // Capture scene state before split for undo
+        var splitFromKnot = _currentKnot;
+        var beforeSceneJSON = window.designerData ? JSON.stringify(window.designerData.getSceneFile().scenes || {}) : '{}';
+
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+        var newKnot = window.editor.splitKnot(_currentKnot, splitAt);
+        if (newKnot) {
+          // Only generate scene for the NEW knot — preserve source knot's existing layout
+          if (window.designerSceneGen && window.designerData) {
+            var scene2 = window.designerSceneGen.generateScene(newKnot);
+            if (scene2) window.designerData.setScene(newKnot, scene2);
+          }
+
+          // Capture scene state after split for redo
+          var afterSceneJSON = window.designerData ? JSON.stringify(window.designerData.getSceneFile().scenes || {}) : '{}';
+
+          // Push a combined undo entry: editor.undo() reverses Ink, scene restore reverses designer data
+          if (window.designerHistory) {
+            window.designerHistory.push('Split "' + splitFromKnot + '"',
+              function () {
+                // Undo: reverse the Ink source change via editor undo, then restore scenes
+                if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+                window.editor.undo();
+                var sf = window.designerData.getSceneFile();
+                sf.scenes = JSON.parse(beforeSceneJSON);
+                window.designerData.save();
+              },
+              function () {
+                // Redo: re-apply via editor redo, then restore scenes
+                if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+                window.editor.redo();
+                var sf = window.designerData.getSceneFile();
+                sf.scenes = JSON.parse(afterSceneJSON);
+                window.designerData.save();
+              }
+            );
+          }
+
+          // Refresh strip, narrative shelf, and preview
+          if (window.designerSceneStrip) window.designerSceneStrip.render();
+          render(_container, _currentKnot);
+          if (window.designerPanel) window.designerPanel.refreshPreview();
+          if (window.editor.showToast) window.editor.showToast('Split into "' + _currentKnot + '" and "' + newKnot + '"');
+        }
+      });
+    }
+
+    // Bind create-target buttons
+    var createTargetBtns = container.querySelectorAll('.ds-narrative-create-target-btn');
+    for (var ct = 0; ct < createTargetBtns.length; ct++) {
+      createTargetBtns[ct].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var targetDiv = this.closest('.ds-narrative-choice-target');
+        if (!targetDiv) return;
+        var choiceIdx = parseInt(targetDiv.dataset.choiceIndex, 10);
+        if (isNaN(choiceIdx) || !_currentKnot) return;
+        if (!window.editor || !window.editor.createChoiceTarget) return;
+        if (window.designerPanel) window.designerPanel.suppressNextStoryEdited();
+        var targetName = window.editor.createChoiceTarget(_currentKnot, choiceIdx);
+        if (targetName) {
+          // Auto-generate scene for the new target
+          if (window.designerSceneGen && window.designerData) {
+            var scene = window.designerSceneGen.generateScene(targetName);
+            if (scene) window.designerData.setScene(targetName, scene);
+          }
+          // Regenerate current scene (choices may have updated)
+          if (window.designerSceneGen && window.designerData) {
+            var currentScene = window.designerSceneGen.generateScene(_currentKnot);
+            if (currentScene) window.designerData.applyGeneration(_currentKnot, currentScene);
+          }
+          if (window.designerSceneStrip) window.designerSceneStrip.render();
+          if (window.designerPanel) window.designerPanel.loadKnotScene(_currentKnot);
+          if (window.editor.showToast) window.editor.showToast('Created target "' + targetName + '"');
+        }
       });
     }
   }
