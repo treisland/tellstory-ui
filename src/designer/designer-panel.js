@@ -2375,7 +2375,8 @@
 
   function applyColorScheme(knotName, scheme) {
     var scene = window.designerData.getScene(knotName);
-    if (!scene) return;
+    if (!scene) { console.log('[ColorScheme] No scene for', knotName); return; }
+    console.log('[ColorScheme] Scene has', (scene.widgets || []).length, 'widgets');
     // Canvas background
     if (scheme.canvasBg) {
       scene.canvas.background = scheme.canvasBg;
@@ -2392,7 +2393,10 @@
       } else if (w.type === 'textbox' && w.binding && w.binding.source === 'character') {
         update = { style: { backgroundColor: scheme.speakerBg, color: scheme.speakerText } };
       }
-      if (update) window.designerData.updateWidget(knotName, w.id, update);
+      if (update) {
+        console.log('[ColorScheme] Updating', w.type, w.id, JSON.stringify(update));
+        window.designerData.updateWidget(knotName, w.id, update);
+      }
     }
   }
 
@@ -2469,6 +2473,7 @@
     // Bind actions
     panel.querySelector('#ds-scheme-apply-current').addEventListener('click', function () {
       if (!_currentKnot) return;
+      console.log('[ColorScheme] Applying to', _currentKnot, 'scheme:', JSON.stringify(scheme));
       if (window.designerHistory) window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply color scheme');
       applyColorScheme(_currentKnot, scheme);
       refreshPreview();
