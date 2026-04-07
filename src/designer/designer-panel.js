@@ -171,10 +171,15 @@
     // Listen for scene changes
     TSCore.on('scene:changed', function (data) {
       if (state.designerMode && data && data.knotName === _currentKnot && !_isPlaying) {
+        // Skip re-render if a property change is pending — the debounced commit
+        // hasn't written to the data model yet, so re-rendering would revert the
+        // live DOM update to the stale data model value
+        if (_propCommitPending) return;
         // Debounce to avoid re-render during drag
         if (!_sceneChangeTimer) {
           _sceneChangeTimer = setTimeout(function () {
             _sceneChangeTimer = null;
+            if (_propCommitPending) return; // re-check after timeout
             var scene = window.designerData.getScene(_currentKnot);
             updateWidgetPanel(scene);
             // Re-show property inspector if a widget is selected
