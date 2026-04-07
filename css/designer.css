@@ -3212,7 +3212,7 @@
   margin-bottom: 6px;
 }
 
-.ds-palette-grid {
+.ds-widget-palette-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 4px;

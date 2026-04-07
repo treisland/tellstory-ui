@@ -1046,7 +1046,7 @@
     // ── Draggable Widget Palette ──
     html += '<div class="ds-palette">';
     html += '<div class="ds-palette-header">Drag to Add</div>';
-    html += '<div class="ds-palette-grid">';
+    html += '<div class="ds-widget-palette-grid">';
     var types = ['zone', 'narration', 'choices', 'sprite', 'image', 'frame', 'hotspot', 'textbox', 'variable-display', 'media', 'speech-bubble'];
     types.forEach(function (t) {
       html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
