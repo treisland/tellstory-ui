@@ -113,19 +113,19 @@ This better be worth it.
 
 You're early. The newsroom is half-empty — just the hum of overhead lights and the distant gurgle of the coffee machine. Someone left a box of stale donuts by the printer. Reggie from sports is arguing with his monitor about a trade deadline.
 
-* [Grab coffee from the break room]
++ [Grab coffee from the break room]
     The break room smells like burnt coffee and ambition. Reggie corners you by the microwave: "Did you see the Knicks last night? Traded their best player for a draft pick and a prayer." He shakes his head. "Some people just can't leave well enough alone."
 
     You pour your coffee and think about that anonymous message still sitting in your inbox.
     -> day2_morning_late_desk
 
-* [Check your personal email]
++ [Check your personal email]
     Between the spam and the newsletters, one message from your college roommate: "Saw the Fletcher ride-along piece. Solid work. When are you gonna write something that actually matters though? Asking as a friend."
 
     Ouch. Fair, but ouch.
     -> day2_morning_late_desk
 
-* [Stare at the anonymous message in your inbox]
++ [Stare at the anonymous message in your inbox]
     You reread it for the fifth time. "Vibe isn't just showing you content. It's choosing your candidates."
 
     It could be nothing. It could be a crank. But it could be the story you've been waiting for.
@@ -141,23 +141,7 @@ You mumble something about following up on a lead and grab your coat before he c
 
 "Don't come back empty-handed!" he calls after you.
 
-* [Head to Dupont Circle to meet the anonymous source.] -> day2_maya_meeting
-
-=== day2_late_start ===
-# DAY: 2
-# DISPLAY_NAME: Tuesday Morning (Late Start)
-
-~ day = 2
-
-<b>TUESDAY MORNING — The Daily Screamer Newsroom</b>
-
-Doug is on his fourth coffee. "Yesterday's Fletcher piece did fine. 30K views. Not bad." He squints at you. "What's on the agenda today?"
-
-You mumble something about following up on a lead and grab your coat before he can ask questions.
-
-"Don't come back empty-handed!" he calls after you.
-
-* [Head to Dupont Circle to meet the anonymous source.] -> day2_maya_meeting
++ [Head to Dupont Circle to meet the anonymous source.] -> day2_maya_meeting
 
 === day2_maya_meeting ===
 # DISPLAY_NAME: Meeting Maya
@@ -169,9 +153,9 @@ A woman in her 30s sits down next to you. She's wearing sunglasses indoors — w
 
 "I'm Maya," she says, not looking at you. "I was a senior engineer at Vibe until three weeks ago."
 
-* ["What happened three weeks ago?"] -> maya_story
-* ["How do I know you're legit?"] -> maya_verify
-* ["Are you wearing a wire? I watch a lot of movies."] -> maya_joke
++ ["What happened three weeks ago?"] -> maya_story
++ ["How do I know you're legit?"] -> maya_verify
++ ["Are you wearing a wire? I watch a lot of movies."] -> maya_joke
 
 === day1_tech_tip ===
 # DISPLAY_NAME: The Anonymous Source
@@ -195,8 +179,8 @@ Maya almost smiles. Almost. "No. But if I were, it would be recording me committ
 
 Fair point.
 
-* ["So what's the story?"] -> maya_story
-* ["Why come to me? I write for The Daily Screamer."] -> maya_why_screamer
++ ["So what's the story?"] -> maya_story
++ ["Why come to me? I write for The Daily Screamer."] -> maya_why_screamer
 
 === maya_why_screamer ===
 # DISPLAY_NAME: Why The Screamer?
@@ -208,7 +192,7 @@ Fair point.
 
 She has a point. Being irrelevant has its advantages.
 
-* ["Tell me everything."] -> maya_story
++ ["Tell me everything."] -> maya_story
 
 === maya_verify ===
 # DISPLAY_NAME: Verify the Source
@@ -216,12 +200,12 @@ She has a point. Being irrelevant has its advantages.
 
 "You don't. Not yet." Maya pulls out a USB drive. "This has internal Vibe documents — architecture specs for something called 'Project Compass.' It's their political content recommendation engine. On paper, it's 'neutral.' In practice, it's anything but."
 
-* ["I can't just publish leaked docs. I need to verify."]
++ ["I can't just publish leaked docs. I need to verify."]
     ~ credibility = credibility + 5
     "Good. That's why I came to you instead of just dumping it on Screecher."
     ~ relationship_maya = relationship_maya + 15
     -> maya_verify_continue
-* ["This is incredible. When can I publish?"]
++ ["This is incredible. When can I publish?"]
     ~ relationship_maya = relationship_maya - 5
     Maya frowns. "Don't rush this. If you get it wrong, they bury it and you with it."
     -> maya_verify_continue
@@ -229,7 +213,7 @@ She has a point. Being irrelevant has its advantages.
 === maya_verify_continue ===
 # DISPLAY_NAME: Project Compass
 
-* ["Walk me through what Project Compass does."] -> maya_story
++ ["Walk me through what Project Compass does."] -> maya_story
 
 === maya_story ===
 # DISPLAY_NAME: Project Compass Revealed
@@ -247,9 +231,9 @@ Maya lays it out:
 
 This is huge. If true.
 
-* ["Do you have proof? Documents, emails, code?"] -> maya_evidence
-* ["Why did you leave Vibe?"] -> maya_motivation
-* ["Who else knows about this?"] -> maya_others
++ ["Do you have proof? Documents, emails, code?"] -> maya_evidence
++ ["Why did you leave Vibe?"] -> maya_motivation
++ ["Who else knows about this?"] -> maya_others
 
 === maya_motivation ===
 # DISPLAY_NAME: Maya's Motivation
@@ -297,11 +281,11 @@ Maya slides the USB drive across the bench.
 ~ has_server_docs = true
 ~ has_whistleblower_testimony = true
 
-* ["This is solid, but I need independent verification."]
++ ["This is solid, but I need independent verification."]
     ~ credibility = credibility + 5
     Maya nods approvingly. "Smart. Documents can be faked. You need to verify independently."
     -> maya_evidence_continue
-* ["This is a bombshell. I could publish today."]
++ ["This is a bombshell. I could publish today."]
     ~ relationship_maya = relationship_maya - 5
     Maya's face hardens. "Don't you dare. Not yet. Documents can be faked — you need to verify independently."
     -> maya_evidence_continue
@@ -325,8 +309,8 @@ Doug appears over your shoulder. "Where have you been all day? And what's that?"
 
 You have a choice.
 
-* ["Big story. Social media company manipulating elections. Worth the detour."] -> tell_doug_truth_late
-* ["Nothing yet. Just a lead. I'll keep you posted."] -> tell_doug_nothing_late
++ ["Big story. Social media company manipulating elections. Worth the detour."] -> tell_doug_truth_late
++ ["Nothing yet. Just a lead. I'll keep you posted."] -> tell_doug_nothing_late
 
 === tell_doug_truth_late ===
 # DISPLAY_NAME: Telling Doug (Late)
@@ -356,15 +340,6 @@ Doug narrows his eyes. "You vanished for half the day and come back with 'just a
 He walks away. You lost a day on the Fletcher fluff piece. Time to make up for it.
 
 -> day1_evening_late
-
-=== day2_late_investigate ===
-# DISPLAY_NAME: Choose Your Approach
-
-You have Maya's documents, but you need independent verification. You've got limited time — choose your approach:
-
-* [Set up test accounts on Vibe to detect algorithm bias] -> day2_test_accounts
-* [Try to reach Kyle Previn, the nervous insider Maya mentioned] -> day2_kyle
-* [Research the money trail — Vibe's political donations and lobbying] -> day2_money_trail
 
 === day1_end ===
 # DAY: 1
@@ -440,7 +415,7 @@ You leave at 9 PM. The security guard looks up. "Working late on that Fletcher p
 
 Outside, you check your phone. The anonymous message is still there. Tomorrow, you'll find out if it's real.
 
-* [Head home.] -> day2_morning_late
++ [Head home.] -> day2_morning_late
 
 // ============================================================
 // CHAPTER 2 — DAY 2: THE INVESTIGATION
@@ -1013,7 +988,7 @@ Doug makes some calls. By evening, you're on a secure call with a senior reporte
 
 "Send us everything. We'll co-publish. They can't kill it if it's already out there."
 
--> chapter_day4
+-> day4_collab
 
 === day3_verify ===
 # DISPLAY_NAME: Triple-Checking
