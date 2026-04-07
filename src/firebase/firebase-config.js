@@ -37,8 +37,13 @@
     console.warn('[TellStory] Firebase SDK not loaded — cloud features disabled');
   }
 
+  // ── Cloudflare Worker URL for asset storage ──────────────
+  // Replace with your deployed Worker URL after running: cd worker && wrangler deploy
+  var WORKER_URL = 'https://tellstory-assets.techtimefly.workers.dev';
+
   window.firebaseConfig = {
     app: app,
-    isAvailable: function () { return !!window.firebase && !!app; }
+    isAvailable: function () { return !!window.firebase && !!app; },
+    workerUrl: WORKER_URL
   };
 })();
