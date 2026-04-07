@@ -88,6 +88,7 @@
 
     if (old !== value && window.TSCore) {
       window.TSCore.emit('settings:changed', { key: key, value: value, old: old });
+      syncSettingsToCloud();
     }
   }
 
@@ -875,12 +876,84 @@
     }
   }
 
+  // ── Cloud Settings Sync ────────────────────────────────────
+
+  var _cloudSyncTimer = null;
+  var CLOUD_SYNC_DEBOUNCE = 5000; // 5s debounce
+
+  function syncSettingsToCloud() {
+    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) return;
+    clearTimeout(_cloudSyncTimer);
+    _cloudSyncTimer = setTimeout(function () {
+      var data = {};
+      var keys = Object.keys(DEFAULTS);
+      for (var i = 0; i < keys.length; i++) {
+        data[keys[i]] = cache[keys[i]];
+      }
+      window.firebaseDB.saveSettings(data).then(function () {
+        console.log('[Settings] Synced to cloud');
+      }).catch(function (err) {
+        console.warn('[Settings] Cloud sync failed:', err.message);
+      });
+    }, CLOUD_SYNC_DEBOUNCE);
+  }
+
+  function loadSettingsFromCloud() {
+    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) return;
+    window.firebaseDB.loadSettings().then(function (cloudData) {
+      if (!cloudData) return;
+      console.log('[Settings] Loaded from cloud');
+      var changed = false;
+      var keys = Object.keys(DEFAULTS);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (cloudData[k] !== undefined && cloudData[k] !== cache[k]) {
+          cache[k] = cloudData[k];
+          changed = true;
+        }
+      }
+      if (changed) {
+        // Persist to localStorage
+        var keys2 = Object.keys(cache);
+        for (var j = 0; j < keys2.length; j++) {
+          var k2 = keys2[j];
+          var lsKey = k2.replace(/([A-Z])/g, function (m) { return '_' + m.toLowerCase(); });
+          if (typeof cache[k2] === 'boolean') {
+            lsSet(lsKey, cache[k2] ? '1' : '0');
+          } else if (typeof cache[k2] === 'object' && cache[k2] !== null) {
+            lsSet(lsKey, JSON.stringify(cache[k2]));
+          } else if (cache[k2] !== null && cache[k2] !== undefined) {
+            lsSet(lsKey, String(cache[k2]));
+          }
+        }
+        // Apply visual settings
+        applyTheme(cache.theme);
+        applyFontSize(cache.fontSize);
+        applyMinimap(cache.showMinimap);
+        applyTypeFilters(cache.typeFilters);
+        if (window.TSCore) window.TSCore.emit('settings:synced', cache);
+      }
+    }).catch(function (err) {
+      console.warn('[Settings] Cloud load failed:', err.message);
+    });
+  }
+
   // ── Init ──────────────────────────────────────────────────
 
   function init() {
     loadCache();
     applyMinimap(cache.showMinimap);
     applyTypeFilters(cache.typeFilters);
+
+    // Load settings from cloud on sign-in
+    if (window.TSCore) {
+      window.TSCore.on('auth:changed', function (user) {
+        if (user && user.uid) {
+          loadSettingsFromCloud();
+        }
+      });
+    }
+
     console.log('[TellStory] settings.js loaded');
   }
 
