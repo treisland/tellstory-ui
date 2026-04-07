@@ -225,6 +225,11 @@
       window.designerAssetBrowser.setupCanvasDrop(dom.designerCanvas);
     }
 
+    // Initialize dedicated asset manager workspace
+    if (window.designerAssetManager) {
+      window.designerAssetManager.init();
+    }
+
     // Initialize alignment toolbar
     if (window.designerAlignment) {
       var alignContainer = document.getElementById('ds-align-toolbar-container');
