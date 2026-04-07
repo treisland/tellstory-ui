@@ -112,7 +112,15 @@
 
     // Color scheme button
     var colorSchemeBtn = document.getElementById('ds-color-scheme-btn');
-    if (colorSchemeBtn) colorSchemeBtn.addEventListener('click', function () { openColorSchemePanel(); });
+    if (colorSchemeBtn) {
+      colorSchemeBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        console.log('[ColorScheme] Button clicked, _currentKnot:', _currentKnot);
+        openColorSchemePanel();
+      });
+    } else {
+      console.warn('[ColorScheme] Button #ds-color-scheme-btn not found');
+    }
 
     // Designer toolbar dropdown menus
     initToolbarDropdowns();
