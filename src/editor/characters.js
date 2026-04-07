@@ -521,7 +521,8 @@ function renderPortraitGrid(portraits, charKey) {
         // Import into IndexedDB asset store
         window.assetStore.importFile(file, {
           tags: ['portrait', ck || 'character'],
-          category: 'image'
+          category: 'image',
+          scope: 'global'
         }, function (err, meta) {
           if (!meta) return;
           var ref = '#asset:' + meta.id;
