@@ -458,9 +458,9 @@
     populateThemePicker();
     populateLayoutPicker();
 
-    // Generate scene for current knot
+    // Generate scene for current knot (clear overrides so new style fully applies)
     if (_currentKnot) {
-      generateCurrentScene();
+      generateCurrentScene(true);
     }
   }
 
@@ -897,11 +897,16 @@
     }
   }
 
-  function generateCurrentScene() {
+  function generateCurrentScene(clearOverrides) {
     if (!_currentKnot || !window.designerSceneGen) return;
 
     if (window.designerHistory) {
       window.designerHistory.pushSceneSnapshot(_currentKnot, 'Generate scene');
+    }
+
+    // Clear overrides so regeneration fully resets the scene
+    if (clearOverrides) {
+      window.designerData.clearAllOverrides(_currentKnot);
     }
 
     var scene = window.designerSceneGen.generateScene(_currentKnot);
@@ -913,7 +918,17 @@
 
   function generateAllScenes(opts) {
     if (!window.designerSceneGen) return;
-    var result = window.designerSceneGen.generateAllScenes(opts || {});
+    opts = opts || {};
+    // Clear overrides when forcing regeneration so new style fully applies
+    if (opts.skipExisting === false) {
+      var sf = window.designerData.getSceneFile();
+      if (sf && sf.scenes) {
+        Object.keys(sf.scenes).forEach(function (kn) {
+          window.designerData.clearAllOverrides(kn);
+        });
+      }
+    }
+    var result = window.designerSceneGen.generateAllScenes(opts);
     if (window.designerSceneStrip) window.designerSceneStrip.render();
     if (_currentKnot) loadKnotScene(_currentKnot);
     return result;
