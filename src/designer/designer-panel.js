@@ -110,6 +110,10 @@
     // Frame layout button
     initFrameLayoutDropdown();
 
+    // Color scheme button
+    var colorSchemeBtn = document.getElementById('ds-color-scheme-btn');
+    if (colorSchemeBtn) colorSchemeBtn.addEventListener('click', function () { openColorSchemePanel(); });
+
     // Designer toolbar dropdown menus
     initToolbarDropdowns();
 
@@ -1311,6 +1315,9 @@
       '<button class="ds-prop-action-btn" id="ds-copy-style" title="Copy style">Copy</button>' +
       '<button class="ds-prop-action-btn" id="ds-paste-style" title="Paste style"' +
       (_styleClipboard ? '' : ' disabled') + '>Paste</button>' +
+      (_styleClipboard && _styleClipboardType === widget.type
+        ? '<button class="ds-prop-action-btn" id="ds-paste-style-all" title="Paste to all ' + getWidgetTypeLabel(_styleClipboardType) + ' widgets">Paste All</button>'
+        : '') +
       '<button class="ds-reset-btn" id="ds-reset-widget" title="Reset to defaults">Reset</button>' +
       '</span></div>';
 
@@ -1333,6 +1340,12 @@
     if (pasteBtn) {
       pasteBtn.addEventListener('click', function () {
         pasteWidgetStyle(widgetId);
+      });
+    }
+    var pasteAllBtn = propPanel.querySelector('#ds-paste-style-all');
+    if (pasteAllBtn) {
+      pasteAllBtn.addEventListener('click', function () {
+        pasteStyleToAllMatching();
       });
     }
 
@@ -1540,10 +1553,7 @@
     }
     current[parts[parts.length - 1]] = value;
 
-    // Check if this path has a live DOM handler (style.*, rect.*, etc.)
     var hasLiveHandler = !!LIVE_STYLE_MAP[path];
-
-    // Live-update DOM immediately for mapped paths
     if (hasLiveHandler) {
       liveUpdateWidgetDOM(widgetId, path, value);
     }
@@ -1647,13 +1657,7 @@
 
     var handler = LIVE_STYLE_MAP[path];
     if (handler) {
-      if (path.indexOf('Color') !== -1 || path.indexOf('color') !== -1 || path.indexOf('ackground') !== -1) {
-        console.log('[liveUpdateDOM] path:', path, '| value:', value, '| el:', el.dataset.widgetId, '| before:', el.style[path.split('.').pop()]);
-      }
       handler(el, value);
-      if (path.indexOf('Color') !== -1 || path.indexOf('color') !== -1 || path.indexOf('ackground') !== -1) {
-        console.log('[liveUpdateDOM] after:', el.style[path.split('.').pop()]);
-      }
     } else if (path.indexOf('binding.') === 0 || path.indexOf('props.') === 0) {
       refreshPreview();
     }
@@ -1662,12 +1666,14 @@
   // ── Copy / Paste Widget Style ─────────────────────────────
 
   var _styleClipboard = null;
+  var _styleClipboardType = null;
 
   function copyWidgetStyle(widgetId) {
     if (!_currentKnot || !widgetId) return;
     var widget = window.designerData.getWidget(_currentKnot, widgetId);
     if (!widget || !widget.style) return;
     _styleClipboard = JSON.parse(JSON.stringify(widget.style));
+    _styleClipboardType = widget.type;
     // Re-render inspector to enable paste button
     showPropertyInspector(widgetId);
   }
@@ -1685,6 +1691,49 @@
 
     refreshPreview();
     showPropertyInspector(widgetId);
+  }
+
+  function pasteStyleToAllMatching() {
+    if (!_styleClipboard || !_styleClipboardType) return;
+    var sf = window.designerData.getSceneFile();
+    if (!sf || !sf.scenes) return;
+
+    // Count matches first
+    var count = 0;
+    var knotNames = Object.keys(sf.scenes);
+    for (var i = 0; i < knotNames.length; i++) {
+      var scene = window.designerData.getScene(knotNames[i]);
+      if (!scene || !scene.widgets) continue;
+      for (var j = 0; j < scene.widgets.length; j++) {
+        if (scene.widgets[j].type === _styleClipboardType) count++;
+      }
+    }
+
+    if (count === 0) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No ' + getWidgetTypeLabel(_styleClipboardType) + ' widgets found');
+      return;
+    }
+
+    if (!confirm('Paste style to all ' + count + ' ' + getWidgetTypeLabel(_styleClipboardType) + ' widget(s) across ' + knotNames.length + ' scene(s)?')) return;
+
+    if (window.designerHistory) {
+      window.designerHistory.pushSceneSnapshot(_currentKnot, 'Paste style to all ' + _styleClipboardType);
+    }
+
+    var styleCopy = JSON.stringify(_styleClipboard);
+    for (var k = 0; k < knotNames.length; k++) {
+      var sc = window.designerData.getScene(knotNames[k]);
+      if (!sc || !sc.widgets) continue;
+      for (var w = 0; w < sc.widgets.length; w++) {
+        if (sc.widgets[w].type === _styleClipboardType) {
+          window.designerData.updateWidget(knotNames[k], sc.widgets[w].id, { style: JSON.parse(styleCopy) });
+        }
+      }
+    }
+
+    refreshPreview();
+    if (window.designerSceneStrip) window.designerSceneStrip.render();
+    if (window.editor && window.editor.showToast) window.editor.showToast('Pasted style to ' + count + ' ' + getWidgetTypeLabel(_styleClipboardType) + ' widget(s)');
   }
 
   // ── Reset Widget to Defaults ────────────────────────────────
@@ -2289,6 +2338,175 @@
 
   function initPreviewWorkspace() {
     if (window.designerPlayback) window.designerPlayback.init();
+  }
+
+  // ── Color Scheme Panel ──────────────────────────────────────
+
+  var _colorSchemePanel = null;
+
+  function readSceneColors(knotName) {
+    var scene = window.designerData.getScene(knotName);
+    var scheme = {
+      canvasBg: '#1a1a2e', narrationBg: 'rgba(10,10,30,0.85)', narrationText: '#e0e0e0',
+      choiceBg: 'rgba(22,33,62,0.9)', choiceText: '#e0e0e0', choiceBorder: '1px solid rgba(74,144,217,0.4)',
+      speakerBg: 'rgba(74,144,217,0.9)', speakerText: '#ffffff'
+    };
+    if (!scene) return scheme;
+    if (scene.canvas && scene.canvas.background) scheme.canvasBg = scene.canvas.background;
+    if (scene.widgets) {
+      for (var i = 0; i < scene.widgets.length; i++) {
+        var w = scene.widgets[i];
+        var s = w.style || {};
+        if (w.type === 'narration') {
+          if (s.backgroundColor) scheme.narrationBg = s.backgroundColor;
+          if (s.color) scheme.narrationText = s.color;
+        } else if (w.type === 'choices') {
+          if (s.backgroundColor) scheme.choiceBg = s.backgroundColor;
+          if (s.color) scheme.choiceText = s.color;
+          if (s.border) scheme.choiceBorder = s.border;
+        } else if (w.type === 'textbox' && w.binding && w.binding.source === 'character') {
+          if (s.backgroundColor) scheme.speakerBg = s.backgroundColor;
+          if (s.color) scheme.speakerText = s.color;
+        }
+      }
+    }
+    return scheme;
+  }
+
+  function applyColorScheme(knotName, scheme) {
+    var scene = window.designerData.getScene(knotName);
+    if (!scene) return;
+    // Canvas background
+    if (scheme.canvasBg) {
+      scene.canvas.background = scheme.canvasBg;
+      window.designerData.setScene(knotName, scene);
+    }
+    if (!scene.widgets) return;
+    for (var i = 0; i < scene.widgets.length; i++) {
+      var w = scene.widgets[i];
+      var update = null;
+      if (w.type === 'narration') {
+        update = { style: { backgroundColor: scheme.narrationBg, color: scheme.narrationText } };
+      } else if (w.type === 'choices') {
+        update = { style: { backgroundColor: scheme.choiceBg, color: scheme.choiceText, border: scheme.choiceBorder } };
+      } else if (w.type === 'textbox' && w.binding && w.binding.source === 'character') {
+        update = { style: { backgroundColor: scheme.speakerBg, color: scheme.speakerText } };
+      }
+      if (update) window.designerData.updateWidget(knotName, w.id, update);
+    }
+  }
+
+  function openColorSchemePanel() {
+    if (_colorSchemePanel) { closeColorSchemePanel(); return; }
+
+    var scheme = readSceneColors(_currentKnot);
+    var panel = document.createElement('div');
+    panel.className = 'ds-color-scheme-panel';
+
+    var fields = [
+      { key: 'canvasBg', label: 'Canvas Background' },
+      { key: 'narrationBg', label: 'Narration Background' },
+      { key: 'narrationText', label: 'Narration Text' },
+      { key: 'choiceBg', label: 'Choice Background' },
+      { key: 'choiceText', label: 'Choice Text' },
+      { key: 'choiceBorder', label: 'Choice Border' },
+      { key: 'speakerBg', label: 'Speaker Background' },
+      { key: 'speakerText', label: 'Speaker Text' }
+    ];
+
+    var titleEl = document.createElement('div');
+    titleEl.className = 'ds-color-scheme-title';
+    titleEl.textContent = 'Color Scheme';
+    panel.appendChild(titleEl);
+
+    for (var i = 0; i < fields.length; i++) {
+      (function (f) {
+        var row = document.createElement('div');
+        row.className = 'ds-color-scheme-row';
+        var label = document.createElement('label');
+        label.textContent = f.label;
+        row.appendChild(label);
+
+        // Border field gets a text input, colors get swatches
+        if (f.key === 'choiceBorder') {
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'ds-prop-input';
+          input.value = scheme[f.key] || '';
+          input.style.width = '100px';
+          input.style.fontSize = '10px';
+          input.addEventListener('change', function () { scheme[f.key] = this.value; });
+          row.appendChild(input);
+        } else if (window.designerStyleEditor) {
+          var swatch = window.designerStyleEditor.colorSwatch(scheme[f.key], function (hex) {
+            scheme[f.key] = hex;
+          });
+          row.appendChild(swatch);
+        }
+        panel.appendChild(row);
+      })(fields[i]);
+    }
+
+    // Action buttons
+    var actions = document.createElement('div');
+    actions.className = 'ds-color-scheme-actions';
+    actions.innerHTML =
+      '<button class="ds-prop-action-btn" id="ds-scheme-apply-current">Apply Current</button>' +
+      '<button class="ds-prop-action-btn" id="ds-scheme-apply-all">Apply All Scenes</button>';
+    panel.appendChild(actions);
+
+    document.body.appendChild(panel);
+    _colorSchemePanel = panel;
+
+    // Position near the button
+    var btn = document.getElementById('ds-color-scheme-btn');
+    if (btn) {
+      var rect = btn.getBoundingClientRect();
+      panel.style.top = (rect.bottom + 4) + 'px';
+      panel.style.left = Math.min(rect.left, window.innerWidth - 260) + 'px';
+    }
+
+    // Bind actions
+    panel.querySelector('#ds-scheme-apply-current').addEventListener('click', function () {
+      if (!_currentKnot) return;
+      if (window.designerHistory) window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply color scheme');
+      applyColorScheme(_currentKnot, scheme);
+      refreshPreview();
+      if (window.editor && window.editor.showToast) window.editor.showToast('Color scheme applied to current scene');
+    });
+
+    panel.querySelector('#ds-scheme-apply-all').addEventListener('click', function () {
+      var sf = window.designerData.getSceneFile();
+      var knotNames = Object.keys(sf.scenes);
+      if (!confirm('Apply color scheme to all ' + knotNames.length + ' scenes?')) return;
+      if (window.designerHistory) window.designerHistory.pushSceneSnapshot(_currentKnot, 'Apply color scheme to all');
+      for (var k = 0; k < knotNames.length; k++) {
+        applyColorScheme(knotNames[k], scheme);
+      }
+      refreshPreview();
+      if (window.designerSceneStrip) window.designerSceneStrip.render();
+      if (window.editor && window.editor.showToast) window.editor.showToast('Color scheme applied to ' + knotNames.length + ' scene(s)');
+    });
+
+    // Close on outside click
+    setTimeout(function () {
+      document.addEventListener('click', _closeSchemeOnOutside);
+    }, 0);
+  }
+
+  function _closeSchemeOnOutside(e) {
+    if (_colorSchemePanel && !_colorSchemePanel.contains(e.target) &&
+        !(e.target.id === 'ds-color-scheme-btn' || e.target.closest('#ds-color-scheme-btn'))) {
+      closeColorSchemePanel();
+    }
+  }
+
+  function closeColorSchemePanel() {
+    if (_colorSchemePanel) {
+      _colorSchemePanel.remove();
+      _colorSchemePanel = null;
+      document.removeEventListener('click', _closeSchemeOnOutside);
+    }
   }
 
   // ── Public API ─────────────────────────────────────────────

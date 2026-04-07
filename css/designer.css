@@ -2400,6 +2400,126 @@
   border: 2px solid var(--accent);
 }
 
+.ds-palette-footer {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+}
+
+.ds-palette-save-btn {
+  font-size: 9px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.ds-palette-save-btn:hover {
+  text-decoration: underline;
+}
+
+/* ── Color Scheme Panel ──────────────────────────────────── */
+
+.ds-color-scheme-panel {
+  position: fixed;
+  z-index: 10000;
+  background: var(--bg-surface, #1e1e2e);
+  border: 1px solid var(--border, #444);
+  border-radius: 6px;
+  padding: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  width: 240px;
+}
+
+.ds-color-scheme-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.ds-color-scheme-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 0;
+  gap: 8px;
+}
+
+.ds-color-scheme-row label {
+  font-size: 10px;
+  color: var(--text-secondary);
+  min-width: 100px;
+  flex-shrink: 0;
+}
+
+.ds-color-scheme-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.ds-color-scheme-actions .ds-prop-action-btn {
+  flex: 1;
+  text-align: center;
+}
+
+/* ── Manage Palettes Dialog ──────────────────────────────── */
+
+.ds-manage-palettes-dialog {
+  position: fixed;
+  z-index: 10001;
+  background: var(--bg-surface, #1e1e2e);
+  border: 1px solid var(--border, #444);
+  border-radius: 6px;
+  padding: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+  width: 240px;
+}
+
+.ds-palette-manage-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.ds-palette-manage-name {
+  flex: 1;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.ds-palette-manage-count {
+  font-size: 9px;
+  color: var(--text-secondary);
+  margin-right: 4px;
+}
+
+.ds-palette-manage-action {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0 2px;
+}
+
+.ds-palette-manage-action:hover {
+  color: var(--text);
+}
+
+.ds-palette-manage-action.ds-danger:hover {
+  color: #e04040;
+}
+
 /* ── Border Presets ───────────────────────────────────────── */
 
 .ds-border-presets {

@@ -57,6 +57,65 @@
   var _recentColors = [];
   var MAX_RECENT = 10;
 
+  // ── Custom Color Palettes (localStorage) ──────────────────
+  var PALETTE_STORAGE_KEY = 'tellstory_custom_palettes';
+  var _customPalettes = [];
+
+  function loadCustomPalettes() {
+    try {
+      var raw = localStorage.getItem(PALETTE_STORAGE_KEY);
+      if (raw) _customPalettes = JSON.parse(raw);
+    } catch (e) { _customPalettes = []; }
+  }
+
+  function saveCustomPalettes() {
+    try {
+      localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify(_customPalettes));
+    } catch (e) { /* ignore */ }
+  }
+
+  function createPalette(name) {
+    var p = { id: 'pal_' + Date.now(), name: name || 'My Palette', colors: [] };
+    _customPalettes.push(p);
+    saveCustomPalettes();
+    return p;
+  }
+
+  function getPalette(id) {
+    for (var i = 0; i < _customPalettes.length; i++) {
+      if (_customPalettes[i].id === id) return _customPalettes[i];
+    }
+    return null;
+  }
+
+  function renamePalette(id, newName) {
+    var p = getPalette(id);
+    if (p) { p.name = newName; saveCustomPalettes(); }
+  }
+
+  function deletePalette(id) {
+    _customPalettes = _customPalettes.filter(function (p) { return p.id !== id; });
+    saveCustomPalettes();
+  }
+
+  function addColorToPalette(paletteId, hex) {
+    var p = getPalette(paletteId);
+    if (!p) return;
+    hex = hex.substring(0, 7).toLowerCase();
+    if (p.colors.indexOf(hex) === -1) p.colors.push(hex);
+    saveCustomPalettes();
+  }
+
+  function removeColorFromPalette(paletteId, hex) {
+    var p = getPalette(paletteId);
+    if (!p) return;
+    hex = hex.substring(0, 7).toLowerCase();
+    p.colors = p.colors.filter(function (c) { return c !== hex; });
+    saveCustomPalettes();
+  }
+
+  function getCustomPalettes() { return _customPalettes; }
+
   function addRecentColor(hex) {
     if (!hex) return;
     hex = hex.substring(0, 7).toLowerCase();
@@ -122,6 +181,17 @@
     for (var g = 0; g < GRAYSCALE.length; g++) html += swatchBtn(GRAYSCALE[g]);
     html += '</div></div>';
 
+    // Custom palettes
+    for (var pi = 0; pi < _customPalettes.length; pi++) {
+      var pal = _customPalettes[pi];
+      if (pal.colors.length === 0) continue;
+      html += '<div class="ds-palette-section"><span class="ds-palette-section-label">' +
+        (pal.name.length > 20 ? pal.name.substring(0, 20) + '...' : pal.name) + '</span>';
+      html += '<div class="ds-palette-grid">';
+      for (var pc = 0; pc < pal.colors.length; pc++) html += swatchBtn(pal.colors[pc]);
+      html += '</div></div>';
+    }
+
     // Recent
     if (_recentColors.length > 0) {
       html += '<div class="ds-palette-section"><span class="ds-palette-section-label">Recent</span>';
@@ -129,6 +199,14 @@
       for (var rc = 0; rc < _recentColors.length; rc++) html += swatchBtn(_recentColors[rc]);
       html += '</div></div>';
     }
+
+    // Footer — save to palette
+    html += '<div class="ds-palette-footer">';
+    html += '<button class="ds-palette-save-btn" data-action="save-color">+ Save to Palette</button>';
+    if (_customPalettes.length > 0) {
+      html += '<button class="ds-palette-save-btn" data-action="manage-palettes">Manage</button>';
+    }
+    html += '</div>';
 
     return html;
   }
@@ -146,22 +224,55 @@
     _paletteDropdown.style.display = 'none';
     document.body.appendChild(_paletteDropdown);
 
-    // Swatch clicks — call onSelectColor directly with the exact hex.
-    // Do NOT set swatch.value before calling — some browsers fire input
-    // events on programmatic value changes, causing the OLD value to apply.
+    // Action button clicks (save to palette, manage)
     _paletteDropdown.addEventListener('click', function (e) {
+      var actionBtn = e.target.closest('[data-action]');
+      if (actionBtn) {
+        var action = actionBtn.dataset.action;
+        if (action === 'save-color') {
+          var currentColor = _paletteOwner ? _paletteOwner.swatch.value : '#000000';
+          // Show palette selector or create new
+          if (_customPalettes.length === 0) {
+            var name = prompt('New palette name:', 'My Palette');
+            if (!name) return;
+            var pal = createPalette(name);
+            addColorToPalette(pal.id, currentColor);
+          } else {
+            var choices = _customPalettes.map(function (p, i) { return (i + 1) + '. ' + p.name; }).join('\n');
+            var pick = prompt('Add ' + currentColor + ' to palette:\n' + choices + '\n\nEnter number, or type a name for a new palette:', '1');
+            if (!pick) return;
+            var idx = parseInt(pick, 10) - 1;
+            if (idx >= 0 && idx < _customPalettes.length) {
+              addColorToPalette(_customPalettes[idx].id, currentColor);
+            } else {
+              var newPal = createPalette(pick);
+              addColorToPalette(newPal.id, currentColor);
+            }
+          }
+          // Refresh dropdown to show updated palette
+          if (_paletteOwner) {
+            _paletteDropdown.innerHTML = buildPaletteHtml(_paletteOwner.swatch.value);
+          }
+          return;
+        }
+        if (action === 'manage-palettes') {
+          closePaletteDropdown();
+          showManagePalettesDialog();
+          return;
+        }
+      }
+
+      // Swatch clicks — call onSelectColor directly with the exact hex.
       var btn = e.target.closest('.ds-palette-btn');
       if (!btn || !_paletteOwner) return;
       var color = btn.dataset.color;
       if (!color) return;
-      console.log('[Palette] clicked:', color);
       // Grab references before closing (closePaletteDropdown nulls _paletteOwner)
       var owner = _paletteOwner;
       closePaletteDropdown();
       if (owner.onSelectColor) {
         owner.onSelectColor(color);
       } else {
-        // Fallback: set input then emit
         owner.swatch.value = color;
         owner.previewBtn.style.background = color;
         addRecentColor(color);
@@ -179,6 +290,61 @@
     });
 
     return _paletteDropdown;
+  }
+
+  function showManagePalettesDialog() {
+    var existing = document.querySelector('.ds-manage-palettes-dialog');
+    if (existing) { existing.remove(); return; }
+
+    var dialog = document.createElement('div');
+    dialog.className = 'ds-manage-palettes-dialog';
+
+    function render() {
+      var html = '<div class="ds-color-scheme-title">Manage Palettes</div>';
+      if (_customPalettes.length === 0) {
+        html += '<div style="font-size:11px;color:var(--text-secondary);padding:8px 0">No custom palettes yet.</div>';
+      }
+      for (var i = 0; i < _customPalettes.length; i++) {
+        var p = _customPalettes[i];
+        html += '<div class="ds-palette-manage-item" data-palette-id="' + p.id + '">';
+        html += '<span class="ds-palette-manage-name">' + (p.name.length > 18 ? p.name.substring(0, 18) + '...' : p.name) + '</span>';
+        html += '<span class="ds-palette-manage-count">' + p.colors.length + ' colors</span>';
+        html += '<button class="ds-palette-manage-action" data-manage="rename" data-id="' + p.id + '" title="Rename">&#9998;</button>';
+        html += '<button class="ds-palette-manage-action ds-danger" data-manage="delete" data-id="' + p.id + '" title="Delete">&times;</button>';
+        html += '</div>';
+      }
+      html += '<div class="ds-color-scheme-actions">';
+      html += '<button class="ds-prop-action-btn" data-manage="new">+ New Palette</button>';
+      html += '<button class="ds-prop-action-btn" data-manage="close">Close</button>';
+      html += '</div>';
+      dialog.innerHTML = html;
+    }
+
+    render();
+    dialog.style.top = '50%';
+    dialog.style.left = '50%';
+    dialog.style.transform = 'translate(-50%, -50%)';
+    document.body.appendChild(dialog);
+
+    dialog.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-manage]');
+      if (!btn) return;
+      var action = btn.dataset.manage;
+      var id = btn.dataset.id;
+      if (action === 'rename' && id) {
+        var pal = getPalette(id);
+        if (!pal) return;
+        var newName = prompt('Rename palette:', pal.name);
+        if (newName) { renamePalette(id, newName); render(); }
+      } else if (action === 'delete' && id) {
+        if (confirm('Delete this palette?')) { deletePalette(id); render(); }
+      } else if (action === 'new') {
+        var name = prompt('New palette name:', 'My Palette');
+        if (name) { createPalette(name); render(); }
+      } else if (action === 'close') {
+        dialog.remove();
+      }
+    });
   }
 
   function openPaletteDropdown(previewBtn, currentHex, swatch, emitChange, onSelectColor) {
@@ -229,7 +395,7 @@
 
     // Called when palette swatch is clicked — uses exact hex, not input value
     function onSelectColor(exactHex) {
-      console.log('[colorSwatch onSelectColor] hex:', exactHex, '| onChange target:', onChange.name || 'anon');
+
       previewBtn.style.background = exactHex;
       swatch.value = exactHex;
       addRecentColor(exactHex);
@@ -240,7 +406,7 @@
 
     previewBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      console.log('[colorSwatch] preview btn clicked');
+
       if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
         closePaletteDropdown();
       } else {
@@ -280,7 +446,7 @@
       previewBtn.style.background = hexToRgba(hex, opacity);
       addRecentColor(hex);
       var rgba = hexToRgba(hex, opacity);
-      console.log('[colorPicker emitChange] label:', label, '| swatch.value:', hex, '| opacity:', opacity, '| final:', rgba);
+
       onChange(rgba);
     }
 
@@ -291,7 +457,7 @@
       var final_rgba = hexToRgba(exactHex, opacity);
       previewBtn.style.background = final_rgba;
       addRecentColor(exactHex);
-      console.log('[colorPicker onSelectColor] label:', label, '| exactHex:', exactHex, '| opacity:', opacity, '| final:', final_rgba);
+
       onChange(final_rgba);
     }
 
@@ -301,7 +467,7 @@
     // Palette toggle — opens body-level dropdown
     previewBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      console.log('[colorPicker] preview btn clicked, label:', label);
+
       if (_paletteDropdown && _paletteDropdown.style.display !== 'none' && _paletteOwner && _paletteOwner.previewBtn === previewBtn) {
         closePaletteDropdown();
       } else {
@@ -1011,6 +1177,12 @@
     BORDER_PRESETS: BORDER_PRESETS,
     THEME_PALETTES: THEME_PALETTES,
     STANDARD_COLORS: STANDARD_COLORS,
+    createPalette: createPalette,
+    deletePalette: deletePalette,
+    renamePalette: renamePalette,
+    addColorToPalette: addColorToPalette,
+    removeColorFromPalette: removeColorFromPalette,
+    getCustomPalettes: getCustomPalettes,
     toggleSwitch: toggleSwitch,
     numberInput: numberInput,
     buildStylePanel: buildStylePanel,
@@ -1020,6 +1192,9 @@
     hexToRgba: hexToRgba,
     FONT_LIST: FONT_LIST
   };
+
+  // Load custom palettes from localStorage on init
+  loadCustomPalettes();
 
   console.log('[TellStory] designer-style-editor.js loaded');
 })();
