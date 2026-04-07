@@ -84,10 +84,16 @@
     'The file must begin with -> start before the first === header.',
     'The start knot should use # TYPE: intro.',
     '',
-    '# TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge',
-    '# CHARACTER: Name \u2014 tag a knot with a character.',
+    '# TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge | chapter',
+    '# CHARACTER: Name \u2014 tag a knot with a speaking character for portrait display.',
+    '# CHAPTER: Title \u2014 marks a knot as a chapter container. Child knots inherit its metadata.',
+    '# LOCATION: Place \u2014 sets location (cascades from chapter to child knots).',
+    '# DAY: Label \u2014 sets time period (e.g. "Day 1", "Night").',
+    '# MOOD: mood \u2014 sets scene mood (e.g. "tense", "peaceful", "dark").',
+    '# MUSIC: track \u2014 sets background music reference.',
     'Knot names use snake_case. Every non-ending knot needs at least one exit (choice or divert).',
     'Ending knots use # TYPE: ending and end with -> END on its own line.',
+    'Chapter knots group scenes and cascade LOCATION, DAY, MOOD, MUSIC to children.',
     '',
     '## Examples of CORRECT Ink',
     '',
@@ -825,7 +831,7 @@
         parts.push('Output the outline in this format, one knot per block:');
         parts.push('');
         parts.push('=== knot_name ===');
-        parts.push('Type: plot/decision/character/investigation/hub/ending/transition');
+        parts.push('Type: plot/decision/character/hub/ending/gate/exploration/combat/intro/subplot/flashback/transition/chapter');
         parts.push('Description: Brief description of what happens in this scene.');
         parts.push('Connects to: other_knot_1, other_knot_2');
         parts.push('');
