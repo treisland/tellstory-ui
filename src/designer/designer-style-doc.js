@@ -1018,7 +1018,46 @@
 
   // ── Presets Registry ─────────────────────────────────────
 
+  function createBlankPreset() {
+    return {
+      version: 1,
+      preset: 'blank',
+      name: 'Blank Canvas',
+      description: 'Empty canvas — build your scene from scratch using the narrative shelf.',
+      canvas: { width: 1280, height: 720 },
+
+      narration: null,
+      speaker: { show: false },
+      characters: { layout: 'none', maxSlots: 0, positions: [] },
+      choices: null,
+
+      background: {
+        fallbackColor: '#0e0e1a',
+        locationMap: {},
+        fit: 'cover'
+      },
+
+      typography: {
+        fontFamily: '"Libre Franklin", "Segoe UI", sans-serif',
+        narrationFontSize: 16,
+        speakerFontSize: 13,
+        choiceFontSize: 14
+      },
+
+      transitions: {
+        defaultTransition: 'none',
+        defaultDurationMs: 0,
+        enterSequence: 'simultaneous',
+        staggerDelayMs: 0
+      },
+
+      knotTypeOverrides: {},
+      zones: []
+    };
+  }
+
   var PRESETS = {
+    'blank': createBlankPreset,
     'visual-novel': createVisualNovelPreset,
     'comic': createComicPreset,
     'text-adventure': createTextAdventurePreset,

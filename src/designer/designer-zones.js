@@ -373,14 +373,31 @@
       window.designerHistory.pushSceneSnapshot(knotName, 'Zone layout: ' + layout.name);
     }
 
-    // Remove existing layout children (orphan non-layout content to root)
+    // Collect existing children before removing old layout
     var scene = window.designerData.getScene(knotName);
+    var preserved = []; // content widgets to redistribute
     if (scene && scene.widgets) {
       var toRemove = [];
       for (var r = 0; r < scene.widgets.length; r++) {
-        if (scene.widgets[r].parentId === zoneId) {
-          toRemove.push(scene.widgets[r].id);
+        var w = scene.widgets[r];
+        if (w.parentId === zoneId) {
+          if (w.type === 'zone') {
+            toRemove.push(w.id);
+          } else {
+            preserved.push(w);
+          }
         }
+      }
+      // Rescue children of old sub-zones
+      for (var c = 0; c < scene.widgets.length; c++) {
+        var pid = scene.widgets[c].parentId;
+        if (pid && toRemove.indexOf(pid) !== -1 && scene.widgets[c].type !== 'zone') {
+          preserved.push(scene.widgets[c]);
+        }
+      }
+      // Clear parentId on preserved widgets temporarily
+      for (var o = 0; o < preserved.length; o++) {
+        window.designerData.updateWidget(knotName, preserved[o].id, { parentId: null });
       }
       for (var d = 0; d < toRemove.length; d++) {
         window.designerData.removeWidget(knotName, toRemove[d]);
@@ -389,6 +406,7 @@
 
     // Create child zones from layout rects
     var rects = layout.frames();
+    var newZoneIds = [];
     for (var i = 0; i < rects.length; i++) {
       var fr = rects[i];
       var child = window.designerData.createZone({
@@ -403,6 +421,7 @@
         child.style.borderRadius = fr.maskShape === 'circle' ? 999 : 0;
       }
       window.designerData.addWidget(knotName, child);
+      newZoneIds.push(child.id);
     }
 
     // Set parent layout direction based on pattern
@@ -417,6 +436,11 @@
       window.designerData.updateWidget(knotName, zoneId, { layout: parentZone.layout });
     }
 
+    // Smart redistribution: place preserved widgets into new zones by type
+    if (preserved.length > 0 && newZoneIds.length > 0) {
+      distributeWidgetsToZones(knotName, preserved, newZoneIds, rects);
+    }
+
     if (window.designerPanel) {
       window.designerPanel.refreshPreview();
       window.designerPanel.selectWidget(zoneId);
@@ -424,6 +448,137 @@
     if (window.editor && window.editor.showToast) {
       window.editor.showToast('Layout: ' + layout.name + ' (' + rects.length + ' zones)');
     }
+  }
+
+  // ── Smart Widget Distribution ─────────────────────────────
+  // Distributes preserved widgets into new zones. Strategy:
+  //   1. Position-first: match by spatial overlap with old rect
+  //   2. Paragraph-index: map per-paragraph widgets to zones 1:1
+  //   3. Size-proportional: prefer zones whose area matches the widget's
+  //   4. Type affinity: fallback heuristic for widgets without position
+
+  function distributeWidgetsToZones(knotName, widgets, zoneIds, rects) {
+    if (!widgets.length || !zoneIds.length) return;
+
+    // Build zone descriptors
+    var zones = [];
+    for (var z = 0; z < zoneIds.length; z++) {
+      var r = rects[z] || { x: 0, y: 0, w: 100, h: 100 };
+      zones.push({
+        id: zoneIds[z],
+        rect: r,
+        area: r.w * r.h,
+        centerY: r.y + r.h / 2,
+        count: 0
+      });
+    }
+
+    var assigned = {}; // widgetId → true
+
+    // ── Pass 1: Paragraph-index mapping ──
+    // If we have per-paragraph narration/speech-bubble widgets and the zone
+    // count matches, map them 1:1 by index order (P0→zone0, P1→zone1...).
+    var paraWidgets = widgets.filter(function (w) {
+      return (w.type === 'narration' || w.type === 'speech-bubble') &&
+             w.binding && w.binding.paragraphIndex !== undefined;
+    });
+    paraWidgets.sort(function (a, b) {
+      return (a.binding.paragraphIndex || 0) - (b.binding.paragraphIndex || 0);
+    });
+
+    if (paraWidgets.length > 1 && paraWidgets.length <= zones.length) {
+      // 1:1 mapping — each paragraph goes to the corresponding zone
+      for (var pi = 0; pi < paraWidgets.length; pi++) {
+        doAssign(knotName, paraWidgets[pi], zones[pi], assigned);
+      }
+    } else if (paraWidgets.length > zones.length && zones.length > 1) {
+      // More paragraphs than zones — distribute evenly
+      for (var pe = 0; pe < paraWidgets.length; pe++) {
+        var targetIdx = Math.min(Math.floor(pe * zones.length / paraWidgets.length), zones.length - 1);
+        doAssign(knotName, paraWidgets[pe], zones[targetIdx], assigned);
+      }
+    }
+
+    // ── Pass 2: Position overlap ──
+    // For every unassigned widget with a rect, find the zone with the best
+    // spatial overlap. This handles arbitrary layouts because it's purely
+    // geometric — no assumptions about what's "top" or "bottom".
+    for (var i = 0; i < widgets.length; i++) {
+      if (assigned[widgets[i].id]) continue;
+      var w = widgets[i];
+      if (!w.rect || (!w.rect.w && !w.rect.h)) continue;
+
+      var bestZone = null;
+      var bestScore = -1;
+
+      for (var j = 0; j < zones.length; j++) {
+        // Primary: overlap area
+        var overlap = rectOverlap(w.rect, zones[j].rect);
+        // Secondary: size similarity (prefer zones of similar proportions)
+        var wArea = (w.rect.w || 1) * (w.rect.h || 1);
+        var sizeSim = 1 - Math.abs(wArea - zones[j].area) / Math.max(wArea, zones[j].area, 1);
+        // Combined score: overlap dominates, size similarity breaks ties
+        var score = overlap * 100 + sizeSim * 10;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestZone = zones[j];
+        }
+      }
+
+      if (bestZone && bestScore > 0) {
+        doAssign(knotName, w, bestZone, assigned);
+      }
+    }
+
+    // ── Pass 3: Type affinity fallback ──
+    // Widgets without position data or with zero overlap get assigned by
+    // type-to-zone affinity. Sorted zones by centerY (top→bottom).
+    var sortedByY = zones.slice().sort(function (a, b) { return a.centerY - b.centerY; });
+    var topZone = sortedByY[0];
+    var bottomZone = sortedByY[sortedByY.length - 1];
+    var byArea = zones.slice().sort(function (a, b) { return b.area - a.area; });
+    var largestZone = byArea[0];
+
+    var TYPE_AFFINITY = {
+      'narration': 'bottom', 'speech-bubble': 'bottom',
+      'choices': 'bottom', 'button': 'bottom', 'hotspot': 'bottom',
+      'textbox': 'bottom',
+      'sprite': 'top', 'image': 'top', 'frame': 'top',
+      'overlay': 'largest', 'letterbox': 'largest'
+    };
+
+    for (var t = 0; t < widgets.length; t++) {
+      if (assigned[widgets[t].id]) continue;
+      var affinity = TYPE_AFFINITY[widgets[t].type] || 'least';
+      var target;
+
+      if (affinity === 'bottom') target = bottomZone;
+      else if (affinity === 'top') target = topZone;
+      else if (affinity === 'largest') target = largestZone;
+      else {
+        // Least populated
+        target = zones.slice().sort(function (a, b) { return a.count - b.count; })[0];
+      }
+
+      doAssign(knotName, widgets[t], target || largestZone, assigned);
+    }
+  }
+
+  function doAssign(knotName, widget, zone, assigned) {
+    if (!widget || !zone || assigned[widget.id]) return;
+    assigned[widget.id] = true;
+    zone.count++;
+    window.designerData.updateWidget(knotName, widget.id, { parentId: zone.id });
+  }
+
+  function rectOverlap(a, b) {
+    var x1 = Math.max(a.x || 0, b.x || 0);
+    var y1 = Math.max(a.y || 0, b.y || 0);
+    var x2 = Math.min((a.x || 0) + (a.w || 0), (b.x || 0) + (b.w || 0));
+    var y2 = Math.min((a.y || 0) + (a.h || 0), (b.y || 0) + (b.h || 0));
+    if (x2 <= x1 || y2 <= y1) return 0;
+    return (x2 - x1) * (y2 - y1);
   }
 
   // ── Add Single Child Zone ──────────────────────────────────

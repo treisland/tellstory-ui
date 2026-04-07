@@ -77,6 +77,10 @@
       if (_canvas) _canvas.innerHTML = '<div class="ds-playback-msg">No story loaded.</div>';
       return;
     }
+    // Flush any pending property changes before playback
+    if (window.designerPanel && window.designerPanel.flushPropertyChanges) {
+      window.designerPanel.flushPropertyChanges();
+    }
     _playing = true;
     if (_playBtn) _playBtn.style.display = 'none';
     if (_stopBtn) _stopBtn.style.display = '';
