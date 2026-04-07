@@ -576,6 +576,39 @@
       });
     }
 
+    // Rename Knot
+    var renameBtn = document.getElementById('ctx-strip-rename-knot');
+    if (renameBtn) {
+      renameBtn.addEventListener('click', function () {
+        var knot = _ctxKnot;
+        hideStripContextMenu();
+        if (!knot || !window.editor || !window.editor.renameKnot) return;
+        var newName = prompt('Rename "' + knot + '" to:', knot);
+        if (!newName || !newName.trim() || newName.trim() === knot) return;
+        newName = newName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        if (!newName) return;
+        // Check uniqueness
+        if (state.parsedData && state.parsedData.knots && state.parsedData.knots[newName]) {
+          alert('A knot named "' + newName + '" already exists.');
+          return;
+        }
+        var ok = window.editor.renameKnot(knot, newName);
+        if (ok) {
+          // Update scene data: rename scene key
+          if (window.designerData) {
+            var scene = window.designerData.getScene(knot);
+            if (scene) {
+              window.designerData.deleteScene(knot);
+              scene.id = newName;
+              window.designerData.setScene(newName, scene);
+            }
+          }
+          render();
+          navigateTo(newName);
+        }
+      });
+    }
+
     // Send to Editor
     var sendBtn = document.getElementById('ctx-strip-send-to-editor');
     if (sendBtn) {
@@ -660,14 +693,20 @@
         if (!name) return;
         var created = window.editor.insertKnot(knot, { name: name, divert: 'END' });
         if (created) {
+          // Regenerate source knot scene (it now has a continue choice)
+          if (window.designerSceneGen && window.designerData) {
+            var sourceScene = window.designerSceneGen.generateScene(knot);
+            if (sourceScene) window.designerData.applyGeneration(knot, sourceScene);
+          }
           // Auto-generate scene for the new knot
-          if (window.designerSceneGen) {
+          if (window.designerSceneGen && window.designerData) {
             var scene = window.designerSceneGen.generateScene(created);
-            if (scene && window.designerData) window.designerData.setScene(created, scene);
+            if (scene) window.designerData.setScene(created, scene);
           }
           render();
+          if (window.designerPanel) window.designerPanel.loadKnotScene(knot);
           navigateTo(created);
-          if (window.editor.showToast) window.editor.showToast('Created scene "' + created + '"');
+          if (window.editor.showToast) window.editor.showToast('Created scene "' + created + '" after "' + knot + '"');
         }
       });
     }

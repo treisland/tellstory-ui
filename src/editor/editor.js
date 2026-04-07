@@ -6488,6 +6488,17 @@ console.log('[TellStory] editor.js v4 loaded');
     pushUndo('insert knot "' + name + '"');
 
     if (afterKnot && state.parsedData.knots[afterKnot]) {
+      // Connect source knot to the new knot
+      var sourceKnot = state.parsedData.knots[afterKnot];
+      if (sourceKnot.rawSource) {
+        var src = sourceKnot.rawSource.trimEnd();
+        // Remove terminal -> END if present
+        src = src.replace(/\n->\s*END\s*$/, '');
+        // Add a continue choice to the new knot
+        sourceKnot.rawSource = src.trimEnd() + '\n\n+ [Continue] -> ' + name;
+        sourceKnot._modified = true;
+      }
+
       // Insert after the specified knot
       var sourceLines = state.rawSource.split('\n');
       var knot = state.parsedData.knots[afterKnot];
@@ -6578,7 +6589,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     pushUndo('split knot "' + knotName + '" at paragraph ' + atParagraph);
 
-    // Build first half: header + tags + paragraphs[0..atParagraph-1] + divert to new knot
+    // Build first half: header + tags + paragraphs[0..atParagraph-1] + continue choice to new knot
     var firstLines = [header];
     firstLines = firstLines.concat(tagLines);
     for (var f = 0; f < atParagraph; f++) {
@@ -6586,7 +6597,7 @@ console.log('[TellStory] editor.js v4 loaded');
       firstLines = firstLines.concat(paragraphs[f]);
     }
     firstLines.push('');
-    firstLines.push('-> ' + newName);
+    firstLines.push('+ [Continue] -> ' + newName);
 
     // Build second half: new header + remaining paragraphs + original choices/divert
     var secondLines = ['=== ' + newName + ' ==='];
