@@ -9,7 +9,7 @@
   'use strict';
 
   var COLLECTION = 'stories';
-  var DEBOUNCE_MS = 30000; // 30s minimum between cloud auto-saves
+  var DEBOUNCE_MS = 3000; // 3s minimum between cloud auto-saves
   var lastCloudSave = 0;
   var pendingSave = null;
 

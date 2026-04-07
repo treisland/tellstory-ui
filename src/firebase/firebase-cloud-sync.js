@@ -9,7 +9,7 @@
   'use strict';
 
   var SCENE_CHUNK_SIZE = 800000; // ~800KB per Firestore doc
-  var DEBOUNCE_MS = 30000;       // 30s debounce for scene data saves
+  var DEBOUNCE_MS = 3000;        // 3s debounce for scene data saves
   var _saveTimer = null;
   var _saving = false;
 
