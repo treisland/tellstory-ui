@@ -563,6 +563,60 @@
     });
   }
 
+  // ── Cloud Asset Delete ───────────────────────────────────
+
+  function deleteAssetFromCloud(assetId, meta) {
+    var storyDocId = getStoryDocId();
+    var promises = [];
+
+    // Delete from Firestore metadata
+    if (storyDocId) {
+      var storyRef = getStoryRef(storyDocId);
+      if (storyRef) {
+        promises.push(storyRef.collection('assets').doc(assetId).delete().catch(function (err) {
+          console.warn('[CloudSync] Firestore asset delete failed:', err.message);
+        }));
+      }
+    }
+
+    // Delete from R2 via Worker
+    var workerUrl = getWorkerUrl();
+    if (workerUrl && meta && meta.contentHash) {
+      var user = getUser();
+      if (user) {
+        promises.push(
+          getIdToken().then(function (token) {
+            return fetch(workerUrl + '/api/asset/' + user.uid + '/' + meta.contentHash, {
+              method: 'DELETE',
+              headers: { 'Authorization': 'Bearer ' + token }
+            });
+          }).catch(function (err) {
+            console.warn('[CloudSync] R2 asset delete failed:', err.message);
+          })
+        );
+      }
+    }
+
+    if (promises.length > 0) {
+      Promise.all(promises).then(function () {
+        console.log('[CloudSync] Asset deleted from cloud:', assetId);
+      });
+    }
+  }
+
+  // ── Cloud Scene Delete ──────────────────────────────────
+
+  function deleteSceneFromCloud(knotName) {
+    var storyDocId = getStoryDocId();
+    if (!storyDocId) return;
+    var storyRef = getStoryRef(storyDocId);
+    if (!storyRef) return;
+
+    // We don't delete individual scene docs — they get overwritten on next saveSceneData.
+    // But trigger a save to sync the deletion.
+    saveSceneDataDebounced();
+  }
+
   // ── Public API ──────────────────────────────────────────
 
   window.cloudSync = {
@@ -573,6 +627,8 @@
     loadAssetMetadata: loadAssetMetadata,
     syncStory: syncStory,
     loadStory: loadStory,
+    deleteAssetFromCloud: deleteAssetFromCloud,
+    deleteSceneFromCloud: deleteSceneFromCloud,
     getStoryDocId: getStoryDocId
   };
 

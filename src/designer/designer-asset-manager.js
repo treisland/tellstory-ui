@@ -417,10 +417,13 @@
         if (!confirm('Delete ' + orphaned.length + ' unused asset(s)?')) return;
         var pending = orphaned.length;
         for (var d = 0; d < orphaned.length; d++) {
-          window.assetStore.remove(orphaned[d].id, function () {
-            pending--;
-            if (pending === 0) render();
-          });
+          (function (asset) {
+            if (window.cloudSync) window.cloudSync.deleteAssetFromCloud(asset.id, asset);
+            window.assetStore.remove(asset.id, function () {
+              pending--;
+              if (pending === 0) render();
+            });
+          })(orphaned[d]);
         }
       });
     });
@@ -461,9 +464,12 @@
       if (!confirm('Delete ' + ids.length + ' asset(s)?')) return;
       var pending = ids.length;
       ids.forEach(function (id) {
-        window.assetStore.remove(id, function () {
-          pending--;
-          if (pending === 0) { _selectedAssets = {}; render(); }
+        window.assetStore.getMeta(id, function (err, meta) {
+          if (window.cloudSync && meta) window.cloudSync.deleteAssetFromCloud(id, meta);
+          window.assetStore.remove(id, function () {
+            pending--;
+            if (pending === 0) { _selectedAssets = {}; render(); }
+          });
         });
       });
     });
@@ -540,9 +546,13 @@
     var detailDelete = _container.querySelector('#am-detail-delete');
     if (detailDelete) detailDelete.addEventListener('click', function () {
       if (!confirm('Delete this asset?')) return;
-      window.assetStore.remove(this.dataset.id, function () {
-        _detailAssetId = null;
-        render();
+      var delId = this.dataset.id;
+      window.assetStore.getMeta(delId, function (err, meta) {
+        if (window.cloudSync && meta) window.cloudSync.deleteAssetFromCloud(delId, meta);
+        window.assetStore.remove(delId, function () {
+          _detailAssetId = null;
+          render();
+        });
       });
     });
   }

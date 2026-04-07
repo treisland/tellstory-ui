@@ -404,10 +404,17 @@
 
   function deleteAsset(assetId) {
     if (window.assetStore) {
-      window.assetStore.remove(assetId, function () {
-        // Also remove from designerData for backward compat
-        if (window.designerData) window.designerData.removeAsset(assetId);
-        render();
+      // Get metadata before deleting (needed for cloud cleanup)
+      window.assetStore.getMeta(assetId, function (err, meta) {
+        window.assetStore.remove(assetId, function () {
+          // Remove from designerData for backward compat
+          if (window.designerData) window.designerData.removeAsset(assetId);
+          // Remove from cloud (Firestore metadata + R2 binary)
+          if (window.cloudSync && meta) {
+            window.cloudSync.deleteAssetFromCloud(assetId, meta);
+          }
+          render();
+        });
       });
     } else if (window.designerData) {
       window.designerData.removeAsset(assetId);
