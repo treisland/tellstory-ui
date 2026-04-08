@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var _activeWorkspace = 'editor';
+  var _activeWorkspace = 'writer';
   var _appLayout = null;
   var _modeBtns = [];
 

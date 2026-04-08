@@ -45,13 +45,24 @@
       _restartBtn.addEventListener('click', function () { stop(); start(); });
     }
 
-    // Workspace hooks
+    // Workspace hooks — keep preview hooks as fallback
     if (window.workspace) {
       window.workspace.onActivate('preview', function () {
         if (state.rawSource) start();
       });
       window.workspace.onDeactivate('preview', function () {
         if (_playing) stop();
+      });
+    }
+
+    // Game Preview button in Designer toolbar
+    var gamePreviewBtn = document.getElementById('designer-preview-game-btn');
+    if (gamePreviewBtn) {
+      gamePreviewBtn.addEventListener('click', function () {
+        setMode('game');
+        if (window.workspace) {
+          window.workspace.switchTo('preview');
+        }
       });
     }
 

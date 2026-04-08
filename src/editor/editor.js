@@ -2710,12 +2710,12 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Preview button — switch to Preview workspace (scene-aware playback)
+    // Preview button — switch to Writer workspace (story preview in right panel)
     var btnPreview = document.getElementById('btn-preview');
     if (btnPreview) {
       btnPreview.addEventListener('click', function () {
         if (window.workspace) {
-          window.workspace.switchTo('preview');
+          window.workspace.switchTo('writer');
         } else {
           openPreview();
         }
@@ -5087,6 +5087,19 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // Send to Writer button in inspector
+    var btnSendToWriter = document.getElementById('btn-send-to-writer');
+    if (btnSendToWriter) {
+      btnSendToWriter.addEventListener('click', function () {
+        if (state.selectedKnot && window.workspace) {
+          window.workspace.switchTo('writer');
+          if (window.writerPanel) {
+            window.writerPanel.scrollToKnot(state.selectedKnot);
+          }
+        }
+      });
+    }
+
     // --- Metadata fields (display name, status, note) ---
     var inspDisplayName = document.getElementById('inspector-display-name');
     if (inspDisplayName) {
@@ -7337,6 +7350,22 @@ console.log('[TellStory] editor.js v4 loaded');
         selectKnot(contextTarget);
       }
     });
+
+    // Send to Writer
+    var sendToWriterBtn = document.getElementById('ctx-send-to-writer');
+    if (sendToWriterBtn) {
+      sendToWriterBtn.addEventListener('click', function () {
+        var knot = contextTarget;
+        hideMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('writer');
+          if (window.writerPanel) {
+            window.writerPanel.scrollToKnot(knot);
+          }
+        }
+      });
+    }
 
     // Send to Designer
     var sendToDesignerBtn = document.getElementById('ctx-send-to-designer');
