@@ -5282,6 +5282,11 @@ console.log('[TellStory] editor.js v4 loaded');
               delete state.parsedData.knots[knotName];
             });
 
+            // Clean up choices and diverts that targeted any of the deleted knots
+            names.forEach(function (knotName) {
+              removeIncomingReferences(knotName);
+            });
+
             clearInspector();
             if (typeof window.parseInk === 'function') {
               state.parsedData = window.parseInk(state.rawSource);
@@ -6368,6 +6373,39 @@ console.log('[TellStory] editor.js v4 loaded');
     showToast('Duplicated as "' + copyName + '"');
   }
 
+  /**
+   * Remove all choices and diverts targeting `targetName` from state.rawSource.
+   * Call AFTER removing the knot's own block from rawSource.
+   */
+  function removeIncomingReferences(targetName) {
+    var escapedTarget = escapeRegex(targetName);
+    var lines = state.rawSource.split('\n');
+    var newLines = [];
+    var skipIndented = false;
+
+    for (var i = 0; i < lines.length; i++) {
+      if (skipIndented) {
+        // Skip indented continuation lines after a removed choice
+        if (lines[i].match(/^\s{2,}/) || lines[i].match(/^\t/) || lines[i].trim() === '') {
+          continue;
+        }
+        skipIndented = false;
+      }
+      // Choice line targeting the deleted knot: + [text] -> target or * [text] -> target
+      if (lines[i].match(new RegExp('^\\s*[\\*\\+].*->\\s*' + escapedTarget + '\\s*$'))) {
+        skipIndented = true;
+        continue;
+      }
+      // Standalone divert: -> target
+      if (lines[i].match(new RegExp('^\\s*->\\s*' + escapedTarget + '\\s*$'))) {
+        continue;
+      }
+      newLines.push(lines[i]);
+    }
+
+    state.rawSource = newLines.join('\n');
+  }
+
   function deleteKnotWithConfirm(knotName) {
     if (!state.parsedData || !state.parsedData.knots[knotName]) return;
 
@@ -6380,7 +6418,7 @@ console.log('[TellStory] editor.js v4 loaded');
     var detailParts = [];
 
     if (incoming.length > 0) {
-      detailParts.push('Will break ' + incoming.length + ' incoming connection' +
+      detailParts.push('Will remove ' + incoming.length + ' incoming connection' +
         (incoming.length !== 1 ? 's' : '') + ' from: ' + incoming.join(', '));
     }
     if (choiceCount > 0) {
@@ -6413,6 +6451,9 @@ console.log('[TellStory] editor.js v4 loaded');
         sourceLines.splice(startIdx, endIdx - startIdx);
         state.rawSource = sourceLines.join('\n');
       }
+
+      // Clean up choices and diverts in other knots that targeted the deleted knot
+      removeIncomingReferences(knotName);
 
       delete state.parsedData.knots[knotName];
       clearInspector();
