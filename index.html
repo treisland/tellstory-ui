@@ -326,29 +326,6 @@
             <p class="empty-hint">You can also drag and drop an .ink file here</p>
           </div>
         </main>
-        <!-- Output Panel (VS Code-style bottom panel) -->
-        <div id="output-panel" class="output-panel" hidden>
-        <div class="output-panel-header">
-          <div class="output-panel-tabs">
-            <button class="output-tab active" data-output-tab="problems">Problems <span id="output-problem-count" class="badge">0</span></button>
-            <button class="output-tab" data-output-tab="output">Output</button>
-            <button class="output-tab" data-output-tab="debug">Debug</button>
-          </div>
-          <div class="output-panel-actions">
-            <button class="btn btn-icon" id="output-clear" title="Clear">&times;</button>
-            <button class="btn btn-icon" id="output-close" title="Close panel">&minus;</button>
-          </div>
-        </div>
-        <div id="output-tab-problems" class="output-tab-content active">
-          <div id="output-problems-list" class="output-log"></div>
-        </div>
-        <div id="output-tab-output" class="output-tab-content">
-          <div id="output-log" class="output-log"></div>
-        </div>
-        <div id="output-tab-debug" class="output-tab-content">
-          <div id="output-debug-log" class="output-log"></div>
-        </div>
-      </div>
     </div><!-- /editor center -->
 
       <!-- Designer Center: Toolbar + Strip + Canvas + Timeline -->
@@ -423,6 +400,30 @@
 
       <!-- Assets Center: Full-screen asset manager -->
       <div data-ws="assets" data-ws-slot="center" id="asset-manager-container" class="asset-manager-container" style="display:none">
+      </div>
+
+      <!-- Output Panel (VS Code-style bottom panel, shared by Writer + Graph) -->
+      <div id="output-panel" class="output-panel" hidden>
+        <div class="output-panel-header">
+          <div class="output-panel-tabs">
+            <button class="output-tab active" data-output-tab="problems">Problems <span id="output-problem-count" class="badge">0</span></button>
+            <button class="output-tab" data-output-tab="output">Output</button>
+            <button class="output-tab" data-output-tab="debug">Debug</button>
+          </div>
+          <div class="output-panel-actions">
+            <button class="btn btn-icon" id="output-clear" title="Clear">&times;</button>
+            <button class="btn btn-icon" id="output-close" title="Close panel">&minus;</button>
+          </div>
+        </div>
+        <div id="output-tab-problems" class="output-tab-content active">
+          <div id="output-problems-list" class="output-log"></div>
+        </div>
+        <div id="output-tab-output" class="output-tab-content">
+          <div id="output-log" class="output-log"></div>
+        </div>
+        <div id="output-tab-debug" class="output-tab-content">
+          <div id="output-debug-log" class="output-log"></div>
+        </div>
       </div>
     </div><!-- /ws-center -->
 
@@ -1232,7 +1233,7 @@
   <script src="src/core/validator.js?v=18"></script>
   <script src="src/editor/graph.js?v=20"></script>
   <script src="src/editor/patterns.js?v=18"></script>
-  <script src="src/editor/editor.js?v=20"></script>
+  <script src="src/editor/editor.js?v=21"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=18"></script>
   <script src="src/editor/preview.js?v=18"></script>

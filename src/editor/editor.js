@@ -2591,6 +2591,16 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // Hide output panel on workspaces that don't use it
+    if (outputPanel) {
+      TSCore.on('workspace:changed', function (data) {
+        var ws = data && data.workspace;
+        if (ws !== 'writer' && ws !== 'editor') {
+          outputPanel.hidden = true;
+        }
+      });
+    }
+
     // Output panel: refresh problems tab from validation results
     function refreshOutputProblems() {
       var list = document.getElementById('output-problems-list');
