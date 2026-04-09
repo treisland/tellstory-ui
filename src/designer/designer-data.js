@@ -297,7 +297,9 @@
       if (scene.widgets[i].id === widgetId) {
         Object.keys(changes).forEach(function (k) {
           if (k === 'style' || k === 'rect' || k === 'props' || k === 'binding') {
-            if (changes[k] && typeof changes[k] === 'object') {
+            if (changes[k] === null || changes[k] === undefined) {
+              scene.widgets[i][k] = changes[k];
+            } else if (typeof changes[k] === 'object') {
               scene.widgets[i][k] = mergeDeep(scene.widgets[i][k] || {}, changes[k]);
             }
           } else {
