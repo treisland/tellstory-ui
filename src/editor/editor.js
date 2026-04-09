@@ -2025,6 +2025,12 @@ console.log('[TellStory] editor.js v4 loaded');
   var MAX_RECENT_FILES = 8;
   var isDirty = false;
 
+  function updateStoryNameDisplay() {
+    if (dom.toolbarStoryName) {
+      dom.toolbarStoryName.value = state.fileName || 'untitled.ink';
+    }
+  }
+
   function autoSave() {
     if (!state.rawSource) return;
     try {
@@ -2377,6 +2383,7 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function cacheDom() {
+    dom.toolbarStoryName = document.getElementById('toolbar-story-name');
     dom.fileInput = document.getElementById('file-input');
     dom.btnLoad = document.getElementById('btn-load');
     dom.btnLoadGame = document.getElementById('btn-load-game');
@@ -2452,6 +2459,24 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function bindEvents() {
+    // Story name editing
+    if (dom.toolbarStoryName) {
+      dom.toolbarStoryName.addEventListener('keydown', function (e) {
+        e.stopPropagation(); // prevent global shortcuts
+        if (e.key === 'Enter') { e.preventDefault(); dom.toolbarStoryName.blur(); }
+        if (e.key === 'Escape') { dom.toolbarStoryName.value = state.fileName || 'untitled.ink'; dom.toolbarStoryName.blur(); }
+      });
+      dom.toolbarStoryName.addEventListener('blur', function () {
+        var val = dom.toolbarStoryName.value.trim();
+        if (!val) val = 'untitled.ink';
+        if (!val.match(/\.ink$/i)) val += '.ink';
+        state.fileName = val;
+        dom.toolbarStoryName.value = val;
+        isDirty = true;
+        autoSave();
+      });
+    }
+
     // File loading
     dom.fileInput.addEventListener('change', function (e) {
       if (e.target.files.length > 0) loadFile(e.target.files[0]);
@@ -3130,6 +3155,7 @@ console.log('[TellStory] editor.js v4 loaded');
     if (state.fileName) addRecentFile(state.fileName, state.rawSource);
     isDirty = false; // Fresh load is not dirty
     autoSave();
+    updateStoryNameDisplay();
 
     // Only load game character portraits when loading the game's own story
     if (isGameStory && projectConfig.charactersPath && window.storyCharacters && window.storyCharacters.loadPortraitsFromProject) {

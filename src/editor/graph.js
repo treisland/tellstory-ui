@@ -58,6 +58,22 @@ console.log('[TellStory] graph.js v3 loaded');
     if (savedGFS) graphFontSize = parseInt(savedGFS, 10) || 8;
   } catch (e) { /* ignore */ }
 
+  // Persisted graph positions
+  var GRAPH_POSITIONS_KEY = 'tellstory_graph_positions';
+
+  function savePositions() {
+    try {
+      localStorage.setItem(GRAPH_POSITIONS_KEY, JSON.stringify(manualPositions));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadPositions() {
+    try {
+      var data = localStorage.getItem(GRAPH_POSITIONS_KEY);
+      return data ? JSON.parse(data) : {};
+    } catch (e) { return {}; }
+  }
+
   // Portrait map — populated dynamically from editor state.characters
   var CHAR_PORTRAITS = {};
 
@@ -163,7 +179,7 @@ console.log('[TellStory] graph.js v3 loaded');
   let selectedNode = null;
   let tooltip = null;
   let hiddenTypes = new Set();
-  let manualPositions = {};
+  let manualPositions = loadPositions();
 
   // --- Tooltip helper ---
   function createTooltip() {
@@ -763,11 +779,22 @@ console.log('[TellStory] graph.js v3 loaded');
 
     try {
       // Create Cytoscape instance
+      // Determine layout: use saved positions if most nodes have them
+      var nodeNames = Object.keys(knots);
+      var savedCount = 0;
+      for (var ni = 0; ni < nodeNames.length; ni++) {
+        if (manualPositions[nodeNames[ni]]) savedCount++;
+      }
+      var useSavedPositions = savedCount > 0 && savedCount >= nodeNames.length * 0.5;
+      var layoutOpts = useSavedPositions
+        ? { name: 'preset', fit: !isRerender }
+        : getLayoutOptions(currentLayout, isRerender ? { noFit: true } : null);
+
       cy = cytoscape({
         container: container,
         elements: elements,
         style: getStylesheet(),
-        layout: getLayoutOptions(currentLayout, isRerender ? { noFit: true } : null),
+        layout: layoutOpts,
         minZoom: 0.1,
         maxZoom: 4,
         wheelSensitivity: 0.3,
@@ -864,10 +891,11 @@ console.log('[TellStory] graph.js v3 loaded');
         hideTooltip();
       });
 
-      // Track manual positions on drag
+      // Track manual positions on drag and persist
       cy.on('dragfree', 'node', function (evt) {
         var node = evt.target;
         manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
+        savePositions();
       });
 
     } catch (err) {
@@ -1097,6 +1125,7 @@ console.log('[TellStory] graph.js v3 loaded');
     if (!cy) return;
     if (layoutName) currentLayout = layoutName;
     manualPositions = {};
+    savePositions();
     cy.layout(getLayoutOptions(currentLayout)).run();
     renderLaneLabels();
   }

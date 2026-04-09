@@ -875,6 +875,36 @@ textarea:focus-visible {
   text-transform: uppercase;
 }
 
+.toolbar-sep {
+  color: var(--text-muted);
+  margin: 0 4px;
+  font-size: 12px;
+  opacity: 0.5;
+}
+
+.toolbar-story-name {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 3px;
+  max-width: 200px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.toolbar-story-name:hover {
+  border-color: var(--border);
+  background: var(--bg-input);
+}
+.toolbar-story-name:focus {
+  border-color: var(--accent);
+  background: var(--bg-input);
+  outline: none;
+}
+
 .toolbar-spacer {
   flex: 1;
 }
