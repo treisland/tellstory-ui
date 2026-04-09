@@ -598,8 +598,50 @@
       el.style.transform = existing + ' rotate(' + props.rotation + 'deg)';
     }
 
-    // Edit mode label
-    if (_editMode) {
+    // Image mask — asset fills the shape, clipped by clip-path
+    if (props.assetRef) {
+      var src = resolveAssetSrc(props.assetRef);
+      if (src) {
+        var img = document.createElement('img');
+        img.className = 'ds-shape-img';
+        img.src = src;
+        img.alt = '';
+        img.style.objectFit = props.imageFit || 'cover';
+        img.onerror = function () { this.style.display = 'none'; };
+        el.appendChild(img);
+      }
+    }
+
+    // Text content — custom or story-bound
+    var displayText = '';
+    if (widget.binding && widget.binding.source === 'passage' && content && content.paragraphs) {
+      var pi = widget.binding.paragraphIndex;
+      if (pi !== undefined && pi !== null) {
+        displayText = content.paragraphs[pi] || '';
+      } else {
+        displayText = content.paragraphs.join('<br>');
+      }
+    } else if (props.text) {
+      displayText = TSCore.escapeHtml(props.text);
+    }
+
+    if (displayText) {
+      var textEl = document.createElement('div');
+      textEl.className = 'ds-shape-text';
+      textEl.innerHTML = displayText;
+      if (props.textAlign) textEl.style.textAlign = props.textAlign;
+      if (props.textVerticalAlign === 'top') {
+        textEl.style.alignItems = 'flex-start';
+      } else if (props.textVerticalAlign === 'bottom') {
+        textEl.style.alignItems = 'flex-end';
+      }
+      if (props.fontSize) textEl.style.fontSize = props.fontSize + 'px';
+      if (props.fontColor) textEl.style.color = props.fontColor;
+      el.appendChild(textEl);
+    }
+
+    // Edit mode label (only when no text)
+    if (_editMode && !displayText) {
       var label = document.createElement('div');
       label.className = 'ds-shape-label';
       label.textContent = shapeType;
