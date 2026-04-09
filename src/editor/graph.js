@@ -780,7 +780,7 @@ console.log('[TellStory] graph.js v3 loaded');
     try {
       // Create Cytoscape instance
       // Determine layout: use saved positions if most nodes have them
-      var nodeNames = Object.keys(knots);
+      var nodeNames = data && data.knots ? Object.keys(data.knots) : [];
       var savedCount = 0;
       for (var ni = 0; ni < nodeNames.length; ni++) {
         if (manualPositions[nodeNames[ni]]) savedCount++;
