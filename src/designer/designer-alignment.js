@@ -243,44 +243,6 @@
     }
   });
 
-  // ── Render Alignment Toolbar ───────────────────────────────
-
-  function renderToolbar(container) {
-    var html = '<div class="ds-align-toolbar">';
-    html += '<button class="ds-align-tool" data-action="alignLeft" title="Align Left">&#9664;|</button>';
-    html += '<button class="ds-align-tool" data-action="alignCenterH" title="Align Center H">|&#9644;|</button>';
-    html += '<button class="ds-align-tool" data-action="alignRight" title="Align Right">|&#9654;</button>';
-    html += '<span class="ds-toolbar-sep-small"></span>';
-    html += '<button class="ds-align-tool" data-action="alignTop" title="Align Top">&#9650;_</button>';
-    html += '<button class="ds-align-tool" data-action="alignCenterV" title="Align Center V">_&#9644;_</button>';
-    html += '<button class="ds-align-tool" data-action="alignBottom" title="Align Bottom">_&#9660;</button>';
-    html += '<span class="ds-toolbar-sep-small"></span>';
-    html += '<button class="ds-align-tool" data-action="distributeH" title="Distribute H">&#9700;&#9700;&#9700;</button>';
-    html += '<button class="ds-align-tool" data-action="distributeV" title="Distribute V">&#9701;&#9701;&#9701;</button>';
-    html += '</div>';
-
-    container.innerHTML = html;
-
-    var btns = container.querySelectorAll('.ds-align-tool');
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].addEventListener('click', function () {
-        var action = this.dataset.action;
-        if (actions[action]) actions[action]();
-      });
-    }
-  }
-
-  var actions = {
-    alignLeft: alignLeft,
-    alignRight: alignRight,
-    alignCenterH: alignCenterH,
-    alignTop: alignTop,
-    alignBottom: alignBottom,
-    alignCenterV: alignCenterV,
-    distributeH: distributeH,
-    distributeV: distributeV
-  };
-
   // ── Helpers ────────────────────────────────────────────────
 
   function getKnot() {
@@ -301,8 +263,7 @@
     copySelected: copySelected,
     paste: paste,
     duplicateSelected: duplicateSelected,
-    getSnapGuides: getSnapGuides,
-    renderToolbar: renderToolbar
+    getSnapGuides: getSnapGuides
   };
 
   console.log('[TellStory] designer-alignment.js loaded');

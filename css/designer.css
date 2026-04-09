@@ -3661,38 +3661,6 @@
   flex-wrap: wrap;
 }
 
-/* ── Alignment Toolbar ─────────────────────────────────────── */
-
-.ds-align-toolbar {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-}
-
-.ds-align-tool {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  border-radius: 2px;
-  padding: 2px 4px;
-  font-size: 10px;
-  cursor: pointer;
-  line-height: 1;
-  font-family: var(--font-sans);
-}
-
-.ds-align-tool:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.ds-toolbar-sep-small {
-  width: 1px;
-  height: 14px;
-  background: var(--border);
-  margin: 0 2px;
-}
-
 /* Canvas drop zone */
 .ds-drop-active {
   outline: 2px dashed var(--accent) !important;
