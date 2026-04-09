@@ -391,33 +391,31 @@
       }
     }
 
-    // Collect all scene data
+    // Build merged scene data for export (generated + overrides applied)
     var sceneFile = window.designerData.getSceneFile();
-    var scenes = sceneFile.scenes || {};
+    var rawScenes = sceneFile.scenes || {};
+    var exportScenes = {};
+    var rawKnotNames = Object.keys(rawScenes);
+    for (var si = 0; si < rawKnotNames.length; si++) {
+      var skn = rawKnotNames[si];
+      var mergedScene = window.designerData.getScene(skn);
+      if (mergedScene) {
+        exportScenes[skn] = {
+          id: mergedScene.id,
+          canvas: mergedScene.canvas || {},
+          widgets: mergedScene.widgets || [],
+          template: mergedScene.template
+        };
+      }
+    }
 
-    // Collect all #asset: references from scenes
-    var assetIds = collectAssetRefs(scenes);
+    // Collect all #asset: references from the merged scenes
+    var assetIds = collectAssetRefs(exportScenes);
 
     // Resolve assets to data URLs then build HTML
     resolveAssetsToDataUrls(assetIds, function (assetMap) {
       var storyTitle = getBaseName().replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
       var escapedSource = source.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/<\/script>/gi, '<\\/script>');
-
-      // Serialize scene data (strip generated content snapshots to save size)
-      var exportScenes = {};
-      var knotNames = Object.keys(scenes);
-      for (var i = 0; i < knotNames.length; i++) {
-        var kn = knotNames[i];
-        var scene = window.designerData.getScene(kn);
-        if (scene) {
-          exportScenes[kn] = {
-            id: scene.id,
-            canvas: scene.canvas || {},
-            widgets: scene.widgets || [],
-            template: scene.template
-          };
-        }
-      }
 
       // Serialize parsedData knot graph for navigation
       var knotGraph = {};
@@ -574,7 +572,7 @@
       '  var compiler = new inkjs.Compiler(inkSource);\n' +
       '  var compiled = compiler.Compile();\n' +
       '  story = new inkjs.Story(compiled.ToJson());\n' +
-      '  currentKnot = startKnot;\n' +
+      '  currentKnot = resolveStartKnot(startKnot);\n' +
       '  renderCurrentKnot();\n' +
       '} catch(e) {\n' +
       '  canvas.innerHTML = "<div style=\\"color:#E74C3C;padding:24px;font-family:monospace\\">Compile error: " + e.message + "</div>";\n' +
@@ -661,6 +659,21 @@
       '  return { paragraphs: paragraphs, choices: choices, tags: tags };\n' +
       '}\n' +
       '\n' +
+      'function resolveStartKnot(knot) {\n' +
+      '  var visited = {};\n' +
+      '  while (knot && knotGraph[knot] && !visited[knot]) {\n' +
+      '    visited[knot] = true;\n' +
+      '    var kg = knotGraph[knot];\n' +
+      '    // If knot has choices or a scene, stop here\n' +
+      '    if (kg.choices && kg.choices.length > 0) break;\n' +
+      '    if (scenes[knot] && scenes[knot].widgets && scenes[knot].widgets.length > 0) break;\n' +
+      '    // Follow single diverts (chapters, transitions)\n' +
+      '    if (kg.diverts && kg.diverts.length === 1) { knot = kg.diverts[0]; }\n' +
+      '    else break;\n' +
+      '  }\n' +
+      '  return knot;\n' +
+      '}\n' +
+      '\n' +
       'function resolveNextKnot(choiceIndex) {\n' +
       '  if (choiceIndex == null) return startKnot;\n' +
       '  var kg = knotGraph[currentKnot];\n' +
@@ -684,6 +697,12 @@
       '  var content = collectContent();\n' +
       '  var scene = scenes[currentKnot];\n' +
       '  canvas.innerHTML = "";\n' +
+      '  canvas.style.backgroundImage = "";\n' +
+      '  canvas.style.backgroundColor = "#1a1a2e";\n' +
+      '  canvas.style.background = "";\n' +
+      '  canvas.style.fontFamily = "";\n' +
+      '  canvas.style.fontSize = "";\n' +
+      '  canvas.style.color = "#e0e0e0";\n' +
       '  canvas.style.animation = "fadeIn 0.4s ease";\n' +
       '\n' +
       '  if (!story.canContinue && content.choices.length === 0 && content.paragraphs.length === 0) {\n' +
