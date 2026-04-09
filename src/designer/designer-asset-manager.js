@@ -339,19 +339,28 @@
   // ── Storage Estimate ──────────────────────────────────────
 
   function _fetchStorageEstimate() {
-    if (!window.assetStore || !window.assetStore.getStorageEstimate) return;
-    window.assetStore.getStorageEstimate(function (err, est) {
-      if (!est || !_container) return;
+    var store = window.assetStore;
+    if (!store || !_container) return;
+
+    // Prefer app-level stats if available, fall back to browser estimate
+    var fn = store.getAppStorageStats || store.getStorageEstimate;
+    fn(null, function (err, stats) {
+      if (!stats || !_container) return;
       var bar = _container.querySelector('#am-storage-bar');
       if (!bar) return;
       var fill = bar.querySelector('.am-storage-fill');
       var label = bar.querySelector('.am-storage-label');
-      var usedMB = (est.used / (1024 * 1024)).toFixed(1);
-      var quotaMB = (est.quota / (1024 * 1024)).toFixed(0);
-      if (fill) fill.style.width = Math.min(est.percentUsed, 100) + '%';
-      if (label) label.textContent = usedMB + ' MB / ' + quotaMB + ' MB (' + est.percentUsed + '%)';
 
-      // Also update toolbar indicator
+      // getAppStorageStats returns accountUsed/accountLimit/accountPercent
+      var used = stats.accountUsed !== undefined ? stats.accountUsed : stats.used;
+      var limit = stats.accountLimit !== undefined ? stats.accountLimit : stats.quota;
+      var pct = stats.accountPercent !== undefined ? stats.accountPercent : stats.percentUsed;
+
+      var usedMB = (used / (1024 * 1024)).toFixed(1);
+      var limitMB = Math.round(limit / (1024 * 1024));
+      if (fill) fill.style.width = Math.min(pct, 100) + '%';
+      if (label) label.textContent = usedMB + ' MB / ' + limitMB + ' MB (' + pct + '%)';
+
       var storageEl = _container.querySelector('#am-storage');
       if (storageEl) storageEl.textContent = usedMB + ' MB used';
     });

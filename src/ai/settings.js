@@ -414,9 +414,21 @@
         '<button class="btn btn-accent btn-small" id="settings-cloud-sync-now">Sync Now</button>' +
         '<span id="settings-cloud-sync-status" class="form-hint" style="margin-left:8px"></span>' +
       '</div>' +
-      '<div class="form-group" style="margin-top:8px">' +
+      '<div class="form-group" style="margin-top:12px">' +
         '<label class="form-label">Storage Usage</label>' +
-        '<div id="settings-cloud-storage" class="form-hint">Checking...</div>' +
+        '<div id="settings-storage-section" class="settings-storage-section">' +
+          '<div class="settings-storage-bar-wrap">' +
+            '<div class="settings-storage-bar">' +
+              '<div class="settings-storage-fill" id="storage-fill-story" data-scope="story"></div>' +
+              '<div class="settings-storage-fill" id="storage-fill-global" data-scope="global"></div>' +
+              '<div class="settings-storage-fill" id="storage-fill-other" data-scope="other"></div>' +
+            '</div>' +
+            '<div class="settings-storage-total" id="storage-total-label">Checking...</div>' +
+          '</div>' +
+          '<div class="settings-storage-legend" id="storage-legend"></div>' +
+          '<div class="settings-storage-largest" id="storage-largest"></div>' +
+          '<button class="btn btn-small" id="settings-manage-assets" style="margin-top:8px">Manage Assets</button>' +
+        '</div>' +
       '</div>' +
     '</section>';
   }
@@ -713,17 +725,81 @@
         });
       });
     }
-    // Populate storage usage
-    if (window.assetStore && window.assetStore.getStorageEstimate) {
-      var storageEl = modalEl.querySelector('#settings-cloud-storage');
-      window.assetStore.getStorageEstimate(function (err, est) {
-        if (storageEl && est) {
-          var usedMB = (est.used / (1024 * 1024)).toFixed(1);
-          var quotaMB = (est.quota / (1024 * 1024)).toFixed(0);
-          storageEl.textContent = usedMB + ' MB used / ' + quotaMB + ' MB available (' + est.percentUsed + '%)';
-        }
+    // Populate storage breakdown
+    _populateStorageBreakdown();
+
+    // Manage Assets button
+    var manageBtn = modalEl.querySelector('#settings-manage-assets');
+    if (manageBtn) {
+      manageBtn.addEventListener('click', function () {
+        if (window.workspace && window.workspace.switchTo) window.workspace.switchTo('assets');
+        closeSettings();
       });
     }
+  }
+
+  // ── Storage Breakdown ─────────────────────────────────────
+
+  function _populateStorageBreakdown() {
+    if (!modalEl) return;
+    var store = window.assetStore;
+    if (!store || !store.getAppStorageStats) return;
+
+    store.getAppStorageStats(null, function (err, stats) {
+      if (err || !stats || !modalEl) return;
+
+      var toMB = function (b) { return (b / (1024 * 1024)).toFixed(1); };
+      var limitMB = Math.round(stats.accountLimit / (1024 * 1024));
+
+      // Stacked bar
+      var fillStory = modalEl.querySelector('#storage-fill-story');
+      var fillGlobal = modalEl.querySelector('#storage-fill-global');
+      var fillOther = modalEl.querySelector('#storage-fill-other');
+      if (fillStory) fillStory.style.width = Math.min((stats.storyUsed / stats.accountLimit) * 100, 100) + '%';
+      if (fillGlobal) fillGlobal.style.width = Math.min((stats.globalUsed / stats.accountLimit) * 100, 100) + '%';
+      if (fillOther) fillOther.style.width = Math.min((stats.otherStoriesUsed / stats.accountLimit) * 100, 100) + '%';
+
+      // Total label
+      var totalEl = modalEl.querySelector('#storage-total-label');
+      if (totalEl) totalEl.textContent = toMB(stats.accountUsed) + ' MB / ' + limitMB + ' MB (' + stats.accountPercent + '%)';
+
+      // Legend
+      var legendEl = modalEl.querySelector('#storage-legend');
+      if (legendEl) {
+        legendEl.innerHTML =
+          '<span class="settings-storage-legend-item"><span class="settings-storage-dot" style="background:#4A90D9"></span>This Story: ' + toMB(stats.storyUsed) + ' MB</span>' +
+          '<span class="settings-storage-legend-item"><span class="settings-storage-dot" style="background:#50C878"></span>Global: ' + toMB(stats.globalUsed) + ' MB</span>' +
+          '<span class="settings-storage-legend-item"><span class="settings-storage-dot" style="background:#888"></span>Other Stories: ' + toMB(stats.otherStoriesUsed) + ' MB</span>';
+      }
+
+      // Top 5 largest assets
+      var largestEl = modalEl.querySelector('#storage-largest');
+      if (largestEl) {
+        store.getAll(function (err2, allMeta) {
+          if (err2 || !allMeta || !largestEl) return;
+          var sorted = allMeta.filter(function (a) { return a.fileSize > 0; })
+            .sort(function (a, b) { return (b.fileSize || 0) - (a.fileSize || 0); })
+            .slice(0, 5);
+
+          if (sorted.length === 0) {
+            largestEl.innerHTML = '<p class="form-hint">No assets imported yet.</p>';
+            return;
+          }
+
+          var html = '<div class="settings-storage-top-label">Largest assets</div>';
+          for (var i = 0; i < sorted.length; i++) {
+            var a = sorted[i];
+            var kb = Math.round(a.fileSize / 1024);
+            var sizeStr = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
+            html += '<div class="settings-storage-asset-row">' +
+              '<span class="settings-storage-asset-name">' + esc(a.name || 'Untitled') + '</span>' +
+              '<span class="settings-storage-asset-meta">' + (a.category || 'image') + ' &middot; ' + sizeStr + ' &middot; ' + (a.scope || 'story') + '</span>' +
+            '</div>';
+          }
+          largestEl.innerHTML = html;
+        });
+      }
+    });
   }
 
   // ── AI provider logic ─────────────────────────────────────
