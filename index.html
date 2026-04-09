@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=22">
+  <link rel="stylesheet" href="css/editor.css?v=23">
   <link rel="stylesheet" href="css/designer.css?v=11">
 </head>
 <body>
@@ -14,6 +14,8 @@
   <header id="toolbar" role="toolbar" aria-label="Story editor toolbar">
     <div class="toolbar-left">
       <span class="toolbar-brand">TELLSTORY</span>
+      <span class="toolbar-sep">/</span>
+      <input type="text" id="toolbar-story-name" class="toolbar-story-name" value="untitled.ink" title="Click to rename story" spellcheck="false">
     </div>
     <nav class="menu-bar">
       <!-- FILE MENU -->
@@ -135,8 +137,8 @@
     <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Play</button>
     <div class="ds-toolbar-sep"></div>
     <div class="ws-mode-bar">
-      <button class="ws-mode-btn" data-ws="editor" title="Story Graph">Graph</button>
-      <button class="ws-mode-btn active" data-ws="writer" title="Ink Writer">Writer</button>
+      <button class="ws-mode-btn active" data-ws="editor" title="Story Graph">Graph</button>
+      <button class="ws-mode-btn" data-ws="writer" title="Ink Writer">Writer</button>
       <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
       <button class="ws-mode-btn" data-ws="assets" title="Asset Manager">Assets</button>
     </div>
@@ -1278,9 +1280,9 @@
 
   <!-- Scripts -->
   <!-- Core -->
-  <script src="src/core/core.js?v=18"></script>
+  <script src="src/core/core.js?v=19"></script>
   <script src="src/core/asset-store.js?v=3"></script>
-  <script src="src/core/workspace.js?v=1"></script>
+  <script src="src/core/workspace.js?v=2"></script>
   <!-- Firebase SDK (compat for ES5) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1295,12 +1297,12 @@
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
   <!-- Editor -->
   <script src="src/core/parser.js?v=18"></script>
-  <script src="src/core/validator.js?v=18"></script>
-  <script src="src/editor/graph.js?v=20"></script>
+  <script src="src/core/validator.js?v=19"></script>
+  <script src="src/editor/graph.js?v=21"></script>
   <script src="src/editor/patterns.js?v=18"></script>
-  <script src="src/editor/editor.js?v=22"></script>
+  <script src="src/editor/editor.js?v=23"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
-  <script src="src/editor/inspector.js?v=18"></script>
+  <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
   <script src="src/editor/writer.js?v=4"></script>
   <script src="src/editor/viewmodes.js?v=18"></script>

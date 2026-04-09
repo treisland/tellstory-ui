@@ -2025,6 +2025,12 @@ console.log('[TellStory] editor.js v4 loaded');
   var MAX_RECENT_FILES = 8;
   var isDirty = false;
 
+  function updateStoryNameDisplay() {
+    if (dom.toolbarStoryName) {
+      dom.toolbarStoryName.value = state.fileName || 'untitled.ink';
+    }
+  }
+
   function autoSave() {
     if (!state.rawSource) return;
     try {
@@ -2377,6 +2383,7 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function cacheDom() {
+    dom.toolbarStoryName = document.getElementById('toolbar-story-name');
     dom.fileInput = document.getElementById('file-input');
     dom.btnLoad = document.getElementById('btn-load');
     dom.btnLoadGame = document.getElementById('btn-load-game');
@@ -2452,6 +2459,24 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function bindEvents() {
+    // Story name editing
+    if (dom.toolbarStoryName) {
+      dom.toolbarStoryName.addEventListener('keydown', function (e) {
+        e.stopPropagation(); // prevent global shortcuts
+        if (e.key === 'Enter') { e.preventDefault(); dom.toolbarStoryName.blur(); }
+        if (e.key === 'Escape') { dom.toolbarStoryName.value = state.fileName || 'untitled.ink'; dom.toolbarStoryName.blur(); }
+      });
+      dom.toolbarStoryName.addEventListener('blur', function () {
+        var val = dom.toolbarStoryName.value.trim();
+        if (!val) val = 'untitled.ink';
+        if (!val.match(/\.ink$/i)) val += '.ink';
+        state.fileName = val;
+        dom.toolbarStoryName.value = val;
+        isDirty = true;
+        autoSave();
+      });
+    }
+
     // File loading
     dom.fileInput.addEventListener('change', function (e) {
       if (e.target.files.length > 0) loadFile(e.target.files[0]);
@@ -3130,6 +3155,7 @@ console.log('[TellStory] editor.js v4 loaded');
     if (state.fileName) addRecentFile(state.fileName, state.rawSource);
     isDirty = false; // Fresh load is not dirty
     autoSave();
+    updateStoryNameDisplay();
 
     // Only load game character portraits when loading the game's own story
     if (isGameStory && projectConfig.charactersPath && window.storyCharacters && window.storyCharacters.loadPortraitsFromProject) {
@@ -7461,33 +7487,14 @@ console.log('[TellStory] editor.js v4 loaded');
       contextEdge = null;
     }
 
-    // Prevent browser context menu on graph — suppress on container and all
-    // child canvases so the custom context menu is not covered.
+    // Prevent browser context menu on graph — use capture phase so the
+    // handler fires before any child element (including dynamically created
+    // Cytoscape canvases) can receive the event. This eliminates the race
+    // condition where new canvases created after cy.destroy()/re-init
+    // briefly lack their own contextmenu handler.
     container.addEventListener('contextmenu', function (e) {
       e.preventDefault();
-    });
-    // Cytoscape creates internal canvas elements that can fire contextmenu
-    // before the event bubbles to #cy on some browsers/OS — catch them early.
-    var observer = new MutationObserver(function () {
-      var canvases = container.querySelectorAll('canvas');
-      for (var ci = 0; ci < canvases.length; ci++) {
-        if (!canvases[ci]._ctxBound) {
-          canvases[ci]._ctxBound = true;
-          canvases[ci].addEventListener('contextmenu', function (e) {
-            e.preventDefault();
-          });
-        }
-      }
-    });
-    observer.observe(container, { childList: true, subtree: true });
-    // Bind any canvases already present
-    var existingCanvases = container.querySelectorAll('canvas');
-    for (var ec = 0; ec < existingCanvases.length; ec++) {
-      existingCanvases[ec]._ctxBound = true;
-      existingCanvases[ec].addEventListener('contextmenu', function (e) {
-        e.preventDefault();
-      });
-    }
+    }, true);
 
     document.addEventListener('click', function (e) {
       if (!menu.contains(e.target)) hideMenu();
