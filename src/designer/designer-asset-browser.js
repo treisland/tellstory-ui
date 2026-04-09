@@ -554,6 +554,9 @@
         for (var i = 0; i < files.length; i++) {
           (function (file, frameWidgetId, fileIdx) {
             window.designerAssets.importFromFile(file, function (err, entry) {
+              if (err && window.editor && window.editor.showToast) {
+                window.editor.showToast(err.message);
+              }
               if (entry) {
                 if (frameWidgetId && fileIdx === 0) {
                   fillFrameWithAsset(frameWidgetId, entry.id);
