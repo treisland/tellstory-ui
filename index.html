@@ -131,20 +131,16 @@
         <button class="menu-trigger">Workspace</button>
         <div class="menu-dropdown">
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor"></span> Graph</button>
-          <button class="menu-action ws-menu-item" data-ws-switch="writer"><span class="menu-check ws-menu-check" data-ws-active="writer">&#10003;</span> Writer</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="writer"><span class="menu-check ws-menu-check" data-ws-active="writer"></span> Writer</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
           <button class="menu-action ws-menu-item" data-ws-switch="assets"><span class="menu-check ws-menu-check" data-ws-active="assets"></span> Assets</button>
+          <div class="menu-separator"></div>
+          <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Play</button>
         </div>
       </div>
     </nav>
     <div class="ds-toolbar-sep"></div>
-    <div class="ws-mode-bar">
-      <button class="ws-mode-btn active" data-ws="editor" title="Story Graph">Graph</button>
-      <button class="ws-mode-btn" data-ws="writer" title="Ink Writer">Writer</button>
-      <button class="ws-mode-btn" data-ws="designer" title="Scene Designer">Designer</button>
-      <button class="ws-mode-btn" data-ws="assets" title="Asset Manager">Assets</button>
-    </div>
-    <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
+    <span class="ws-mode-badge" id="ws-mode-badge" title="Current workspace — switch via Workspace menu">Graph</span>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-actions">
     </div>
@@ -299,6 +295,7 @@
             <span class="writer-preview-title">Story Preview</span>
             <button class="btn btn-small btn-accent" id="writer-preview-play" title="Play from start">&#9654; Play</button>
             <button class="btn btn-small" id="writer-preview-play-here" title="Play from current knot">&#9654; From Here</button>
+            <button class="btn btn-small btn-icon" id="writer-preview-fullscreen" title="Fullscreen preview">&#x26F6;</button>
             <div class="writer-toolbar-spacer"></div>
             <button class="btn btn-small btn-icon" id="writer-preview-toggle" title="Toggle preview panel">&#9660;</button>
           </div>
@@ -1272,7 +1269,7 @@
   <!-- Core -->
   <script src="src/core/core.js?v=19"></script>
   <script src="src/core/asset-store.js?v=3"></script>
-  <script src="src/core/workspace.js?v=2"></script>
+  <script src="src/core/workspace.js?v=3"></script>
   <!-- Firebase SDK (compat for ES5) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1294,7 +1291,7 @@
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
-  <script src="src/editor/writer.js?v=4"></script>
+  <script src="src/editor/writer.js?v=5"></script>
   <script src="src/editor/viewmodes.js?v=18"></script>
   <script src="src/editor/characters.js?v=19"></script>
   <script src="src/editor/conditions.js?v=18"></script>
