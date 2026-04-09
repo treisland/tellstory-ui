@@ -24,6 +24,14 @@
 
     // Use assetStore if available (IndexedDB), fall back to designerData
     if (window.assetStore) {
+      // Library scope fetches platform catalog
+      if (_scope === 'library') {
+        window.assetStore.fetchPlatformCatalog(null, function (err, catalog) {
+          _cachedAssets = catalog || [];
+          _renderWithAssets(_cachedAssets);
+        });
+        return;
+      }
       var storyId = window.designerData ? window.designerData.getStoryId() : null;
       var fetchFn = _scope === 'all' ? window.assetStore.getAll :
                     _scope === 'global' ? function (cb) { window.assetStore.getByScope('global', null, cb); } :
@@ -91,8 +99,8 @@
 
     // Scope tabs
     html += '<div class="ds-asset-scope-tabs">';
-    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All' };
-    ['story', 'global', 'all'].forEach(function (s) {
+    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All', library: 'Library' };
+    ['story', 'global', 'all', 'library'].forEach(function (s) {
       html += '<button class="ds-asset-scope' + (_scope === s ? ' active' : '') + '" data-scope="' + s + '">' + scopeLabels[s] + '</button>';
     });
     html += '</div>';

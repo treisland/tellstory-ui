@@ -4510,6 +4510,21 @@
 }
 .am-badge-global { background: rgba(74,144,217,0.2); color: var(--accent); }
 .am-badge-story { background: rgba(80,200,120,0.15); color: #50C878; }
+.am-badge-library { background: rgba(255,215,0,0.15); color: #DAA520; }
+
+.am-card-library {
+  border: 1px solid rgba(255,215,0,0.2);
+}
+.am-card-library-actions {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px 6px;
+}
+.am-btn-small {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
 
 /* Detail Panel */
 .am-detail {
