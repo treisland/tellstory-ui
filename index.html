@@ -6,7 +6,7 @@
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/editor.css?v=23">
-  <link rel="stylesheet" href="css/designer.css?v=11">
+  <link rel="stylesheet" href="css/designer.css?v=12">
 </head>
 <body>
   <div id="app-layout">
@@ -39,6 +39,9 @@
       <div class="menu-item" data-menu="edit">
         <button class="menu-trigger">Edit</button>
         <div class="menu-dropdown">
+          <button class="menu-action" id="menu-undo" disabled>Undo <span class="menu-shortcut">Ctrl+Z</span></button>
+          <button class="menu-action" id="menu-redo" disabled>Redo <span class="menu-shortcut">Ctrl+Y</span></button>
+          <div class="menu-separator"></div>
           <button class="menu-action" id="btn-add-knot">Add Knot</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-patterns" data-glossary="pattern">Patterns Library</button>
@@ -134,7 +137,6 @@
         </div>
       </div>
     </nav>
-    <button class="btn btn-accent btn-small" id="btn-preview" title="Play-test current story">&#9654; Play</button>
     <div class="ds-toolbar-sep"></div>
     <div class="ws-mode-bar">
       <button class="ws-mode-btn active" data-ws="editor" title="Story Graph">Graph</button>
@@ -145,16 +147,6 @@
     <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-actions">
-      <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
-        </svg>
-      </button>
     </div>
     <div class="toolbar-right">
       <button class="btn btn-icon btn-small" id="btn-refresh" title="Refresh from cloud">
@@ -382,8 +374,6 @@
           <div class="ds-toolbar-sep"></div>
           <button class="btn btn-icon btn-small" id="ds-undo-btn" title="Nothing to undo" disabled>&#8630;</button>
           <button class="btn btn-icon btn-small" id="ds-redo-btn" title="Nothing to redo" disabled>&#8631;</button>
-          <div class="ds-toolbar-sep"></div>
-          <div id="ds-align-toolbar-container"></div>
           <div class="designer-toolbar-spacer"></div>
           <button class="btn btn-small btn-accent" id="designer-preview-game-btn" title="Play-test with designed scenes">&#9654; Game Preview</button>
         </div>
@@ -1300,7 +1290,7 @@
   <script src="src/core/validator.js?v=19"></script>
   <script src="src/editor/graph.js?v=21"></script>
   <script src="src/editor/patterns.js?v=18"></script>
-  <script src="src/editor/editor.js?v=23"></script>
+  <script src="src/editor/editor.js?v=24"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
@@ -1315,7 +1305,7 @@
   <script src="src/designer/designer-data.js?v=4"></script>
   <script src="src/designer/designer-assets.js?v=2"></script>
   <script src="src/designer/designer-renderer.js?v=4"></script>
-  <script src="src/designer/designer-canvas.js?v=2"></script>
+  <script src="src/designer/designer-canvas.js?v=3"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
   <script src="src/designer/designer-asset-browser.js?v=4"></script>
   <script src="src/designer/designer-asset-manager.js?v=1"></script>

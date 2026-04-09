@@ -611,6 +611,7 @@
   border-bottom: 1px solid var(--border);
   min-height: 36px;
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .designer-scene-label {
@@ -2028,6 +2029,19 @@
 
 .ds-edit-mode .ds-widget.ds-resizing {
   z-index: 999 !important;
+}
+
+/* ── Edge Snap Preview ────────────────────────────────────── */
+
+.ds-snap-preview {
+  position: absolute;
+  background: var(--accent, #4A90D9);
+  opacity: 0.15;
+  border: 2px solid var(--accent, #4A90D9);
+  border-radius: 4px;
+  z-index: 998;
+  pointer-events: none;
+  transition: left 0.15s ease, top 0.15s ease, width 0.15s ease, height 0.15s ease;
 }
 
 /* ── Resize Handles ────────────────────────────────────────── */
@@ -3645,38 +3659,6 @@
 
 .ds-prop-row-wide {
   flex-wrap: wrap;
-}
-
-/* ── Alignment Toolbar ─────────────────────────────────────── */
-
-.ds-align-toolbar {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-}
-
-.ds-align-tool {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  border-radius: 2px;
-  padding: 2px 4px;
-  font-size: 10px;
-  cursor: pointer;
-  line-height: 1;
-  font-family: var(--font-sans);
-}
-
-.ds-align-tool:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.ds-toolbar-sep-small {
-  width: 1px;
-  height: 14px;
-  background: var(--border);
-  margin: 0 2px;
 }
 
 /* Canvas drop zone */

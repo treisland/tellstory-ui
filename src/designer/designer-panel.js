@@ -230,12 +230,6 @@
       window.designerAssetManager.init();
     }
 
-    // Initialize alignment toolbar
-    if (window.designerAlignment) {
-      var alignContainer = document.getElementById('ds-align-toolbar-container');
-      if (alignContainer) window.designerAlignment.renderToolbar(alignContainer);
-    }
-
     // Initialize scene navigation strip
     if (window.designerSceneStrip && dom.sceneStrip) {
       window.designerSceneStrip.init(dom.sceneStrip);

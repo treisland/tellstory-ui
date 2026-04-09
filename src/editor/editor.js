@@ -2196,10 +2196,10 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function updateUndoRedoButtons() {
-    var btnUndo = document.getElementById('btn-undo');
-    var btnRedo = document.getElementById('btn-redo');
-    if (btnUndo) btnUndo.disabled = undoStack.length === 0;
-    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+    var menuUndo = document.getElementById('menu-undo');
+    var menuRedo = document.getElementById('menu-redo');
+    if (menuUndo) menuUndo.disabled = undoStack.length === 0;
+    if (menuRedo) menuRedo.disabled = redoStack.length === 0;
   }
 
   function loadSource(source) {
@@ -2798,17 +2798,6 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Preview button — switch to Writer workspace (story preview in right panel)
-    var btnPreview = document.getElementById('btn-preview');
-    if (btnPreview) {
-      btnPreview.addEventListener('click', function () {
-        if (window.workspace) {
-          window.workspace.switchTo('writer');
-        } else {
-          openPreview();
-        }
-      });
-    }
     // Refresh from cloud button
     var btnRefresh = document.getElementById('btn-refresh');
     if (btnRefresh) {
@@ -4734,11 +4723,11 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     });
 
-    // Undo/redo toolbar buttons
-    var btnUndo = document.getElementById('btn-undo');
-    var btnRedo = document.getElementById('btn-redo');
-    if (btnUndo) btnUndo.addEventListener('click', undo);
-    if (btnRedo) btnRedo.addEventListener('click', redo);
+    // Undo/redo menu items
+    var menuUndo = document.getElementById('menu-undo');
+    var menuRedo = document.getElementById('menu-redo');
+    if (menuUndo) menuUndo.addEventListener('click', undo);
+    if (menuRedo) menuRedo.addEventListener('click', redo);
     updateUndoRedoButtons();
 
     // Font size controls
@@ -8427,8 +8416,7 @@ console.log('[TellStory] editor.js v4 loaded');
         if (varsTab) varsTab.click();
         break;
       case 'preview':
-        var btnPreview = document.getElementById('btn-preview');
-        if (btnPreview) btnPreview.click();
+        if (window.workspace) window.workspace.switchTo('writer');
         break;
       case 'fix_orphans':
       case 'fix_dead_ends':
