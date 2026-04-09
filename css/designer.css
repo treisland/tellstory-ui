@@ -870,6 +870,54 @@
   margin-top: 4px;
 }
 
+/* ── Shape Widget ────────────────────────────────────────── */
+
+.ds-widget-shape {
+  position: relative;
+  overflow: visible;
+  transition: clip-path 0.2s ease, background-color 0.2s ease;
+}
+
+.ds-shape-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ds-shape-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 1;
+  pointer-events: none;
+  padding: 8px;
+  overflow: hidden;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+
+.ds-shape-label {
+  position: absolute;
+  bottom: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
 /* ── Frame Widget ─────────────────────────────────────────── */
 
 .ds-widget-frame {

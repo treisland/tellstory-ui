@@ -1129,6 +1129,45 @@
     return container;
   }
 
+  // ── Shape Image Picker ─────────────────────────────────────
+
+  function _shapeImagePicker(widget, onPropertyChange) {
+    var container = document.createElement('div');
+    var props = widget.props || {};
+    var currentRef = props.assetRef || '';
+
+    var html = '<div class="ds-style-row"><label class="ds-style-label">Asset</label>' +
+      '<select class="ds-prop-input ds-shape-image-select">' +
+      '<option value="">-- None --</option></select></div>';
+
+    container.innerHTML = html;
+
+    // Populate async
+    if (window.assetStore) {
+      window.assetStore.getAll(function (err, allAssets) {
+        var assets = (allAssets || []).filter(function (a) { return a.category === 'image'; });
+        var select = container.querySelector('.ds-shape-image-select');
+        if (!select) return;
+        for (var i = 0; i < assets.length; i++) {
+          var opt = document.createElement('option');
+          opt.value = '#asset:' + assets[i].id;
+          opt.textContent = assets[i].name;
+          if (currentRef === '#asset:' + assets[i].id) opt.selected = true;
+          select.appendChild(opt);
+        }
+      });
+    }
+
+    var select = container.querySelector('.ds-shape-image-select');
+    if (select) {
+      select.addEventListener('change', function () {
+        onPropertyChange(widget.id, 'props.assetRef', this.value || null);
+      });
+    }
+
+    return container;
+  }
+
   // ── Build Full Style Panel ─────────────────────────────────
   // Renders a complete style editor for a widget, replacing raw propRow() calls
 
@@ -1152,6 +1191,93 @@
     frag.appendChild(rangeSlider('Y', 0, 100, 1, widget.rect.y, '%', changeHandler('rect.y')));
     frag.appendChild(rangeSlider('Width', 1, 100, 1, widget.rect.w, '%', changeHandler('rect.w')));
     frag.appendChild(rangeSlider('Height', 1, 100, 1, widget.rect.h, '%', changeHandler('rect.h')));
+
+    // Shape section (before generic style)
+    if (widget.type === 'shape') {
+      var shapeHeader = document.createElement('div');
+      shapeHeader.className = 'ds-prop-group-title';
+      shapeHeader.textContent = 'Shape';
+      frag.appendChild(shapeHeader);
+
+      var shapeProps = widget.props || {};
+      frag.appendChild(selectInput('Shape Type', [
+        { value: 'rect', label: 'Rectangle' },
+        { value: 'circle', label: 'Circle' },
+        { value: 'ellipse', label: 'Ellipse' },
+        { value: 'triangle', label: 'Triangle' },
+        { value: 'hexagon', label: 'Hexagon' },
+        { value: 'star', label: 'Star' },
+        { value: 'diamond', label: 'Diamond' },
+        { value: 'arrow', label: 'Arrow' }
+      ], shapeProps.shapeType || 'rect', changeHandler('props.shapeType')));
+
+      frag.appendChild(colorPicker('Fill', shapeProps.fill || '#4a90d9', changeHandler('props.fill')));
+      frag.appendChild(colorPicker('Stroke', shapeProps.stroke || null, changeHandler('props.stroke')));
+      frag.appendChild(rangeSlider('Stroke Width', 0, 20, 1, shapeProps.strokeWidth || 0, 'px', changeHandler('props.strokeWidth')));
+      frag.appendChild(rangeSlider('Rotation', 0, 360, 1, shapeProps.rotation || 0, '\u00B0', changeHandler('props.rotation')));
+
+      // ── Shape Text ──
+      var textHeader = document.createElement('div');
+      textHeader.className = 'ds-prop-group-title';
+      textHeader.textContent = 'Text Content';
+      frag.appendChild(textHeader);
+
+      var hasBinding = widget.binding && widget.binding.source === 'passage';
+      var textMode = hasBinding ? 'bound' : (shapeProps.text ? 'custom' : 'none');
+      frag.appendChild(selectInput('Text Source', [
+        { value: 'none', label: 'None' },
+        { value: 'custom', label: 'Custom Text' },
+        { value: 'bound', label: 'Story Text' }
+      ], textMode, function (mode) {
+        if (mode === 'none') {
+          onPropertyChange(widget.id, 'props.text', null);
+          onPropertyChange(widget.id, 'binding', null);
+        } else if (mode === 'custom') {
+          onPropertyChange(widget.id, 'binding', null);
+          onPropertyChange(widget.id, 'props.text', shapeProps.text || 'Text');
+        } else if (mode === 'bound') {
+          onPropertyChange(widget.id, 'props.text', null);
+          onPropertyChange(widget.id, 'binding', { source: 'passage', paragraphIndex: 0 });
+        }
+      }));
+
+      if (textMode === 'custom') {
+        frag.appendChild(textInput('Text', shapeProps.text || '', 'Enter text...', changeHandler('props.text')));
+      } else if (textMode === 'bound') {
+        frag.appendChild(rangeSlider('Paragraph #', 0, 20, 1,
+          (widget.binding && widget.binding.paragraphIndex) || 0, '', changeHandler('binding.paragraphIndex')));
+      }
+
+      if (textMode !== 'none') {
+        frag.appendChild(rangeSlider('Font Size', 8, 72, 1, shapeProps.fontSize || 14, 'px', changeHandler('props.fontSize')));
+        frag.appendChild(colorPicker('Text Color', shapeProps.fontColor || '#ffffff', changeHandler('props.fontColor')));
+        frag.appendChild(selectInput('Text Align', [
+          { value: 'left', label: 'Left' },
+          { value: 'center', label: 'Center' },
+          { value: 'right', label: 'Right' }
+        ], shapeProps.textAlign || 'center', changeHandler('props.textAlign')));
+        frag.appendChild(selectInput('Vertical Align', [
+          { value: 'top', label: 'Top' },
+          { value: 'center', label: 'Center' },
+          { value: 'bottom', label: 'Bottom' }
+        ], shapeProps.textVerticalAlign || 'center', changeHandler('props.textVerticalAlign')));
+      }
+
+      // ── Shape Image Mask ──
+      var imgHeader = document.createElement('div');
+      imgHeader.className = 'ds-prop-group-title';
+      imgHeader.textContent = 'Image Fill';
+      frag.appendChild(imgHeader);
+
+      frag.appendChild(_shapeImagePicker(widget, onPropertyChange));
+      if (shapeProps.assetRef) {
+        frag.appendChild(selectInput('Image Fit', [
+          { value: 'cover', label: 'Cover' },
+          { value: 'contain', label: 'Contain' },
+          { value: 'fill', label: 'Fill' }
+        ], shapeProps.imageFit || 'cover', changeHandler('props.imageFit')));
+      }
+    }
 
     // Style section
     var styleHeader = document.createElement('div');

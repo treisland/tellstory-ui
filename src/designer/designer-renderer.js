@@ -234,6 +234,9 @@
           window.designerComic.renderSpeechBubble(el, widget, content);
         }
         break;
+      case 'shape':
+        renderShapeWidget(el, widget, content);
+        break;
       case 'frame':
         renderFrameWidget(el, widget, content);
         break;
@@ -550,6 +553,99 @@
       ph.className = 'ds-panel-placeholder';
       ph.innerHTML = '<span>Drop widgets here</span>';
       el.appendChild(ph);
+    }
+  }
+
+  // ── Shape Widget ─────────────────────────────────────────
+
+  var SHAPE_CLIPS = {
+    rect: null,
+    circle: 'circle(50% at 50% 50%)',
+    ellipse: 'ellipse(50% 40% at 50% 50%)',
+    triangle: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+    hexagon: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
+    star: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+    diamond: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)',
+    arrow: 'polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%)'
+  };
+
+  function renderShapeWidget(el, widget, content) {
+    var props = widget.props || {};
+    var shapeType = props.shapeType || 'rect';
+
+    // Fill color
+    el.style.backgroundColor = props.fill || widget.style.backgroundColor || '#4a90d9';
+
+    // Clip path
+    var clip = SHAPE_CLIPS[shapeType];
+    if (clip) {
+      el.style.clipPath = clip;
+      el.style.webkitClipPath = clip;
+    }
+
+    // Stroke — for rect use border, for clipped shapes use drop-shadow
+    if (props.stroke && props.strokeWidth) {
+      if (!clip) {
+        el.style.border = props.strokeWidth + 'px solid ' + props.stroke;
+      } else {
+        el.style.filter = 'drop-shadow(0 0 ' + Math.max(1, props.strokeWidth) + 'px ' + props.stroke + ')';
+      }
+    }
+
+    // Rotation
+    if (props.rotation) {
+      var existing = el.style.transform || '';
+      el.style.transform = existing + ' rotate(' + props.rotation + 'deg)';
+    }
+
+    // Image mask — asset fills the shape, clipped by clip-path
+    if (props.assetRef) {
+      var src = resolveAssetSrc(props.assetRef);
+      if (src) {
+        var img = document.createElement('img');
+        img.className = 'ds-shape-img';
+        img.src = src;
+        img.alt = '';
+        img.style.objectFit = props.imageFit || 'cover';
+        img.onerror = function () { this.style.display = 'none'; };
+        el.appendChild(img);
+      }
+    }
+
+    // Text content — custom or story-bound
+    var displayText = '';
+    if (widget.binding && widget.binding.source === 'passage' && content && content.paragraphs) {
+      var pi = widget.binding.paragraphIndex;
+      if (pi !== undefined && pi !== null) {
+        displayText = content.paragraphs[pi] || '';
+      } else {
+        displayText = content.paragraphs.join('<br>');
+      }
+    } else if (props.text) {
+      displayText = TSCore.escapeHtml(props.text);
+    }
+
+    if (displayText) {
+      var textEl = document.createElement('div');
+      textEl.className = 'ds-shape-text';
+      textEl.innerHTML = displayText;
+      if (props.textAlign) textEl.style.textAlign = props.textAlign;
+      if (props.textVerticalAlign === 'top') {
+        textEl.style.alignItems = 'flex-start';
+      } else if (props.textVerticalAlign === 'bottom') {
+        textEl.style.alignItems = 'flex-end';
+      }
+      if (props.fontSize) textEl.style.fontSize = props.fontSize + 'px';
+      if (props.fontColor) textEl.style.color = props.fontColor;
+      el.appendChild(textEl);
+    }
+
+    // Edit mode label (only when no text)
+    if (_editMode && !displayText) {
+      var label = document.createElement('div');
+      label.className = 'ds-shape-label';
+      label.textContent = shapeType;
+      el.appendChild(label);
     }
   }
 
@@ -1010,6 +1106,7 @@
       case 'textbox': renderTextboxWidget(el, widget, content); break;
       case 'variable-display': renderVariableWidget(el, widget); break;
       case 'media': renderMediaWidget(el, widget); break;
+      case 'shape': renderShapeWidget(el, widget, content); break;
       case 'frame': renderFrameWidget(el, widget, content); break;
       case 'panel':
         renderPanelWidget(el, widget, content);
