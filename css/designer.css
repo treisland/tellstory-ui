@@ -2030,6 +2030,19 @@
   z-index: 999 !important;
 }
 
+/* ── Edge Snap Preview ────────────────────────────────────── */
+
+.ds-snap-preview {
+  position: absolute;
+  background: var(--accent, #4A90D9);
+  opacity: 0.15;
+  border: 2px solid var(--accent, #4A90D9);
+  border-radius: 4px;
+  z-index: 998;
+  pointer-events: none;
+  transition: left 0.15s ease, top 0.15s ease, width 0.15s ease, height 0.15s ease;
+}
+
 /* ── Resize Handles ────────────────────────────────────────── */
 
 .ds-resize-handle {

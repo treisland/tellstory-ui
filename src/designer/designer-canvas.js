@@ -12,6 +12,22 @@
   var HANDLE_SIZE = 8;       // resize handle size in px
   var MIN_WIDGET_SIZE = 4;   // minimum widget dimension in percent
 
+  // Edge-snap (Windows-style) — drag to edge/corner to fill half/quarter
+  var EDGE_THRESHOLD = 5;    // % from canvas edge to trigger snap
+  var SNAP_REGIONS = {
+    top:          { x: 0, y: 0, w: 100, h: 50 },
+    bottom:       { x: 0, y: 50, w: 100, h: 50 },
+    left:         { x: 0, y: 0, w: 50, h: 100 },
+    right:        { x: 50, y: 0, w: 50, h: 100 },
+    topLeft:      { x: 0, y: 0, w: 50, h: 50 },
+    topRight:     { x: 50, y: 0, w: 50, h: 50 },
+    bottomLeft:   { x: 0, y: 50, w: 50, h: 50 },
+    bottomRight:  { x: 50, y: 50, w: 50, h: 50 }
+  };
+  var _preSnapRect = null;   // original rect before snap, for restore on pull-away
+  var _snapPreviewEl = null; // translucent overlay showing target region
+  var _activeSnap = null;    // current snap region key or null
+
   var _canvasEl = null;      // the .ds-scene-container element
   var _containerEl = null;   // #designer-canvas wrapper
   var _selected = [];        // array of selected widget IDs
@@ -296,11 +312,20 @@
     var widget = window.designerData.getWidget(knotName, widgetId);
     if (!widget || widget.locked) return;
 
+    // If this widget was previously edge-snapped, restore its pre-snap size
+    var startW = widget.rect.w;
+    var startH = widget.rect.h;
+    if (_preSnapRect && _preSnapRect.widgetId === widgetId) {
+      startW = _preSnapRect.rect.w;
+      startH = _preSnapRect.rect.h;
+      _preSnapRect = null;
+    }
+
     _dragging = {
       widgetId: widgetId,
       startX: e.clientX,
       startY: e.clientY,
-      startRect: { x: widget.rect.x, y: widget.rect.y, w: widget.rect.w, h: widget.rect.h },
+      startRect: { x: widget.rect.x, y: widget.rect.y, w: startW, h: startH },
       el: widgetEl
     };
     widgetEl.classList.add('ds-dragging');
@@ -345,6 +370,28 @@
         zones[zi].classList.toggle('ds-zone-drag-over', over);
       }
     }
+
+    // Edge snap detection (skip if Alt held or widget is in a zone)
+    var snapWidget = window.designerData ? window.designerData.getWidget(getCurrentKnot(), _dragging.widgetId) : null;
+    if (!e.altKey && snapWidget && !snapWidget.parentId) {
+      var snapCanvasRect = getCanvasRect();
+      if (snapCanvasRect) {
+        var cursorXPct = ((e.clientX - snapCanvasRect.left) / snapCanvasRect.width) * 100;
+        var cursorYPct = ((e.clientY - snapCanvasRect.top) / snapCanvasRect.height) * 100;
+        var snapRegion = detectEdgeSnap(cursorXPct, cursorYPct);
+
+        if (snapRegion !== _activeSnap) {
+          _activeSnap = snapRegion;
+          if (snapRegion) {
+            showSnapPreview(snapRegion);
+          } else {
+            hideSnapPreview();
+          }
+        }
+      }
+    } else if (_activeSnap) {
+      hideSnapPreview();
+    }
   }
 
   function endDrag() {
@@ -358,6 +405,33 @@
     }
 
     var knotName = getCurrentKnot();
+
+    // Apply edge snap if active
+    if (_activeSnap && _dragging._finalX !== undefined) {
+      var snapWidget = window.designerData ? window.designerData.getWidget(knotName, _dragging.widgetId) : null;
+      if (snapWidget && !snapWidget.parentId) {
+        var snapRect = SNAP_REGIONS[_activeSnap];
+        if (snapRect) {
+          _preSnapRect = {
+            widgetId: _dragging.widgetId,
+            rect: { x: _dragging.startRect.x, y: _dragging.startRect.y,
+                    w: _dragging.startRect.w, h: _dragging.startRect.h }
+          };
+          var newSnap = { x: snapRect.x, y: snapRect.y, w: snapRect.w, h: snapRect.h };
+          window.designerData.updateWidget(knotName, _dragging.widgetId, { rect: newSnap });
+          if (window.designerHistory) {
+            window.designerHistory.pushWidgetChange(knotName, _dragging.widgetId, 'Snap to ' + _activeSnap,
+              { rect: _dragging.startRect }, { rect: newSnap });
+          }
+          if (window.designerPanel) window.designerPanel.refreshPreview();
+          hideSnapPreview();
+          _dragging = null;
+          return;
+        }
+      }
+    }
+    hideSnapPreview();
+
     if (_dragging._finalX !== undefined) {
       var oldRect = { x: _dragging.startRect.x, y: _dragging.startRect.y };
       var newRect = { x: _dragging._finalX, y: _dragging._finalY };
@@ -551,6 +625,62 @@
     return Math.round(val / GRID_SIZE) * GRID_SIZE;
   }
 
+  // ── Edge Snap (Windows-style) ────────────────────────────
+
+  function detectEdgeSnap(cursorXPct, cursorYPct) {
+    var nearLeft   = cursorXPct < EDGE_THRESHOLD;
+    var nearRight  = cursorXPct > (100 - EDGE_THRESHOLD);
+    var nearTop    = cursorYPct < EDGE_THRESHOLD;
+    var nearBottom = cursorYPct > (100 - EDGE_THRESHOLD);
+
+    // Corners take priority
+    if (nearTop && nearLeft)     return 'topLeft';
+    if (nearTop && nearRight)    return 'topRight';
+    if (nearBottom && nearLeft)  return 'bottomLeft';
+    if (nearBottom && nearRight) return 'bottomRight';
+
+    // Edges
+    if (nearTop)    return 'top';
+    if (nearBottom) return 'bottom';
+    if (nearLeft)   return 'left';
+    if (nearRight)  return 'right';
+
+    return null;
+  }
+
+  function showSnapPreview(regionKey) {
+    var region = SNAP_REGIONS[regionKey];
+    if (!region) return;
+
+    if (!_snapPreviewEl) {
+      _snapPreviewEl = document.createElement('div');
+      _snapPreviewEl.className = 'ds-snap-preview';
+    }
+    _snapPreviewEl.style.left   = region.x + '%';
+    _snapPreviewEl.style.top    = region.y + '%';
+    _snapPreviewEl.style.width  = region.w + '%';
+    _snapPreviewEl.style.height = region.h + '%';
+
+    var sceneEl = getSceneContainer();
+    if (sceneEl && !_snapPreviewEl.parentNode) {
+      sceneEl.appendChild(_snapPreviewEl);
+    }
+  }
+
+  function hideSnapPreview() {
+    if (_snapPreviewEl && _snapPreviewEl.parentNode) {
+      _snapPreviewEl.parentNode.removeChild(_snapPreviewEl);
+    }
+    _activeSnap = null;
+  }
+
+  function getSceneContainer() {
+    if (!_containerEl) return null;
+    return _containerEl.classList.contains('ds-scene-container')
+      ? _containerEl
+      : _containerEl.querySelector('.ds-scene-container');
+  }
+
   function toggleGrid() {
     _gridVisible = !_gridVisible;
     refreshOverlay();
@@ -561,10 +691,7 @@
   function refreshOverlay() {
     if (!_containerEl) return;
 
-    // Find or create grid overlay
-    var sceneEl = _containerEl.classList.contains('ds-scene-container')
-      ? _containerEl
-      : _containerEl.querySelector('.ds-scene-container');
+    var sceneEl = getSceneContainer();
     if (!sceneEl) return;
 
     var existing = sceneEl.querySelector('.ds-grid-overlay');
@@ -586,11 +713,7 @@
   // ── Helpers ────────────────────────────────────────────────
 
   function getCanvasRect() {
-    if (!_containerEl) return null;
-    // Container may BE the scene container or contain one as a child
-    var sceneEl = _containerEl.classList.contains('ds-scene-container')
-      ? _containerEl
-      : _containerEl.querySelector('.ds-scene-container');
+    var sceneEl = getSceneContainer();
     return sceneEl ? sceneEl.getBoundingClientRect() : null;
   }
 
