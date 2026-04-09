@@ -2798,17 +2798,6 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Preview button — switch to Writer workspace (story preview in right panel)
-    var btnPreview = document.getElementById('btn-preview');
-    if (btnPreview) {
-      btnPreview.addEventListener('click', function () {
-        if (window.workspace) {
-          window.workspace.switchTo('writer');
-        } else {
-          openPreview();
-        }
-      });
-    }
     // Refresh from cloud button
     var btnRefresh = document.getElementById('btn-refresh');
     if (btnRefresh) {
@@ -8427,8 +8416,7 @@ console.log('[TellStory] editor.js v4 loaded');
         if (varsTab) varsTab.click();
         break;
       case 'preview':
-        var btnPreview = document.getElementById('btn-preview');
-        if (btnPreview) btnPreview.click();
+        if (window.workspace) window.workspace.switchTo('writer');
         break;
       case 'fix_orphans':
       case 'fix_dead_ends':
