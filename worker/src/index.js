@@ -43,6 +43,16 @@ export default {
         return json({ status: 'ok', timestamp: Date.now() }, corsHeaders);
       }
 
+      // GET /api/platform/catalog — serve platform asset catalog (public, cached)
+      if (method === 'GET' && path === '/api/platform/catalog') {
+        return handlePlatformCatalog(env, corsHeaders);
+      }
+
+      // GET /api/platform/asset/:id — serve platform asset binary (public, cached)
+      if (method === 'GET' && path.startsWith('/api/platform/asset/')) {
+        return handlePlatformAsset(env, corsHeaders, path);
+      }
+
       // POST /api/upload — get upload URL
       if (method === 'POST' && path === '/api/upload') {
         return handleUpload(request, env, corsHeaders);
@@ -183,6 +193,40 @@ async function handleDeleteAsset(request, env, corsHeaders, path) {
 
   await env.ASSETS_BUCKET.delete(`${uid}/${hash}`);
   return json({ ok: true }, corsHeaders);
+}
+
+// ── Platform Catalog (public, no auth) ─────────────────────
+
+async function handlePlatformCatalog(env, corsHeaders) {
+  const object = await env.ASSETS_BUCKET.get('platform/catalog.json');
+  if (!object) {
+    return json({ error: 'Platform catalog not found' }, corsHeaders, 404);
+  }
+
+  const headers = new Headers(corsHeaders);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Cache-Control', 'public, max-age=300'); // 5 min cache
+
+  return new Response(object.body, { status: 200, headers });
+}
+
+async function handlePlatformAsset(env, corsHeaders, path) {
+  const assetId = path.replace('/api/platform/asset/', '');
+  if (!assetId) {
+    return json({ error: 'Missing asset ID' }, corsHeaders, 400);
+  }
+
+  const object = await env.ASSETS_BUCKET.get(`platform/assets/${assetId}`);
+  if (!object) {
+    return json({ error: 'Platform asset not found' }, corsHeaders, 404);
+  }
+
+  const headers = new Headers(corsHeaders);
+  headers.set('Content-Type', object.httpMetadata?.contentType || 'application/octet-stream');
+  headers.set('Cache-Control', 'public, max-age=86400, immutable');
+  headers.set('ETag', `"${assetId}"`);
+
+  return new Response(object.body, { status: 200, headers });
 }
 
 // ── Firebase Token Verification ─────────────────────────────
