@@ -841,9 +841,14 @@ console.log('[TellStory] graph.js v3 loaded');
         clearTimeout(tooltipTimer);
         var node = evt.target;
         var preview = node.data('contentPreview') || node.id();
+        var nodeType = node.data('type');
+        var regEntry = window.TSCore && window.TSCore.KNOT_TYPE_REGISTRY && nodeType
+          ? window.TSCore.KNOT_TYPE_REGISTRY[nodeType] : null;
+        var typeHint = regEntry && regEntry.description
+          ? '[' + regEntry.displayName + '] ' : '';
         var renderedPos = node.renderedPosition();
         var containerRect = container.getBoundingClientRect();
-        showTooltip(preview, containerRect.left + renderedPos.x, containerRect.top + renderedPos.y);
+        showTooltip(typeHint + preview, containerRect.left + renderedPos.x, containerRect.top + renderedPos.y);
         // Safety: auto-hide after 4 seconds in case mouseout doesn't fire
         tooltipTimer = setTimeout(hideTooltip, 4000);
       });

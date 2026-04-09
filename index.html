@@ -513,6 +513,7 @@
           </div>
           <div class="inspector-meta-row">
             <span id="inspector-line" class="inspector-line"></span>
+            <span id="inspector-word-count" class="inspector-meta-text"></span>
           </div>
           <details class="inspector-details" id="inspector-metadata-details" open>
             <summary class="inspector-summary">Metadata</summary>
@@ -537,12 +538,70 @@
                 <label class="form-label-inline">Mood</label>
                 <input type="text" id="inspector-mood" class="form-input form-input-sm" placeholder="e.g. tense, hopeful...">
                 <label class="form-label-inline">Media</label>
-                <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="Image/audio URL...">
+                <input type="text" id="inspector-media" class="form-input form-input-sm" placeholder="(reserved — not yet used)">
+                <label class="form-label-inline">Location</label>
+                <div class="cascading-field-row">
+                  <input type="text" id="inspector-location" class="form-input form-input-sm" placeholder="e.g. forest, castle...">
+                  <span class="inherited-hint" id="inspector-location-hint" hidden>from chapter</span>
+                </div>
+                <label class="form-label-inline">Background</label>
+                <div class="cascading-field-row">
+                  <input type="text" id="inspector-background" class="form-input form-input-sm" placeholder="Color hex or asset ref...">
+                  <span class="inherited-hint" id="inspector-background-hint" hidden>from chapter</span>
+                </div>
+                <label class="form-label-inline">Music</label>
+                <div class="cascading-field-row">
+                  <input type="text" id="inspector-music" class="form-input form-input-sm" placeholder="Track name...">
+                  <span class="inherited-hint" id="inspector-music-hint" hidden>from chapter</span>
+                </div>
+                <label class="form-label-inline">Day</label>
+                <div class="cascading-field-row">
+                  <input type="text" id="inspector-day" class="form-input form-input-sm" placeholder="e.g. 1, Night...">
+                  <span class="inherited-hint" id="inspector-day-hint" hidden>from chapter</span>
+                </div>
+                <label class="form-label-inline">Layout</label>
+                <input type="text" id="inspector-layout" class="form-input form-input-sm" placeholder="e.g. split, fullscreen...">
               </div>
             </details>
             <div class="inspector-paths-row">
               <button class="btn btn-small btn-secondary" id="btn-show-paths">Show Reachable Paths</button>
               <button class="btn btn-small btn-secondary" id="btn-clear-paths">Clear</button>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-content-details" open>
+            <summary class="inspector-summary">Content</summary>
+            <div class="inspector-section">
+              <pre id="inspector-content" class="inspector-content-preview"></pre>
+              <button id="inspector-expand" class="btn btn-link btn-xs" hidden>Show more</button>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-choices-details" open>
+            <summary class="inspector-summary">Choices <span id="inspector-choice-count" class="badge"></span></summary>
+            <div class="inspector-section" id="inspector-choices-section">
+              <ul id="inspector-choices" class="choice-list"></ul>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-vars-set-details">
+            <summary class="inspector-summary">Variables Set</summary>
+            <div class="inspector-section" id="inspector-vars-set-section">
+              <ul id="inspector-vars-set" class="var-list"></ul>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-vars-read-details">
+            <summary class="inspector-summary">Variables Read</summary>
+            <div class="inspector-section" id="inspector-vars-read-section">
+              <ul id="inspector-vars-read" class="var-list"></ul>
+            </div>
+          </details>
+          <details class="inspector-details" id="inspector-tags-details" open>
+            <summary class="inspector-summary">Tags</summary>
+            <div class="inspector-section" id="inspector-tags-section">
+              <div id="inspector-tags" class="tag-chip-container"></div>
+              <div class="tag-add-row">
+                <input type="text" id="inspector-tag-input" class="form-input form-input-sm"
+                       placeholder="Add tag (e.g. DECISION, SUBPLOT...)" list="inspector-tag-suggestions">
+                <datalist id="inspector-tag-suggestions"></datalist>
+              </div>
             </div>
           </details>
           <details class="inspector-details" id="inspector-connections-details">
