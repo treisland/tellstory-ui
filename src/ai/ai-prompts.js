@@ -791,30 +791,34 @@
             'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
             existingNote + '\n\n' +
             'Write ALL missing scenes: ' + ctx.danglingTargets.join(', ') + '.\n\n' +
-            'Rules:\n' +
-            '- Each knot MUST use the exact name from the list above.\n' +
+            'CRITICAL RULES \u2014 read carefully:\n' +
+            '- Each knot MUST use the exact name from the list above. Do NOT invent new knot names.\n' +
             '- Include # TYPE tag and prose.\n' +
-            '- End each scene with -> END (the author will add choices later using the editor).\n' +
-            '- Do NOT add choices to these scenes \u2014 just write the narrative and end with -> END.' + (ctx.typeHint || '') + '\n' +
+            '- Every scene MUST end with -> END on its own line. Nothing after it.\n' +
+            '- Do NOT add choices (* or +) to these scenes. No choices at all. Just prose and -> END.\n' +
+            '- Do NOT create diverts to scenes that don\'t exist. Every -> target must be END.\n' +
+            '- Do NOT modify or re-output "' + ctx.knotName + '". Only output the missing scenes.' + (ctx.typeHint || '') + '\n' +
             '- Match the tone and style of the existing story.\n' +
             '- Return ONLY the ```ink code block.';
         }
 
         // No dangling targets — write a new continuation scene
-        return 'Continue the story from scene "' + ctx.knotName + '". Write the next scene.\n\n' +
+        return 'Continue the story from scene "' + ctx.knotName + '". Write ONE new scene.\n\n' +
           'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
           existingNote + '\n\n' +
           'IMPORTANT: Return TWO things in a single ```ink code block:\n' +
           '1. The UPDATED version of "' + ctx.knotName + '" with a new choice or divert added that connects to your new scene.\n' +
-          '2. The NEW scene with narrative prose.\n\n' +
-          'Rules:\n' +
+          '2. Exactly ONE new scene with narrative prose.\n\n' +
+          'CRITICAL RULES \u2014 read carefully:\n' +
           '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice/divert.\n' +
           '- The new scene needs === header, # TYPE tag, and narrative prose.\n' +
-          '- End the new scene with -> END (the author will add choices later).\n' +
-          '- Do NOT add choices to the new scene \u2014 just write the narrative and end with -> END.\n' +
+          '- The new scene MUST end with -> END on its own line. Nothing after it.\n' +
+          '- Do NOT add choices (* or +) to the new scene. No choices at all. Just prose and -> END.\n' +
+          '- Do NOT create diverts to scenes that don\'t exist. Every -> target must either be an existing scene or END.\n' +
+          '- Only output TWO knots total: the updated "' + ctx.knotName + '" and ONE new knot.\n' +
           '- Use snake_case name that describes the scene.' + (ctx.typeHint || '') + '\n' +
           '- Match the tone and style of the existing story.\n' +
-          '- Return ONLY the ```ink code block with both knots.';
+          '- Return ONLY the ```ink code block.';
       }
     },
 
