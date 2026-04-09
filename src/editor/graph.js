@@ -390,15 +390,13 @@ console.log('[TellStory] graph.js v3 loaded');
       {
         selector: 'node:selected',
         style: {
-          'border-width': 3,
-          'border-color': EDGE_SELECTED_COLOR,
+          'border-width': 4,
+          'border-color': '#ffffff',
           'border-opacity': 1,
           'z-index': 20,
-          'shadow-blur': 12,
-          'shadow-color': EDGE_SELECTED_COLOR,
-          'shadow-opacity': 0.6,
-          'shadow-offset-x': 0,
-          'shadow-offset-y': 0
+          'overlay-color': EDGE_SELECTED_COLOR,
+          'overlay-padding': 6,
+          'overlay-opacity': 0.25
         }
       },
       {
