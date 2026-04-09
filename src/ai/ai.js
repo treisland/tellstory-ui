@@ -130,6 +130,63 @@
     return conv.messages.slice(-(count || 10));
   }
 
+  // Archive the current conversation as a named session, then clear it
+  function archiveConversation(storyName) {
+    var conv = getConversationCache(storyName);
+    if (!conv.messages || conv.messages.length === 0) {
+      return Promise.resolve(null);
+    }
+
+    // Build a title from the first user message
+    var title = 'Chat';
+    for (var i = 0; i < conv.messages.length; i++) {
+      if (conv.messages[i].role === 'user') {
+        var text = conv.messages[i].content || '';
+        title = text.length > 60 ? text.substring(0, 57) + '...' : text;
+        break;
+      }
+    }
+
+    var session = {
+      id: storyName + '_' + Date.now(),
+      storyName: storyName,
+      title: title,
+      messages: conv.messages.slice(),
+      summary: conv.summary,
+      messageCount: conv.messages.length,
+      createdAt: conv.messages.length > 0 ? (conv.messages[0].timestamp || Date.now()) : Date.now(),
+      archivedAt: Date.now()
+    };
+
+    return window.aiStore.saveChatSession(session).then(function () {
+      clearConversation(storyName);
+      return session;
+    });
+  }
+
+  // Restore an archived session as the active conversation
+  function restoreSession(storyName, sessionId) {
+    return window.aiStore.getChatSessions(storyName).then(function (sessions) {
+      var session = null;
+      for (var i = 0; i < sessions.length; i++) {
+        if (sessions[i].id === sessionId) { session = sessions[i]; break; }
+      }
+      if (!session) return null;
+
+      conversations[storyName] = {
+        messages: session.messages || [],
+        summary: session.summary || ''
+      };
+      // Persist as active conversation
+      return window.aiStore.saveConversation(storyName, {
+        messages: session.messages || [],
+        summary: session.summary || ''
+      }).then(function () {
+        return session;
+      });
+    });
+  }
+
   // ── Story Lore ──────────────────────────────────────────
 
   // ── Local Extraction Helpers ────────────────────────────
@@ -598,6 +655,8 @@
     loadConversation: loadConversation,
     clearConversation: clearConversation,
     getRecentMessages: getRecentMessages,
+    archiveConversation: archiveConversation,
+    restoreSession: restoreSession,
 
     // Story lore
     autoExtractLore: autoExtractLore,

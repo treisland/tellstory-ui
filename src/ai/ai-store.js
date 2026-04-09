@@ -5,11 +5,12 @@
   'use strict';
 
   var DB_NAME = 'tellstory-ai';
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
   var db = null;
 
   var STORES = {
     conversations: 'conversations',
+    chatSessions: 'chatSessions',
     storyBibles: 'storyBibles',
     decisionLog: 'decisionLog',
     settings: 'settings',
@@ -46,6 +47,10 @@
         var d = e.target.result;
         if (!d.objectStoreNames.contains(STORES.conversations)) {
           d.createObjectStore(STORES.conversations, { keyPath: 'storyName' });
+        }
+        if (!d.objectStoreNames.contains(STORES.chatSessions)) {
+          var cs = d.createObjectStore(STORES.chatSessions, { keyPath: 'id' });
+          cs.createIndex('storyName', 'storyName', { unique: false });
         }
         if (!d.objectStoreNames.contains(STORES.storyBibles)) {
           d.createObjectStore(STORES.storyBibles, { keyPath: 'storyName' });
@@ -143,6 +148,20 @@
     return put(STORES.conversations, data);
   }
 
+  // ── Chat Sessions ────────────────────────────────────────
+
+  function saveChatSession(session) {
+    return put(STORES.chatSessions, session);
+  }
+
+  function getChatSessions(storyName) {
+    return getAll(STORES.chatSessions, 'storyName', storyName);
+  }
+
+  function deleteChatSession(sessionId) {
+    return del(STORES.chatSessions, sessionId);
+  }
+
   // ── Story Lore ───────────────────────────────────────────
 
   function getLore(storyName) {
@@ -217,6 +236,9 @@
     open: open,
     getConversation: getConversation,
     saveConversation: saveConversation,
+    saveChatSession: saveChatSession,
+    getChatSessions: getChatSessions,
+    deleteChatSession: deleteChatSession,
     getLore: getLore,
     saveLore: saveLore,
     getSettings: getSettings,
