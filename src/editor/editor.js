@@ -4688,6 +4688,17 @@ console.log('[TellStory] editor.js v4 loaded');
     var selectedBefore = preserveSelection || state.selectedKnot;
     rebuildSource();
 
+    // Ensure entry divert exists if source has knots but no top-level divert
+    var hasTopDivert = /^\s*->\s*\w+/m.test(state.rawSource);
+    if (!hasTopDivert) {
+      var firstHeaderMatch = state.rawSource.match(/^===\s*(\w+)\s*===/m);
+      if (firstHeaderMatch) {
+        var entryKnot = firstHeaderMatch[1];
+        var headerIdx = firstHeaderMatch.index;
+        state.rawSource = state.rawSource.substring(0, headerIdx) + '-> ' + entryKnot + '\n\n' + state.rawSource.substring(headerIdx);
+      }
+    }
+
     // Re-parse
     if (typeof window.parseInk === 'function') {
       state.parsedData = window.parseInk(state.rawSource);
@@ -6905,6 +6916,15 @@ console.log('[TellStory] editor.js v4 loaded');
     var newSource = lines.join('\n');
 
     pushUndo('insert knot "' + name + '"');
+
+    // If this is the first knot on an empty graph, add the entry divert
+    var existingKnots = state.parsedData.knots ? Object.keys(state.parsedData.knots) : [];
+    if (existingKnots.length === 0) {
+      var hasTopDivert = /^\s*->\s*\w+/m.test(state.rawSource);
+      if (!hasTopDivert) {
+        state.rawSource = '-> ' + name + '\n\n' + state.rawSource.trimStart();
+      }
+    }
 
     if (afterKnot && state.parsedData.knots[afterKnot]) {
       // Connect source knot to the new knot
