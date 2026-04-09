@@ -275,7 +275,7 @@ console.log('[TellStory] graph.js v3 loaded');
             return chars.map(function (c) { return pmap[c]; }).filter(Boolean);
           })()
         },
-        position: manualPositions[name] || undefined
+        position: undefined
       });
     });
 
@@ -779,22 +779,18 @@ console.log('[TellStory] graph.js v3 loaded');
 
     try {
       // Create Cytoscape instance
-      // Determine layout: use saved positions if most nodes have them
+      // Check if we have any saved positions to restore after layout
+      var hasSavedPositions = false;
       var nodeNames = data && data.knots ? Object.keys(data.knots) : [];
-      var savedCount = 0;
       for (var ni = 0; ni < nodeNames.length; ni++) {
-        if (manualPositions[nodeNames[ni]]) savedCount++;
+        if (manualPositions[nodeNames[ni]]) { hasSavedPositions = true; break; }
       }
-      var useSavedPositions = savedCount > 0 && savedCount >= nodeNames.length * 0.5;
-      var layoutOpts = useSavedPositions
-        ? { name: 'preset', fit: !isRerender }
-        : getLayoutOptions(currentLayout, isRerender ? { noFit: true } : null);
 
       cy = cytoscape({
         container: container,
         elements: elements,
         style: getStylesheet(),
-        layout: layoutOpts,
+        layout: getLayoutOptions(currentLayout, isRerender ? { noFit: true } : null),
         minZoom: 0.1,
         maxZoom: 4,
         wheelSensitivity: 0.3,
@@ -802,6 +798,14 @@ console.log('[TellStory] graph.js v3 loaded');
         selectionType: 'additive',
         clickThreshold: 8
       });
+
+      // Restore saved positions after layout completes
+      if (hasSavedPositions) {
+        cy.nodes().forEach(function (node) {
+          var pos = manualPositions[node.id()];
+          if (pos) node.position(pos);
+        });
+      }
 
       // Apply hidden types
       applyTypeFilter();
