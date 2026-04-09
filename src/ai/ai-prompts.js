@@ -502,21 +502,19 @@
         var ext = tryExternalPrompt('continue_story', ctx);
         if (ext) return appendStructuralContext(ext, ctx);
 
-        var prompt = 'Continue the story from scene "' + ctx.knotName + '". Write the next 2-3 scenes that advance the narrative.\n\n' +
+        var prompt = 'Continue the story from scene "' + ctx.knotName + '".\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'Return your response in a single ```ink code block containing:\n' +
-          '1. The UPDATED version of "' + ctx.knotName + '" with a choice or divert connecting to your new scenes.\n' +
-          '2. The 2-3 NEW scenes that continue the story.\n\n' +
-          'CRITICAL RULES \u2014 read carefully:\n' +
-          '- You MUST include the updated "' + ctx.knotName + '" with a connection (choice or divert) to the first new scene.\n' +
-          '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice or divert.\n' +
-          '- Each new scene needs === header, # TYPE tag, and at least 3-4 lines of narrative prose.\n' +
-          '- New scenes MUST have choices (* or +) leading to other scenes \u2014 do NOT end every scene with -> END.\n' +
-          '- Only the FINAL scene in a branch may end with -> END. All other scenes need choices to continue the story.\n' +
-          '- Do NOT create one-liner placeholder scenes. Write real narrative content with atmosphere and detail.\n' +
-          '- Do NOT create diverts to scenes that don\'t exist. Every -> target must be a scene you define, an existing scene, or END.\n' +
-          '- Do NOT create a "start" knot. The story entry point is "' + ctx.knotName + '".\n' +
-          '- Use snake_case names that describe the scene.';
+          'You MUST return a single ```ink code block with EXACTLY this structure:\n\n' +
+          '1. FIRST: The updated "' + ctx.knotName + '" \u2014 keep all existing prose, add a choice or divert to connect to scene #2.\n' +
+          '2. THEN: A middle scene with 3-4 lines of prose and 2 choices leading to scene #3 or the ending.\n' +
+          '3. LAST: A final scene with 3-4 lines of prose ending with -> END.\n\n' +
+          'TOTAL: Exactly 3 knots. No more, no less.\n\n' +
+          'ZERO TOLERANCE RULES:\n' +
+          '- Every * [...] -> target and every -> target MUST point to a knot that exists in your response or an existing knot. NO EXCEPTIONS. If you write -> foo, then === foo === must exist.\n' +
+          '- The first knot MUST be "' + ctx.knotName + '" updated with a connection to the second knot.\n' +
+          '- Do NOT create a knot named "start". The entry point is "' + ctx.knotName + '".\n' +
+          '- Do NOT leave any scene without an exit.\n' +
+          '- Write 3-4 lines of real narrative prose per scene. No one-liners.';
         return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
