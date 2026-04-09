@@ -1185,13 +1185,21 @@
     html += '</div>';
 
     // ── Scene Widget List ──
+    // Always show a "Scene" entry at top for accessing scene-level settings
+    var sceneSelected = !state.selectedWidget;
+    html += '<div class="ds-widget-list">';
+    html += '<div class="ds-widget-list-item ds-scene-list-item' + (sceneSelected ? ' selected' : '') + '" data-widget-id="__scene__" style="padding-left:6px">' +
+      '<span class="ds-widget-icon">&#127912;</span>' +
+      '<span class="ds-widget-name">Scene</span>' +
+      '<span class="ds-widget-binding">background, typography</span>' +
+      '</div>';
+
     if (!scene || !scene.widgets || scene.widgets.length === 0) {
       html += '<div class="ds-widget-empty">' +
         '<p>No widgets in scene. Drag a type above onto the canvas, or apply a template.</p>' +
         '</div>';
     } else {
-      html += '<div class="ds-widget-list">';
-      html += '<div class="ds-widget-list-header"><span>Scene Widgets (' + scene.widgets.length + ')</span></div>';
+      html += '<div class="ds-widget-list-header"><span>Widgets (' + scene.widgets.length + ')</span></div>';
 
       // Build hierarchical list: root widgets first, then children indented
       var rootWidgets = scene.widgets.filter(function (w) { return !w.parentId; });
@@ -1232,8 +1240,8 @@
       }
 
       rootWidgets.forEach(function (w) { renderWidgetItem(w, 0); });
-      html += '</div>';
     }
+    html += '</div>';
 
     dom.widgetPanel.innerHTML = html;
 
@@ -1275,7 +1283,11 @@
     for (var i = 0; i < items.length; i++) {
       items[i].addEventListener('click', function () {
         var widgetId = this.dataset.widgetId;
-        selectWidget(widgetId);
+        if (widgetId === '__scene__') {
+          selectWidget(null);
+        } else {
+          selectWidget(widgetId);
+        }
       });
     }
 
