@@ -7,6 +7,7 @@
   'use strict';
 
   var PATTERN_CATEGORIES = [
+    { id: 'basics', name: 'Basics', icon: '\u2B50' },
     { id: 'dialogue', name: 'Dialogue', icon: '\uD83D\uDCAC' },
     { id: 'gate', name: 'Gates & Conditions', icon: '\uD83D\uDD12' },
     { id: 'investigation', name: 'Investigation', icon: '\uD83D\uDD0D' },
@@ -17,10 +18,107 @@
 
   var PATTERNS = [
     {
+      id: 'simple_choice',
+      category: 'basics',
+      name: 'Simple Choice',
+      description: 'A scene with two choices that lead to different outcomes.',
+      teaches: 'choices, diverts',
+      difficulty: 'beginner',
+      variables: [],
+      source: function (prefix) {
+        return [
+          '=== ' + prefix + '_scene ===',
+          '# TYPE: decision',
+          '# DISPLAY_NAME: A Decision',
+          'You come to a fork in the road. The left path is overgrown. The right path is well-worn.',
+          '',
+          '* [Take the left path] The branches part as you push through. It\'s quiet here.',
+          '  -> ' + prefix + '_outcome_a',
+          '* [Take the right path] Your footsteps crunch on the gravel. A familiar route.',
+          '  -> ' + prefix + '_outcome_b',
+          '',
+          '=== ' + prefix + '_outcome_a ===',
+          '# TYPE: plot',
+          '# DISPLAY_NAME: Left Path',
+          'You discover a hidden stream. The water is crystal clear.',
+          '',
+          '* [Continue] -> END',
+          '',
+          '=== ' + prefix + '_outcome_b ===',
+          '# TYPE: plot',
+          '# DISPLAY_NAME: Right Path',
+          'The path leads to a small village. Smoke rises from a chimney.',
+          '',
+          '* [Continue] -> END'
+        ].join('\n');
+      }
+    },
+    {
+      id: 'simple_variable',
+      category: 'basics',
+      name: 'Simple Variable',
+      description: 'Track a choice with a variable, then check it later to change the story.',
+      teaches: 'variables, conditions',
+      difficulty: 'beginner',
+      variables: ['VAR has_item = false'],
+      source: function (prefix) {
+        return [
+          '=== ' + prefix + '_find ===',
+          '# TYPE: exploration',
+          '# DISPLAY_NAME: Discovery',
+          'You notice something on the ground.',
+          '',
+          '* [Pick it up]',
+          '  ~ has_item = true',
+          '  You take it with you. Might come in handy.',
+          '  -> ' + prefix + '_use',
+          '* [Leave it] No need to carry extra weight.',
+          '  -> ' + prefix + '_use',
+          '',
+          '=== ' + prefix + '_use ===',
+          '# TYPE: gate',
+          '# DISPLAY_NAME: The Obstacle',
+          'A fallen tree blocks the path.',
+          '',
+          '* {has_item} [Use the item to clear the way] It works! The path is open.',
+          '  -> END',
+          '* [Climb over the tree] It takes some effort, but you make it.',
+          '  -> END'
+        ].join('\n');
+      }
+    },
+    {
+      id: 'sticky_hub',
+      category: 'basics',
+      name: 'Revisitable Scene',
+      description: 'A scene the reader can return to with choices that persist. Uses + (sticky) instead of * (once-only).',
+      teaches: 'sticky choices, scene loops',
+      difficulty: 'beginner',
+      variables: [],
+      source: function (prefix) {
+        return [
+          '=== ' + prefix + '_room ===',
+          '# TYPE: hub',
+          '# DISPLAY_NAME: The Room',
+          'You\'re in a cozy room. A fire crackles in the hearth.',
+          '',
+          '// + makes sticky choices — they stay available when the reader returns.',
+          '// * choices disappear after being picked once.',
+          '+ [Sit by the fire] The warmth is comforting. You rest for a moment.',
+          '  -> ' + prefix + '_room',
+          '+ [Look out the window] Rain streaks across the glass. The storm continues.',
+          '  -> ' + prefix + '_room',
+          '+ [Leave the room] You step out into the hallway.',
+          '  -> END'
+        ].join('\n');
+      }
+    },
+    {
       id: 'conversation_trust',
       category: 'dialogue',
       name: 'Trust Conversation',
       description: 'A dialogue where reader choices affect a trust variable.',
+      teaches: 'variable tracking, conditional text',
       difficulty: 'intermediate',
       variables: ['VAR speaker_trust = 0'],
       source: function (prefix) {
@@ -56,6 +154,7 @@
       category: 'dialogue',
       name: 'Interrogation',
       description: 'Question a suspect — press hard or go easy to get different information.',
+      teaches: 'nested choices, conditional state',
       difficulty: 'intermediate',
       variables: ['VAR got_confession = false'],
       source: function (prefix) {
@@ -96,6 +195,7 @@
       category: 'gate',
       name: 'Simple Item Gate',
       description: 'Block a path until the reader has a specific item.',
+      teaches: 'conditional choices, gating',
       difficulty: 'beginner',
       variables: ['VAR has_key = false'],
       source: function (prefix) {
@@ -124,6 +224,7 @@
       category: 'gate',
       name: 'Multi-Condition Gate',
       description: 'A gate that checks multiple variables before allowing passage.',
+      teaches: 'multiple conditions, alternative paths',
       difficulty: 'advanced',
       variables: ['VAR has_badge = false', 'VAR knows_password = false', 'VAR guard_bribed = false'],
       source: function (prefix) {
@@ -155,6 +256,7 @@
       category: 'investigation',
       name: 'Clue Search',
       description: 'Search a location to find clues — each discovery is tracked.',
+      teaches: 'sticky choices, counters, gated exit',
       difficulty: 'intermediate',
       variables: ['VAR clues_found = 0'],
       source: function (prefix) {
@@ -186,6 +288,7 @@
       category: 'hub',
       name: 'Shop / Store',
       description: 'A shop where the reader can buy items using a money variable.',
+      teaches: 'economy system, sticky hub, inventory',
       difficulty: 'intermediate',
       variables: ['VAR money = 10', 'VAR has_potion = false', 'VAR has_rope = false'],
       source: function (prefix) {
@@ -217,6 +320,7 @@
       category: 'hub',
       name: 'Location Hub',
       description: 'A central location with multiple explorable directions.',
+      teaches: 'hub structure, return loops',
       difficulty: 'beginner',
       variables: [],
       source: function (prefix) {
@@ -258,6 +362,7 @@
       category: 'action',
       name: 'Chase Scene',
       description: 'A timed escape with quick decisions — wrong turns lead to capture.',
+      teaches: 'branching outcomes, pacing',
       difficulty: 'intermediate',
       variables: [],
       source: function (prefix) {
@@ -306,6 +411,7 @@
       category: 'ending',
       name: 'Multiple Endings',
       description: 'A convergence point that leads to different endings based on variables.',
+      teaches: 'variable gates, convergence',
       difficulty: 'intermediate',
       variables: ['VAR karma = 0'],
       source: function (prefix) {
@@ -347,6 +453,7 @@
       category: 'ending',
       name: 'Variable Recap Epilogue',
       description: 'An ending that summarizes what the reader did using conditional text.',
+      teaches: 'conditional text, story recap',
       difficulty: 'advanced',
       variables: ['VAR saved_friend = false', 'VAR found_treasure = false', 'VAR defeated_villain = false'],
       source: function (prefix) {

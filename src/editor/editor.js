@@ -24,6 +24,63 @@ console.log('[TellStory] editor.js v4 loaded');
       stats: { scenes: 0, variables: 0, choices: 0, endings: 0 },
       source: ''
     },
+    first_story: {
+      name: 'My First Story',
+      description: 'A gentle introduction — learn choices, diverts, and variables in 4 short scenes.',
+      difficulty: 'beginner',
+      features: ['choices', 'variables', 'endings'],
+      stats: { scenes: 4, variables: 1, choices: 4, endings: 2 },
+      source: [
+        '// My First Story — a simple interactive tale.',
+        '// Lines starting with // are comments. They won\'t appear in the story.',
+        '',
+        '// Variables track the reader\'s decisions.',
+        'VAR picked_up_lantern = false',
+        '',
+        '// The -> arrow sends the reader to a knot (scene).',
+        '-> forest_path',
+        '',
+        '// === marks the start of a knot. Every scene needs one.',
+        '=== forest_path ===',
+        '# TYPE: intro',
+        '# DISPLAY_NAME: The Forest Path',
+        'You stand on a narrow path through the woods. Evening light filters through the branches.',
+        '',
+        'An old lantern sits on a tree stump.',
+        '',
+        '// Lines starting with * are choices the reader can pick.',
+        '// The text in [ ] is what the reader sees; the rest appears after they choose.',
+        '* [Pick up the lantern] You take the lantern. It still has oil inside.',
+        '  ~ picked_up_lantern = true',
+        '  -> the_clearing',
+        '* [Leave it behind] You walk past the lantern. You won\'t need it — probably.',
+        '  -> the_clearing',
+        '',
+        '=== the_clearing ===',
+        '# TYPE: decision',
+        '# DISPLAY_NAME: The Clearing',
+        'The path opens into a moonlit clearing. Two trails lead onward.',
+        '',
+        '// {condition} makes a choice appear only when the condition is true.',
+        '* {picked_up_lantern} [Take the dark trail (use lantern)] The lantern lights the way through the shadows. -> ending_light',
+        '* [Take the bright trail] Moonlight guides your steps along the easy path. -> ending_moonlit',
+        '',
+        '=== ending_light ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: The Lantern\'s Glow',
+        'The lantern reveals a hidden garden full of glowing flowers. You found the secret of the forest.',
+        '',
+        '// -> END finishes the story.',
+        '-> END',
+        '',
+        '=== ending_moonlit ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Moonlit Path',
+        'The bright trail leads to a quiet lake. The moon reflects perfectly on the still water. A peaceful end to the walk.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
     mystery: {
       name: 'Mystery Investigation',
       description: 'A short mystery with clues, suspects, and two endings.',
@@ -1475,6 +1532,105 @@ console.log('[TellStory] editor.js v4 loaded');
         '# TYPE: ending',
         '# DISPLAY_NAME: Escape',
         'The loop is broken. Freedom at last.',
+        '',
+        '-> END'
+      ].join('\n')
+    },
+    three_act: {
+      name: 'Three-Act Structure',
+      description: 'Classic Setup / Confrontation / Resolution arc using chapters. Scenes inherit metadata from their act.',
+      difficulty: 'intermediate',
+      icon: '\uD83C\uDFAD',
+      source: [
+        'VAR tension = 0',
+        '',
+        '-> act_1',
+        '',
+        '// ─── ACT 1: SETUP ───────────────────────────────',
+        '=== act_1 ===',
+        '# CHAPTER: Act 1 — Setup',
+        '# MOOD: calm',
+        '-> opening',
+        '',
+        '=== opening ===',
+        '# TYPE: intro',
+        '# DISPLAY_NAME: Opening',
+        'Introduce the protagonist and their ordinary world. What is normal life like?',
+        '',
+        '* [Continue] -> inciting_incident',
+        '',
+        '=== inciting_incident ===',
+        '# TYPE: decision',
+        '# DISPLAY_NAME: Inciting Incident',
+        '~ tension = tension + 1',
+        'Something disrupts the status quo. The protagonist is forced to act.',
+        '',
+        '* [Accept the call] -> rising_action',
+        '* [Refuse the call] -> reluctant_hero',
+        '',
+        '=== reluctant_hero ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Reluctant Hero',
+        'The protagonist resists — but circumstances push them forward anyway.',
+        '',
+        '* [Give in] -> rising_action',
+        '',
+        '// ─── ACT 2: CONFRONTATION ────────────────────────',
+        '=== act_2 ===',
+        '# CHAPTER: Act 2 — Confrontation',
+        '# MOOD: tense',
+        '-> rising_action',
+        '',
+        '=== rising_action ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Rising Action',
+        '~ tension = tension + 1',
+        'The protagonist enters unfamiliar territory. New allies and enemies appear.',
+        '',
+        '* [Push forward] -> midpoint',
+        '',
+        '=== midpoint ===',
+        '# TYPE: decision',
+        '# DISPLAY_NAME: Midpoint',
+        '~ tension = tension + 1',
+        'A revelation changes everything. The stakes are raised.',
+        '',
+        '* [Double down] -> crisis',
+        '* [Change approach] -> crisis',
+        '',
+        '=== crisis ===',
+        '# TYPE: plot',
+        '# DISPLAY_NAME: Crisis',
+        '~ tension = tension + 1',
+        'Everything falls apart. The protagonist hits their lowest point.',
+        '',
+        '* [Find resolve] -> climax',
+        '',
+        '// ─── ACT 3: RESOLUTION ──────────────────────────',
+        '=== act_3 ===',
+        '# CHAPTER: Act 3 — Resolution',
+        '# MOOD: dramatic',
+        '-> climax',
+        '',
+        '=== climax ===',
+        '# TYPE: decision',
+        '# DISPLAY_NAME: Climax',
+        'The final confrontation. Everything the protagonist has learned is tested.',
+        '',
+        '* [Face the challenge head-on] -> ending_triumph',
+        '* [Make a sacrifice] -> ending_bittersweet',
+        '',
+        '=== ending_triumph ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Triumph',
+        'The protagonist overcomes the challenge. The world is changed — and so are they.',
+        '',
+        '-> END',
+        '',
+        '=== ending_bittersweet ===',
+        '# TYPE: ending',
+        '# DISPLAY_NAME: Bittersweet',
+        'Victory comes at a cost. Something is gained, but something is lost forever.',
         '',
         '-> END'
       ].join('\n')
@@ -2967,10 +3123,16 @@ console.log('[TellStory] editor.js v4 loaded');
     var difficultyColors = { beginner: '#50C878', intermediate: '#F5A623', advanced: '#E74C3C' };
     var difficultyLabels = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
 
-    Object.keys(STORY_TEMPLATES).forEach(function (key) {
-      var tmpl = STORY_TEMPLATES[key];
+    // Group templates by difficulty for sectioned display
+    var sections = [
+      { key: 'beginner', label: 'Start Here', subtitle: 'Great for your first interactive story.' },
+      { key: 'intermediate', label: 'Templates', subtitle: 'Complete stories demonstrating common patterns.' },
+      { key: 'advanced', label: 'Advanced', subtitle: 'Complex stories with multiple systems.' }
+    ];
+
+    function buildTemplateCard(key, tmpl, isStructure) {
       var card = document.createElement('button');
-      card.className = 'template-card';
+      card.className = 'template-card' + (isStructure ? ' template-card--structure' : '');
 
       var statsHtml = '';
       if (tmpl.stats) {
@@ -2997,8 +3159,10 @@ console.log('[TellStory] editor.js v4 loaded');
           difficultyLabels[tmpl.difficulty] + '</span>';
       }
 
+      var iconHtml = isStructure && tmpl.icon ? '<span style="margin-right:6px">' + tmpl.icon + '</span>' : '';
+
       card.innerHTML = '<div class="template-card-header">' +
-        '<h4 class="template-card-name">' + escapeHtml(tmpl.name) + '</h4>' +
+        '<h4 class="template-card-name">' + iconHtml + escapeHtml(tmpl.name) + '</h4>' +
         difficultyHtml +
         '</div>' +
         '<p class="template-card-desc">' + escapeHtml(tmpl.description) + '</p>' +
@@ -3007,39 +3171,40 @@ console.log('[TellStory] editor.js v4 loaded');
 
       card.addEventListener('click', function () {
         modal.hidden = true;
-        state.fileName = key + '_story.ink';
+        state.fileName = key + (isStructure ? '_structure' : '_story') + '.ink';
         processSource(tmpl.source);
-        showToast('Created new story from "' + tmpl.name + '" template');
+        showToast((isStructure ? 'Created story structure: "' : 'Created new story from "') + tmpl.name + '"');
       });
-      list.appendChild(card);
-    });
+      return card;
+    }
 
-    // Add structure guide section
-    var structureHeader = document.createElement('div');
-    structureHeader.className = 'template-section-header';
-    structureHeader.innerHTML = '<h4 style="margin:12px 0 2px;font-size:13px;color:var(--text-secondary)">Story Structures</h4>' +
-      '<p style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;opacity:0.7">Scaffolds with placeholder text you fill in.</p>';
-    list.appendChild(structureHeader);
-
-    Object.keys(STORY_STRUCTURES).forEach(function (key) {
-      var struct = STORY_STRUCTURES[key];
-      var card = document.createElement('button');
-      card.className = 'template-card template-card--structure';
-      card.innerHTML = '<div class="template-card-header">' +
-        '<h4 class="template-card-name">' +
-        '<span style="margin-right:6px">' + struct.icon + '</span>' +
-        escapeHtml(struct.name) + '</h4>' +
-        '<span class="template-card-difficulty" style="color:' + (difficultyColors[struct.difficulty] || 'inherit') + '">' +
-        (struct.difficulty || '') + '</span>' +
-        '</div>' +
-        '<p class="template-card-desc">' + escapeHtml(struct.description) + '</p>';
-      card.addEventListener('click', function () {
-        modal.hidden = true;
-        state.fileName = key + '_structure.ink';
-        processSource(struct.source);
-        showToast('Created story structure: "' + struct.name + '"');
+    // Render templates grouped by difficulty
+    sections.forEach(function (section) {
+      // Collect templates in this difficulty
+      var items = [];
+      Object.keys(STORY_TEMPLATES).forEach(function (key) {
+        if (STORY_TEMPLATES[key].difficulty === section.key) {
+          items.push({ key: key, data: STORY_TEMPLATES[key], isStructure: false });
+        }
       });
-      list.appendChild(card);
+      // Also include structures in their matching difficulty section
+      Object.keys(STORY_STRUCTURES).forEach(function (key) {
+        if (STORY_STRUCTURES[key].difficulty === section.key) {
+          items.push({ key: key, data: STORY_STRUCTURES[key], isStructure: true });
+        }
+      });
+
+      if (items.length === 0) return;
+
+      var header = document.createElement('div');
+      header.className = 'template-section-header';
+      header.innerHTML = '<h4 style="margin:12px 0 2px;font-size:13px;color:var(--text-secondary)">' + section.label + '</h4>' +
+        '<p style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;opacity:0.7">' + section.subtitle + '</p>';
+      list.appendChild(header);
+
+      items.forEach(function (item) {
+        list.appendChild(buildTemplateCard(item.key, item.data, item.isStructure));
+      });
     });
 
     modal.hidden = false;
@@ -4522,6 +4687,17 @@ console.log('[TellStory] editor.js v4 loaded');
   function reprocessAfterEdit(preserveSelection) {
     var selectedBefore = preserveSelection || state.selectedKnot;
     rebuildSource();
+
+    // Ensure entry divert exists if source has knots but no top-level divert
+    var hasTopDivert = /^\s*->\s*\w+/m.test(state.rawSource);
+    if (!hasTopDivert) {
+      var firstHeaderMatch = state.rawSource.match(/^===\s*(\w+)\s*===/m);
+      if (firstHeaderMatch) {
+        var entryKnot = firstHeaderMatch[1];
+        var headerIdx = firstHeaderMatch.index;
+        state.rawSource = state.rawSource.substring(0, headerIdx) + '-> ' + entryKnot + '\n\n' + state.rawSource.substring(headerIdx);
+      }
+    }
 
     // Re-parse
     if (typeof window.parseInk === 'function') {
@@ -6741,6 +6917,15 @@ console.log('[TellStory] editor.js v4 loaded');
 
     pushUndo('insert knot "' + name + '"');
 
+    // If this is the first knot on an empty graph, add the entry divert
+    var existingKnots = state.parsedData.knots ? Object.keys(state.parsedData.knots) : [];
+    if (existingKnots.length === 0) {
+      var hasTopDivert = /^\s*->\s*\w+/m.test(state.rawSource);
+      if (!hasTopDivert) {
+        state.rawSource = '-> ' + name + '\n\n' + state.rawSource.trimStart();
+      }
+    }
+
     if (afterKnot && state.parsedData.knots[afterKnot]) {
       // Connect source knot to the new knot
       var sourceKnot = state.parsedData.knots[afterKnot];
@@ -8169,6 +8354,7 @@ console.log('[TellStory] editor.js v4 loaded');
           pat.difficulty + '</span>' +
           '</div>' +
           '<p class="pattern-card-desc">' + escapeHtml(pat.description) + '</p>' +
+          (pat.teaches ? '<p class="pattern-card-teaches">Teaches: ' + escapeHtml(pat.teaches) + '</p>' : '') +
           (pat.variables.length > 0 ? '<p class="pattern-card-vars">Needs: ' +
             pat.variables.map(function (v) { return '<code>' + escapeHtml(v.replace(/^VAR\s+/, '').split('=')[0].trim()) + '</code>'; }).join(', ') +
           '</p>' : '') +

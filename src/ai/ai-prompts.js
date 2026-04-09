@@ -200,19 +200,45 @@
       : '';
   }
 
+  // ── External Prompt Helpers ─────────────────────────────────
+
+  var _loader = null;
+
+  function getLoader() {
+    if (!_loader && window.aiPromptLoader) _loader = window.aiPromptLoader;
+    return _loader;
+  }
+
+  /**
+   * Try to build a prompt from an external template file.
+   * Returns the rendered string, or null if template not loaded.
+   */
+  function tryExternalPrompt(commandId, vars, variant) {
+    var loader = getLoader();
+    if (!loader || !loader.isLoaded()) return null;
+    var tmpl = loader.getTemplate(commandId, variant);
+    if (!tmpl) return null;
+    return loader.renderTemplate(tmpl, vars);
+  }
+
   // ── System Prompt Builder ──────────────────────────────────
 
   function buildSystemPrompt(settings) {
+    // Check for externally-loaded ink reference and tones
+    var loader = getLoader();
+    var inkRef = (loader && loader.getInkReference()) || INK_REFERENCE;
+    var tones = (loader && loader.getTones()) || TONE_PRESETS;
+
     // Base prompt ALWAYS included — Ink syntax rules are non-negotiable
-    var prompt = INK_REFERENCE;
+    var prompt = inkRef;
 
     // User's custom system prompt is ADDITIONAL context, not a replacement
     if (settings && settings.systemPrompt) {
       prompt += '\n\n--- Custom Instructions ---\n' + settings.systemPrompt;
     }
 
-    if (settings && settings.tonePreset && TONE_PRESETS[settings.tonePreset]) {
-      prompt += '\n\n--- Writing Style ---\n' + TONE_PRESETS[settings.tonePreset];
+    if (settings && settings.tonePreset && tones[settings.tonePreset]) {
+      prompt += '\n\n--- Writing Style ---\n' + tones[settings.tonePreset];
     }
     if (settings && settings.customSystemPrompt) {
       prompt += '\n\n--- Additional Instructions ---\n' + settings.customSystemPrompt;
@@ -275,6 +301,8 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var ext = tryExternalPrompt('generate_story', ctx);
+        if (ext) return ext;
         return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. The file must begin with -> start. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
       },
       suggestWhen: function (state) {
@@ -293,6 +321,10 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var variant = ctx.selectedText ? 'selection' : null;
+        var ext = tryExternalPrompt('expand_scene', ctx, variant);
+        if (ext) return appendStructuralContext(ext, ctx);
+
         var prompt;
         if (ctx.selectedText) {
           prompt = 'Expand the selected text from scene "' + ctx.knotName + '" with richer detail, sensory descriptions, and atmosphere.\n\n' +
@@ -336,6 +368,9 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var ext = tryExternalPrompt('add_choices', ctx);
+        if (ext) return appendStructuralContext(ext, ctx);
+
         var prompt = 'Add 2-3 meaningful choices to scene "' + ctx.knotName + '". Each new choice must lead to a new knot.\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
           'Example output format:\n```ink\n=== ' + ctx.knotName + ' ===\n# TYPE: decision\n[existing prose preserved]\n* [Existing choice] -> existing_target\n* [New choice one] -> new_scene_a\n* [New choice two] -> new_scene_b\n\n=== new_scene_a ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n\n=== new_scene_b ===\n# TYPE: plot\n[2-3 lines of prose]\n* [Choice] -> next\n```\n\n' +
@@ -365,16 +400,8 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        var prompt = 'Write a dialogue scene for "' + ctx.knotName + '" between the characters present.\n\n' +
-          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'Example dialogue in Ink:\n```ink\n=== talk_to_guard ===\n# TYPE: character\n# CHARACTER: Guard\n\n"Halt! State your business," the guard demands.\n\n* ["I\'m here to see the mayor."] -> mayor_visit\n* ["Just passing through."] -> pass_through\n* { has_letter } ["I have a letter for the captain."] -> deliver_letter\n```\n\n' +
-          'Rules:\n' +
-          '- Use quoted text for spoken dialogue.\n' +
-          '- Choices should represent different dialogue responses.\n' +
-          '- Include # CHARACTER tags for speakers.\n' +
-          '- Each choice should lead to a meaningful different outcome.';
-
-        // Inject character dialogue samples
+        // Gather character dialogue samples for template or inline use
+        var charSamplesText = '';
         if (ctx.knotCtx) {
           var knot = ctx.allKnots && ctx.allKnots[ctx.knotName];
           if (knot) {
@@ -387,11 +414,26 @@
                 if (samples) charSamples.push(samples);
               }
             }
-            if (charSamples.length > 0) {
-              prompt += '\n\n' + charSamples.join('\n\n') +
-                '\n\nMaintain each character\'s established voice and speech patterns.';
-            }
+            if (charSamples.length > 0) charSamplesText = charSamples.join('\n\n');
           }
+        }
+
+        var vars = { knotName: ctx.knotName, knotSource: ctx.knotSource, characterSamples: charSamplesText };
+        var ext = tryExternalPrompt('write_dialogue', vars);
+        if (ext) return appendStructuralContext(ext, ctx);
+
+        var prompt = 'Write a dialogue scene for "' + ctx.knotName + '" between the characters present.\n\n' +
+          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Example dialogue in Ink:\n```ink\n=== talk_to_guard ===\n# TYPE: character\n# CHARACTER: Guard\n\n"Halt! State your business," the guard demands.\n\n* ["I\'m here to see the mayor."] -> mayor_visit\n* ["Just passing through."] -> pass_through\n* { has_letter } ["I have a letter for the captain."] -> deliver_letter\n```\n\n' +
+          'Rules:\n' +
+          '- Use quoted text for spoken dialogue.\n' +
+          '- Choices should represent different dialogue responses.\n' +
+          '- Include # CHARACTER tags for speakers.\n' +
+          '- Each choice should lead to a meaningful different outcome.';
+
+        if (charSamplesText) {
+          prompt += '\n\n' + charSamplesText +
+            '\n\nMaintain each character\'s established voice and speech patterns.';
         }
         return appendStructuralContext(prompt, ctx);
       },
@@ -412,6 +454,10 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var variant = ctx.selectedText ? 'selection' : null;
+        var ext = tryExternalPrompt('improve', ctx, variant);
+        if (ext) return appendStructuralContext(ext, ctx);
+
         var prompt;
         if (ctx.selectedText) {
           prompt = 'Improve ONLY the selected text from scene "' + ctx.knotName + '". Enhance descriptions and tighten prose.\n\n' +
@@ -453,13 +499,24 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        var prompt = 'Continue the story from scene "' + ctx.knotName + '". Write the next 1-3 scenes that follow.\n\n' +
+        var ext = tryExternalPrompt('continue_story', ctx);
+        if (ext) return appendStructuralContext(ext, ctx);
+
+        var prompt = 'Continue the story from scene "' + ctx.knotName + '".\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'Rules:\n' +
-          '- Each new knot needs === header, # TYPE tag, prose, and choices or a divert.\n' +
-          '- New knots should connect logically from the current scene\'s choices/diverts.\n' +
-          '- Use snake_case names that describe the scene.\n' +
-          '- At least one new knot should offer meaningful player choices.';
+          'EXAMPLE \u2014 if the current scene is:\n```ink\n=== the_cave ===\n# TYPE: plot\nYou step into the dark cave. Water drips from the ceiling.\n```\n\n' +
+          'Then your response should be:\n```ink\n=== the_cave ===\n# TYPE: plot\nYou step into the dark cave. Water drips from the ceiling.\n\n* [Go deeper] -> cave_depths\n* [Turn back] -> cave_exit\n\n' +
+          '=== cave_depths ===\n# TYPE: exploration\nThe passage narrows as you push forward. Strange glowing mushrooms line the walls, casting an eerie blue light across the damp stone. You hear something moving ahead in the darkness \u2014 a low, rhythmic scraping sound that echoes off the walls.\n\n* [Investigate the sound] -> cave_exit\n* [Hide behind a rock] -> cave_exit\n\n' +
+          '=== cave_exit ===\n# TYPE: plot\nYou emerge from the cave into blinding daylight. The forest stretches before you, alive with birdsong. Whatever was in that cave, you left it behind \u2014 but the memory of those glowing walls lingers.\n\n-> END\n```\n\n' +
+          'NOW DO THE SAME FOR "' + ctx.knotName + '". Return a single ```ink code block with exactly 3 knots:\n\n' +
+          '1. "' + ctx.knotName + '" \u2014 the SAME knot with its ORIGINAL prose preserved, plus new choices added at the end.\n' +
+          '2. A middle scene \u2014 3-4 lines of prose, 2 choices pointing to the third knot or an existing scene.\n' +
+          '3. A final scene \u2014 3-4 lines of prose, ending with -> END.\n\n' +
+          'RULES:\n' +
+          '- Preserve the EXACT original prose in "' + ctx.knotName + '". Do NOT rewrite it.\n' +
+          '- Do NOT create a "start" knot. "' + ctx.knotName + '" is the entry point.\n' +
+          '- Every -> target must point to a === knot === you define or END. No exceptions.\n' +
+          '- Exactly 3 knots total.';
         return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
@@ -479,6 +536,8 @@
       outputMode: 'text',
       maxRetries: 0,
       buildPrompt: function (ctx) {
+        var ext = tryExternalPrompt('summarize', ctx);
+        if (ext) return ext;
         return 'Summarize scene "' + ctx.knotName + '" and explain how it connects to the broader story.\n\nCurrent content:\n```ink\n' + ctx.knotSource + '\n```';
       },
       suggestWhen: function () { return 0.1; }
@@ -495,6 +554,11 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var existingKnotsList = ctx.allKnotNames.length > 0 ? ctx.allKnotNames.join(', ') : '';
+        var vars = { knotName: ctx.knotName, knotSource: ctx.knotSource, validationContext: ctx.validationContext || 'No specific issues detected.', existingKnotsList: existingKnotsList };
+        var ext = tryExternalPrompt('fix_issues', vars);
+        if (ext) return ext;
+
         var issues = ctx.validationContext || 'No specific issues detected.';
         return 'Fix the validation issues in scene "' + ctx.knotName + '".\n\n' +
           'Issues:\n' + issues + '\n\n' +
@@ -527,6 +591,10 @@
       outputMode: 'text',
       maxRetries: 0,
       buildPrompt: function (ctx) {
+        var vars = { storyGraphMap: ctx.storyGraphMap || '', variableContext: ctx.variableContext || '' };
+        var ext = tryExternalPrompt('check_continuity', vars);
+        if (ext) return ext;
+
         // Use the story graph map — compact and precise
         var graphMap = ctx.storyGraphMap || '';
 
@@ -585,6 +653,10 @@
             ((k.diverts || []).indexOf('END') > -1 ? ' -> END' : '');
         }).join('\n');
 
+        var vars = { lastContinuityResult: ctx.lastContinuityResult, allKnotsList: allKnotsList, mentionedSources: mentionedSources.join('\n\n') };
+        var ext = tryExternalPrompt('fix_continuity', vars);
+        if (ext) return ext;
+
         return 'Fix ONLY the specific continuity issues listed below. Do not change anything else.\n\n' +
           'ISSUES TO FIX:\n' + ctx.lastContinuityResult + '\n\n' +
           'FULL STORY STRUCTURE (do not modify knots not listed in issues):\n' + allKnotsList + '\n\n' +
@@ -619,6 +691,11 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var existingKnotsList = ctx.allKnotNames.length > 0 ? ctx.allKnotNames.join(', ') : '';
+        var vars = { knotName: ctx.knotName, knotSource: ctx.knotSource, issueMessage: ctx.issueMessage, existingKnotsList: existingKnotsList };
+        var ext = tryExternalPrompt('fix_issue', vars);
+        if (ext) return ext;
+
         return 'Fix ONLY this one issue in scene "' + ctx.knotName + '".\n\n' +
           'ISSUE: ' + ctx.issueMessage + '\n\n' +
           'CURRENT SOURCE:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
@@ -648,6 +725,10 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var vars = { issueMessage: ctx.issueMessage, varDecls: ctx.varDecls || '', knotSummary: ctx.knotSummary || '' };
+        var ext = tryExternalPrompt('fix_compile', vars);
+        if (ext) return ext;
+
         return 'Fix this Ink compilation error in my story.\n\n' +
           'ERROR: ' + ctx.issueMessage + '\n\n' +
           (ctx.varDecls ? 'DECLARED VARIABLES:\n```\n' + ctx.varDecls + '```\n\n' : '') +
@@ -673,6 +754,8 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var ext = tryExternalPrompt('refine', ctx);
+        if (ext) return ext;
         return 'I previously generated this Ink code:\n```ink\n' + ctx.refinePreviousInk +
           '\n```\n\nPlease refine it: ' + ctx.refinement +
           '\n\nReturn the complete updated version as a single ```ink code block.';
@@ -700,37 +783,50 @@
           existingNote += '\nDeclared variables: ' + ctx.compactVarList + '.';
         }
 
-        if (ctx.danglingTargets && ctx.danglingTargets.length > 0) {
+        var isDangling = ctx.danglingTargets && ctx.danglingTargets.length > 0;
+        var vars = {
+          knotName: ctx.knotName, knotSource: ctx.knotSource,
+          existingNote: existingNote, typeHint: ctx.typeHint || '',
+          danglingTargets: isDangling ? ctx.danglingTargets.join(', ') : ''
+        };
+        var ext = tryExternalPrompt('cowrite', vars, isDangling ? 'dangling' : null);
+        if (ext) return ext;
+
+        if (isDangling) {
           // Write missing scenes for existing dangling choices
           return 'The scene "' + ctx.knotName + '" has choices pointing to scene(s) that don\'t exist yet: ' +
             ctx.danglingTargets.join(', ') + '.\n\n' +
             'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
             existingNote + '\n\n' +
             'Write ALL missing scenes: ' + ctx.danglingTargets.join(', ') + '.\n\n' +
-            'Rules:\n' +
-            '- Each knot MUST use the exact name from the list above.\n' +
+            'CRITICAL RULES \u2014 read carefully:\n' +
+            '- Each knot MUST use the exact name from the list above. Do NOT invent new knot names.\n' +
             '- Include # TYPE tag and prose.\n' +
-            '- End each scene with -> END (the author will add choices later using the editor).\n' +
-            '- Do NOT add choices to these scenes \u2014 just write the narrative and end with -> END.' + (ctx.typeHint || '') + '\n' +
+            '- Every scene MUST end with -> END on its own line. Nothing after it.\n' +
+            '- Do NOT add choices (* or +) to these scenes. No choices at all. Just prose and -> END.\n' +
+            '- Do NOT create diverts to scenes that don\'t exist. Every -> target must be END.\n' +
+            '- Do NOT modify or re-output "' + ctx.knotName + '". Only output the missing scenes.' + (ctx.typeHint || '') + '\n' +
             '- Match the tone and style of the existing story.\n' +
             '- Return ONLY the ```ink code block.';
         }
 
         // No dangling targets — write a new continuation scene
-        return 'Continue the story from scene "' + ctx.knotName + '". Write the next scene.\n\n' +
+        return 'Continue the story from scene "' + ctx.knotName + '". Write ONE new scene.\n\n' +
           'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n' +
           existingNote + '\n\n' +
           'IMPORTANT: Return TWO things in a single ```ink code block:\n' +
           '1. The UPDATED version of "' + ctx.knotName + '" with a new choice or divert added that connects to your new scene.\n' +
-          '2. The NEW scene with narrative prose.\n\n' +
-          'Rules:\n' +
+          '2. Exactly ONE new scene with narrative prose.\n\n' +
+          'CRITICAL RULES \u2014 read carefully:\n' +
           '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice/divert.\n' +
           '- The new scene needs === header, # TYPE tag, and narrative prose.\n' +
-          '- End the new scene with -> END (the author will add choices later).\n' +
-          '- Do NOT add choices to the new scene \u2014 just write the narrative and end with -> END.\n' +
+          '- The new scene MUST end with -> END on its own line. Nothing after it.\n' +
+          '- Do NOT add choices (* or +) to the new scene. No choices at all. Just prose and -> END.\n' +
+          '- Do NOT create diverts to scenes that don\'t exist. Every -> target must either be an existing scene or END.\n' +
+          '- Only output TWO knots total: the updated "' + ctx.knotName + '" and ONE new knot.\n' +
           '- Use snake_case name that describes the scene.' + (ctx.typeHint || '') + '\n' +
           '- Match the tone and style of the existing story.\n' +
-          '- Return ONLY the ```ink code block with both knots.';
+          '- Return ONLY the ```ink code block.';
       }
     },
 
@@ -747,6 +843,9 @@
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
+        var ext = tryExternalPrompt('create_ending', ctx);
+        if (ext) return appendStructuralContext(ext, ctx);
+
         var prompt = 'Create an ending scene that concludes the story branch from "' + ctx.knotName + '".\n\n' +
           'Current scene:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
           'Return TWO things in a single ```ink code block:\n' +
@@ -779,6 +878,9 @@
       maxRetries: 1,
       temperature: 0.2,
       buildPrompt: function (ctx) {
+        var ext = tryExternalPrompt('proofread', ctx);
+        if (ext) return appendStructuralContext(ext, ctx);
+
         var prompt = 'Proofread scene "' + ctx.knotName + '". Fix grammar, spelling, punctuation, and awkward phrasing.\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
           'Rules:\n' +
@@ -821,6 +923,10 @@
           }
         }
 
+        var vars = { knotName: ctx.knotName, knotSource: ctx.knotSource, existingCharacters: existingChars.join(', ') };
+        var ext = tryExternalPrompt('add_character', vars);
+        if (ext) return appendStructuralContext(ext, ctx);
+
         var prompt = 'Introduce a new character into scene "' + ctx.knotName + '".\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n';
 
@@ -860,6 +966,19 @@
       buildPrompt: function (ctx) {
         var ws = ctx.wizardState;
         if (!ws || !ws.premise) return null;
+
+        var lengthRange = ws.length === 'short' ? '5-8' : ws.length === 'long' ? '20-30' : '10-15';
+        var vars = {
+          premise: ws.premise,
+          genres: (ws.genres && ws.genres.length > 0) ? ws.genres.join(', ') : '',
+          tones: (ws.tones && ws.tones.length > 0) ? ws.tones.join(', ') : '',
+          length: ws.length, lengthRange: lengthRange,
+          branching: ws.branching, endings: ws.endings,
+          characters: ws.characters || ''
+        };
+        var ext = tryExternalPrompt('wizard_outline', vars);
+        if (ext) return ext;
+
         var parts = [
           'Generate a story outline for an interactive fiction (Ink format) story.',
           '',
@@ -904,6 +1023,10 @@
       maxRetries: 1,
       buildPrompt: function (ctx) {
         if (!ctx.outline) return null;
+
+        var ext = tryExternalPrompt('wizard_generate', { outline: ctx.outline });
+        if (ext) return ext;
+
         var parts = [
           'Generate a complete interactive fiction story in Ink format based on this outline.',
           '',
@@ -983,6 +1106,14 @@
         if (mid) samples.push('--- Mid-story knot ---\n' + mid);
         if (ending) samples.push('--- Ending knot ---\n' + ending);
 
+        var vars = {
+          storyOverview: ctx.storyOverview || 'No overview available',
+          storyGraphMap: ctx.storyGraphMap || 'No structure available',
+          sampleContent: samples.join('\n\n') || 'No content available'
+        };
+        var ext = tryExternalPrompt('extract_lore', vars);
+        if (ext) return ext;
+
         return 'Analyze this interactive fiction story and extract structured lore.\n\n' +
           'STORY OVERVIEW:\n' + (ctx.storyOverview || 'No overview available') + '\n\n' +
           'STORY STRUCTURE:\n' + (ctx.storyGraphMap || 'No structure available') + '\n\n' +
@@ -1009,8 +1140,13 @@
       outputMode: 'ink',
       maxRetries: 0,
       buildPrompt: function (ctx) {
+        var errorList = (ctx.compileErrors || []).map(function (e) { return '- ' + e; }).join('\n');
+        var vars = { compileErrors: errorList, inkCode: ctx.inkCode || '' };
+        var ext = tryExternalPrompt('auto_fix', vars);
+        if (ext) return ext;
+
         return 'Your Ink code has compilation errors. Fix them.\n\n' +
-          'ERRORS:\n' + (ctx.compileErrors || []).map(function (e) { return '- ' + e; }).join('\n') + '\n\n' +
+          'ERRORS:\n' + errorList + '\n\n' +
           'YOUR CODE:\n```ink\n' + ctx.inkCode + '\n```\n\n' +
           'Return ONLY the corrected ```ink code block. No explanations.';
       }
