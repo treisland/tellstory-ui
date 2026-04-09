@@ -6975,7 +6975,7 @@ body.mode-fullscreen .ai-panel {
 .writer-textarea,
 .writer-highlight {
   font-family: 'Source Code Pro', 'Fira Code', 'Consolas', monospace;
-  font-size: 13px;
+  font-size: var(--editor-font-size);
   line-height: 1.6;
   tab-size: 2;
   -moz-tab-size: 2;
