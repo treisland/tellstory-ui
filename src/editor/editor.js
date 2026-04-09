@@ -2210,6 +2210,56 @@ console.log('[TellStory] editor.js v4 loaded');
     toast._timeout = setTimeout(function () { toast.hidden = true; }, 3500);
   }
 
+  // ── Storage Indicator ────────────────────────────────────
+  var _storageLabel = null;
+  var _storageEl = null;
+
+  function initStorageIndicator() {
+    _storageEl = document.getElementById('storage-indicator');
+    _storageLabel = document.getElementById('storage-indicator-label');
+    if (!_storageEl) return;
+
+    // Click to open Assets workspace
+    _storageEl.addEventListener('click', function () {
+      if (window.workspace && window.workspace.switchTo) {
+        window.workspace.switchTo('assets');
+      }
+    });
+
+    refreshStorageIndicator();
+
+    // Refresh on relevant events
+    TSCore.on('story:loaded', function () { setTimeout(refreshStorageIndicator, 500); });
+    TSCore.on('cloud:synced', refreshStorageIndicator);
+    TSCore.on('workspace:changed', refreshStorageIndicator);
+  }
+
+  function refreshStorageIndicator() {
+    if (!_storageLabel || !_storageEl) return;
+    if (!window.assetStore || !window.assetStore.getAppStorageStats) {
+      _storageLabel.textContent = '--';
+      return;
+    }
+
+    window.assetStore.getAppStorageStats(null, function (err, stats) {
+      if (err || !stats) { _storageLabel.textContent = '--'; return; }
+
+      var usedMB = (stats.accountUsed / (1024 * 1024)).toFixed(1);
+      var limitMB = Math.round(stats.accountLimit / (1024 * 1024));
+      _storageLabel.textContent = usedMB + ' / ' + limitMB + ' MB';
+
+      // Color coding
+      _storageEl.classList.remove('storage-green', 'storage-yellow', 'storage-red');
+      if (stats.accountPercent >= 90) {
+        _storageEl.classList.add('storage-red');
+      } else if (stats.accountPercent >= 60) {
+        _storageEl.classList.add('storage-yellow');
+      } else {
+        _storageEl.classList.add('storage-green');
+      }
+    });
+  }
+
   // --- DOM refs (populated on init) ---
   var dom = window.TSCore ? window.TSCore.dom : {};
 
@@ -2236,6 +2286,7 @@ console.log('[TellStory] editor.js v4 loaded');
     if (window.firebaseSaveMenu && window.firebaseSaveMenu.init) window.firebaseSaveMenu.init();
     if (window.designerPanel && window.designerPanel.init) window.designerPanel.init();
     initModalFullscreen();
+    initStorageIndicator();
     checkFirstRun();
   }
 
@@ -8358,6 +8409,9 @@ console.log('[TellStory] editor.js v4 loaded');
     addChoice: addChoice,
     createChoiceTarget: createChoiceTarget,
     generateUniqueKnotName: generateUniqueKnotName,
+
+    // Storage
+    refreshStorageIndicator: refreshStorageIndicator,
 
     // Theme & appearance
     setTheme: setTheme,

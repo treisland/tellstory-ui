@@ -40,6 +40,7 @@
       // Also register in designerData for backward compat
       var entry = metaToEntry(meta);
       registerAsset(entry);
+      if (window.editor && window.editor.refreshStorageIndicator) window.editor.refreshStorageIndicator();
       callback(null, entry);
     });
   }
