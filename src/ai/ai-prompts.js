@@ -502,13 +502,18 @@
         var ext = tryExternalPrompt('continue_story', ctx);
         if (ext) return appendStructuralContext(ext, ctx);
 
-        var prompt = 'Continue the story from scene "' + ctx.knotName + '". Write the next 1-3 scenes that follow.\n\n' +
+        var prompt = 'Continue the story from scene "' + ctx.knotName + '". Write the next 2-3 scenes that advance the narrative.\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'Rules:\n' +
-          '- Each new knot needs === header, # TYPE tag, prose, and choices or a divert.\n' +
+          'CRITICAL RULES \u2014 read carefully:\n' +
+          '- Write 2-3 NEW scenes that continue from the existing choices/diverts in "' + ctx.knotName + '".\n' +
+          '- Do NOT re-output "' + ctx.knotName + '" \u2014 only output the new scenes.\n' +
+          '- Each new scene needs === header, # TYPE tag, and at least 3-4 lines of narrative prose.\n' +
+          '- New scenes MUST have choices (* or +) leading to other scenes \u2014 do NOT end every scene with -> END.\n' +
+          '- Only the FINAL scene in a story branch may end with -> END. All other scenes need choices or diverts to continue the story.\n' +
+          '- Do NOT create one-liner placeholder scenes. Write real narrative content with atmosphere and detail.\n' +
+          '- Do NOT create diverts to scenes that don\'t exist. Every -> target must be a scene you define in your response, an existing scene, or END.\n' +
           '- New knots should connect logically from the current scene\'s choices/diverts.\n' +
-          '- Use snake_case names that describe the scene.\n' +
-          '- At least one new knot should offer meaningful player choices.';
+          '- Use snake_case names that describe the scene.';
         return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
