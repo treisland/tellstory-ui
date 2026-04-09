@@ -1126,6 +1126,7 @@
   }
 
   window.designerRenderer = {
+    SHAPE_CLIPS: SHAPE_CLIPS,
     prewarmScene: prewarmScene,
     renderScene: renderScene,
     renderWidgetInZone: renderWidgetInZone,

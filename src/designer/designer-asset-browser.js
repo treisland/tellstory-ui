@@ -821,6 +821,13 @@
   function createWidgetFromPalette(widgetType, dropEvent, canvasEl) {
     if (!window.designerPanel) return;
 
+    // Parse shape subtype (e.g., "shape:circle" → type="shape", shapeSubtype="circle")
+    var shapeSubtype = null;
+    if (widgetType.indexOf('shape:') === 0) {
+      shapeSubtype = widgetType.substring(6);
+      widgetType = 'shape';
+    }
+
     // Calculate drop position as percentage of canvas
     var sceneEl = canvasEl.classList.contains('ds-scene-container')
       ? canvasEl
@@ -843,6 +850,14 @@
       : null;
 
     var newWidget = window.designerPanel.addWidgetOfType(widgetType, { x: x, y: y }, zoneTarget);
+
+    // Apply shape subtype after creation
+    if (shapeSubtype && newWidget && newWidget.id) {
+      window.designerData.updateWidget(window.TSCore.state.selectedKnot, newWidget.id, {
+        props: { shapeType: shapeSubtype, fill: '#4a90d9' }
+      });
+      window.designerPanel.refreshPreview();
+    }
   }
 
   // ── Public API ─────────────────────────────────────────────

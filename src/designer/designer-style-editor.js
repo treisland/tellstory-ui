@@ -1168,6 +1168,55 @@
     return container;
   }
 
+  // ── Paragraph Options Builder ───────────────────────────────
+
+  function buildParagraphOptions(knotName) {
+    var options = [{ value: '-1', label: 'All paragraphs' }];
+    var knotData = window.TSCore && window.TSCore.state && window.TSCore.state.parsedData &&
+      window.TSCore.state.parsedData.knots && window.TSCore.state.parsedData.knots[knotName];
+    var knotContent = knotData && knotData.content ? knotData.content : [];
+    var paragraphs = [];
+    for (var i = 0; i < knotContent.length; i++) {
+      var line = knotContent[i].trim();
+      if (line && line.charAt(0) !== '#' && line.charAt(0) !== '-' &&
+          line.charAt(0) !== '*' && line.charAt(0) !== '+' &&
+          line.indexOf('->') !== 0) {
+        paragraphs.push(line);
+      }
+    }
+    for (var j = 0; j < paragraphs.length; j++) {
+      var preview = paragraphs[j].length > 40 ? paragraphs[j].substring(0, 37) + '...' : paragraphs[j];
+      options.push({ value: String(j), label: 'P' + j + ': ' + preview });
+    }
+    return options;
+  }
+
+  // ── Collapsible Group ───────────────────────────────────────
+
+  function collapsibleGroup(title, defaultOpen) {
+    var wrapper = document.createElement('div');
+    wrapper.className = 'ds-prop-group';
+
+    var header = document.createElement('div');
+    header.className = 'ds-prop-group-title ds-collapsible';
+    header.textContent = title;
+
+    var storageKey = 'ds_collapse_' + title.replace(/\s+/g, '_').toLowerCase();
+    var stored = null;
+    try { stored = sessionStorage.getItem(storageKey); } catch (e) { /* ignore */ }
+    var isOpen = stored !== null ? stored !== '1' : (defaultOpen !== false);
+
+    if (!isOpen) wrapper.classList.add('ds-collapsed');
+
+    header.addEventListener('click', function () {
+      var collapsed = wrapper.classList.toggle('ds-collapsed');
+      try { sessionStorage.setItem(storageKey, collapsed ? '1' : '0'); } catch (e) { /* ignore */ }
+    });
+
+    wrapper.appendChild(header);
+    return wrapper;
+  }
+
   // ── Build Full Style Panel ─────────────────────────────────
   // Renders a complete style editor for a widget, replacing raw propRow() calls
 
@@ -1182,25 +1231,19 @@
     }
 
     // Position section
-    var posHeader = document.createElement('div');
-    posHeader.className = 'ds-prop-group-title';
-    posHeader.textContent = 'Position';
-    frag.appendChild(posHeader);
-
-    frag.appendChild(rangeSlider('X', 0, 100, 1, widget.rect.x, '%', changeHandler('rect.x')));
-    frag.appendChild(rangeSlider('Y', 0, 100, 1, widget.rect.y, '%', changeHandler('rect.y')));
-    frag.appendChild(rangeSlider('Width', 1, 100, 1, widget.rect.w, '%', changeHandler('rect.w')));
-    frag.appendChild(rangeSlider('Height', 1, 100, 1, widget.rect.h, '%', changeHandler('rect.h')));
+    var posGroup = collapsibleGroup('Position', true);
+    posGroup.appendChild(rangeSlider('X', 0, 100, 1, widget.rect.x, '%', changeHandler('rect.x')));
+    posGroup.appendChild(rangeSlider('Y', 0, 100, 1, widget.rect.y, '%', changeHandler('rect.y')));
+    posGroup.appendChild(rangeSlider('Width', 1, 100, 1, widget.rect.w, '%', changeHandler('rect.w')));
+    posGroup.appendChild(rangeSlider('Height', 1, 100, 1, widget.rect.h, '%', changeHandler('rect.h')));
+    frag.appendChild(posGroup);
 
     // Shape section (before generic style)
     if (widget.type === 'shape') {
-      var shapeHeader = document.createElement('div');
-      shapeHeader.className = 'ds-prop-group-title';
-      shapeHeader.textContent = 'Shape';
-      frag.appendChild(shapeHeader);
+      var shapeGroup = collapsibleGroup('Shape', true);
 
       var shapeProps = widget.props || {};
-      frag.appendChild(selectInput('Shape Type', [
+      shapeGroup.appendChild(selectInput('Shape Type', [
         { value: 'rect', label: 'Rectangle' },
         { value: 'circle', label: 'Circle' },
         { value: 'ellipse', label: 'Ellipse' },
@@ -1211,20 +1254,18 @@
         { value: 'arrow', label: 'Arrow' }
       ], shapeProps.shapeType || 'rect', changeHandler('props.shapeType')));
 
-      frag.appendChild(colorPicker('Fill', shapeProps.fill || '#4a90d9', changeHandler('props.fill')));
-      frag.appendChild(colorPicker('Stroke', shapeProps.stroke || null, changeHandler('props.stroke')));
-      frag.appendChild(rangeSlider('Stroke Width', 0, 20, 1, shapeProps.strokeWidth || 0, 'px', changeHandler('props.strokeWidth')));
-      frag.appendChild(rangeSlider('Rotation', 0, 360, 1, shapeProps.rotation || 0, '\u00B0', changeHandler('props.rotation')));
+      shapeGroup.appendChild(colorPicker('Fill', shapeProps.fill || '#4a90d9', changeHandler('props.fill')));
+      shapeGroup.appendChild(colorPicker('Stroke', shapeProps.stroke || null, changeHandler('props.stroke')));
+      shapeGroup.appendChild(rangeSlider('Stroke Width', 0, 20, 1, shapeProps.strokeWidth || 0, 'px', changeHandler('props.strokeWidth')));
+      shapeGroup.appendChild(rangeSlider('Rotation', 0, 360, 1, shapeProps.rotation || 0, '\u00B0', changeHandler('props.rotation')));
+      frag.appendChild(shapeGroup);
 
       // ── Shape Text ──
-      var textHeader = document.createElement('div');
-      textHeader.className = 'ds-prop-group-title';
-      textHeader.textContent = 'Text Content';
-      frag.appendChild(textHeader);
+      var textGroup = collapsibleGroup('Text Content', true);
 
       var hasBinding = widget.binding && widget.binding.source === 'passage';
       var textMode = hasBinding ? 'bound' : (shapeProps.text ? 'custom' : 'none');
-      frag.appendChild(selectInput('Text Source', [
+      textGroup.appendChild(selectInput('Text Source', [
         { value: 'none', label: 'None' },
         { value: 'custom', label: 'Custom Text' },
         { value: 'bound', label: 'Story Text' }
@@ -1248,29 +1289,11 @@
       }));
 
       if (textMode === 'custom') {
-        frag.appendChild(textInput('Text', shapeProps.text || '', 'Enter text...', changeHandler('props.text')));
+        textGroup.appendChild(textInput('Text', shapeProps.text || '', 'Enter text...', changeHandler('props.text')));
       } else if (textMode === 'bound') {
-        // Build paragraph dropdown from parsed knot content
-        var paraOptions = [{ value: '-1', label: 'All paragraphs' }];
-        var knotData = window.TSCore && window.TSCore.state && window.TSCore.state.parsedData &&
-          window.TSCore.state.parsedData.knots && window.TSCore.state.parsedData.knots[knotName];
-        var knotContent = knotData && knotData.content ? knotData.content : [];
-        // Filter to non-empty, non-tag, non-divert lines
-        var paragraphs = [];
-        for (var pi = 0; pi < knotContent.length; pi++) {
-          var line = knotContent[pi].trim();
-          if (line && line.charAt(0) !== '#' && line.charAt(0) !== '-' &&
-              line.charAt(0) !== '*' && line.charAt(0) !== '+' &&
-              line.indexOf('->') !== 0) {
-            paragraphs.push(line);
-          }
-        }
-        for (var pj = 0; pj < paragraphs.length; pj++) {
-          var preview = paragraphs[pj].length > 40 ? paragraphs[pj].substring(0, 37) + '...' : paragraphs[pj];
-          paraOptions.push({ value: String(pj), label: 'P' + pj + ': ' + preview });
-        }
+        var paraOptions = buildParagraphOptions(knotName);
         var curIdx = (widget.binding && widget.binding.paragraphIndex !== undefined) ? String(widget.binding.paragraphIndex) : '-1';
-        frag.appendChild(selectInput('Paragraph', paraOptions, curIdx, function (val) {
+        textGroup.appendChild(selectInput('Paragraph', paraOptions, curIdx, function (val) {
           var idx = parseInt(val, 10);
           if (idx < 0) {
             // All paragraphs — remove paragraphIndex
@@ -1282,94 +1305,100 @@
       }
 
       if (textMode !== 'none') {
-        frag.appendChild(rangeSlider('Font Size', 8, 72, 1, shapeProps.fontSize || 14, 'px', changeHandler('props.fontSize')));
-        frag.appendChild(colorPicker('Text Color', shapeProps.fontColor || '#ffffff', changeHandler('props.fontColor')));
-        frag.appendChild(selectInput('Text Align', [
+        textGroup.appendChild(rangeSlider('Font Size', 8, 72, 1, shapeProps.fontSize || 14, 'px', changeHandler('props.fontSize')));
+        textGroup.appendChild(colorPicker('Text Color', shapeProps.fontColor || '#ffffff', changeHandler('props.fontColor')));
+        textGroup.appendChild(selectInput('Text Align', [
           { value: 'left', label: 'Left' },
           { value: 'center', label: 'Center' },
           { value: 'right', label: 'Right' }
         ], shapeProps.textAlign || 'center', changeHandler('props.textAlign')));
-        frag.appendChild(selectInput('Vertical Align', [
+        textGroup.appendChild(selectInput('Vertical Align', [
           { value: 'top', label: 'Top' },
           { value: 'center', label: 'Center' },
           { value: 'bottom', label: 'Bottom' }
         ], shapeProps.textVerticalAlign || 'center', changeHandler('props.textVerticalAlign')));
       }
+      frag.appendChild(textGroup);
 
       // ── Shape Image Mask ──
-      var imgHeader = document.createElement('div');
-      imgHeader.className = 'ds-prop-group-title';
-      imgHeader.textContent = 'Image Fill';
-      frag.appendChild(imgHeader);
-
-      frag.appendChild(_shapeImagePicker(widget, onPropertyChange));
+      var imgGroup = collapsibleGroup('Image Fill', false);
+      imgGroup.appendChild(_shapeImagePicker(widget, onPropertyChange));
       if (shapeProps.assetRef) {
-        frag.appendChild(selectInput('Image Fit', [
+        imgGroup.appendChild(selectInput('Image Fit', [
           { value: 'cover', label: 'Cover' },
           { value: 'contain', label: 'Contain' },
           { value: 'fill', label: 'Fill' }
         ], shapeProps.imageFit || 'cover', changeHandler('props.imageFit')));
       }
+      frag.appendChild(imgGroup);
     }
 
-    // Style section
-    var styleHeader = document.createElement('div');
-    styleHeader.className = 'ds-prop-group-title';
-    styleHeader.textContent = 'Style';
-    frag.appendChild(styleHeader);
+    // Style section — filter controls by widget type relevance
+    var STYLE_OVERRIDES = {
+      'image':    { bg: false, textColor: false, font: false, fontSize: false, align: false, textShadow: false, bgImage: false },
+      'sprite':   { bg: false, textColor: false, font: false, fontSize: false, align: false, textShadow: false, bgImage: false },
+      'media':    { textColor: false, font: false, fontSize: false, align: false, textShadow: false },
+      'shape':    { bg: false, textColor: false, font: false, fontSize: false, align: false, textShadow: false, bgImage: false },
+      'hotspot':  { font: false, fontSize: false, textShadow: false, bgImage: false },
+      'frame':    { textColor: false, font: false, fontSize: false, align: false, textShadow: false, bgImage: false }
+    };
+    var overrides = STYLE_OVERRIDES[widget.type] || {};
+    var show = function (key) { return overrides[key] !== false; };
 
-    frag.appendChild(colorPicker('Background', widget.style.backgroundColor, changeHandler('style.backgroundColor')));
-    frag.appendChild(colorPicker('Text Color', widget.style.color, changeHandler('style.color')));
-    frag.appendChild(fontPicker('Font', widget.style.fontFamily, changeHandler('style.fontFamily')));
-    frag.appendChild(rangeSlider('Font Size', 8, 72, 1, widget.style.fontSize || 14, 'px', changeHandler('style.fontSize')));
-    frag.appendChild(alignmentButtons('Align', widget.style.textAlign || 'left', changeHandler('style.textAlign')));
-    frag.appendChild(rangeSlider('Padding', 0, 50, 1, widget.style.padding || 0, 'px', changeHandler('style.padding')));
-    frag.appendChild(rangeSlider('Radius', 0, 50, 1, widget.style.borderRadius || 0, 'px', changeHandler('style.borderRadius')));
+    var styleGroup = collapsibleGroup('Style', false);
+    if (show('bg')) styleGroup.appendChild(colorPicker('Background', widget.style.backgroundColor, changeHandler('style.backgroundColor')));
+    if (show('textColor')) styleGroup.appendChild(colorPicker('Text Color', widget.style.color, changeHandler('style.color')));
+    if (show('font')) styleGroup.appendChild(fontPicker('Font', widget.style.fontFamily, changeHandler('style.fontFamily')));
+    if (show('fontSize')) styleGroup.appendChild(rangeSlider('Font Size', 8, 72, 1, widget.style.fontSize || 14, 'px', changeHandler('style.fontSize')));
+    if (show('align')) styleGroup.appendChild(alignmentButtons('Align', widget.style.textAlign || 'left', changeHandler('style.textAlign')));
+    styleGroup.appendChild(rangeSlider('Padding', 0, 50, 1, widget.style.padding || 0, 'px', changeHandler('style.padding')));
+    styleGroup.appendChild(rangeSlider('Radius', 0, 50, 1, widget.style.borderRadius || 0, 'px', changeHandler('style.borderRadius')));
 
     // Border presets + editor
-    frag.appendChild(borderPresetsPanel(widget, onPropertyChange));
-    frag.appendChild(borderEditor('Border', widget.style.border, changeHandler('style.border')));
-    frag.appendChild(borderSidesEditor(widget, onPropertyChange));
+    styleGroup.appendChild(borderPresetsPanel(widget, onPropertyChange));
+    styleGroup.appendChild(borderEditor('Border', widget.style.border, changeHandler('style.border')));
+    styleGroup.appendChild(borderSidesEditor(widget, onPropertyChange));
 
     // Box Shadow
-    frag.appendChild(boxShadowEditor('Box Shadow', widget.style.boxShadow || '', changeHandler('style.boxShadow')));
+    styleGroup.appendChild(boxShadowEditor('Box Shadow', widget.style.boxShadow || '', changeHandler('style.boxShadow')));
 
     // Text Shadow
-    frag.appendChild(textShadowEditor('Text Shadow', widget.style.textShadow || '', changeHandler('style.textShadow')));
+    if (show('textShadow')) styleGroup.appendChild(textShadowEditor('Text Shadow', widget.style.textShadow || '', changeHandler('style.textShadow')));
 
     // Background Image (for container-type widgets)
-    if (widget.type === 'panel' || widget.type === 'zone' || widget.type === 'frame' || widget.type === 'narration' || widget.type === 'choices') {
-      frag.appendChild(backgroundImagePicker(widget, onPropertyChange));
+    if (show('bgImage') && (widget.type === 'panel' || widget.type === 'zone' || widget.type === 'frame' || widget.type === 'narration' || widget.type === 'choices')) {
+      styleGroup.appendChild(backgroundImagePicker(widget, onPropertyChange));
     }
+    frag.appendChild(styleGroup);
 
-    // Transform section (for frame, zone, image, sprite)
-    if (widget.type === 'frame' || widget.type === 'zone' || widget.type === 'image' || widget.type === 'sprite' || widget.type === 'narration' || widget.type === 'choices') {
-      var txHeader = document.createElement('div');
-      txHeader.className = 'ds-prop-group-title';
-      txHeader.textContent = 'Transform';
-      frag.appendChild(txHeader);
+    // Transform section — available to all widget types except zone and shape (shape has its own rotation)
+    if (widget.type !== 'zone' && widget.type !== 'shape') {
+      var txGroup = collapsibleGroup('Transform', false);
 
-      frag.appendChild(selectInput('Clip Path', [
-        { value: '', label: '— None —' },
-        { value: 'polygon(0 0, 100% 0, 85% 100%, 0% 100%)', label: 'Slant Right' },
-        { value: 'polygon(15% 0, 100% 0, 100% 100%, 0% 100%)', label: 'Slant Left' },
-        { value: 'polygon(5% 0, 100% 0, 95% 100%, 0% 100%)', label: 'Parallelogram' },
-        { value: 'polygon(50% 0, 100% 50%, 50% 100%, 0% 50%)', label: 'Diamond' },
-        { value: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)', label: 'Hexagon' },
-        { value: 'polygon(0 0, 100% 0, 100% 85%, 85% 100%, 0 100%)', label: 'Notched Corner' },
-        { value: 'circle(50% at 50% 50%)', label: 'Circle' },
-        { value: 'ellipse(50% 45% at 50% 50%)', label: 'Ellipse' },
-        { value: 'inset(2% round 12px)', label: 'Rounded Inset' }
-      ], widget.style.clipPath || '', changeHandler('style.clipPath')));
+      // Build clip-path options: shapes from renderer + geometric presets
+      var clipOptions = [{ value: '', label: '\u2014 None \u2014' }];
+      var shapeClips = window.designerRenderer && window.designerRenderer.SHAPE_CLIPS ? window.designerRenderer.SHAPE_CLIPS : {};
+      var shapeNames = { circle: 'Circle', ellipse: 'Ellipse', triangle: 'Triangle', hexagon: 'Hexagon', star: 'Star', diamond: 'Diamond', arrow: 'Arrow' };
+      var sk = Object.keys(shapeNames);
+      for (var sci = 0; sci < sk.length; sci++) {
+        if (shapeClips[sk[sci]]) clipOptions.push({ value: shapeClips[sk[sci]], label: shapeNames[sk[sci]] });
+      }
+      clipOptions.push({ value: 'polygon(0 0, 100% 0, 85% 100%, 0% 100%)', label: 'Slant Right' });
+      clipOptions.push({ value: 'polygon(15% 0, 100% 0, 100% 100%, 0% 100%)', label: 'Slant Left' });
+      clipOptions.push({ value: 'polygon(5% 0, 100% 0, 95% 100%, 0% 100%)', label: 'Parallelogram' });
+      clipOptions.push({ value: 'polygon(0 0, 100% 0, 100% 85%, 85% 100%, 0 100%)', label: 'Notched Corner' });
+      clipOptions.push({ value: 'inset(2% round 12px)', label: 'Rounded Inset' });
 
-      frag.appendChild(textInput('Custom Clip', widget.style.clipPath, 'polygon(...) or circle(...)', changeHandler('style.clipPath')));
+      txGroup.appendChild(selectInput('Clip Path', clipOptions, widget.style.clipPath || '', changeHandler('style.clipPath')));
 
-      frag.appendChild(selectInput('Transform', [
-        { value: '', label: '— None —' },
-        { value: 'rotate(2deg)', label: 'Tilt Right 2°' },
-        { value: 'rotate(-2deg)', label: 'Tilt Left 2°' },
-        { value: 'rotate(5deg)', label: 'Tilt Right 5°' },
-        { value: 'rotate(-5deg)', label: 'Tilt Left 5°' },
+      txGroup.appendChild(textInput('Custom Clip', widget.style.clipPath, 'polygon(...) or circle(...)', changeHandler('style.clipPath')));
+
+      txGroup.appendChild(selectInput('Transform', [
+        { value: '', label: '\u2014 None \u2014' },
+        { value: 'rotate(2deg)', label: 'Tilt Right 2\u00B0' },
+        { value: 'rotate(-2deg)', label: 'Tilt Left 2\u00B0' },
+        { value: 'rotate(5deg)', label: 'Tilt Right 5\u00B0' },
+        { value: 'rotate(-5deg)', label: 'Tilt Left 5\u00B0' },
         { value: 'skewX(3deg)', label: 'Skew Right' },
         { value: 'skewX(-3deg)', label: 'Skew Left' },
         { value: 'scale(1.05)', label: 'Scale Up 5%' },
@@ -1378,18 +1407,17 @@
         { value: 'perspective(800px) rotateY(-5deg)', label: 'Perspective Left' }
       ], widget.style.transform || '', changeHandler('style.transform')));
 
-      frag.appendChild(textInput('Custom Transform', widget.style.transform, 'rotate(...) skew(...) scale(...)', changeHandler('style.transform')));
+      txGroup.appendChild(textInput('Custom Transform', widget.style.transform, 'rotate(...) skew(...) scale(...)', changeHandler('style.transform')));
+      frag.appendChild(txGroup);
     }
 
     // Display section
-    var dispHeader = document.createElement('div');
-    dispHeader.className = 'ds-prop-group-title';
-    dispHeader.textContent = 'Display';
-    frag.appendChild(dispHeader);
-
-    frag.appendChild(toggleSwitch('Visible', widget.visible, changeHandler('visible')));
-    frag.appendChild(toggleSwitch('Locked', widget.locked, changeHandler('locked')));
-    frag.appendChild(numberInput('Z-Index', widget.zIndex || 1, 0, 999, 1, '', changeHandler('zIndex')));
+    var dispGroup = collapsibleGroup('Display', true);
+    dispGroup.appendChild(toggleSwitch('Visible', widget.visible, changeHandler('visible')));
+    dispGroup.appendChild(toggleSwitch('Locked', widget.locked, changeHandler('locked')));
+    dispGroup.appendChild(rangeSlider('Opacity', 0, 1, 0.05, widget.style.opacity !== undefined ? widget.style.opacity : 1, '', changeHandler('style.opacity')));
+    dispGroup.appendChild(numberInput('Z-Index', widget.zIndex || 1, 0, 999, 1, '', changeHandler('zIndex')));
+    frag.appendChild(dispGroup);
 
     return frag;
   }
@@ -1422,6 +1450,8 @@
     toggleSwitch: toggleSwitch,
     numberInput: numberInput,
     buildStylePanel: buildStylePanel,
+    collapsibleGroup: collapsibleGroup,
+    buildParagraphOptions: buildParagraphOptions,
     parseColor: parseColor,
     parseBorder: parseBorder,
     parseBoxShadow: parseBoxShadow,

@@ -160,6 +160,9 @@
 
   function refreshSelectionVisuals() {
     if (!_containerEl) return;
+    // Remove existing floating toolbar
+    removeFloatingToolbar();
+
     var widgets = _containerEl.querySelectorAll('.ds-widget');
     for (var i = 0; i < widgets.length; i++) {
       var wid = widgets[i].dataset.widgetId;
@@ -175,6 +178,102 @@
         addResizeHandles(widgets[i]);
       }
     }
+
+    // Show floating toolbar for single selection
+    if (_selected.length === 1) {
+      var selectedEl = _containerEl.querySelector('[data-widget-id="' + _selected[0] + '"]');
+      if (selectedEl) showFloatingToolbar(selectedEl, _selected[0]);
+    }
+  }
+
+  // ── Floating Toolbar ──────────────────────────────────────
+
+  var _floatingToolbar = null;
+
+  function removeFloatingToolbar() {
+    if (_floatingToolbar) {
+      _floatingToolbar.remove();
+      _floatingToolbar = null;
+    }
+  }
+
+  function showFloatingToolbar(widgetEl, widgetId) {
+    removeFloatingToolbar();
+    var toolbar = document.createElement('div');
+    toolbar.className = 'ds-floating-toolbar';
+
+    var knotName = state.selectedKnot;
+    var widget = window.designerData ? window.designerData.getWidget(knotName, widgetId) : null;
+    var isLocked = widget && widget.locked;
+
+    toolbar.innerHTML =
+      '<button class="ds-ft-btn" data-action="duplicate" title="Duplicate">&#128203;</button>' +
+      '<button class="ds-ft-btn" data-action="lock" title="' + (isLocked ? 'Unlock' : 'Lock') + '">' + (isLocked ? '&#128275;' : '&#128274;') + '</button>' +
+      '<button class="ds-ft-btn" data-action="forward" title="Bring Forward">&#8679;</button>' +
+      '<button class="ds-ft-btn" data-action="backward" title="Send Backward">&#8681;</button>' +
+      '<button class="ds-ft-btn ds-ft-delete" data-action="delete" title="Delete">&times;</button>';
+
+    toolbar.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      e.stopPropagation();
+      var action = btn.dataset.action;
+      if (action === 'delete') {
+        deleteSelected();
+      } else if (action === 'duplicate') {
+        duplicateWidget(widgetId);
+      } else if (action === 'lock') {
+        if (widget) {
+          var newLocked = !widget.locked;
+          if (window.designerData) window.designerData.updateWidget(knotName, widgetId, { locked: newLocked });
+          if (window.designerPanel) window.designerPanel.refreshPreview();
+          refreshSelectionVisuals();
+        }
+      } else if (action === 'forward') {
+        if (widget) {
+          var newZ = (widget.zIndex || 1) + 1;
+          if (window.designerData) window.designerData.updateWidget(knotName, widgetId, { zIndex: newZ });
+          if (window.designerPanel) window.designerPanel.refreshPreview();
+        }
+      } else if (action === 'backward') {
+        if (widget) {
+          var lowerZ = Math.max(0, (widget.zIndex || 1) - 1);
+          if (window.designerData) window.designerData.updateWidget(knotName, widgetId, { zIndex: lowerZ });
+          if (window.designerPanel) window.designerPanel.refreshPreview();
+        }
+      }
+    });
+
+    // Position above the widget
+    widgetEl.style.position = widgetEl.style.position || 'absolute';
+    widgetEl.appendChild(toolbar);
+    _floatingToolbar = toolbar;
+  }
+
+  function duplicateWidget(widgetId) {
+    var knotName = state.selectedKnot;
+    if (!knotName || !window.designerData || !window.designerPanel) return;
+    var original = window.designerData.getWidget(knotName, widgetId);
+    if (!original) return;
+
+    var clone = JSON.parse(JSON.stringify(original));
+    delete clone.id;
+    // Offset position
+    if (clone.rect) {
+      clone.rect.x = Math.min(90, (clone.rect.x || 0) + 2);
+      clone.rect.y = Math.min(90, (clone.rect.y || 0) + 2);
+    }
+    clone.label = (clone.label || '') ? clone.label + ' copy' : null;
+
+    var newWidget = window.designerData.createWidget(original.type, clone);
+    window.designerData.addWidget(knotName, newWidget);
+
+    if (window.designerHistory) {
+      window.designerHistory.pushWidgetAdd(knotName, newWidget);
+    }
+
+    window.designerPanel.refreshPreview();
+    window.designerPanel.selectWidget(newWidget.id);
   }
 
   // ── Resize Handles ─────────────────────────────────────────
