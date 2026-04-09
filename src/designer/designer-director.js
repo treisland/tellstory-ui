@@ -263,9 +263,13 @@
       html += '<div class="ds-step-editor-row"><label>Delay (ms):</label>' +
         '<input type="number" class="ds-step-input ds-trigger-param" data-param="delayMs" value="' + (trigger.delayMs || 500) + '" min="0" step="100"></div>';
     } else if (type === 'click') {
+      var clickWopts = trigger.widgetId ? widgetOptions.replace(
+        'value="' + trigger.widgetId + '"',
+        'value="' + trigger.widgetId + '" selected'
+      ) : widgetOptions;
       html += '<div class="ds-step-editor-row"><label>Widget:</label>' +
         '<select class="ds-step-select ds-trigger-param" data-param="widgetId">' +
-        '<option value="">— Select Widget —</option>' + widgetOptions + '</select></div>';
+        '<option value="">— Select Widget —</option>' + clickWopts + '</select></div>';
     } else if (type === 'choice') {
       html += '<div class="ds-step-editor-row"><label>Choice Index:</label>' +
         '<input type="number" class="ds-step-input ds-trigger-param" data-param="choiceIndex" value="' + (trigger.choiceIndex || 0) + '" min="0"></div>';
@@ -280,9 +284,13 @@
       html += '<div class="ds-step-editor-row"><label>Value:</label>' +
         '<input type="text" class="ds-step-input ds-trigger-param" data-param="value" value="' + TSCore.escapeHtml(String(trigger.value || '')) + '"></div>';
     } else if (type === 'media-end') {
+      var mediaWopts = trigger.widgetId ? widgetOptions.replace(
+        'value="' + trigger.widgetId + '"',
+        'value="' + trigger.widgetId + '" selected'
+      ) : widgetOptions;
       html += '<div class="ds-step-editor-row"><label>Media Widget:</label>' +
         '<select class="ds-step-select ds-trigger-param" data-param="widgetId">' +
-        '<option value="">— Select Widget —</option>' + widgetOptions + '</select></div>';
+        '<option value="">— Select Widget —</option>' + mediaWopts + '</select></div>';
     } else if (type === 'after-step') {
       html += '<div class="ds-step-editor-row"><label>After Step ID:</label>' +
         '<input type="text" class="ds-step-input ds-trigger-param" data-param="stepId" value="' + TSCore.escapeHtml(trigger.stepId || '') + '"></div>';
@@ -303,10 +311,15 @@
     });
     html += '</select>';
 
-    // Common: widget target
+    // Common: widget target — mark saved widgetId as selected
     if (['show', 'hide', 'move', 'set-style', 'shake', 'typewriter', 'play-media', 'pause-media'].indexOf(type) !== -1) {
+      var selectedWid = action.widgetId || '';
+      var wopts = selectedWid ? widgetOptions.replace(
+        'value="' + selectedWid + '"',
+        'value="' + selectedWid + '" selected'
+      ) : widgetOptions;
       html += '<select class="ds-step-select ds-action-param" data-idx="' + idx + '" data-param="widgetId">' +
-        '<option value="">— Widget —</option>' + widgetOptions + '</select>';
+        '<option value="">— Widget —</option>' + wopts + '</select>';
     }
 
     // Duration
