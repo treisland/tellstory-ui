@@ -4011,7 +4011,9 @@ textarea:focus-visible {
 }
 
 .ink-editor,
-.inspector-content {
+.inspector-content,
+.writer-textarea,
+.writer-highlight {
   font-size: var(--editor-font-size);
 }
 
@@ -6947,10 +6949,10 @@ body.mode-fullscreen .ai-panel {
   display: block;
   padding: 0 8px 0 4px;
   font-family: 'Source Code Pro', 'Fira Code', 'Consolas', monospace;
-  font-size: 13px;
+  font-size: var(--editor-font-size);
   line-height: 1.6;
   color: var(--text-dim);
-  height: calc(13px * 1.6);
+  height: calc(var(--editor-font-size) * 1.6);
   box-sizing: border-box;
 }
 

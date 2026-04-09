@@ -1427,6 +1427,15 @@ console.log('[TellStory] graph.js v3 loaded');
     }
   }
 
+  function resetFontSize() {
+    graphFontSize = 8;
+    try { localStorage.setItem(GRAPH_FONT_SIZE_KEY, graphFontSize); } catch (e) { /* ignore */ }
+    if (cy) {
+      cy.style().selector('node').style('font-size', graphFontSize).update();
+      cy.style().selector('edge').style('font-size', Math.max(6, graphFontSize - 1)).update();
+    }
+  }
+
   window.storyGraph = {
     render: render,
     centerOnKnot: centerOnKnot,
@@ -1447,7 +1456,8 @@ console.log('[TellStory] graph.js v3 loaded');
     getStoryStats: getStoryStats,
     applyTheme: applyTheme,
     setNodePosition: setNodePosition,
-    setFontSize: setFontSize
+    setFontSize: setFontSize,
+    resetFontSize: resetFontSize
   };
 
 })();
