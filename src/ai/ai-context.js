@@ -481,6 +481,31 @@
 
     var startKnot = (editor && editor.state && editor.state.parsedData) ? (editor.state.parsedData.startKnot || 'start') : 'start';
 
+    // Get selected text from Writer textarea (if any)
+    var selectedText = '';
+    if (window.writerPanel && window.writerPanel.getSelectedText) {
+      selectedText = window.writerPanel.getSelectedText();
+    }
+
+    // Get character list for template variable
+    var characterList = [];
+    for (var cn in allKnots) {
+      if (!allKnots.hasOwnProperty(cn)) continue;
+      var ctags = allKnots[cn].tags || [];
+      for (var ct = 0; ct < ctags.length; ct++) {
+        if (ctags[ct].toUpperCase().indexOf('CHARACTER:') === 0) {
+          var charName = ctags[ct].substring(10).trim();
+          if (characterList.indexOf(charName) === -1) characterList.push(charName);
+        }
+      }
+    }
+
+    // Get chapter name for current knot
+    var chapterName = '';
+    if (knotCtx && editor && editor.state && editor.state.parsedData && editor.state.parsedData._chapterMap) {
+      chapterName = editor.state.parsedData._chapterMap[(knotCtx && knotCtx.knotName) || ''] || '';
+    }
+
     return {
       knotName: (knotCtx && knotCtx.knotName) || opts.knotName || '',
       knotSource: (knotCtx && knotCtx.knotSource) || (opts.knotName && editor && editor.getKnotSource ? editor.getKnotSource(opts.knotName) : '') || '',
@@ -505,7 +530,10 @@
       typeHint: typeHint,
       varDecls: varDecls,
       knotSummary: knotSummary,
-      lastContinuityResult: (window.ai && window.ai.getContinuityResult) ? window.ai.getContinuityResult(opts.storyName || '') : null
+      lastContinuityResult: (window.ai && window.ai.getContinuityResult) ? window.ai.getContinuityResult(opts.storyName || '') : null,
+      selectedText: selectedText,
+      characters: characterList.join(', '),
+      chapterName: chapterName
     };
   }
 

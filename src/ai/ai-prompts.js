@@ -255,11 +255,20 @@
   //   ctx.varDecls, ctx.knotSummary,
   //   ctx.lastContinuityResult
 
+  // ── Command Categories ─────────────────────────────────────
+  var COMMAND_CATEGORIES = {
+    create:    { label: 'Create',    order: 1 },
+    write:     { label: 'Write',     order: 2 },
+    edit:      { label: 'Edit',      order: 3 },
+    structure: { label: 'Structure', order: 4 }
+  };
+
   var COMMANDS = {
     generate_story: {
       label: 'Generate Story',
       icon: '\u2728',
       slug: '/generate',
+      category: 'create',
       mode: 'action',
       requiresKnot: false,
       requiresStory: false,
@@ -277,19 +286,32 @@
       label: 'Expand Scene',
       icon: '\uD83D\uDD0D',
       slug: '/expand',
+      category: 'write',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        var prompt = 'Expand the scene "' + ctx.knotName + '" with richer detail, sensory descriptions, and atmosphere.\n\n' +
-          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'Rules:\n' +
-          '- Keep ALL existing choices, diverts, tags, and variables exactly as they are.\n' +
-          '- Add prose BEFORE the choices \u2014 do not change the choices themselves.\n' +
-          '- Maintain the same === header and # TYPE tag.\n' +
-          '- Return the complete expanded knot in a ```ink code block.';
+        var prompt;
+        if (ctx.selectedText) {
+          prompt = 'Expand the selected text from scene "' + ctx.knotName + '" with richer detail, sensory descriptions, and atmosphere.\n\n' +
+            'Selected text:\n```\n' + ctx.selectedText + '\n```\n\n' +
+            'Full scene for context:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+            'Rules:\n' +
+            '- Return the COMPLETE scene with the selected portion expanded.\n' +
+            '- Keep ALL existing choices, diverts, tags, and variables exactly as they are.\n' +
+            '- Only expand the selected text \u2014 leave everything else exactly as-is.\n' +
+            '- Return the complete knot in a ```ink code block.';
+        } else {
+          prompt = 'Expand the scene "' + ctx.knotName + '" with richer detail, sensory descriptions, and atmosphere.\n\n' +
+            'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+            'Rules:\n' +
+            '- Keep ALL existing choices, diverts, tags, and variables exactly as they are.\n' +
+            '- Add prose BEFORE the choices \u2014 do not change the choices themselves.\n' +
+            '- Maintain the same === header and # TYPE tag.\n' +
+            '- Return the complete expanded knot in a ```ink code block.';
+        }
         if (ctx.wordCountTarget) {
           prompt += '\n- Target approximately ' + ctx.wordCountTarget + ' words of prose.';
         }
@@ -307,6 +329,7 @@
       label: 'Add Choices',
       icon: '\u2194\uFE0F',
       slug: '/choices',
+      category: 'create',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -335,6 +358,7 @@
       label: 'Write Dialogue',
       icon: '\uD83D\uDCAC',
       slug: '/dialogue',
+      category: 'write',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -381,19 +405,32 @@
       label: 'Improve',
       icon: '\u2B06\uFE0F',
       slug: '/improve',
+      category: 'edit',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
       outputMode: 'ink',
       maxRetries: 2,
       buildPrompt: function (ctx) {
-        var prompt = 'Improve the writing quality of scene "' + ctx.knotName + '". Enhance descriptions and tighten prose.\n\n' +
-          'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'Rules:\n' +
-          '- Keep the SAME structure: same choices, same diverts, same variables, same tags.\n' +
-          '- Only improve the PROSE \u2014 better word choices, clearer imagery, tighter sentences.\n' +
-          '- Do NOT add or remove choices, diverts, or knots.\n' +
-          '- Return the complete improved knot in a ```ink code block.';
+        var prompt;
+        if (ctx.selectedText) {
+          prompt = 'Improve ONLY the selected text from scene "' + ctx.knotName + '". Enhance descriptions and tighten prose.\n\n' +
+            'Selected text:\n```\n' + ctx.selectedText + '\n```\n\n' +
+            'Full scene for context:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+            'Rules:\n' +
+            '- Return the COMPLETE scene with the selected portion improved.\n' +
+            '- Keep ALL structure: choices, diverts, variables, tags.\n' +
+            '- Only improve the selected text \u2014 leave everything else exactly as-is.\n' +
+            '- Return the complete knot in a ```ink code block.';
+        } else {
+          prompt = 'Improve the writing quality of scene "' + ctx.knotName + '". Enhance descriptions and tighten prose.\n\n' +
+            'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+            'Rules:\n' +
+            '- Keep the SAME structure: same choices, same diverts, same variables, same tags.\n' +
+            '- Only improve the PROSE \u2014 better word choices, clearer imagery, tighter sentences.\n' +
+            '- Do NOT add or remove choices, diverts, or knots.\n' +
+            '- Return the complete improved knot in a ```ink code block.';
+        }
         if (ctx.wordCountTarget) {
           prompt += '\n- Target approximately ' + ctx.wordCountTarget + ' words of prose.';
         }
@@ -409,6 +446,7 @@
       label: 'Continue',
       icon: '\u27A1\uFE0F',
       slug: '/continue',
+      category: 'write',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -434,6 +472,7 @@
       label: 'Summarize',
       icon: '\uD83D\uDCCB',
       slug: '/summarize',
+      category: 'structure',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -449,6 +488,7 @@
       label: 'Fix Errors',
       icon: '\uD83D\uDD27',
       slug: '/fix',
+      category: 'edit',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -480,6 +520,7 @@
       label: 'Check Continuity',
       icon: '\uD83D\uDD0E',
       slug: '/continuity',
+      category: 'structure',
       mode: 'action',
       requiresKnot: false,
       requiresStory: true,
@@ -513,6 +554,7 @@
       label: 'Fix Continuity',
       icon: '\u2699\uFE0F',
       slug: '/fix-continuity',
+      category: 'structure',
       mode: 'action',
       requiresKnot: false,
       requiresStory: true,
@@ -643,6 +685,7 @@
       label: 'Co-Write',
       icon: '\u270D',
       slug: '/cowrite',
+      category: 'write',
       mode: 'cowrite',
       requiresKnot: true,
       requiresStory: true,
@@ -697,6 +740,7 @@
       label: 'Create Ending',
       icon: '\uD83C\uDFC1',
       slug: '/ending',
+      category: 'create',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -727,6 +771,7 @@
       label: 'Proofread',
       icon: '\uD83D\uDD0D',
       slug: '/proofread',
+      category: 'edit',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -755,6 +800,7 @@
       label: 'Add Character',
       icon: '\uD83D\uDC64',
       slug: '/character',
+      category: 'create',
       mode: 'action',
       requiresKnot: true,
       requiresStory: true,
@@ -971,6 +1017,30 @@
     }
   };
 
+  // ── Follow-up Suggestions ─────────────────────────────────
+  // After a command completes, suggest logical next commands
+  var FOLLOW_UPS = {
+    generate_story:    ['expand_scene', 'add_choices', 'check_continuity'],
+    expand_scene:      ['improve', 'add_choices', 'proofread'],
+    add_choices:       ['continue_story', 'write_dialogue', 'check_continuity'],
+    write_dialogue:    ['improve', 'expand_scene', 'continue_story'],
+    improve:           ['proofread', 'add_choices', 'continue_story'],
+    continue_story:    ['expand_scene', 'add_choices', 'check_continuity'],
+    fix_issues:        ['improve', 'check_continuity'],
+    check_continuity:  ['fix_continuity', 'fix_issues'],
+    fix_continuity:    ['check_continuity', 'improve'],
+    cowrite:           ['expand_scene', 'improve', 'add_choices'],
+    create_ending:     ['improve', 'check_continuity'],
+    proofread:         ['expand_scene', 'continue_story'],
+    summarize:         ['expand_scene', 'improve', 'check_continuity'],
+    add_character:     ['write_dialogue', 'expand_scene'],
+    wizard_generate:   ['expand_scene', 'add_choices', 'check_continuity']
+  };
+
+  function getFollowUps(commandId) {
+    return FOLLOW_UPS[commandId] || [];
+  }
+
   // ── Resolve Prompt ────────────────────────────────────────
 
   function resolvePrompt(commandId, ctx) {
@@ -1077,6 +1147,7 @@
 
   window.aiPrompts = {
     COMMANDS: COMMANDS,
+    COMMAND_CATEGORIES: COMMAND_CATEGORIES,
     INK_REFERENCE: INK_REFERENCE,
     TONE_PRESETS: TONE_PRESETS,
     buildSystemPrompt: buildSystemPrompt,
@@ -1084,6 +1155,7 @@
     getCommand: getCommand,
     getAllCommands: getAllCommands,
     suggestCommands: suggestCommands,
+    getFollowUps: getFollowUps,
     getDynamicActions: getDynamicActions,
     getCharacterDialogueSamples: getCharacterDialogueSamples
   };

@@ -67,7 +67,7 @@
     var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
     var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
 
-    // Show user-facing actions as slash commands (those with a slug), sorted by label
+    // Show user-facing actions as slash commands (those with a slug)
     var actionIds = Object.keys(actions);
     for (var i = 0; i < actionIds.length; i++) {
       var id = actionIds[i];
@@ -78,6 +78,7 @@
         label: action.label,
         icon: action.icon,
         actionId: id,
+        category: action.category || null,
         suggested: suggested.indexOf(id) !== -1
       });
     }
@@ -91,11 +92,12 @@
         label: customs[j].name,
         icon: '\u2726',
         customIdx: j,
+        category: 'custom',
         suggested: false
       });
     }
 
-    // Sort all commands alphabetically by command name
+    // Sort within each category alphabetically
     commands.sort(function (a, b) {
       return a.command.toLowerCase().localeCompare(b.command.toLowerCase());
     });
@@ -111,12 +113,13 @@
     if (val.indexOf('/') === 0) {
       var query = val.substring(1).toLowerCase();
       var all = getSlashCommands();
-      var filtered = query ? all.filter(function (c) {
-        return c.command.substring(1).indexOf(query) !== -1 || c.label.toLowerCase().indexOf(query) !== -1;
+      var queryWord = query.split(' ')[0]; // Strip inline params for filtering
+      var filtered = queryWord ? all.filter(function (c) {
+        return c.command.substring(1).indexOf(queryWord) !== -1 || c.label.toLowerCase().indexOf(queryWord) !== -1;
       }) : all;
 
       if (filtered.length > 0) {
-        showSlashMenu(filtered);
+        showSlashMenu(filtered, all.length);
         return;
       }
     }
@@ -137,19 +140,48 @@
     return slashMenuEl;
   }
 
-  function showSlashMenu(items) {
+  function showSlashMenu(items, totalCount) {
     var menu = ensureSlashMenu();
     slashMenuItems = items;
     slashMenuIndex = 0;
     slashMenuVisible = true;
 
+    var categories = (window.aiPrompts && window.aiPrompts.COMMAND_CATEGORIES) || {};
+    var categoryLabels = {
+      create: 'Create', write: 'Write', edit: 'Edit',
+      structure: 'Structure', custom: 'Custom'
+    };
+    for (var ck in categories) {
+      if (categories.hasOwnProperty(ck)) categoryLabels[ck] = categories[ck].label;
+    }
+
+    // Show category headers only when displaying all commands (not filtered)
+    var isFiltered = totalCount ? items.length < totalCount : false;
     var html = '';
-    for (var i = 0; i < items.length; i++) {
-      var cls = 'ai-slash-item' + (i === 0 ? ' active' : '') + (items[i].suggested ? ' suggested' : '');
+    var lastCategory = null;
+    // Sort by category order, then alphabetically within category
+    var catOrder = { create: 1, write: 2, edit: 3, structure: 4, custom: 5 };
+    var sorted = items.slice().sort(function (a, b) {
+      var ca = catOrder[a.category] || 99;
+      var cb = catOrder[b.category] || 99;
+      if (ca !== cb) return ca - cb;
+      return a.command.toLowerCase().localeCompare(b.command.toLowerCase());
+    });
+    // Rebuild items array to match sorted order (indices must match for navigation)
+    slashMenuItems = sorted;
+
+    for (var i = 0; i < sorted.length; i++) {
+      var item = sorted[i];
+      // Show category header when category changes (skip if filtering)
+      if (!isFiltered && item.category && item.category !== lastCategory) {
+        lastCategory = item.category;
+        html += '<div class="ai-slash-category">' + escapeHtml(categoryLabels[item.category] || item.category) + '</div>';
+      }
+      var cls = 'ai-slash-item' + (i === 0 ? ' active' : '') + (item.suggested ? ' suggested' : '');
       html += '<div class="' + cls + '" data-idx="' + i + '">' +
-        '<span class="ai-slash-icon">' + items[i].icon + '</span>' +
-        '<span class="ai-slash-cmd">' + escapeHtml(items[i].command) + '</span>' +
-        '<span class="ai-slash-label">' + escapeHtml(items[i].label) + '</span>' +
+        '<span class="ai-slash-icon">' + item.icon + '</span>' +
+        '<span class="ai-slash-cmd">' + escapeHtml(item.command) + '</span>' +
+        '<span class="ai-slash-label">' + escapeHtml(item.label) + '</span>' +
         '</div>';
     }
     menu.innerHTML = html;
@@ -246,7 +278,7 @@
     dom.stopBtn = document.getElementById('ai-stop-btn');
     dom.settingsBtn = document.getElementById('ai-settings-btn');
     dom.loreBtn = document.getElementById('ai-lore-btn');
-    dom.clearBtn = document.getElementById('ai-clear-btn');
+    dom.newChatBtn = document.getElementById('ai-new-chat-btn');
 
     // Settings and Lore modals are now managed by settings.js
 
@@ -307,21 +339,25 @@
       }
     });
 
-    // Clear chat — resets conversation memory, cached lore, and continuity state
-    if (dom.clearBtn) dom.clearBtn.addEventListener('click', function () {
-      if (currentStoryName) {
-        window.ai.clearConversation(currentStoryName);
+    // New Chat — archives current conversation and starts fresh
+    if (dom.newChatBtn) dom.newChatBtn.addEventListener('click', function () {
+      if (!currentStoryName) return;
+      if (isStreaming) return;
+
+      // Archive current conversation (if it has messages), then clear
+      window.ai.archiveConversation(currentStoryName).then(function (session) {
         window.ai.clearContinuityResult(currentStoryName);
-      }
-      cachedLore = null;
-      if (dom.chatMessages) dom.chatMessages.innerHTML = '';
-      showWelcomeMessage();
-      // Re-extract story lore from current story (if loaded)
-      if (currentStoryName && window.ai && window.ai.autoExtractLore) {
-        window.ai.autoExtractLore(currentStoryName).then(function (lore) {
-          cachedLore = lore;
-        }).catch(function () {});
-      }
+        if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+        showWelcomeMessage();
+        if (session) {
+          appendSystemMessage('Previous chat archived.');
+        }
+      }).catch(function () {
+        // Fallback: just clear without archiving
+        window.ai.clearConversation(currentStoryName);
+        if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+        showWelcomeMessage();
+      });
     });
 
     // Settings → unified settings modal (AI section)
@@ -334,9 +370,9 @@
       if (window.settingsManager) window.settingsManager.openModal('story');
     });
 
-    // History viewer
+    // Session history viewer
     var historyBtn = document.getElementById('ai-history-btn');
-    if (historyBtn) historyBtn.addEventListener('click', openHistoryViewer);
+    if (historyBtn) historyBtn.addEventListener('click', openSessionViewer);
 
     // Wizard modal
     bindModalClose('ai-wizard-modal', 'ai-wizard-close', null);
@@ -370,6 +406,9 @@
     if (!dom.chatMessages) return;
     // Don't show if there are already messages
     if (dom.chatMessages.querySelector('.ai-msg')) return;
+    // Remove any existing welcome
+    var oldWelcome = dom.chatMessages.querySelector('.ai-welcome');
+    if (oldWelcome) oldWelcome.remove();
 
     var hasKey = cachedSettings && cachedSettings.providers &&
       cachedSettings.providers[cachedSettings.provider] &&
@@ -391,16 +430,72 @@
         });
       }
     } else {
-      welcome.innerHTML =
-        '<div class="ai-welcome-title">AI Assistant</div>' +
-        '<p>Type a message or use <strong>/</strong> for commands.</p>' +
-        '<div class="ai-welcome-commands">' +
-          '<span class="ai-welcome-cmd">/generate-story</span>' +
-          '<span class="ai-welcome-cmd">/expand-scene</span>' +
-          '<span class="ai-welcome-cmd">/add-choices</span>' +
-          '<span class="ai-welcome-cmd">/improve</span>' +
-          '<span class="ai-welcome-cmd">/check-continuity</span>' +
-        '</div>';
+      // Contextual welcome based on story state
+      var editor = window.editor;
+      var hasStory = editor && editor.state && editor.state.parsedData &&
+        editor.state.parsedData.knots && Object.keys(editor.state.parsedData.knots).length > 0;
+      var knotCount = hasStory ? Object.keys(editor.state.parsedData.knots).length : 0;
+      var selectedKnot = editor && editor.state && editor.state.selectedKnot;
+
+      var title = '<div class="ai-welcome-title">AI Assistant</div>';
+      var hint = '';
+      var cmdsHtml = '';
+
+      if (!hasStory) {
+        // No story loaded — focus on creation
+        hint = '<p>Start a new story or load one to get going.</p>';
+        cmdsHtml =
+          '<div class="ai-welcome-section">' +
+            '<div class="ai-welcome-section-label">Get Started</div>' +
+            '<div class="ai-welcome-commands">' +
+              '<button class="ai-welcome-action" data-action="generate_story">\u2728 Story Wizard</button>' +
+            '</div>' +
+          '</div>' +
+          '<p class="ai-welcome-hint">Or type a message to chat freely.</p>';
+      } else if (knotCount <= 3) {
+        // Small story — help build it out
+        hint = '<p>' + knotCount + ' scene' + (knotCount !== 1 ? 's' : '') + ' so far. Let\u2019s build it out.</p>';
+        cmdsHtml = '<div class="ai-welcome-section">' +
+          '<div class="ai-welcome-section-label">Suggested</div>' +
+          '<div class="ai-welcome-commands">';
+        if (selectedKnot) {
+          cmdsHtml +=
+            '<button class="ai-welcome-action" data-action="expand_scene">\uD83D\uDD0D Expand Scene</button>' +
+            '<button class="ai-welcome-action" data-action="add_choices">\u2194\uFE0F Add Choices</button>' +
+            '<button class="ai-welcome-action" data-action="continue_story">\u27A1\uFE0F Continue</button>';
+        } else {
+          cmdsHtml +=
+            '<button class="ai-welcome-action" data-action="generate_story">\u2728 Story Wizard</button>';
+        }
+        cmdsHtml += '</div></div>' +
+          '<p class="ai-welcome-hint">Select a scene and type <strong>/</strong> for all commands.</p>';
+      } else {
+        // Larger story — show editing/structure tools
+        hint = '<p>' + knotCount + ' scenes. Type <strong>/</strong> for commands.</p>';
+        cmdsHtml = '<div class="ai-welcome-section">' +
+          '<div class="ai-welcome-section-label">Suggested</div>' +
+          '<div class="ai-welcome-commands">';
+        if (selectedKnot) {
+          cmdsHtml +=
+            '<button class="ai-welcome-action" data-action="improve">\u2B06\uFE0F Improve</button>' +
+            '<button class="ai-welcome-action" data-action="expand_scene">\uD83D\uDD0D Expand</button>' +
+            '<button class="ai-welcome-action" data-action="cowrite">\u270D Co-Write</button>';
+        }
+        cmdsHtml +=
+          '<button class="ai-welcome-action" data-action="check_continuity">\uD83D\uDD0E Continuity</button>' +
+          '</div></div>';
+      }
+
+      welcome.innerHTML = title + hint + cmdsHtml;
+
+      // Bind action buttons
+      var actionBtns = welcome.querySelectorAll('.ai-welcome-action');
+      for (var i = 0; i < actionBtns.length; i++) {
+        actionBtns[i].addEventListener('click', function () {
+          var actionId = this.getAttribute('data-action');
+          if (actionId) handleAction(actionId);
+        });
+      }
     }
 
     dom.chatMessages.appendChild(welcome);
@@ -420,13 +515,18 @@
       return;
     }
 
-    // Resolve template
+    // Resolve all template variables from prompt context
     var prompt = action.prompt;
-    var knotCtx = window.ai.getSelectedKnotContext();
-    if (knotCtx) {
-      prompt = prompt.replace(/\{knotName\}/g, knotCtx.knotName);
-      prompt = prompt.replace(/\{knotSource\}/g, knotCtx.knotSource);
-    }
+    var ctx = (window.aiContext && window.aiContext.buildPromptContext) ? window.aiContext.buildPromptContext({}) : {};
+    prompt = prompt.replace(/\{knotName\}/g, ctx.knotName || '');
+    prompt = prompt.replace(/\{knotSource\}/g, ctx.knotSource || '');
+    prompt = prompt.replace(/\{storyOverview\}/g, ctx.storyOverview || '');
+    prompt = prompt.replace(/\{characters\}/g, ctx.characters || '');
+    prompt = prompt.replace(/\{variables\}/g, ctx.compactVarList || '');
+    prompt = prompt.replace(/\{selectedText\}/g, ctx.selectedText || '');
+    prompt = prompt.replace(/\{knotType\}/g, (ctx.knotName && ctx.allKnots && ctx.allKnots[ctx.knotName]) ? (ctx.allKnots[ctx.knotName].type || 'plot') : '');
+    prompt = prompt.replace(/\{chapterName\}/g, ctx.chapterName || '');
+    prompt = prompt.replace(/\{storyGraph\}/g, ctx.storyGraphMap || '');
 
     appendMessage('user', '\u2726 ' + action.name);
     setStreaming(true);
@@ -448,7 +548,7 @@
     });
   }
 
-  function handleAction(actionId) {
+  function handleAction(actionId, inlineParams) {
     if (isStreaming) return;
     if (!cachedSettings) return;
 
@@ -483,6 +583,19 @@
 
     // Word count target for expand_scene and improve
     if (actionId === 'expand_scene' || actionId === 'improve') {
+      // If inline param is a number, use it as word count target (skip modal)
+      var inlineWordCount = inlineParams ? parseInt(inlineParams, 10) : NaN;
+      if (!isNaN(inlineWordCount) && inlineWordCount > 0) {
+        var knotCtx = window.ai.getSelectedKnotContext();
+        var currentCount = knotCtx ? (knotCtx.knotSource || '').split(/\s+/).length : 0;
+        prompt += '\n\nTarget approximately ' + inlineWordCount + ' words. Current word count: ' + currentCount + '.';
+        executeActionWithPrompt(actionId, prompt);
+        return;
+      }
+      // Non-numeric inline params are additional instructions
+      if (inlineParams) {
+        prompt += '\n\nAdditional instructions: ' + inlineParams;
+      }
       showWordCountInput(actionId, function (target, currentCount) {
         if (target) {
           prompt += '\n\nTarget approximately ' + target + ' words. Current word count: ' + currentCount + '.';
@@ -490,6 +603,11 @@
         executeActionWithPrompt(actionId, prompt);
       });
       return;
+    }
+
+    // Append inline params as additional instructions for other commands
+    if (inlineParams) {
+      prompt += '\n\nAdditional instructions: ' + inlineParams;
     }
 
     executeActionWithPrompt(actionId, prompt);
@@ -1099,6 +1217,37 @@
       if (refineBody) refineBody.appendChild(refineDiv);
     }
 
+    // Follow-up suggestion chips (contextual next steps, skip on retry/refine)
+    if (actionId && !el.querySelector('.ai-followup-chips') && window.aiPrompts && window.aiPrompts.getFollowUps) {
+      var followUps = window.aiPrompts.getFollowUps(actionId);
+      if (followUps.length > 0) {
+        var followDiv = document.createElement('div');
+        followDiv.className = 'ai-followup-chips';
+        var followLabel = document.createElement('span');
+        followLabel.className = 'ai-followup-label';
+        followLabel.textContent = 'Next:';
+        followDiv.appendChild(followLabel);
+        var cmds = window.aiPrompts.COMMANDS;
+        for (var fi = 0; fi < followUps.length; fi++) {
+          var fid = followUps[fi];
+          var fcmd = cmds[fid];
+          if (!fcmd) continue;
+          var fchip = document.createElement('button');
+          fchip.className = 'ai-followup-chip';
+          fchip.setAttribute('data-action', fid);
+          fchip.innerHTML = (fcmd.icon ? '<span class="ai-chip-icon">' + fcmd.icon + '</span>' : '') +
+            '<span class="ai-chip-label">' + escapeHtml(fcmd.label) + '</span>';
+          fchip.addEventListener('click', function () {
+            var aid = this.getAttribute('data-action');
+            if (aid) handleAction(aid);
+          });
+          followDiv.appendChild(fchip);
+        }
+        var followBody = el.querySelector('.ai-msg-body');
+        if (followBody) followBody.appendChild(followDiv);
+      }
+    }
+
     // Token usage badge
     var usageIn = parseInt(el.getAttribute('data-usage-in'), 10) || 0;
     var usageOut = parseInt(el.getAttribute('data-usage-out'), 10) || 0;
@@ -1306,32 +1455,32 @@
     modal.hidden = false;
   }
 
-  // ── Decision Log / History Viewer ─────────────────────────
+  // ── Chat Session Viewer ───────────────────────────────────
 
-  function openHistoryViewer() {
-    var modal = document.getElementById('ai-history-modal');
+  function openSessionViewer() {
+    var modal = document.getElementById('ai-session-modal');
     if (!modal) {
       modal = document.createElement('div');
-      modal.id = 'ai-history-modal';
+      modal.id = 'ai-session-modal';
       modal.className = 'node-editor-modal';
       modal.innerHTML =
         '<div class="node-editor-backdrop"></div>' +
         '<div class="node-editor-dialog" style="max-width:500px">' +
           '<div class="node-editor-header">' +
-            '<h3>AI History</h3>' +
-            '<button class="btn btn-icon node-editor-close" id="ai-history-close">&times;</button>' +
+            '<h3>Chat Sessions</h3>' +
+            '<button class="btn btn-icon node-editor-close" id="ai-session-close">&times;</button>' +
           '</div>' +
-          '<div class="node-editor-body" id="ai-history-body" style="padding:0;max-height:400px;overflow-y:auto">' +
+          '<div class="node-editor-body" id="ai-session-body" style="padding:0;max-height:450px;overflow-y:auto">' +
             '<p style="padding:16px;color:var(--text-muted);font-size:12px">Loading...</p>' +
           '</div>' +
           '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
-            '<button class="btn btn-secondary" id="ai-history-close2">Close</button>' +
+            '<button class="btn btn-secondary" id="ai-session-close2">Close</button>' +
           '</div>' +
         '</div>';
       document.body.appendChild(modal);
 
-      var close1 = document.getElementById('ai-history-close');
-      var close2 = document.getElementById('ai-history-close2');
+      var close1 = document.getElementById('ai-session-close');
+      var close2 = document.getElementById('ai-session-close2');
       var backdrop = modal.querySelector('.node-editor-backdrop');
       function hide() { modal.hidden = true; }
       if (close1) close1.addEventListener('click', hide);
@@ -1340,30 +1489,104 @@
     }
 
     modal.hidden = false;
-    var body = document.getElementById('ai-history-body');
+    var body = document.getElementById('ai-session-body');
     if (!body) return;
     body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px">Loading...</p>';
 
-    window.aiStore.getDecisionLog(currentStoryName).then(function (entries) {
-      if (entries.length === 0) {
-        body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px;text-align:center">No AI actions logged yet for this story.</p>';
-        return;
-      }
-      // Show newest first
-      entries.sort(function (a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+    // Show current active chat + archived sessions
+    var activeMessages = window.ai ? window.ai.getRecentMessages(currentStoryName, 100) : [];
+
+    window.aiStore.getChatSessions(currentStoryName).then(function (sessions) {
       var html = '';
-      for (var i = 0; i < entries.length; i++) {
-        var e = entries[i];
-        var date = new Date(e.timestamp || 0);
-        var timeStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        html += '<div class="ai-log-item">' +
-          '<div class="ai-log-time">' + escapeHtml(timeStr) + '</div>' +
-          '<div class="ai-log-summary">' + escapeHtml(e.summary || e.action || 'Unknown action') + '</div>' +
-          '</div>';
+
+      // Current active chat
+      if (activeMessages.length > 0) {
+        html += '<div class="ai-session-group-label">Current Chat</div>';
+        var firstMsg = '';
+        for (var ai = 0; ai < activeMessages.length; ai++) {
+          if (activeMessages[ai].role === 'user') {
+            firstMsg = activeMessages[ai].content || '';
+            break;
+          }
+        }
+        var preview = firstMsg.length > 60 ? firstMsg.substring(0, 57) + '...' : firstMsg;
+        html += '<div class="ai-session-item ai-session-active">' +
+          '<div class="ai-session-item-main">' +
+            '<div class="ai-session-title">' + escapeHtml(preview || 'Active chat') + '</div>' +
+            '<div class="ai-session-meta">' + activeMessages.length + ' message' + (activeMessages.length !== 1 ? 's' : '') + '</div>' +
+          '</div>' +
+          '<span class="ai-session-badge">Active</span>' +
+        '</div>';
       }
+
+      // Archived sessions (newest first)
+      if (sessions.length > 0) {
+        sessions.sort(function (a, b) { return (b.archivedAt || 0) - (a.archivedAt || 0); });
+        html += '<div class="ai-session-group-label">Archived</div>';
+
+        for (var i = 0; i < sessions.length; i++) {
+          var s = sessions[i];
+          var date = new Date(s.archivedAt || s.createdAt || 0);
+          var timeStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          var title = s.title || 'Untitled chat';
+          if (title.length > 60) title = title.substring(0, 57) + '...';
+
+          html += '<div class="ai-session-item" data-session-id="' + escapeHtml(s.id) + '">' +
+            '<div class="ai-session-item-main">' +
+              '<div class="ai-session-title">' + escapeHtml(title) + '</div>' +
+              '<div class="ai-session-meta">' + (s.messageCount || 0) + ' messages \u00b7 ' + escapeHtml(timeStr) + '</div>' +
+            '</div>' +
+            '<div class="ai-session-actions">' +
+              '<button class="btn btn-link btn-small ai-session-restore" data-sid="' + escapeHtml(s.id) + '">Restore</button>' +
+              '<button class="btn btn-link btn-small ai-session-delete" data-sid="' + escapeHtml(s.id) + '" style="color:var(--error,#dc3232)">Delete</button>' +
+            '</div>' +
+          '</div>';
+        }
+      }
+
+      if (!html) {
+        html = '<p style="padding:16px;color:var(--text-muted);font-size:12px;text-align:center">No chat sessions yet. Use the + button to start a new chat and archive the current one.</p>';
+      }
+
       body.innerHTML = html;
+
+      // Bind restore buttons
+      var restoreBtns = body.querySelectorAll('.ai-session-restore');
+      for (var ri = 0; ri < restoreBtns.length; ri++) {
+        restoreBtns[ri].addEventListener('click', function (e) {
+          e.stopPropagation();
+          var sid = this.getAttribute('data-sid');
+          if (!sid || !currentStoryName) return;
+
+          // Archive current chat first (if it has messages), then restore
+          window.ai.archiveConversation(currentStoryName).then(function () {
+            return window.ai.restoreSession(currentStoryName, sid);
+          }).then(function (session) {
+            if (session) {
+              renderConversationHistory();
+              modal.hidden = true;
+            }
+          }).catch(function (err) {
+            console.warn('[AI] Restore failed:', err);
+          });
+        });
+      }
+
+      // Bind delete buttons
+      var deleteBtns = body.querySelectorAll('.ai-session-delete');
+      for (var di = 0; di < deleteBtns.length; di++) {
+        deleteBtns[di].addEventListener('click', function (e) {
+          e.stopPropagation();
+          var sid = this.getAttribute('data-sid');
+          if (!sid) return;
+          var item = this.closest('.ai-session-item');
+          window.aiStore.deleteChatSession(sid).then(function () {
+            if (item) item.remove();
+          }).catch(function () {});
+        });
+      }
     }).catch(function () {
-      body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px">Failed to load history.</p>';
+      body.innerHTML = '<p style="padding:16px;color:var(--text-muted);font-size:12px">Failed to load sessions.</p>';
     });
   }
 
@@ -1880,33 +2103,37 @@
     var text = dom.aiInput.value.trim();
     if (!text) return;
 
-    // Check if input is a slash command
+    // Check if input is a slash command (with optional inline params)
     if (text.indexOf('/') === 0) {
-      var cmdText = text.substring(1).toLowerCase().replace(/-/g, '_');
+      // Split command from inline params: "/expand 500" → cmd="expand", params="500"
+      var spaceIdx = text.indexOf(' ');
+      var cmdPart = spaceIdx > 0 ? text.substring(0, spaceIdx) : text;
+      var inlineParams = spaceIdx > 0 ? text.substring(spaceIdx + 1).trim() : '';
+      var cmdText = cmdPart.substring(1).toLowerCase().replace(/-/g, '_');
       var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
       if (actions[cmdText]) {
         dom.aiInput.value = '';
         hideSlashMenu();
-        handleAction(cmdText);
+        handleAction(cmdText, inlineParams);
         return;
       }
       // Match by slug (e.g. /dialogue → write_dialogue)
-      var slugMatch = '/' + text.substring(1).toLowerCase().trim();
+      var slugMatch = '/' + cmdPart.substring(1).toLowerCase().trim();
       var actionIds = Object.keys(actions);
       for (var si = 0; si < actionIds.length; si++) {
         var act = actions[actionIds[si]];
         if (act && act.slug && act.slug === slugMatch) {
           dom.aiInput.value = '';
           hideSlashMenu();
-          handleAction(actionIds[si]);
+          handleAction(actionIds[si], inlineParams);
           return;
         }
       }
       // Check co-write mode (alternate spellings)
-      if (cmdText === 'co-write' || cmdText === 'co_write') {
+      if (cmdText === 'co-write' || cmdText === 'co_write' || cmdText === 'cowrite') {
         dom.aiInput.value = '';
         hideSlashMenu();
-        handleAction('cowrite');
+        handleAction('cowrite', inlineParams);
         return;
       }
       // Check custom actions
