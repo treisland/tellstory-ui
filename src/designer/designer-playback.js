@@ -307,6 +307,12 @@
       }
     }
 
+    // Plugin hook: scene enter fires BEFORE render so plugins can
+    // update state (e.g. visited knots) before widgets draw
+    if (window.designerPlugins) {
+      window.designerPlugins.fireHook('onSceneEnter', [_currentKnot, _story, content]);
+    }
+
     if (scene) {
       window.designerRenderer.renderScene(_canvas, scene, _story, { content: content });
       rebindChoiceButtons();
@@ -314,9 +320,8 @@
       renderTextFallback(content);
     }
 
-    // Plugin hooks: scene enter + HUD rendering
+    // Plugin hooks: HUD rendering (after scene render)
     if (window.designerPlugins) {
-      window.designerPlugins.fireHook('onSceneEnter', [_currentKnot, _story, content]);
 
       // Clean up existing HUD elements before re-rendering
       var oldHuds = _canvas.querySelectorAll('.ds-plugin-hud');
