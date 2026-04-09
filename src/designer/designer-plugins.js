@@ -99,14 +99,24 @@
   function registerPlaybackHook(hookId, hooks) {
     if (!hookId || !hooks) return;
 
-    // Remove existing hook with same ID
+    // Remove existing hook with same ID (including its tick callback)
+    var existing = null;
+    for (var e = 0; e < _playbackHooks.length; e++) {
+      if (_playbackHooks[e].id === hookId) { existing = _playbackHooks[e]; break; }
+    }
+    if (existing && existing.onTick) {
+      _tickCallbacks = _tickCallbacks.filter(function (fn) { return fn !== existing.onTick; });
+    }
     _playbackHooks = _playbackHooks.filter(function (h) { return h.id !== hookId; });
 
-    hooks.id = hookId;
-    _playbackHooks.push(hooks);
+    // Copy hooks to avoid mutating caller's object
+    var entry = { id: hookId };
+    var keys = Object.keys(hooks);
+    for (var k = 0; k < keys.length; k++) { entry[keys[k]] = hooks[keys[k]]; }
+    _playbackHooks.push(entry);
 
-    if (hooks.onTick) {
-      _tickCallbacks.push(hooks.onTick);
+    if (entry.onTick) {
+      _tickCallbacks.push(entry.onTick);
     }
 
     console.log('[TellStory] Playback hook registered: ' + hookId);
@@ -220,7 +230,7 @@
       var delta = now - lastTime;
       lastTime = now;
       for (var i = 0; i < _tickCallbacks.length; i++) {
-        try { _tickCallbacks[i](delta, story); } catch (e) { /* silent */ }
+        try { _tickCallbacks[i](delta, story); } catch (e) { console.error('[TellStory] Tick callback error:', e); }
       }
     }, 100);
   }

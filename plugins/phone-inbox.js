@@ -11,9 +11,10 @@
     return;
   }
 
-  var _messages = [];      // collected message knots
+  var _messages = [];      // collected message knots (rebuilt on story start)
   var _readMessages = {};  // messageId -> true
   var _currentTab = 'all';
+  var _collected = false;  // prevent re-collecting on every render
 
   // ── Collect messages from parsedData ──────────────────────
 
@@ -64,10 +65,15 @@
       var msg = _messages[i];
       var show = false;
 
-      // Trigger by knot visited
-      if (msg.triggerKnot && currentKnot) {
-        // Show if trigger knot has been visited (simple: show if current knot matches or is after)
-        show = true; // Simplified: show all messages with triggers for now
+      // Trigger by knot visited — check Ink visit count
+      if (msg.triggerKnot && story) {
+        try {
+          var visits = story.state.VisitCountAtPathString(msg.triggerKnot);
+          if (visits > 0) show = true;
+        } catch (e) {
+          // Fallback: show if current knot matches trigger
+          if (msg.triggerKnot === currentKnot) show = true;
+        }
       }
 
       // Trigger by variable
@@ -110,7 +116,7 @@
     },
 
     render: function (el, widget, content, story) {
-      collectMessages();
+      if (!_collected) { collectMessages(); _collected = true; }
       var props = widget.props || {};
       var currentKnot = window.TSCore && window.TSCore.state && window.TSCore.state.selectedKnot;
       var visible = getVisibleMessages(story, currentKnot);
@@ -206,8 +212,10 @@
 
   window.designerPlugins.registerPlaybackHook('phone-inbox-reset', {
     onStoryStart: function () {
+      _messages = [];
       _readMessages = {};
       _currentTab = 'all';
+      _collected = false;
     }
   });
 

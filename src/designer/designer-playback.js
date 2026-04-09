@@ -237,6 +237,13 @@
       return;
     }
 
+    // Plugin hook: scene exit (fires BEFORE knot changes, with exiting knot name)
+    var exitingKnot = _currentKnot;
+    if (window.designerPlugins && choiceIndex !== undefined && exitingKnot) {
+      window.designerPlugins.fireHook('onSceneExit', [exitingKnot, _story]);
+      window.designerPlugins.fireHook('onChoice', [choiceIndex, _story]);
+    }
+
     // Determine which knot we're about to render
     if (choiceIndex !== undefined && choiceIndex >= 0) {
       // After a choice: resolve destination from parsedData
@@ -252,12 +259,6 @@
     if (pd && pd.knots && _currentKnot && pd.knots[_currentKnot] && pd.knots[_currentKnot].type === 'chapter') {
       var chDiverts = pd.knots[_currentKnot].diverts || [];
       if (chDiverts[0] && pd.knots[chDiverts[0]]) _currentKnot = chDiverts[0];
-    }
-
-    // Plugin hook: scene exit (previous knot)
-    if (window.designerPlugins && choiceIndex !== undefined) {
-      window.designerPlugins.fireHook('onSceneExit', [_currentKnot, _story]);
-      window.designerPlugins.fireHook('onChoice', [choiceIndex, _story]);
     }
 
     // Collect content (just advances story until choices — no knot detection needed)
@@ -316,6 +317,12 @@
     // Plugin hooks: scene enter + HUD rendering
     if (window.designerPlugins) {
       window.designerPlugins.fireHook('onSceneEnter', [_currentKnot, _story, content]);
+
+      // Clean up existing HUD elements before re-rendering
+      var oldHuds = _canvas.querySelectorAll('.ds-plugin-hud');
+      for (var oh = 0; oh < oldHuds.length; oh++) {
+        oldHuds[oh].parentNode.removeChild(oldHuds[oh]);
+      }
 
       // Render persistent HUD elements
       var hudHooks = window.designerPlugins.getHUDHooks();

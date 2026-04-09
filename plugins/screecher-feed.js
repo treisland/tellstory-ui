@@ -13,6 +13,7 @@
 
   var _posts = [];
   var _interacted = {};  // postId -> 'liked' | 'replied' | 'flagged'
+  var _collected = false;
 
   // ── Collect social posts from parsedData ──────────────────
 
@@ -90,7 +91,7 @@
     },
 
     render: function (el, widget, content, story) {
-      collectPosts();
+      if (!_collected) { collectPosts(); _collected = true; }
       var props = widget.props || {};
       var accent = props.accent || '#1DA1F2';
 
@@ -241,7 +242,9 @@
 
   window.designerPlugins.registerPlaybackHook('screecher-feed-reset', {
     onStoryStart: function () {
+      _posts = [];
       _interacted = {};
+      _collected = false;
     }
   });
 

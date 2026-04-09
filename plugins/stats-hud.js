@@ -12,6 +12,8 @@
     return;
   }
 
+  function escHtml(s) { if (!s) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
   // ── Default stat definitions ──────────────────────────────
 
   var DEFAULT_STATS = [
@@ -62,12 +64,14 @@
         statEl.style.flex = '1';
 
         var html = '';
+        var safeLabel = escHtml(stat.label);
+        var safeColor = escHtml(stat.color);
         if (props.showLabels !== false) {
-          html += '<span class="ds-plugin-stat-label" style="color:' + stat.color + '">' + stat.label + '</span>';
+          html += '<span class="ds-plugin-stat-label" style="color:' + safeColor + '">' + safeLabel + '</span>';
         }
-        html += '<div class="ds-plugin-stat-bar"><div class="ds-plugin-stat-fill" style="width:' + pct + '%;background:' + stat.color + '"></div></div>';
+        html += '<div class="ds-plugin-stat-bar"><div class="ds-plugin-stat-fill" style="width:' + pct + '%;background:' + safeColor + '"></div></div>';
         if (props.showValues !== false) {
-          html += '<span style="font-size:11px;color:' + stat.color + ';min-width:28px;text-align:right">' + value + '</span>';
+          html += '<span style="font-size:11px;color:' + safeColor + ';min-width:28px;text-align:right">' + value + '</span>';
         }
         statEl.innerHTML = html;
         el.appendChild(statEl);
@@ -154,30 +158,8 @@
 
   // ── Playback Hook — update HUD on variable changes ──────
 
-  window.designerPlugins.registerPlaybackHook('stats-hud-updater', {
-    onStoryStart: function (story) {
-      // Watch all stats variables from all stats-hud widgets
-      var scenes = window.designerData ? window.designerData.getSceneFile().scenes : {};
-      var knotNames = Object.keys(scenes);
-      var tracked = {};
-      for (var k = 0; k < knotNames.length; k++) {
-        var scene = scenes[knotNames[k]];
-        if (!scene || !scene.widgets) continue;
-        for (var w = 0; w < scene.widgets.length; w++) {
-          if (scene.widgets[w].type !== 'stats-hud') continue;
-          var stats = (scene.widgets[w].props && scene.widgets[w].props.stats) || [];
-          for (var s = 0; s < stats.length; s++) {
-            if (stats[s].variable && !tracked[stats[s].variable]) {
-              tracked[stats[s].variable] = true;
-              window.designerPlugins.watchVariable(stats[s].variable, function () {
-                // Trigger HUD refresh — the HUD is re-rendered on each scene anyway
-              });
-            }
-          }
-        }
-      }
-    }
-  });
+  // Stats HUD re-renders on each scene transition via the render() call,
+  // so no separate variable watcher is needed.
 
   console.log('[TellStory] Plugin loaded: Stats HUD');
 })();
