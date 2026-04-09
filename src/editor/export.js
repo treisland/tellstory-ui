@@ -732,6 +732,12 @@
       '    }\n' +
       '  }\n' +
       '\n' +
+      '  // Scene-level typography\n' +
+      '  var typo = (scene.canvas && scene.canvas.typography) || {};\n' +
+      '  if (typo.fontFamily) canvas.style.fontFamily = typo.fontFamily;\n' +
+      '  if (typo.fontSize) canvas.style.fontSize = typo.fontSize + "px";\n' +
+      '  if (typo.color) canvas.style.color = typo.color;\n' +
+      '\n' +
       '  // Sort widgets by zIndex, separate root vs zone children\n' +
       '  var widgets = (scene.widgets || []).slice();\n' +
       '  var rootWidgets = widgets.filter(function(w) { return !w.parentId && w.visible !== false; });\n' +

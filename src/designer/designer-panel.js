@@ -954,6 +954,7 @@
 
     var scene = window.designerSceneGen.generateScene(_currentKnot);
     if (scene) {
+      applyStyleDocTypography(scene);
       window.designerData.applyGeneration(_currentKnot, scene);
       loadKnotScene(_currentKnot);
     }
@@ -1405,7 +1406,11 @@
       if (_currentKnot && window.designerBackgrounds) {
         propPanel.style.display = '';
         window.designerBackgrounds.renderEditor(propPanel, _currentKnot);
-        // Add transition picker below background editor
+
+        // Scene typography section
+        renderSceneTypography(propPanel, _currentKnot);
+
+        // Add transition picker below
         if (window.designerTransitions) {
           var transDiv = document.createElement('div');
           window.designerTransitions.renderPicker(transDiv, _currentKnot);
@@ -2965,6 +2970,133 @@
       _colorSchemePanel = null;
       document.removeEventListener('click', _closeSchemeOnOutside);
     }
+  }
+
+  // ── Scene Typography UI ──────────────────────────────────
+
+  var FONT_SIZE_PRESETS = [
+    { label: 'Small',         value: 14 },
+    { label: 'Medium',        value: 16 },
+    { label: 'Large',         value: 20 },
+    { label: 'Extra Large',   value: 24 }
+  ];
+
+  function renderSceneTypography(container, knotName) {
+    var scene = window.designerData && window.designerData.getScene(knotName);
+    if (!scene) return;
+    var typo = (scene.canvas && scene.canvas.typography) || {};
+
+    var wrap = document.createElement('div');
+    wrap.className = 'ds-prop-group';
+    wrap.innerHTML = '<div class="ds-prop-group-title">Typography</div>';
+
+    // Size preset dropdown
+    var sizeRow = document.createElement('div');
+    sizeRow.className = 'ds-prop-row';
+    var sizeHtml = '<label class="ds-style-label">Size</label>' +
+      '<select class="ds-font-select" id="ds-scene-font-size-preset">';
+    sizeHtml += '<option value=""' + (!typo.fontSize ? ' selected' : '') + '>— Default —</option>';
+    for (var i = 0; i < FONT_SIZE_PRESETS.length; i++) {
+      var p = FONT_SIZE_PRESETS[i];
+      var isPreset = typo.fontSize === p.value;
+      sizeHtml += '<option value="' + p.value + '"' + (isPreset ? ' selected' : '') + '>' + p.label + ' (' + p.value + 'px)</option>';
+    }
+    // Custom option if value doesn't match any preset
+    var isCustom = typo.fontSize && !FONT_SIZE_PRESETS.some(function (p) { return p.value === typo.fontSize; });
+    sizeHtml += '<option value="custom"' + (isCustom ? ' selected' : '') + '>Custom...</option>';
+    sizeHtml += '</select>';
+    sizeRow.innerHTML = sizeHtml;
+    wrap.appendChild(sizeRow);
+
+    // Custom size input (shown when "Custom" selected or non-preset value)
+    var customRow = document.createElement('div');
+    customRow.className = 'ds-prop-row';
+    customRow.id = 'ds-scene-font-size-custom-row';
+    customRow.style.display = (isCustom || false) ? '' : 'none';
+    customRow.innerHTML = '<label class="ds-style-label">Size (px)</label>' +
+      '<input type="number" class="ds-prop-input" id="ds-scene-font-size-custom" min="8" max="72" step="1" value="' + (typo.fontSize || 16) + '" style="width:70px">';
+    wrap.appendChild(customRow);
+
+    // Font family picker
+    if (window.designerStyleEditor && window.designerStyleEditor.fontPicker) {
+      var fontEl = window.designerStyleEditor.fontPicker('Font', typo.fontFamily || '', function (family) {
+        updateSceneTypography(knotName, 'fontFamily', family);
+      });
+      wrap.appendChild(fontEl);
+    }
+
+    // Font color
+    var colorRow = document.createElement('div');
+    colorRow.className = 'ds-prop-row';
+    colorRow.innerHTML = '<label class="ds-style-label">Color</label><span id="ds-scene-font-color-slot"></span>';
+    wrap.appendChild(colorRow);
+
+    container.appendChild(wrap);
+
+    // Wire color swatch
+    var colorSlot = container.querySelector('#ds-scene-font-color-slot');
+    if (colorSlot && window.designerStyleEditor && window.designerStyleEditor.colorSwatch) {
+      colorSlot.appendChild(window.designerStyleEditor.colorSwatch(typo.color || '#e0e0e0', function (hex) {
+        updateSceneTypography(knotName, 'color', hex);
+      }));
+    }
+
+    // Wire size preset dropdown
+    var presetSelect = container.querySelector('#ds-scene-font-size-preset');
+    var customInput = container.querySelector('#ds-scene-font-size-custom');
+    var customRowEl = container.querySelector('#ds-scene-font-size-custom-row');
+
+    if (presetSelect) {
+      presetSelect.addEventListener('change', function () {
+        var val = this.value;
+        if (val === 'custom') {
+          customRowEl.style.display = '';
+          if (customInput) customInput.focus();
+        } else if (val === '') {
+          customRowEl.style.display = 'none';
+          updateSceneTypography(knotName, 'fontSize', null);
+        } else {
+          customRowEl.style.display = 'none';
+          updateSceneTypography(knotName, 'fontSize', parseInt(val, 10));
+        }
+      });
+    }
+
+    if (customInput) {
+      customInput.addEventListener('input', function () {
+        var val = parseInt(this.value, 10);
+        if (val && val >= 8 && val <= 72) {
+          updateSceneTypography(knotName, 'fontSize', val);
+        }
+      });
+    }
+  }
+
+  /**
+   * Copy style doc typography into a scene's canvas.typography.
+   * Called during scene generation so presets take effect.
+   */
+  function applyStyleDocTypography(scene) {
+    if (!window.designerStyleDoc) return;
+    var doc = window.designerStyleDoc.getStyleDoc();
+    if (!doc || !doc.typography) return;
+    if (!scene.canvas) scene.canvas = {};
+    if (!scene.canvas.typography) scene.canvas.typography = {};
+    var t = scene.canvas.typography;
+    var dt = doc.typography;
+    // Only set if scene doesn't already have a value (user override wins)
+    if (!t.fontFamily && dt.fontFamily) t.fontFamily = dt.fontFamily;
+    if (!t.fontSize && dt.narrationFontSize) t.fontSize = dt.narrationFontSize;
+    // Color is not in style doc typography, leave as scene default
+  }
+
+  function updateSceneTypography(knotName, prop, value) {
+    var scene = window.designerData && window.designerData.getScene(knotName);
+    if (!scene) return;
+    if (!scene.canvas.typography) scene.canvas.typography = {};
+    scene.canvas.typography[prop] = value;
+    window.designerData.setScene(knotName, scene);
+    refreshPreview();
   }
 
   // ── Public API ─────────────────────────────────────────────

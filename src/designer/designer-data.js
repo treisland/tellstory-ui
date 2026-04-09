@@ -32,7 +32,12 @@
         width: 1280,
         height: 720,
         background: '#1a1a2e',
-        backgroundFit: 'cover'
+        backgroundFit: 'cover',
+        typography: {
+          fontFamily: null,
+          fontSize: null,
+          color: null
+        }
       },
       widgets: [],
       director: {

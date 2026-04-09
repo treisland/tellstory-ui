@@ -784,6 +784,12 @@
       container.appendChild(layerEl);
     });
 
+    // Scene-level typography — cascades to all text widgets
+    var typo = (scene.canvas && scene.canvas.typography) || {};
+    if (typo.fontFamily) container.style.fontFamily = typo.fontFamily;
+    if (typo.fontSize) container.style.fontSize = typo.fontSize + 'px';
+    if (typo.color) container.style.color = typo.color;
+
     // Collect Ink content (use pre-collected if provided via opts.content)
     var content = (opts && opts.content) || null;
     if (!content && story) {
