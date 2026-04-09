@@ -2196,10 +2196,10 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function updateUndoRedoButtons() {
-    var btnUndo = document.getElementById('btn-undo');
-    var btnRedo = document.getElementById('btn-redo');
-    if (btnUndo) btnUndo.disabled = undoStack.length === 0;
-    if (btnRedo) btnRedo.disabled = redoStack.length === 0;
+    var menuUndo = document.getElementById('menu-undo');
+    var menuRedo = document.getElementById('menu-redo');
+    if (menuUndo) menuUndo.disabled = undoStack.length === 0;
+    if (menuRedo) menuRedo.disabled = redoStack.length === 0;
   }
 
   function loadSource(source) {
@@ -4734,11 +4734,11 @@ console.log('[TellStory] editor.js v4 loaded');
       }
     });
 
-    // Undo/redo toolbar buttons
-    var btnUndo = document.getElementById('btn-undo');
-    var btnRedo = document.getElementById('btn-redo');
-    if (btnUndo) btnUndo.addEventListener('click', undo);
-    if (btnRedo) btnRedo.addEventListener('click', redo);
+    // Undo/redo menu items
+    var menuUndo = document.getElementById('menu-undo');
+    var menuRedo = document.getElementById('menu-redo');
+    if (menuUndo) menuUndo.addEventListener('click', undo);
+    if (menuRedo) menuRedo.addEventListener('click', redo);
     updateUndoRedoButtons();
 
     // Font size controls

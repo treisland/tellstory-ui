@@ -39,6 +39,9 @@
       <div class="menu-item" data-menu="edit">
         <button class="menu-trigger">Edit</button>
         <div class="menu-dropdown">
+          <button class="menu-action" id="menu-undo" disabled>Undo <span class="menu-shortcut">Ctrl+Z</span></button>
+          <button class="menu-action" id="menu-redo" disabled>Redo <span class="menu-shortcut">Ctrl+Y</span></button>
+          <div class="menu-separator"></div>
           <button class="menu-action" id="btn-add-knot">Add Knot</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-patterns" data-glossary="pattern">Patterns Library</button>
@@ -145,16 +148,6 @@
     <button class="btn btn-small" id="designer-toggle-btn" title="Switch to Designer" hidden>&#127912; Designer</button>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-actions">
-      <button class="btn btn-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M4.5 3L1 6.5 4.5 10V7.5C8 7.5 11 8.5 13 11.5 12 8 9.5 5 4.5 4.5V3z"/>
-        </svg>
-      </button>
-      <button class="btn btn-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M11.5 3L15 6.5 11.5 10V7.5C8 7.5 5 8.5 3 11.5 4 8 6.5 5 11.5 4.5V3z"/>
-        </svg>
-      </button>
     </div>
     <div class="toolbar-right">
       <button class="btn btn-icon btn-small" id="btn-refresh" title="Refresh from cloud">
@@ -1300,7 +1293,7 @@
   <script src="src/core/validator.js?v=19"></script>
   <script src="src/editor/graph.js?v=21"></script>
   <script src="src/editor/patterns.js?v=18"></script>
-  <script src="src/editor/editor.js?v=23"></script>
+  <script src="src/editor/editor.js?v=24"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
