@@ -430,6 +430,23 @@
     if (handle.indexOf('s') !== -1) { newH = r.h + dy; }
     if (handle.indexOf('n') !== -1) { newY = r.y + dy; newH = r.h - dy; }
 
+    // Proportional resize: hold Shift on corner handles to lock aspect ratio
+    if (e.shiftKey && handle.length === 2) {
+      var aspect = r.w / r.h;
+      // Use the larger delta to drive proportional sizing
+      var dw = newW - r.w;
+      var dh = newH - r.h;
+      if (Math.abs(dw / r.w) > Math.abs(dh / r.h)) {
+        // Width change is dominant — derive height from it
+        newH = newW / aspect;
+        if (handle.indexOf('n') !== -1) { newY = r.y + r.h - newH; }
+      } else {
+        // Height change is dominant — derive width from it
+        newW = newH * aspect;
+        if (handle.indexOf('w') !== -1) { newX = r.x + r.w - newW; }
+      }
+    }
+
     // Snap
     if (!e.altKey) {
       newX = snapToGrid(newX);
