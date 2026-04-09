@@ -1239,13 +1239,46 @@
           onPropertyChange(widget.id, 'props.text', null);
           onPropertyChange(widget.id, 'binding', { source: 'passage', paragraphIndex: 0 });
         }
+        // Rebuild panel so controls update for new mode
+        setTimeout(function () {
+          if (window.designerPanel && window.designerPanel.selectWidget) {
+            window.designerPanel.selectWidget(widget.id);
+          }
+        }, 50);
       }));
 
       if (textMode === 'custom') {
         frag.appendChild(textInput('Text', shapeProps.text || '', 'Enter text...', changeHandler('props.text')));
       } else if (textMode === 'bound') {
-        frag.appendChild(rangeSlider('Paragraph #', 0, 20, 1,
-          (widget.binding && widget.binding.paragraphIndex) || 0, '', changeHandler('binding.paragraphIndex')));
+        // Build paragraph dropdown from parsed knot content
+        var paraOptions = [{ value: '-1', label: 'All paragraphs' }];
+        var knotData = window.TSCore && window.TSCore.state && window.TSCore.state.parsedData &&
+          window.TSCore.state.parsedData.knots && window.TSCore.state.parsedData.knots[knotName];
+        var knotContent = knotData && knotData.content ? knotData.content : [];
+        // Filter to non-empty, non-tag, non-divert lines
+        var paragraphs = [];
+        for (var pi = 0; pi < knotContent.length; pi++) {
+          var line = knotContent[pi].trim();
+          if (line && line.charAt(0) !== '#' && line.charAt(0) !== '-' &&
+              line.charAt(0) !== '*' && line.charAt(0) !== '+' &&
+              line.indexOf('->') !== 0) {
+            paragraphs.push(line);
+          }
+        }
+        for (var pj = 0; pj < paragraphs.length; pj++) {
+          var preview = paragraphs[pj].length > 40 ? paragraphs[pj].substring(0, 37) + '...' : paragraphs[pj];
+          paraOptions.push({ value: String(pj), label: 'P' + pj + ': ' + preview });
+        }
+        var curIdx = (widget.binding && widget.binding.paragraphIndex !== undefined) ? String(widget.binding.paragraphIndex) : '-1';
+        frag.appendChild(selectInput('Paragraph', paraOptions, curIdx, function (val) {
+          var idx = parseInt(val, 10);
+          if (idx < 0) {
+            // All paragraphs — remove paragraphIndex
+            onPropertyChange(widget.id, 'binding', { source: 'passage' });
+          } else {
+            onPropertyChange(widget.id, 'binding.paragraphIndex', idx);
+          }
+        }));
       }
 
       if (textMode !== 'none') {
