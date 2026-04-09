@@ -5170,17 +5170,6 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Graph export PNG
-    var btnExportPng = document.getElementById('btn-export-png');
-    if (btnExportPng) {
-      btnExportPng.addEventListener('click', function () {
-        if (window.storyGraph && window.storyGraph.exportPng) {
-          window.storyGraph.exportPng();
-          showToast('Graph exported as PNG');
-        }
-      });
-    }
-
     // Story statistics
     var btnStats = document.getElementById('btn-stats');
     if (btnStats) {
