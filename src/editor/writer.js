@@ -1022,8 +1022,8 @@
     _textarea.setAttribute('wrap', _wordWrap ? 'soft' : 'off');
     _highlight.style.whiteSpace = ws;
     _highlight.style.overflowWrap = _wordWrap ? 'break-word' : '';
-    var checkEl = document.getElementById('word-wrap-check');
-    if (checkEl) checkEl.textContent = _wordWrap ? '\u2713' : '';
+    var wrapBtn = document.getElementById('btn-word-wrap');
+    if (wrapBtn) wrapBtn.textContent = _wordWrap ? '\u2713 Word Wrap' : 'Word Wrap';
     syncHighlight();
   }
 
