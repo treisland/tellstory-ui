@@ -3057,6 +3057,24 @@
   font-size: 12px;
 }
 
+.ds-asset-manage-link-wrap {
+  padding: 8px 6px;
+  text-align: center;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+.ds-asset-manage-link {
+  font-size: 11px;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ds-asset-manage-link:hover {
+  text-decoration: underline;
+}
+
 /* ── Background Editor ──────────────────────────────────────── */
 
 .ds-bg-editor {

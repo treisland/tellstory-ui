@@ -9,7 +9,7 @@
 
   var _container = null;
   var _filter = 'all'; // 'all', 'image', 'audio', 'video'
-  var _scope = 'story'; // 'story', 'global', 'all'
+  var _scope = 'story'; // sidebar always shows story assets
   var _searchText = '';
   var _searchTimer = null;
   var _dragAssetId = null;
@@ -21,13 +21,10 @@
     if (container) _container = container;
     if (!_container) return;
 
-    // Use assetStore if available (IndexedDB), fall back to designerData
+    // Sidebar always shows story assets — full management in Assets workspace
     if (window.assetStore) {
       var storyId = window.designerData ? window.designerData.getStoryId() : null;
-      var fetchFn = _scope === 'all' ? window.assetStore.getAll :
-                    _scope === 'global' ? function (cb) { window.assetStore.getByScope('global', null, cb); } :
-                    function (cb) { window.assetStore.getForStory(storyId, cb); };
-      fetchFn(function (err, allMeta) {
+      window.assetStore.getForStory(storyId, function (err, allMeta) {
         _cachedAssets = allMeta || [];
         _renderWithAssets(_cachedAssets);
       });
@@ -88,24 +85,6 @@
     if (_searchText) html += '<button class="ds-asset-search-clear" id="ds-asset-search-clear">&times;</button>';
     html += '</div>';
 
-    // Scope tabs
-    html += '<div class="ds-asset-scope-tabs">';
-    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All' };
-    ['story', 'global', 'all'].forEach(function (s) {
-      html += '<button class="ds-asset-scope' + (_scope === s ? ' active' : '') + '" data-scope="' + s + '">' + scopeLabels[s] + '</button>';
-    });
-    html += '</div>';
-
-    // Filter tabs
-    html += '<div class="ds-asset-filter-tabs">';
-    ['all', 'image', 'audio', 'video'].forEach(function (f) {
-      var count = f === 'all' ? assetList.length : assetList.filter(function (a) { return (a.category || a.type) === f; }).length;
-      html += '<button class="ds-asset-filter' + (_filter === f ? ' active' : '') + '" data-filter="' + f + '">' +
-        f.charAt(0).toUpperCase() + f.slice(1) + ' (' + count + ')' +
-        '</button>';
-    });
-    html += '</div>';
-
     // Asset grid
     if (filtered.length === 0) {
       html += '<div class="ds-asset-empty">' +
@@ -119,6 +98,11 @@
       });
       html += '</div>';
     }
+
+    // Manage Assets link
+    html += '<div class="ds-asset-manage-link-wrap">';
+    html += '<a class="ds-asset-manage-link" id="ds-manage-assets-link">Manage All Assets &rarr;</a>';
+    html += '</div>';
 
     _container.innerHTML = html;
     bindEvents();
@@ -272,21 +256,12 @@
       });
     }
 
-    // Scope tabs
-    var scopeBtns = _container.querySelectorAll('.ds-asset-scope');
-    for (var si = 0; si < scopeBtns.length; si++) {
-      scopeBtns[si].addEventListener('click', function () {
-        _scope = this.dataset.scope;
-        render();
-      });
-    }
-
-    // Filter tabs
-    var filterBtns = _container.querySelectorAll('.ds-asset-filter');
-    for (var i = 0; i < filterBtns.length; i++) {
-      filterBtns[i].addEventListener('click', function () {
-        _filter = this.dataset.filter;
-        render();
+    // Manage All Assets link
+    var manageLink = _container.querySelector('#ds-manage-assets-link');
+    if (manageLink) {
+      manageLink.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (window.workspace && window.workspace.switchTo) window.workspace.switchTo('assets');
       });
     }
 
