@@ -9,9 +9,9 @@
 
   // ── Widget Plugin Registry ──────────────────────────────────
 
-  var _widgetPlugins = {};   // typeId -> plugin definition
+  var _widgetPlugins = Object.create(null);   // typeId -> plugin definition (no prototype)
   var _playbackHooks = [];   // array of hook objects
-  var _variableListeners = {}; // varName -> [callback, ...]
+  var _variableListeners = Object.create(null); // varName -> [callback, ...]
   var _hudSlots = [];        // persistent HUD elements
   var _tickInterval = null;
   var _tickCallbacks = [];
@@ -32,13 +32,22 @@
    *   - onStoryInit {function} — onStoryInit(story) — called when story compiles
    *   - exportRender {function} — exportRender() — returns JS string for HTML export renderer
    */
+  // Blocked keys to prevent prototype pollution
+  var BLOCKED_KEYS = { '__proto__': 1, 'constructor': 1, 'prototype': 1, 'toString': 1, 'valueOf': 1 };
+
   function registerWidget(typeId, definition) {
     if (!typeId || !definition) {
       console.warn('designerPlugins: registerWidget requires typeId and definition');
       return;
     }
+    // Validate typeId: alphanumeric, hyphens, underscores only
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(typeId) || BLOCKED_KEYS[typeId]) {
+      console.error('designerPlugins: invalid typeId "' + typeId + '" — must be [a-zA-Z0-9_-], cannot be a reserved key');
+      return;
+    }
     if (_widgetPlugins[typeId]) {
-      console.warn('designerPlugins: widget type "' + typeId + '" already registered, overwriting');
+      console.error('designerPlugins: widget type "' + typeId + '" already registered, rejecting duplicate');
+      return;
     }
 
     _widgetPlugins[typeId] = {
@@ -255,14 +264,23 @@
    * Collect export renderer code from all registered widget plugins.
    * Returns a JS string to embed in HTML exports.
    */
+  var MAX_EXPORT_SIZE = 51200; // 50KB per plugin export renderer
+
   function getExportRenderers() {
     var code = '';
     var plugins = Object.keys(_widgetPlugins);
     for (var i = 0; i < plugins.length; i++) {
       var plugin = _widgetPlugins[plugins[i]];
       if (typeof plugin.exportRender === 'function') {
-        code += '// Plugin: ' + plugin.typeId + '\n';
-        code += plugin.exportRender() + '\n\n';
+        var pluginCode = plugin.exportRender();
+        if (typeof pluginCode !== 'string' || pluginCode.length > MAX_EXPORT_SIZE) {
+          console.warn('designerPlugins: export renderer for "' + plugin.typeId + '" too large or invalid, skipping');
+          continue;
+        }
+        // Sanitize typeId in comment (already validated at registration, but belt-and-suspenders)
+        var safeId = plugin.typeId.replace(/[^a-zA-Z0-9_-]/g, '');
+        code += '// Plugin: ' + safeId + '\n';
+        code += pluginCode + '\n\n';
       }
     }
     return code;

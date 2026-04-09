@@ -216,8 +216,8 @@
       leadBtns[l].addEventListener('click', function () {
         var postId = this.dataset.postId;
         var post = _posts.filter(function (p) { return p.id === postId; })[0];
-        if (post && post.intel && story && story.variablesState) {
-          try { story.variablesState[post.intel] = true; } catch (e) { /* noop */ }
+        if (post && post.intel && /^[a-zA-Z_]\w*$/.test(post.intel) && story && story.variablesState) {
+          try { story.variablesState[post.intel] = true; } catch (e) { /* variable may not exist */ }
         }
         _interacted[postId] = 'investigated';
         rerenderFeed(el, widget, content, story);

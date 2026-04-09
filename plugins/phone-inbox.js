@@ -11,6 +11,8 @@
     return;
   }
 
+  function escHtml(s) { if (!s) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
   var _messages = [];      // collected message knots (rebuilt on story start)
   var _readMessages = {};  // messageId -> true
   var _currentTab = 'all';
@@ -130,7 +132,7 @@
 
       // Header
       html += '<div style="padding:8px 12px;border-bottom:1px solid rgba(255,255,255,0.1);display:flex;justify-content:space-between;align-items:center">';
-      html += '<span style="font-weight:700;font-size:13px;color:#e0e0e0">' + (props.title || 'Messages') + '</span>';
+      html += '<span style="font-weight:700;font-size:13px;color:#e0e0e0">' + escHtml(props.title || 'Messages') + '</span>';
       if (unread > 0) {
         html += '<span style="background:#E74C3C;color:white;font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px">' + unread + '</span>';
       }
@@ -156,10 +158,10 @@
         var charColor = '#4A90D9';
         html += '<div class="ds-inbox-msg" data-msg-id="' + msg.id + '" style="padding:8px 10px;margin:2px 0;border-radius:4px;cursor:pointer;background:' + (read ? 'transparent' : 'rgba(74,144,217,0.08)') + ';border-left:3px solid ' + (read ? 'transparent' : charColor) + '">';
         html += '<div style="display:flex;justify-content:space-between;align-items:center">';
-        html += '<span style="font-size:12px;font-weight:' + (read ? '400' : '700') + ';color:#e0e0e0">' + (msg.sender || 'Unknown') + '</span>';
-        html += '<span style="font-size:9px;color:#5a6278;text-transform:uppercase">' + msg.messageType + '</span>';
+        html += '<span style="font-size:12px;font-weight:' + (read ? '400' : '700') + ';color:#e0e0e0">' + escHtml(msg.sender || 'Unknown') + '</span>';
+        html += '<span style="font-size:9px;color:#5a6278;text-transform:uppercase">' + escHtml(msg.messageType) + '</span>';
         html += '</div>';
-        html += '<div style="font-size:11px;color:#8892a8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (msg.body.split('\n')[0] || '').substring(0, 60) + '</div>';
+        html += '<div style="font-size:11px;color:#8892a8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escHtml((msg.body.split('\n')[0] || '').substring(0, 60)) + '</div>';
         html += '</div>';
       }
       html += '</div>';
@@ -185,8 +187,8 @@
           var msgId = this.dataset.msgId;
           _readMessages[msgId] = true;
           var msg = _messages.filter(function (m) { return m.id === msgId; })[0];
-          if (msg && msg.intel && story && story.variablesState) {
-            try { story.variablesState[msg.intel] = true; } catch (e) { /* noop */ }
+          if (msg && msg.intel && /^[a-zA-Z_]\w*$/.test(msg.intel) && story && story.variablesState) {
+            try { story.variablesState[msg.intel] = true; } catch (e) { /* variable may not exist in story */ }
           }
           // Re-render
           el.innerHTML = '';
