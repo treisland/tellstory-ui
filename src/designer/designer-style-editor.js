@@ -1280,12 +1280,12 @@
           onPropertyChange(widget.id, 'props.text', null);
           onPropertyChange(widget.id, 'binding', { source: 'passage', paragraphIndex: 0 });
         }
-        // Rebuild panel so controls update for new mode
+        // Rebuild panel after scene:changed debounce (100ms) completes
         setTimeout(function () {
           if (window.designerPanel && window.designerPanel.selectWidget) {
             window.designerPanel.selectWidget(widget.id);
           }
-        }, 50);
+        }, 150);
       }));
 
       if (textMode === 'custom') {

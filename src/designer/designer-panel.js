@@ -1133,7 +1133,7 @@
       'hexagon': 'Hexagon', 'star': 'Star', 'diamond': 'Diamond', 'arrow': 'Arrow'
     };
     var SHAPE_SUBTYPE_ICONS = {
-      'rect': '&#9632;', 'circle': '&#9679;', 'ellipse': '&#11044;', 'triangle': '&#9650;',
+      'rect': '&#9632;', 'circle': '&#9679;', 'ellipse': '&#11054;', 'triangle': '&#9650;',
       'hexagon': '&#11042;', 'star': '&#9733;', 'diamond': '&#9670;', 'arrow': '&#10132;'
     };
 

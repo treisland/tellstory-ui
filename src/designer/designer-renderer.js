@@ -560,7 +560,7 @@
 
   var SHAPE_CLIPS = {
     rect: null,
-    circle: 'circle(50% at 50% 50%)',
+    circle: 'circle(closest-side at 50% 50%)',
     ellipse: 'ellipse(50% 40% at 50% 50%)',
     triangle: 'polygon(50% 0%, 0% 100%, 100% 100%)',
     hexagon: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
