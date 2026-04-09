@@ -550,6 +550,25 @@
       '\n' +
       miniRendererJs() +
       '\n' +
+      '// --- Fit canvas to viewport at 16:9 ---\n' +
+      'function resizeCanvas() {\n' +
+      '  var container = document.getElementById("game-container");\n' +
+      '  var vw = container.clientWidth;\n' +
+      '  var vh = container.clientHeight;\n' +
+      '  var targetW, targetH;\n' +
+      '  if (vw / vh > 16 / 9) {\n' +
+      '    targetH = vh;\n' +
+      '    targetW = Math.round(vh * 16 / 9);\n' +
+      '  } else {\n' +
+      '    targetW = vw;\n' +
+      '    targetH = Math.round(vw * 9 / 16);\n' +
+      '  }\n' +
+      '  canvas.style.width = targetW + "px";\n' +
+      '  canvas.style.height = targetH + "px";\n' +
+      '}\n' +
+      'resizeCanvas();\n' +
+      'window.addEventListener("resize", resizeCanvas);\n' +
+      '\n' +
       '// --- Init ---\n' +
       'try {\n' +
       '  var compiler = new inkjs.Compiler(inkSource);\n' +
@@ -569,9 +588,9 @@
    */
   function designerCssForExport() {
     return '*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\n' +
-      'body { margin: 0; background: #0a0a1a; display: flex; flex-direction: column; min-height: 100vh; }\n' +
-      '#game-container { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }\n' +
-      '.ds-scene-container { position: relative; width: 100%; max-width: 1280px; aspect-ratio: 16/9; overflow: hidden; background: #1a1a2e; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; border-radius: 4px; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }\n' +
+      'body { margin: 0; background: #0a0a1a; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }\n' +
+      '#game-container { flex: 1; display: flex; align-items: center; justify-content: center; }\n' +
+      '.ds-scene-container { position: relative; overflow: hidden; background: #1a1a2e; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }\n' +
       '.ds-widget { position: absolute; box-sizing: border-box; transition: opacity 0.3s ease; }\n' +
       '.ds-widget.ds-visible { opacity: 1; }\n' +
       '.ds-narration-text { line-height: 1.7; word-wrap: break-word; white-space: pre-wrap; }\n' +
@@ -607,7 +626,7 @@
       '.end-screen p { color: #8892a8; margin-bottom: 20px; }\n' +
       '.restart-btn { background: #4A90D9; color: white; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 14px; font-family: inherit; }\n' +
       '.restart-btn:hover { background: #3a7bc8; }\n' +
-      '.footer { text-align: center; padding: 12px; font-size: 11px; color: #3a3a5a; }\n' +
+      '.footer { position: fixed; bottom: 4px; right: 8px; font-size: 10px; color: #2a2a4a; pointer-events: none; }\n' +
       '@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }\n';
   }
 
