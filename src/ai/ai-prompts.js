@@ -504,15 +504,18 @@
 
         var prompt = 'Continue the story from scene "' + ctx.knotName + '". Write the next 2-3 scenes that advance the narrative.\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
+          'Return your response in a single ```ink code block containing:\n' +
+          '1. The UPDATED version of "' + ctx.knotName + '" with a choice or divert connecting to your new scenes.\n' +
+          '2. The 2-3 NEW scenes that continue the story.\n\n' +
           'CRITICAL RULES \u2014 read carefully:\n' +
-          '- Write 2-3 NEW scenes that continue from the existing choices/diverts in "' + ctx.knotName + '".\n' +
-          '- Do NOT re-output "' + ctx.knotName + '" \u2014 only output the new scenes.\n' +
+          '- You MUST include the updated "' + ctx.knotName + '" with a connection (choice or divert) to the first new scene.\n' +
+          '- Keep ALL existing content in "' + ctx.knotName + '" \u2014 only add the new choice or divert.\n' +
           '- Each new scene needs === header, # TYPE tag, and at least 3-4 lines of narrative prose.\n' +
           '- New scenes MUST have choices (* or +) leading to other scenes \u2014 do NOT end every scene with -> END.\n' +
-          '- Only the FINAL scene in a story branch may end with -> END. All other scenes need choices or diverts to continue the story.\n' +
+          '- Only the FINAL scene in a branch may end with -> END. All other scenes need choices to continue the story.\n' +
           '- Do NOT create one-liner placeholder scenes. Write real narrative content with atmosphere and detail.\n' +
-          '- Do NOT create diverts to scenes that don\'t exist. Every -> target must be a scene you define in your response, an existing scene, or END.\n' +
-          '- New knots should connect logically from the current scene\'s choices/diverts.\n' +
+          '- Do NOT create diverts to scenes that don\'t exist. Every -> target must be a scene you define, an existing scene, or END.\n' +
+          '- Do NOT create a "start" knot. The story entry point is "' + ctx.knotName + '".\n' +
           '- Use snake_case names that describe the scene.';
         return appendStructuralContext(prompt, ctx);
       },
