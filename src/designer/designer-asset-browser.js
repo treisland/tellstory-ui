@@ -14,6 +14,7 @@
   var _searchTimer = null;
   var _dragAssetId = null;
   var _cachedAssets = [];  // last fetched asset list
+  var _popoverBound = false;
 
   // ── Render ─────────────────────────────────────────────────
 
@@ -122,6 +123,12 @@
 
     _container.innerHTML = html;
     bindEvents();
+
+    // Bind popover hover events once (uses event delegation)
+    if (!_popoverBound) {
+      bindPopoverEvents();
+      _popoverBound = true;
+    }
 
     // Load thumbnails async for image assets
     if (window.assetStore) {
@@ -449,6 +456,148 @@
     }
   }
 
+  // ── Asset Preview Popover ──────────────────────────────────
+
+  var _popover = null;
+  var _popoverTimer = null;
+  var _popoverAssetId = null;
+
+  function showPopover(card, assetId) {
+    if (_popoverAssetId === assetId && _popover) return;
+    hidePopover();
+    _popoverAssetId = assetId;
+
+    // Find asset metadata
+    var asset = null;
+    for (var i = 0; i < _cachedAssets.length; i++) {
+      if (_cachedAssets[i].id === assetId) { asset = _cachedAssets[i]; break; }
+    }
+    if (!asset) return;
+
+    var category = asset.category || asset.type || 'image';
+
+    // Create popover element
+    var el = document.createElement('div');
+    el.className = 'ds-asset-popover';
+
+    if (category === 'image') {
+      var img = document.createElement('img');
+      img.className = 'ds-asset-popover-img';
+      img.alt = asset.name || '';
+      el.appendChild(img);
+
+      // Load full thumbnail (or binary) for larger preview
+      if (window.assetStore) {
+        window.assetStore.getThumb(assetId, function (err, thumbData) {
+          if (thumbData && _popoverAssetId === assetId) {
+            img.src = thumbData;
+          }
+        });
+      }
+    } else {
+      var icon = document.createElement('div');
+      icon.className = 'ds-asset-popover-icon';
+      if (category === 'audio') icon.innerHTML = '&#9835;';
+      else if (category === 'video') icon.innerHTML = '&#9654;';
+      else if (category === 'font') icon.textContent = 'Aa';
+      else icon.innerHTML = '&#128196;';
+      el.appendChild(icon);
+    }
+
+    var nameEl = document.createElement('div');
+    nameEl.className = 'ds-asset-popover-name';
+    nameEl.textContent = asset.name || 'Untitled';
+    el.appendChild(nameEl);
+
+    // Meta info
+    var metaParts = [];
+    var w = asset.width || (asset.metadata && asset.metadata.width);
+    var h = asset.height || (asset.metadata && asset.metadata.height);
+    var size = asset.fileSize || (asset.metadata && asset.metadata.fileSize);
+    if (w && h) metaParts.push(w + '\u00D7' + h);
+    if (size) {
+      var kb = Math.round(size / 1024);
+      metaParts.push(kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB');
+    }
+    if (metaParts.length > 0) {
+      var metaEl = document.createElement('div');
+      metaEl.className = 'ds-asset-popover-meta';
+      metaEl.textContent = metaParts.join(' \u00B7 ');
+      el.appendChild(metaEl);
+    }
+
+    document.body.appendChild(el);
+    _popover = el;
+
+    // Position to the right of the card
+    var rect = card.getBoundingClientRect();
+    var popLeft = rect.right + 8;
+    var popTop = rect.top;
+
+    // If it would go off the right edge, show to the left instead
+    if (popLeft + 320 > window.innerWidth) {
+      popLeft = rect.left - 320 - 8;
+    }
+    // Keep within vertical viewport
+    if (popTop + 300 > window.innerHeight) {
+      popTop = window.innerHeight - 300;
+    }
+    if (popTop < 4) popTop = 4;
+
+    el.style.left = popLeft + 'px';
+    el.style.top = popTop + 'px';
+
+    // Fade in
+    requestAnimationFrame(function () {
+      if (_popover === el) el.classList.add('visible');
+    });
+  }
+
+  function hidePopover() {
+    if (_popoverTimer) { clearTimeout(_popoverTimer); _popoverTimer = null; }
+    if (_popover) {
+      _popover.parentNode.removeChild(_popover);
+      _popover = null;
+    }
+    _popoverAssetId = null;
+  }
+
+  function bindPopoverEvents() {
+    if (!_container) return;
+
+    _container.addEventListener('mouseover', function (e) {
+      var card = e.target.closest('.ds-asset-card');
+      if (!card) return;
+      var assetId = card.dataset.assetId;
+      if (!assetId) return;
+
+      if (_popoverTimer) clearTimeout(_popoverTimer);
+      _popoverTimer = setTimeout(function () {
+        showPopover(card, assetId);
+      }, 400);
+    });
+
+    _container.addEventListener('mouseout', function (e) {
+      var card = e.target.closest('.ds-asset-card');
+      if (!card) {
+        // Left container entirely
+        if (_popoverTimer) { clearTimeout(_popoverTimer); _popoverTimer = null; }
+        hidePopover();
+        return;
+      }
+      var related = e.relatedTarget;
+      if (!related || !card.contains(related)) {
+        if (_popoverTimer) { clearTimeout(_popoverTimer); _popoverTimer = null; }
+        hidePopover();
+      }
+    });
+
+    // Hide on drag start (don't show popover while dragging)
+    _container.addEventListener('dragstart', function () {
+      hidePopover();
+    });
+  }
+
   // ── Canvas Drop Handler ────────────────────────────────────
   // Called from designer-canvas.js or standalone setup
 
@@ -725,7 +874,11 @@
     window.TSCore.on('scene:loaded', function () {
       _cachedAssets = [];
       _searchText = '';
+      hidePopover();
       if (_container) render();
+    });
+    window.TSCore.on('workspace:changed', function () {
+      hidePopover();
     });
   }
 
