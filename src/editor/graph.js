@@ -58,22 +58,6 @@ console.log('[TellStory] graph.js v3 loaded');
     if (savedGFS) graphFontSize = parseInt(savedGFS, 10) || 8;
   } catch (e) { /* ignore */ }
 
-  // Persisted graph positions
-  var GRAPH_POSITIONS_KEY = 'tellstory_graph_positions';
-
-  function savePositions() {
-    try {
-      localStorage.setItem(GRAPH_POSITIONS_KEY, JSON.stringify(manualPositions));
-    } catch (e) { /* ignore */ }
-  }
-
-  function loadPositions() {
-    try {
-      var data = localStorage.getItem(GRAPH_POSITIONS_KEY);
-      return data ? JSON.parse(data) : {};
-    } catch (e) { return {}; }
-  }
-
   // Portrait map — populated dynamically from editor state.characters
   var CHAR_PORTRAITS = {};
 
@@ -179,7 +163,7 @@ console.log('[TellStory] graph.js v3 loaded');
   let selectedNode = null;
   let tooltip = null;
   let hiddenTypes = new Set();
-  let manualPositions = loadPositions();
+  let manualPositions = {};
 
   // --- Tooltip helper ---
   function createTooltip() {
@@ -275,7 +259,7 @@ console.log('[TellStory] graph.js v3 loaded');
             return chars.map(function (c) { return pmap[c]; }).filter(Boolean);
           })()
         },
-        position: undefined
+        position: manualPositions[name] || undefined
       });
     });
 
@@ -779,13 +763,6 @@ console.log('[TellStory] graph.js v3 loaded');
 
     try {
       // Create Cytoscape instance
-      // Check if we have any saved positions to restore after layout
-      var hasSavedPositions = false;
-      var nodeNames = data && data.knots ? Object.keys(data.knots) : [];
-      for (var ni = 0; ni < nodeNames.length; ni++) {
-        if (manualPositions[nodeNames[ni]]) { hasSavedPositions = true; break; }
-      }
-
       cy = cytoscape({
         container: container,
         elements: elements,
@@ -798,14 +775,6 @@ console.log('[TellStory] graph.js v3 loaded');
         selectionType: 'additive',
         clickThreshold: 8
       });
-
-      // Restore saved positions after layout completes
-      if (hasSavedPositions) {
-        cy.nodes().forEach(function (node) {
-          var pos = manualPositions[node.id()];
-          if (pos) node.position(pos);
-        });
-      }
 
       // Apply hidden types
       applyTypeFilter();
@@ -895,11 +864,10 @@ console.log('[TellStory] graph.js v3 loaded');
         hideTooltip();
       });
 
-      // Track manual positions on drag and persist
+      // Track manual positions on drag
       cy.on('dragfree', 'node', function (evt) {
         var node = evt.target;
         manualPositions[node.id()] = { x: node.position('x'), y: node.position('y') };
-        savePositions();
       });
 
     } catch (err) {
@@ -1129,7 +1097,6 @@ console.log('[TellStory] graph.js v3 loaded');
     if (!cy) return;
     if (layoutName) currentLayout = layoutName;
     manualPositions = {};
-    savePositions();
     cy.layout(getLayoutOptions(currentLayout)).run();
     renderLaneLabels();
   }
