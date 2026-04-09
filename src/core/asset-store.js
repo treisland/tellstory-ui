@@ -1117,25 +1117,73 @@
     });
   }
 
+  // ── App-Level Storage Limits ──────────────────────────────
+
+  var ACCOUNT_STORAGE_LIMIT = 200 * 1024 * 1024;  // 200 MB
+  var STORY_STORAGE_LIMIT = 50 * 1024 * 1024;      // 50 MB per story
+
+  function getAppStorageStats(storyId, callback) {
+    if (typeof storyId === 'function') { callback = storyId; storyId = null; }
+    if (!storyId && window.designerData) storyId = window.designerData.getStoryId();
+
+    getAll(function (err, allMeta) {
+      if (err || !allMeta) { callback(err || new Error('No assets')); return; }
+
+      var stats = {
+        storyUsed: 0,
+        storyLimit: STORY_STORAGE_LIMIT,
+        storyPercent: 0,
+        globalUsed: 0,
+        otherStoriesUsed: 0,
+        accountUsed: 0,
+        accountLimit: ACCOUNT_STORAGE_LIMIT,
+        accountPercent: 0,
+        assetCount: allMeta.length
+      };
+
+      for (var i = 0; i < allMeta.length; i++) {
+        var size = allMeta[i].fileSize || 0;
+        stats.accountUsed += size;
+        if (allMeta[i].scope === 'global') {
+          stats.globalUsed += size;
+        } else if (storyId && allMeta[i].storyId === storyId) {
+          stats.storyUsed += size;
+        } else {
+          stats.otherStoriesUsed += size;
+        }
+      }
+
+      stats.accountPercent = stats.accountLimit ? Math.round((stats.accountUsed / stats.accountLimit) * 100) : 0;
+      stats.storyPercent = stats.storyLimit ? Math.round((stats.storyUsed / stats.storyLimit) * 100) : 0;
+      callback(null, stats);
+    });
+  }
+
   // ── Storage Quota Warning ────────────────────────────────
 
-  var QUOTA_WARN_PERCENT = 80;
   var _lastQuotaWarn = 0;
 
   function _checkStorageQuota() {
     // Only check once per minute to avoid spamming
     if (Date.now() - _lastQuotaWarn < 60000) return;
-    getStorageEstimate(function (err, est) {
-      if (!est || !est.quota || est.quota === 0) return;
-      if (est.percentUsed >= QUOTA_WARN_PERCENT) {
-        _lastQuotaWarn = Date.now();
-        var usedMB = (est.used / (1024 * 1024)).toFixed(1);
-        var quotaMB = (est.quota / (1024 * 1024)).toFixed(0);
-        var msg = 'Storage ' + est.percentUsed + '% full (' + usedMB + 'MB / ' + quotaMB + 'MB). Consider removing unused assets.';
-        console.warn('[AssetStore] ' + msg);
-        if (window.editor && window.editor.showToast) {
-          window.editor.showToast(msg);
-        }
+    getAppStorageStats(null, function (err, stats) {
+      if (err || !stats) return;
+      var pct = stats.accountPercent;
+      if (pct < 60) return;
+      _lastQuotaWarn = Date.now();
+      var usedMB = (stats.accountUsed / (1024 * 1024)).toFixed(1);
+      var limitMB = (stats.accountLimit / (1024 * 1024)).toFixed(0);
+      var msg;
+      if (pct >= 95) {
+        msg = 'Storage nearly full (' + usedMB + ' / ' + limitMB + ' MB). Free up space to continue importing.';
+      } else if (pct >= 80) {
+        msg = 'Storage ' + pct + '% full (' + usedMB + ' / ' + limitMB + ' MB). Consider removing unused assets.';
+      } else {
+        msg = 'Storage at ' + pct + '% (' + usedMB + ' / ' + limitMB + ' MB).';
+      }
+      console.warn('[AssetStore] ' + msg);
+      if (window.editor && window.editor.showToast) {
+        window.editor.showToast(msg);
       }
     });
   }
@@ -1209,6 +1257,9 @@
 
     // Utility
     getStorageEstimate: getStorageEstimate,
+    getAppStorageStats: getAppStorageStats,
+    ACCOUNT_STORAGE_LIMIT: ACCOUNT_STORAGE_LIMIT,
+    STORY_STORAGE_LIMIT: STORY_STORAGE_LIMIT,
     KNOWN_TAGS: KNOWN_TAGS
   };
 

@@ -6476,6 +6476,36 @@ body.mode-fullscreen .ai-panel {
    ============================================================ */
 
 /* Sync status indicator */
+/* Storage indicator */
+.storage-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  margin-right: 6px;
+  transition: background 0.2s ease;
+}
+.storage-indicator:hover {
+  background: var(--bg-surface);
+}
+.storage-indicator-icon {
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.storage-indicator-label {
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.storage-green .storage-indicator-icon,
+.storage-green .storage-indicator-label { color: var(--success, #50C878); }
+.storage-yellow .storage-indicator-icon,
+.storage-yellow .storage-indicator-label { color: var(--warning, #F5A623); }
+.storage-red .storage-indicator-icon,
+.storage-red .storage-indicator-label { color: var(--error, #E74C3C); }
+
 .sync-status {
   display: flex;
   align-items: center;
