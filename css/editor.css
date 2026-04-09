@@ -6884,6 +6884,23 @@ body.mode-fullscreen .ai-panel {
   flex: 1;
 }
 
+#writer-toc-panel.collapsed {
+  width: 32px !important;
+  min-width: 32px !important;
+  overflow: hidden;
+}
+
+#writer-toc-panel.collapsed .panel-search,
+#writer-toc-panel.collapsed .knot-list,
+#writer-toc-panel.collapsed .panel-header h3 {
+  display: none;
+}
+
+#writer-toc-panel.collapsed .panel-header {
+  justify-content: center;
+  padding: 10px 4px;
+}
+
 .toc-chapter-header {
   display: flex;
   align-items: center;

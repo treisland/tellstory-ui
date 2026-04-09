@@ -358,10 +358,31 @@
     var ungrouped = [];
     var knotNames = Object.keys(knots);
 
+    // Helper: check if a knot matches the search filter (name or display name)
+    function matchesFilter(name) {
+      if (!filter) return true;
+      if (name.toLowerCase().indexOf(filter) !== -1) return true;
+      // Also match display name from tags
+      var knot = knots[name];
+      if (knot && knot.tags) {
+        for (var t = 0; t < knot.tags.length; t++) {
+          var tag = knot.tags[t].trim();
+          if (tag.indexOf('DISPLAY_NAME:') === 0) {
+            var dn = tag.substring(13).trim().toLowerCase();
+            if (dn.indexOf(filter) !== -1) return true;
+          }
+        }
+      }
+      // Also match knot type
+      var type = (knot && knot.type) || '';
+      if (type.toLowerCase().indexOf(filter) !== -1) return true;
+      return false;
+    }
+
     // Collect knots per chapter
     for (var i = 0; i < knotNames.length; i++) {
       var name = knotNames[i];
-      if (filter && name.toLowerCase().indexOf(filter) === -1) continue;
+      if (!matchesFilter(name)) continue;
 
       var chapter = chapterMap[name];
       if (chapter && chapter !== name) {
@@ -534,6 +555,23 @@
   function bindTOCEvents() {
     if (!_tocList) return;
 
+    // Panel collapse toggle
+    var collapseBtn = document.getElementById('btn-collapse-writer-left');
+    var tocPanel = document.getElementById('writer-toc-panel');
+    if (collapseBtn && tocPanel) {
+      collapseBtn.addEventListener('click', function () {
+        tocPanel.classList.toggle('collapsed');
+        var svg = collapseBtn.querySelector('svg path');
+        if (svg) {
+          if (tocPanel.classList.contains('collapsed')) {
+            svg.setAttribute('d', 'M5 2l5 5-5 5V2z'); // right arrow (expand)
+          } else {
+            svg.setAttribute('d', 'M9 2L4 7l5 5V2z'); // left arrow (collapse)
+          }
+        }
+      });
+    }
+
     // Click to jump
     _tocList.addEventListener('click', function (e) {
       var item = e.target.closest('[data-knot]');
@@ -573,8 +611,12 @@
     // Search filter
     if (_tocSearch) {
       _tocSearch.addEventListener('input', function () {
-        _tocFilter = _tocSearch.value;
+        _tocFilter = _tocSearch.value.trim();
         renderTOC();
+      });
+      // Prevent keyboard shortcuts (Ctrl+G etc.) from firing while typing in search
+      _tocSearch.addEventListener('keydown', function (e) {
+        e.stopPropagation();
       });
     }
   }
