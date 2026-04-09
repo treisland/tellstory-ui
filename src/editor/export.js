@@ -22,7 +22,8 @@
   var EXPORT_FORMATS = [
     { id: 'ink',       icon: '\u{1F4DD}', title: 'Ink Source (.ink)',         desc: 'Raw Ink source code for use in any Ink-compatible editor or engine.' },
     { id: 'json',      icon: '\u{1F4E6}', title: 'Compiled JSON (.json)',     desc: 'Compiled Ink JSON for game engines (Unity, Godot, web runtimes).',     badge: 'Game Engines' },
-    { id: 'html',      icon: '\u{1F30D}', title: 'Standalone HTML Game',      desc: 'Self-contained playable HTML file. Download, double-click, play.',     badge: 'Shareable' },
+    { id: 'html',      icon: '\u{1F30D}', title: 'HTML Game (Text)',          desc: 'Self-contained playable HTML with text-only reader UI.' },
+    { id: 'html_designed', icon: '\u{1F3AE}', title: 'HTML Game (Designed)',  desc: 'Full visual game with designer layouts, backgrounds, and widgets.',    badge: 'Premium' },
     { id: 'pdf',       icon: '\u{1F4C4}', title: 'PDF Document',             desc: 'Formatted story document for proofreading, sharing, or archival.' },
     { id: 'graph_png', icon: '\u{1F5BC}', title: 'Story Graph (PNG)',        desc: 'Export the story graph as a high-resolution PNG image.' },
     { id: 'graph_svg', icon: '\u{1F5BC}', title: 'Story Graph (SVG)',        desc: 'Export the story graph as a scalable SVG image.' },
@@ -356,6 +357,665 @@
       '}\n' +
       '<\/script>\n' +
       '</body></html>';
+  }
+
+  // ============================================================
+  // Export: Standalone HTML Game (Designed)
+  // ============================================================
+
+  function doExportHtmlDesigned() {
+    var source = getRawSource();
+    var parsedData = (window.editor && window.editor.state && window.editor.state.parsedData);
+    if (!source || !parsedData) {
+      alert('No story loaded.');
+      return;
+    }
+    if (!_cachedInkJs) {
+      alert('Ink engine still loading. Please try again in a moment.');
+      return;
+    }
+    if (!window.designerData) {
+      alert('Designer not available. Falling back to text export.');
+      doExportHtml();
+      return;
+    }
+
+    toast('Preparing designed export...');
+
+    // Ensure entry divert
+    var hasTopDivert = /^\s*->\s*\w+/m.test(source);
+    if (!hasTopDivert) {
+      var firstHeader = source.match(/^===\s*(\w+)\s*===/m);
+      if (firstHeader) {
+        source = source.substring(0, firstHeader.index) + '-> ' + firstHeader[1] + '\n\n' + source.substring(firstHeader.index);
+      }
+    }
+
+    // Collect all scene data
+    var sceneFile = window.designerData.getSceneFile();
+    var scenes = sceneFile.scenes || {};
+
+    // Collect all #asset: references from scenes
+    var assetIds = collectAssetRefs(scenes);
+
+    // Resolve assets to data URLs then build HTML
+    resolveAssetsToDataUrls(assetIds, function (assetMap) {
+      var storyTitle = getBaseName().replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      var escapedSource = source.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/<\/script>/gi, '<\\/script>');
+
+      // Serialize scene data (strip generated content snapshots to save size)
+      var exportScenes = {};
+      var knotNames = Object.keys(scenes);
+      for (var i = 0; i < knotNames.length; i++) {
+        var kn = knotNames[i];
+        var scene = window.designerData.getScene(kn);
+        if (scene) {
+          exportScenes[kn] = {
+            id: scene.id,
+            canvas: scene.canvas || {},
+            widgets: scene.widgets || [],
+            template: scene.template
+          };
+        }
+      }
+
+      // Serialize parsedData knot graph for navigation
+      var knotGraph = {};
+      var pKnots = parsedData.knots || {};
+      var pKnotNames = Object.keys(pKnots);
+      for (var j = 0; j < pKnotNames.length; j++) {
+        var pk = pKnotNames[j];
+        knotGraph[pk] = {
+          choices: (pKnots[pk].choices || []).map(function (c) { return { text: c.text, target: c.target }; }),
+          diverts: pKnots[pk].diverts || [],
+          tags: pKnots[pk].tags || []
+        };
+      }
+
+      var html = buildDesignedHtml(storyTitle, escapedSource, exportScenes, assetMap, knotGraph, parsedData.startKnot || 'start');
+      var blob = new Blob([html], { type: 'text/html' });
+      downloadBlob(blob, getBaseName() + '-designed.html');
+      toast('Exported designed HTML game');
+    });
+  }
+
+  /**
+   * Collect all #asset: references from scene data.
+   */
+  function collectAssetRefs(scenes) {
+    var refs = {};
+    var knotNames = Object.keys(scenes);
+    for (var i = 0; i < knotNames.length; i++) {
+      var scene = scenes[knotNames[i]];
+      if (!scene) continue;
+
+      // Canvas background
+      if (scene.canvas && scene.canvas.background && scene.canvas.background.indexOf('#asset:') === 0) {
+        refs[scene.canvas.background.substring(7)] = true;
+      }
+
+      // Background layers
+      if (scene.canvas && scene.canvas.backgroundLayers) {
+        for (var bl = 0; bl < scene.canvas.backgroundLayers.length; bl++) {
+          var layerSrc = scene.canvas.backgroundLayers[bl].src;
+          if (layerSrc && layerSrc.indexOf('#asset:') === 0) {
+            refs[layerSrc.substring(7)] = true;
+          }
+        }
+      }
+
+      // Widgets
+      var widgets = scene.widgets || [];
+      for (var w = 0; w < widgets.length; w++) {
+        var widget = widgets[w];
+        // Props assetRef
+        if (widget.props && widget.props.assetRef && widget.props.assetRef.indexOf('#asset:') === 0) {
+          refs[widget.props.assetRef.substring(7)] = true;
+        }
+        // Style backgroundImage
+        if (widget.style && widget.style.backgroundImage) {
+          var bgMatch = widget.style.backgroundImage.match(/#asset:([^)'"]+)/);
+          if (bgMatch) refs[bgMatch[1]] = true;
+        }
+      }
+
+      // Check generated content too
+      if (scene.generated && scene.generated.contentSnapshot) {
+        var genWidgets = scene.generated.contentSnapshot.widgets || [];
+        for (var gw = 0; gw < genWidgets.length; gw++) {
+          var gWidget = genWidgets[gw];
+          if (gWidget.props && gWidget.props.assetRef && gWidget.props.assetRef.indexOf('#asset:') === 0) {
+            refs[gWidget.props.assetRef.substring(7)] = true;
+          }
+        }
+      }
+    }
+    return Object.keys(refs);
+  }
+
+  /**
+   * Resolve asset IDs to data URLs via assetStore.
+   */
+  function resolveAssetsToDataUrls(assetIds, callback) {
+    var assetMap = {};
+    if (!assetIds.length || !window.assetStore) {
+      callback(assetMap);
+      return;
+    }
+
+    window.assetStore.exportBundle(assetIds, function (err, bundle) {
+      if (err || !bundle || !bundle.assets) {
+        callback(assetMap);
+        return;
+      }
+      for (var i = 0; i < bundle.assets.length; i++) {
+        var entry = bundle.assets[i];
+        if (entry.meta && entry.data) {
+          assetMap[entry.meta.id] = entry.data;
+        }
+      }
+      callback(assetMap);
+    });
+  }
+
+  /**
+   * Build the full designed HTML game.
+   */
+  function buildDesignedHtml(title, escapedSource, scenes, assetMap, knotGraph, startKnot) {
+    var scenesJson = JSON.stringify(scenes).replace(/<\/script>/gi, '<\\/script>');
+    var assetMapJson = JSON.stringify(assetMap).replace(/<\/script>/gi, '<\\/script>');
+    var knotGraphJson = JSON.stringify(knotGraph).replace(/<\/script>/gi, '<\\/script>');
+
+    return '<!DOCTYPE html>\n' +
+      '<html lang="en"><head><meta charset="UTF-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
+      '<title>' + escapeHtml(title) + '</title>\n' +
+      '<style>\n' +
+      designerCssForExport() +
+      '</style></head><body>\n' +
+      '<div id="game-container">\n' +
+      '<div id="scene-canvas" class="ds-scene-container"></div>\n' +
+      '</div>\n' +
+      '<div class="footer">Made with TellStory</div>\n' +
+      '<script>' + _cachedInkJs + '<\/script>\n' +
+      '<script>\n' +
+      'var scenes = ' + scenesJson + ';\n' +
+      'var assetMap = ' + assetMapJson + ';\n' +
+      'var knotGraph = ' + knotGraphJson + ';\n' +
+      'var startKnot = "' + startKnot + '";\n' +
+      'var inkSource = `' + escapedSource + '`;\n' +
+      'var story = null;\n' +
+      'var currentKnot = null;\n' +
+      'var canvas = document.getElementById("scene-canvas");\n' +
+      '\n' +
+      miniRendererJs() +
+      '\n' +
+      '// --- Init ---\n' +
+      'try {\n' +
+      '  var compiler = new inkjs.Compiler(inkSource);\n' +
+      '  var compiled = compiler.Compile();\n' +
+      '  story = new inkjs.Story(compiled.ToJson());\n' +
+      '  currentKnot = startKnot;\n' +
+      '  renderCurrentKnot();\n' +
+      '} catch(e) {\n' +
+      '  canvas.innerHTML = "<div style=\\"color:#E74C3C;padding:24px;font-family:monospace\\">Compile error: " + e.message + "</div>";\n' +
+      '}\n' +
+      '<\/script>\n' +
+      '</body></html>';
+  }
+
+  /**
+   * CSS subset for designed export — playback-relevant styles only.
+   */
+  function designerCssForExport() {
+    return '*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\n' +
+      'body { margin: 0; background: #0a0a1a; display: flex; flex-direction: column; min-height: 100vh; }\n' +
+      '#game-container { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }\n' +
+      '.ds-scene-container { position: relative; width: 100%; max-width: 1280px; aspect-ratio: 16/9; overflow: hidden; background: #1a1a2e; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; border-radius: 4px; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }\n' +
+      '.ds-widget { position: absolute; box-sizing: border-box; transition: opacity 0.3s ease; }\n' +
+      '.ds-widget.ds-visible { opacity: 1; }\n' +
+      '.ds-narration-text { line-height: 1.7; word-wrap: break-word; white-space: pre-wrap; }\n' +
+      '.ds-widget-narration { overflow-y: auto; }\n' +
+      '.ds-widget-narration::-webkit-scrollbar { width: 4px; }\n' +
+      '.ds-widget-narration::-webkit-scrollbar-track { background: transparent; }\n' +
+      '.ds-widget-narration::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }\n' +
+      '.ds-choices-vertical { display: flex; flex-direction: column; gap: 8px; }\n' +
+      '.ds-choices-horizontal { display: flex; flex-direction: row; gap: 8px; flex-wrap: wrap; }\n' +
+      '.ds-choices-radial { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }\n' +
+      '.ds-choices-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }\n' +
+      '.ds-choice-btn { display: block; width: 100%; text-align: left; cursor: pointer; color: inherit; font-family: inherit; font-size: inherit; line-height: 1.5; transition: background-color 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s; background: rgba(22,33,62,0.9); border: 1px solid rgba(74,144,217,0.4); border-radius: 6px; padding: 10px 16px; }\n' +
+      '.ds-choice-btn:hover { filter: brightness(1.25); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }\n' +
+      '.ds-choice-btn:active { transform: translateY(0); filter: brightness(0.95); }\n' +
+      '.ds-sprite-img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }\n' +
+      '.ds-image-fill { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }\n' +
+      '.ds-hotspot { cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }\n' +
+      '.ds-widget-shape { position: relative; overflow: visible; }\n' +
+      '.ds-shape-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }\n' +
+      '.ds-shape-text { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; z-index: 1; pointer-events: none; }\n' +
+      '.ds-widget-frame { overflow: hidden; }\n' +
+      '.ds-frame-overlay-text { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 12px; background: rgba(0,0,0,0.65); color: #fff; font-size: 13px; line-height: 1.4; backdrop-filter: blur(4px); }\n' +
+      '.ds-widget-zone { box-sizing: border-box; overflow: visible; }\n' +
+      '.ds-zone-inner { display: flex; width: 100%; height: 100%; box-sizing: border-box; position: relative; }\n' +
+      '.ds-zone-child { position: relative !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; }\n' +
+      '.ds-bg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }\n' +
+      '.ds-fallback-scene { padding: 24px; color: #e0e0e0; max-width: 700px; margin: 0 auto; font-family: "Segoe UI", sans-serif; line-height: 1.7; }\n' +
+      '.ds-fallback-para { margin: 0 0 12px; }\n' +
+      '.ds-fallback-choice-btn { display: block; width: 100%; padding: 10px 16px; margin: 6px 0; background: rgba(22,33,62,0.9); border: 1px solid rgba(74,144,217,0.4); border-radius: 6px; color: #e0e0e0; cursor: pointer; text-align: left; font-size: 14px; transition: background 0.15s, border-color 0.15s; }\n' +
+      '.ds-fallback-choice-btn:hover { background: rgba(74,144,217,0.2); border-color: rgba(74,144,217,0.7); }\n' +
+      '.end-screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); }\n' +
+      '.end-screen h2 { color: #50C878; margin-bottom: 8px; }\n' +
+      '.end-screen p { color: #8892a8; margin-bottom: 20px; }\n' +
+      '.restart-btn { background: #4A90D9; color: white; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 14px; font-family: inherit; }\n' +
+      '.restart-btn:hover { background: #3a7bc8; }\n' +
+      '.footer { text-align: center; padding: 12px; font-size: 11px; color: #3a3a5a; }\n' +
+      '@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }\n';
+  }
+
+  /**
+   * Minimal renderer JavaScript for designed export.
+   * Handles: narration, choices, sprite, image, textbox, hotspot, shape, zone.
+   */
+  function miniRendererJs() {
+    return '' +
+      'function resolveAsset(ref) {\n' +
+      '  if (!ref) return "";\n' +
+      '  if (ref.indexOf("#asset:") === 0) {\n' +
+      '    var id = ref.substring(7);\n' +
+      '    return assetMap[id] || "";\n' +
+      '  }\n' +
+      '  return ref;\n' +
+      '}\n' +
+      '\n' +
+      'function collectContent() {\n' +
+      '  var paragraphs = [];\n' +
+      '  var choices = [];\n' +
+      '  var tags = [];\n' +
+      '  while (story.canContinue) {\n' +
+      '    var text = story.Continue();\n' +
+      '    if (text.trim()) paragraphs.push(text.trim());\n' +
+      '    var ct = story.currentTags || [];\n' +
+      '    for (var t = 0; t < ct.length; t++) tags.push(ct[t]);\n' +
+      '  }\n' +
+      '  for (var i = 0; i < story.currentChoices.length; i++) {\n' +
+      '    choices.push({ text: story.currentChoices[i].text, index: i });\n' +
+      '  }\n' +
+      '  return { paragraphs: paragraphs, choices: choices, tags: tags };\n' +
+      '}\n' +
+      '\n' +
+      'function resolveNextKnot(choiceIndex) {\n' +
+      '  if (choiceIndex == null) return startKnot;\n' +
+      '  var kg = knotGraph[currentKnot];\n' +
+      '  if (kg && kg.choices && kg.choices[choiceIndex]) {\n' +
+      '    var target = kg.choices[choiceIndex].target;\n' +
+      '    // Follow single-divert knots (chapters, transitions)\n' +
+      '    var visited = {};\n' +
+      '    while (target && knotGraph[target] && !visited[target]) {\n' +
+      '      visited[target] = true;\n' +
+      '      var tKnot = knotGraph[target];\n' +
+      '      if (tKnot.choices && tKnot.choices.length > 0) break;\n' +
+      '      if (tKnot.diverts && tKnot.diverts.length === 1) { target = tKnot.diverts[0]; }\n' +
+      '      else break;\n' +
+      '    }\n' +
+      '    return target;\n' +
+      '  }\n' +
+      '  return null;\n' +
+      '}\n' +
+      '\n' +
+      'function renderCurrentKnot() {\n' +
+      '  var content = collectContent();\n' +
+      '  var scene = scenes[currentKnot];\n' +
+      '  canvas.innerHTML = "";\n' +
+      '  canvas.style.animation = "fadeIn 0.4s ease";\n' +
+      '\n' +
+      '  if (!story.canContinue && content.choices.length === 0 && content.paragraphs.length === 0) {\n' +
+      '    canvas.innerHTML = \'<div class="end-screen"><h2>The End</h2><p>Story complete.</p><button class="restart-btn" onclick="story.ResetState();currentKnot=startKnot;renderCurrentKnot()">Restart</button></div>\';\n' +
+      '    return;\n' +
+      '  }\n' +
+      '\n' +
+      '  if (scene) {\n' +
+      '    renderDesignedScene(scene, content);\n' +
+      '  } else {\n' +
+      '    renderFallback(content);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderDesignedScene(scene, content) {\n' +
+      '  // Background\n' +
+      '  var bg = scene.canvas && scene.canvas.background || "#1a1a2e";\n' +
+      '  if (bg.indexOf("#asset:") === 0) {\n' +
+      '    var bgUrl = resolveAsset(bg);\n' +
+      '    if (bgUrl) {\n' +
+      '      canvas.style.backgroundImage = "url(" + bgUrl + ")";\n' +
+      '      canvas.style.backgroundSize = scene.canvas.backgroundFit || "cover";\n' +
+      '      canvas.style.backgroundPosition = "center";\n' +
+      '      canvas.style.backgroundColor = "#1a1a2e";\n' +
+      '    } else {\n' +
+      '      canvas.style.background = "#1a1a2e";\n' +
+      '    }\n' +
+      '  } else {\n' +
+      '    canvas.style.background = bg;\n' +
+      '  }\n' +
+      '\n' +
+      '  // Background layers\n' +
+      '  if (scene.canvas && scene.canvas.backgroundLayers) {\n' +
+      '    for (var bl = 0; bl < scene.canvas.backgroundLayers.length; bl++) {\n' +
+      '      var layer = scene.canvas.backgroundLayers[bl];\n' +
+      '      var layerUrl = resolveAsset(layer.src);\n' +
+      '      if (layerUrl) {\n' +
+      '        var layerEl = document.createElement("div");\n' +
+      '        layerEl.className = "ds-bg-layer";\n' +
+      '        layerEl.style.backgroundImage = "url(" + layerUrl + ")";\n' +
+      '        layerEl.style.backgroundSize = layer.fit || "cover";\n' +
+      '        layerEl.style.backgroundPosition = "center";\n' +
+      '        layerEl.style.opacity = layer.opacity != null ? layer.opacity : 1;\n' +
+      '        canvas.appendChild(layerEl);\n' +
+      '      }\n' +
+      '    }\n' +
+      '  }\n' +
+      '\n' +
+      '  // Sort widgets by zIndex, separate root vs zone children\n' +
+      '  var widgets = (scene.widgets || []).slice();\n' +
+      '  var rootWidgets = widgets.filter(function(w) { return !w.parentId && w.visible !== false; });\n' +
+      '  rootWidgets.sort(function(a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });\n' +
+      '\n' +
+      '  for (var i = 0; i < rootWidgets.length; i++) {\n' +
+      '    renderWidget(rootWidgets[i], content, canvas, widgets);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderWidget(widget, content, container, allWidgets) {\n' +
+      '  var el = document.createElement("div");\n' +
+      '  el.className = "ds-widget ds-widget-" + widget.type + " ds-visible";\n' +
+      '  el.style.left = widget.rect.x + "%";\n' +
+      '  el.style.top = widget.rect.y + "%";\n' +
+      '  el.style.width = widget.rect.w + "%";\n' +
+      '  el.style.height = widget.rect.h + "%";\n' +
+      '  if (widget.zIndex) el.style.zIndex = widget.zIndex;\n' +
+      '  applyStyle(el, widget.style);\n' +
+      '\n' +
+      '  switch (widget.type) {\n' +
+      '    case "narration": renderNarration(el, widget, content); break;\n' +
+      '    case "choices": renderChoices(el, widget, content); break;\n' +
+      '    case "sprite": renderSprite(el, widget); break;\n' +
+      '    case "image": renderImage(el, widget); break;\n' +
+      '    case "textbox": renderTextbox(el, widget, content); break;\n' +
+      '    case "hotspot": renderHotspot(el, widget, content); break;\n' +
+      '    case "shape": renderShape(el, widget); break;\n' +
+      '    case "variable-display": renderVariable(el, widget); break;\n' +
+      '    case "zone": renderZone(el, widget, content, allWidgets); break;\n' +
+      '    case "media": renderMedia(el, widget); break;\n' +
+      '  }\n' +
+      '\n' +
+      '  container.appendChild(el);\n' +
+      '}\n' +
+      '\n' +
+      'function applyStyle(el, style) {\n' +
+      '  if (!style) return;\n' +
+      '  var map = {\n' +
+      '    backgroundColor: "backgroundColor", borderRadius: "borderRadius",\n' +
+      '    border: "border", opacity: "opacity", fontFamily: "fontFamily",\n' +
+      '    fontSize: "fontSize", color: "color", padding: "padding",\n' +
+      '    boxShadow: "boxShadow", textAlign: "textAlign", textShadow: "textShadow",\n' +
+      '    lineHeight: "lineHeight", letterSpacing: "letterSpacing",\n' +
+      '    fontWeight: "fontWeight", textTransform: "textTransform",\n' +
+      '    filter: "filter", backdropFilter: "backdropFilter",\n' +
+      '    mixBlendMode: "mixBlendMode", clipPath: "clipPath", transform: "transform"\n' +
+      '  };\n' +
+      '  var keys = Object.keys(map);\n' +
+      '  for (var i = 0; i < keys.length; i++) {\n' +
+      '    if (style[keys[i]] != null && style[keys[i]] !== "") {\n' +
+      '      el.style[map[keys[i]]] = style[keys[i]];\n' +
+      '    }\n' +
+      '  }\n' +
+      '  // Background image\n' +
+      '  if (style.backgroundImage) {\n' +
+      '    var bgImg = style.backgroundImage;\n' +
+      '    var assetMatch = bgImg.match(/#asset:([^)\\x27\\x22]+)/);\n' +
+      '    if (assetMatch) bgImg = bgImg.replace("#asset:" + assetMatch[1], resolveAsset("#asset:" + assetMatch[1]));\n' +
+      '    el.style.backgroundImage = bgImg;\n' +
+      '    if (style.backgroundSize) el.style.backgroundSize = style.backgroundSize;\n' +
+      '    if (style.backgroundPosition) el.style.backgroundPosition = style.backgroundPosition;\n' +
+      '  }\n' +
+      '  // Individual borders\n' +
+      '  if (style.borderTop) el.style.borderTop = style.borderTop;\n' +
+      '  if (style.borderRight) el.style.borderRight = style.borderRight;\n' +
+      '  if (style.borderBottom) el.style.borderBottom = style.borderBottom;\n' +
+      '  if (style.borderLeft) el.style.borderLeft = style.borderLeft;\n' +
+      '}\n' +
+      '\n' +
+      'function renderNarration(el, widget, content) {\n' +
+      '  var b = widget.binding || {};\n' +
+      '  var paras = content.paragraphs || [];\n' +
+      '  var text = "";\n' +
+      '  if (b.paragraphRange) {\n' +
+      '    text = paras.slice(b.paragraphRange[0], b.paragraphRange[1] + 1).join("\\n\\n");\n' +
+      '  } else if (b.paragraphIndex != null) {\n' +
+      '    text = paras[b.paragraphIndex] || "";\n' +
+      '  } else {\n' +
+      '    text = paras.join("\\n\\n");\n' +
+      '  }\n' +
+      '  var textEl = document.createElement("div");\n' +
+      '  textEl.className = "ds-narration-text";\n' +
+      '  textEl.textContent = text;\n' +
+      '  el.appendChild(textEl);\n' +
+      '}\n' +
+      '\n' +
+      'function renderChoices(el, widget, content) {\n' +
+      '  var layout = (widget.props && widget.props.layout) || "vertical";\n' +
+      '  var layoutClass = "ds-choices-" + layout;\n' +
+      '  el.classList.add(layoutClass);\n' +
+      '  var choices = content.choices || [];\n' +
+      '  for (var i = 0; i < choices.length; i++) {\n' +
+      '    var btn = document.createElement("button");\n' +
+      '    btn.className = "ds-choice-btn";\n' +
+      '    btn.textContent = choices[i].text;\n' +
+      '    btn.setAttribute("data-choice-index", choices[i].index);\n' +
+      '    applyStyle(btn, widget.props && widget.props.buttonStyle);\n' +
+      '    (function(idx) {\n' +
+      '      btn.addEventListener("click", function() {\n' +
+      '        story.ChooseChoiceIndex(idx);\n' +
+      '        var nextKnot = resolveNextKnot(idx);\n' +
+      '        if (nextKnot) currentKnot = nextKnot;\n' +
+      '        renderCurrentKnot();\n' +
+      '      });\n' +
+      '    })(choices[i].index);\n' +
+      '    el.appendChild(btn);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderSprite(el, widget) {\n' +
+      '  var src = "";\n' +
+      '  if (widget.props && widget.props.assetRef) {\n' +
+      '    src = resolveAsset(widget.props.assetRef);\n' +
+      '  }\n' +
+      '  if (src) {\n' +
+      '    var img = document.createElement("img");\n' +
+      '    img.className = "ds-sprite-img";\n' +
+      '    img.src = src;\n' +
+      '    if (widget.props && widget.props.flipX) img.style.transform = "scaleX(-1)";\n' +
+      '    el.appendChild(img);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderImage(el, widget) {\n' +
+      '  var src = "";\n' +
+      '  if (widget.props && widget.props.assetRef) {\n' +
+      '    src = resolveAsset(widget.props.assetRef);\n' +
+      '  }\n' +
+      '  if (src) {\n' +
+      '    var img = document.createElement("img");\n' +
+      '    img.className = "ds-image-fill";\n' +
+      '    img.src = src;\n' +
+      '    if (widget.props && widget.props.fit) img.style.objectFit = widget.props.fit;\n' +
+      '    el.appendChild(img);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderTextbox(el, widget, content) {\n' +
+      '  var text = (widget.props && widget.props.text) || "";\n' +
+      '  var b = widget.binding || {};\n' +
+      '  if (b.source === "passage" && b.paragraphIndex != null) {\n' +
+      '    text = (content.paragraphs || [])[b.paragraphIndex] || text;\n' +
+      '  }\n' +
+      '  var prefix = (widget.props && widget.props.prefix) || "";\n' +
+      '  var suffix = (widget.props && widget.props.suffix) || "";\n' +
+      '  el.textContent = prefix + text + suffix;\n' +
+      '}\n' +
+      '\n' +
+      'function renderHotspot(el, widget, content) {\n' +
+      '  el.classList.add("ds-hotspot");\n' +
+      '  el.style.background = "transparent";\n' +
+      '  var b = widget.binding || {};\n' +
+      '  if (b.choiceIndex != null) {\n' +
+      '    el.style.cursor = "pointer";\n' +
+      '    (function(idx) {\n' +
+      '      el.addEventListener("click", function() {\n' +
+      '        story.ChooseChoiceIndex(idx);\n' +
+      '        var nextKnot = resolveNextKnot(idx);\n' +
+      '        if (nextKnot) currentKnot = nextKnot;\n' +
+      '        renderCurrentKnot();\n' +
+      '      });\n' +
+      '    })(b.choiceIndex);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderShape(el, widget) {\n' +
+      '  var p = widget.props || {};\n' +
+      '  if (p.fill) el.style.backgroundColor = p.fill;\n' +
+      '  if (p.stroke) el.style.border = "2px solid " + p.stroke;\n' +
+      '  if (p.rotation) el.style.transform = "rotate(" + p.rotation + "deg)";\n' +
+      '  if (p.clipPath || widget.style && widget.style.clipPath) {\n' +
+      '    el.style.clipPath = p.clipPath || widget.style.clipPath;\n' +
+      '  }\n' +
+      '  if (p.assetRef) {\n' +
+      '    var src = resolveAsset(p.assetRef);\n' +
+      '    if (src) {\n' +
+      '      var img = document.createElement("img");\n' +
+      '      img.className = "ds-shape-img";\n' +
+      '      img.src = src;\n' +
+      '      img.style.objectFit = "cover";\n' +
+      '      el.appendChild(img);\n' +
+      '    }\n' +
+      '  }\n' +
+      '  if (p.text) {\n' +
+      '    var textEl = document.createElement("div");\n' +
+      '    textEl.className = "ds-shape-text";\n' +
+      '    textEl.textContent = p.text;\n' +
+      '    el.appendChild(textEl);\n' +
+      '  }\n' +
+      '}\n' +
+      '\n' +
+      'function renderVariable(el, widget) {\n' +
+      '  var varName = widget.binding && widget.binding.variableName;\n' +
+      '  var val = "";\n' +
+      '  if (varName && story.variablesState) {\n' +
+      '    try { val = story.variablesState[varName]; } catch(e) {}\n' +
+      '  }\n' +
+      '  var prefix = (widget.props && widget.props.prefix) || "";\n' +
+      '  var suffix = (widget.props && widget.props.suffix) || "";\n' +
+      '  el.textContent = prefix + (val != null ? val : "") + suffix;\n' +
+      '}\n' +
+      '\n' +
+      'function renderZone(el, widget, content, allWidgets) {\n' +
+      '  var layout = widget.layout || {};\n' +
+      '  var inner = document.createElement("div");\n' +
+      '  inner.className = "ds-zone-inner";\n' +
+      '  var dir = layout.direction || "column";\n' +
+      '  if (dir === "grid") {\n' +
+      '    inner.style.display = "grid";\n' +
+      '    inner.style.gridTemplateColumns = "repeat(" + (layout.columns || 2) + ", 1fr)";\n' +
+      '  } else {\n' +
+      '    inner.style.display = "flex";\n' +
+      '    inner.style.flexDirection = dir;\n' +
+      '  }\n' +
+      '  if (layout.gap != null) inner.style.gap = layout.gap + "%";\n' +
+      '  if (layout.align) inner.style.alignItems = layout.align;\n' +
+      '\n' +
+      '  // Find children sorted by order\n' +
+      '  var children = allWidgets.filter(function(w) { return w.parentId === widget.id && w.visible !== false; });\n' +
+      '  children.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });\n' +
+      '  for (var c = 0; c < children.length; c++) {\n' +
+      '    var childEl = document.createElement("div");\n' +
+      '    childEl.className = "ds-widget ds-widget-" + children[c].type + " ds-zone-child ds-visible";\n' +
+      '    if (dir === "column") childEl.style.flexBasis = children[c].rect.h + "%";\n' +
+      '    else if (dir === "row") childEl.style.flexBasis = children[c].rect.w + "%";\n' +
+      '    childEl.style.flexGrow = "1";\n' +
+      '    childEl.style.minHeight = "0";\n' +
+      '    childEl.style.minWidth = "0";\n' +
+      '    applyStyle(childEl, children[c].style);\n' +
+      '    switch (children[c].type) {\n' +
+      '      case "narration": renderNarration(childEl, children[c], content); break;\n' +
+      '      case "choices": renderChoices(childEl, children[c], content); break;\n' +
+      '      case "sprite": renderSprite(childEl, children[c]); break;\n' +
+      '      case "image": renderImage(childEl, children[c]); break;\n' +
+      '      case "textbox": renderTextbox(childEl, children[c], content); break;\n' +
+      '      case "shape": renderShape(childEl, children[c]); break;\n' +
+      '      case "variable-display": renderVariable(childEl, children[c]); break;\n' +
+      '    }\n' +
+      '    inner.appendChild(childEl);\n' +
+      '  }\n' +
+      '  el.appendChild(inner);\n' +
+      '}\n' +
+      '\n' +
+      'function renderMedia(el, widget) {\n' +
+      '  var p = widget.props || {};\n' +
+      '  var src = resolveAsset(p.assetRef);\n' +
+      '  if (!src) return;\n' +
+      '  var isVideo = /\\.(mp4|webm|ogg|mov)$/i.test(p.assetRef || "");\n' +
+      '  var media;\n' +
+      '  if (isVideo) {\n' +
+      '    media = document.createElement("video");\n' +
+      '    media.style.width = "100%";\n' +
+      '    media.style.height = "100%";\n' +
+      '    media.style.objectFit = "cover";\n' +
+      '  } else {\n' +
+      '    media = document.createElement("audio");\n' +
+      '  }\n' +
+      '  media.src = src;\n' +
+      '  if (p.controls) media.controls = true;\n' +
+      '  if (p.loop) media.loop = true;\n' +
+      '  if (p.autoplay) { media.autoplay = true; media.muted = true; }\n' +
+      '  el.appendChild(media);\n' +
+      '}\n' +
+      '\n' +
+      'function renderFallback(content) {\n' +
+      '  var wrap = document.createElement("div");\n' +
+      '  wrap.className = "ds-fallback-scene";\n' +
+      '  for (var i = 0; i < content.paragraphs.length; i++) {\n' +
+      '    var p = document.createElement("p");\n' +
+      '    p.className = "ds-fallback-para";\n' +
+      '    p.textContent = content.paragraphs[i];\n' +
+      '    wrap.appendChild(p);\n' +
+      '  }\n' +
+      '  for (var c = 0; c < content.choices.length; c++) {\n' +
+      '    var btn = document.createElement("button");\n' +
+      '    btn.className = "ds-fallback-choice-btn";\n' +
+      '    btn.textContent = content.choices[c].text;\n' +
+      '    (function(idx) {\n' +
+      '      btn.addEventListener("click", function() {\n' +
+      '        story.ChooseChoiceIndex(idx);\n' +
+      '        var nextKnot = resolveNextKnot(idx);\n' +
+      '        if (nextKnot) currentKnot = nextKnot;\n' +
+      '        renderCurrentKnot();\n' +
+      '      });\n' +
+      '    })(content.choices[c].index);\n' +
+      '    wrap.appendChild(btn);\n' +
+      '  }\n' +
+      '  if (content.choices.length === 0 && content.paragraphs.length > 0) {\n' +
+      '    var endDiv = document.createElement("div");\n' +
+      '    endDiv.className = "end-screen";\n' +
+      '    endDiv.style.position = "relative";\n' +
+      '    endDiv.style.marginTop = "24px";\n' +
+      '    endDiv.innerHTML = "<h2>The End</h2><p>Story complete.</p>";\n' +
+      '    var rb = document.createElement("button");\n' +
+      '    rb.className = "restart-btn";\n' +
+      '    rb.textContent = "Restart Story";\n' +
+      '    rb.addEventListener("click", function() { story.ResetState(); currentKnot = startKnot; renderCurrentKnot(); });\n' +
+      '    endDiv.appendChild(rb);\n' +
+      '    wrap.appendChild(endDiv);\n' +
+      '  }\n' +
+      '  canvas.appendChild(wrap);\n' +
+      '}\n';
   }
 
   // ============================================================
@@ -979,13 +1639,14 @@
     var id = card.getAttribute('data-export-id');
 
     switch (id) {
-      case 'ink':       hideExportModal(); doExportInk(); break;
-      case 'json':      hideExportModal(); doExportJson(); break;
-      case 'html':      hideExportModal(); doExportHtml(); break;
-      case 'pdf':       hideExportModal(); doExportPdf(); break;
-      case 'graph_png': hideExportModal(); doExportGraphPng(); break;
-      case 'graph_svg': hideExportModal(); doExportGraphSvg(); break;
-      case 'embed':     doExportEmbed(); break;
+      case 'ink':           hideExportModal(); doExportInk(); break;
+      case 'json':          hideExportModal(); doExportJson(); break;
+      case 'html':          hideExportModal(); doExportHtml(); break;
+      case 'html_designed': hideExportModal(); doExportHtmlDesigned(); break;
+      case 'pdf':           hideExportModal(); doExportPdf(); break;
+      case 'graph_png':     hideExportModal(); doExportGraphPng(); break;
+      case 'graph_svg':     hideExportModal(); doExportGraphSvg(); break;
+      case 'embed':         doExportEmbed(); break;
     }
   }
 
@@ -1087,9 +1748,8 @@
     // Main export button → opens format selection modal
     var editorExportBtn = document.getElementById('btn-export');
     if (editorExportBtn) {
-      var newBtn = editorExportBtn.cloneNode(true);
-      editorExportBtn.parentNode.replaceChild(newBtn, editorExportBtn);
-      newBtn.addEventListener('click', function () {
+      editorExportBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
         showExportModal();
       });
     }
@@ -1140,6 +1800,7 @@
     doExportInk: doExportInk,
     doExportJson: doExportJson,
     doExportHtml: doExportHtml,
+    doExportHtmlDesigned: doExportHtmlDesigned,
     doExportPdf: doExportPdf,
     doExportGraphPng: doExportGraphPng,
     doExportGraphSvg: doExportGraphSvg,

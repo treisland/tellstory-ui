@@ -2640,7 +2640,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     if (dom.btnLoadGame) dom.btnLoadGame.addEventListener('click', loadFromProject);
     dom.btnNew.addEventListener('click', newStory);
-    dom.btnExport.addEventListener('click', exportInk);
+    // Export button is owned by export.js (showExportModal)
     dom.btnValidate.addEventListener('click', validate);
 
     // Empty state buttons
