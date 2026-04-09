@@ -15,6 +15,9 @@
   var _story = null;
   var _cachedInkJs = null;
   var _currentScene = null;
+  var _sceneTypo = {};
+
+  var TEXT_WIDGET_TYPES = ['narration', 'choices', 'textbox', 'variable-display', 'speech-bubble'];
 
   // Pre-fetch inkjs for compilation
   fetch('ink-full.js').then(function (r) { return r.text(); }).then(function (t) { _cachedInkJs = t; });
@@ -189,7 +192,7 @@
     }
 
     // Apply widget style
-    applyWidgetStyle(el, widget.style);
+    applyWidgetStyle(el, widget.style, widget.type);
 
     // Render content based on type
     switch (widget.type) {
@@ -251,15 +254,31 @@
     return el;
   }
 
-  function applyWidgetStyle(el, style) {
-    if (!style) return;
+  function applyWidgetStyle(el, style, widgetType) {
+    if (!style) style = {};
     if (style.backgroundColor) el.style.backgroundColor = style.backgroundColor;
     if (style.borderRadius) el.style.borderRadius = style.borderRadius + 'px';
     if (style.border) el.style.border = style.border;
     if (style.opacity !== undefined && style.opacity !== null) el.style.opacity = style.opacity;
-    if (style.fontFamily) el.style.fontFamily = style.fontFamily;
-    if (style.fontSize) el.style.fontSize = style.fontSize + 'px';
-    if (style.color) el.style.color = style.color;
+
+    // Font properties: scene typography wins over auto-generated widget values
+    // for text-bearing widgets. Widget styles still apply as fallback.
+    var isText = TEXT_WIDGET_TYPES.indexOf(widgetType) !== -1;
+    if (isText && _sceneTypo.fontFamily) {
+      el.style.fontFamily = _sceneTypo.fontFamily;
+    } else if (style.fontFamily) {
+      el.style.fontFamily = style.fontFamily;
+    }
+    if (isText && _sceneTypo.fontSize) {
+      el.style.fontSize = _sceneTypo.fontSize + 'px';
+    } else if (style.fontSize) {
+      el.style.fontSize = style.fontSize + 'px';
+    }
+    if (isText && _sceneTypo.color) {
+      el.style.color = _sceneTypo.color;
+    } else if (style.color) {
+      el.style.color = style.color;
+    }
     if (style.padding !== undefined && style.padding !== null) el.style.padding = style.padding + 'px';
     if (style.boxShadow) el.style.boxShadow = style.boxShadow;
     if (style.textAlign) el.style.textAlign = style.textAlign;
@@ -328,7 +347,7 @@
       btn.textContent = choice.text;
 
       if (props.buttonStyle) {
-        applyWidgetStyle(btn, props.buttonStyle);
+        applyWidgetStyle(btn, props.buttonStyle, 'choices');
       }
 
       btn.addEventListener('click', function () {
@@ -784,11 +803,11 @@
       container.appendChild(layerEl);
     });
 
-    // Scene-level typography — cascades to all text widgets
-    var typo = (scene.canvas && scene.canvas.typography) || {};
-    if (typo.fontFamily) container.style.fontFamily = typo.fontFamily;
-    if (typo.fontSize) container.style.fontSize = typo.fontSize + 'px';
-    if (typo.color) container.style.color = typo.color;
+    // Scene-level typography — stored for use by applyWidgetStyle
+    _sceneTypo = (scene.canvas && scene.canvas.typography) || {};
+    if (_sceneTypo.fontFamily) container.style.fontFamily = _sceneTypo.fontFamily;
+    if (_sceneTypo.fontSize) container.style.fontSize = _sceneTypo.fontSize + 'px';
+    if (_sceneTypo.color) container.style.color = _sceneTypo.color;
 
     // Collect Ink content (use pre-collected if provided via opts.content)
     var content = (opts && opts.content) || null;
@@ -1100,7 +1119,7 @@
       el.style.pointerEvents = 'none';
     }
 
-    applyWidgetStyle(el, widget.style);
+    applyWidgetStyle(el, widget.style, widget.type);
 
     // Render content by type (same switch as renderWidget)
     switch (widget.type) {

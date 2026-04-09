@@ -106,8 +106,10 @@
     // Copy / Paste Layout buttons
     var copyLayoutBtn = document.getElementById('ds-copy-layout-btn');
     var pasteLayoutBtn = document.getElementById('ds-paste-layout-btn');
+    var pasteAllBtn = document.getElementById('ds-paste-layout-all-btn');
     if (copyLayoutBtn) copyLayoutBtn.addEventListener('click', function () { copyCurrentLayout(); });
     if (pasteLayoutBtn) pasteLayoutBtn.addEventListener('click', function () { pasteCurrentLayout(); });
+    if (pasteAllBtn) pasteAllBtn.addEventListener('click', function () { pasteLayoutToAllScenes(); });
 
     // Refresh picker when custom styles change
     TSCore.on('customStyles:changed', function () {
@@ -565,8 +567,10 @@
     if (!_currentKnot || !window.designerData) return;
     var ok = window.designerData.copyLayout(_currentKnot);
     var pasteBtn = document.getElementById('ds-paste-layout-btn');
+    var pasteAllBtn = document.getElementById('ds-paste-layout-all-btn');
     if (ok) {
       if (pasteBtn) pasteBtn.disabled = false;
+      if (pasteAllBtn) pasteAllBtn.disabled = false;
       if (window.editor && window.editor.showToast) window.editor.showToast('Copied layout from "' + _currentKnot + '"');
     } else {
       if (window.editor && window.editor.showToast) window.editor.showToast('No widgets to copy');
@@ -592,6 +596,25 @@
     if (ok) {
       loadKnotScene(_currentKnot);
       if (window.editor && window.editor.showToast) window.editor.showToast('Pasted layout from "' + source + '"');
+    }
+  }
+
+  function pasteLayoutToAllScenes() {
+    if (!window.designerData || !window.designerData.hasClipboardLayout()) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('No layout copied');
+      return;
+    }
+    var knots = state.parsedData && state.parsedData.knots;
+    if (!knots) return;
+    var knotCount = Object.keys(knots).length;
+    var source = window.designerData.getClipboardSource();
+    if (!confirm('Apply layout from "' + source + '" to all ' + knotCount + ' scenes? Existing widgets will be replaced.')) return;
+
+    var count = window.designerData.pasteLayoutToAll();
+    if (count > 0) {
+      if (window.designerSceneStrip) window.designerSceneStrip.render();
+      if (_currentKnot) loadKnotScene(_currentKnot);
+      if (window.editor && window.editor.showToast) window.editor.showToast('Pasted layout to ' + count + ' scenes');
     }
   }
 

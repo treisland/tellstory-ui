@@ -665,7 +665,8 @@
       widgets: sanitizeWidgetsForStyle(scene.widgets),
       canvas: {
         background: scene.canvas.background,
-        backgroundFit: scene.canvas.backgroundFit || 'cover'
+        backgroundFit: scene.canvas.backgroundFit || 'cover',
+        typography: scene.canvas.typography ? JSON.parse(JSON.stringify(scene.canvas.typography)) : null
       },
       sourceKnot: knotName
     };
@@ -675,7 +676,33 @@
 
   function pasteLayout(knotName) {
     if (!_layoutClipboard) return false;
-    return !!applyWidgetTemplate(knotName, _layoutClipboard.widgets, _layoutClipboard.canvas);
+    var result = applyWidgetTemplate(knotName, _layoutClipboard.widgets, _layoutClipboard.canvas);
+    if (result && _layoutClipboard.canvas.typography) {
+      result.canvas.typography = JSON.parse(JSON.stringify(_layoutClipboard.canvas.typography));
+    }
+    return !!result;
+  }
+
+  function pasteLayoutToAll() {
+    if (!_layoutClipboard) return 0;
+    var sf = getSceneFile();
+    var knots = state.parsedData && state.parsedData.knots;
+    if (!knots) return 0;
+    var knotNames = Object.keys(knots);
+    var count = 0;
+    for (var i = 0; i < knotNames.length; i++) {
+      var kn = knotNames[i];
+      // Create scene if it doesn't exist
+      if (!sf.scenes[kn]) {
+        sf.scenes[kn] = createScene(kn);
+      }
+      var result = applyWidgetTemplate(kn, _layoutClipboard.widgets, _layoutClipboard.canvas);
+      if (result && _layoutClipboard.canvas.typography) {
+        result.canvas.typography = JSON.parse(JSON.stringify(_layoutClipboard.canvas.typography));
+      }
+      if (result) count++;
+    }
+    return count;
   }
 
   function hasClipboardLayout() {
@@ -816,6 +843,7 @@
     // Layout Clipboard
     copyLayout: copyLayout,
     pasteLayout: pasteLayout,
+    pasteLayoutToAll: pasteLayoutToAll,
     hasClipboardLayout: hasClipboardLayout,
     getClipboardSource: getClipboardSource,
 
