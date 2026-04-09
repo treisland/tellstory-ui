@@ -345,6 +345,54 @@
       });
     }
 
+    // --- 12. Deprecated tag aliases ---
+    var DEPRECATED_TAGS = {
+      'INVESTIGATION': 'EXPLORATION',
+      'TRIGGER': 'GATE',
+      'GROUP': 'CHAPTER'
+    };
+    knotNames.forEach(function (name) {
+      var knot = knots[name];
+      (knot.tags || []).forEach(function (tag) {
+        var colonIdx = tag.indexOf(':');
+        var prefix = colonIdx > 0 ? tag.substring(0, colonIdx).trim().toUpperCase() : tag.trim().toUpperCase();
+        if (DEPRECATED_TAGS[prefix]) {
+          var dn = getDisplayName(knots, name);
+          warnings.push({
+            type: 'deprecated_tag',
+            knot: name,
+            tag: tag,
+            message: prefix + ' is deprecated on "' + name + '". Use ' + DEPRECATED_TAGS[prefix] + ' instead.',
+            friendlyMessage: 'The tag ' + prefix + ' on scene ' + dn + ' is deprecated. Use ' + DEPRECATED_TAGS[prefix] + ' instead.',
+            severity: 'warning'
+          });
+        }
+      });
+    });
+
+    // --- 13. Unknown TYPE: values ---
+    var typeRegistry = (typeof window !== 'undefined' && window.TSCore && window.TSCore.KNOT_TYPE_REGISTRY) || {};
+    knotNames.forEach(function (name) {
+      var knot = knots[name];
+      (knot.tags || []).forEach(function (tag) {
+        var typeMatch = tag.match(/^TYPE:\s*(\w+)$/i);
+        if (typeMatch) {
+          var typeVal = typeMatch[1].toLowerCase();
+          if (!typeRegistry[typeVal]) {
+            var dn = getDisplayName(knots, name);
+            warnings.push({
+              type: 'unknown_type',
+              knot: name,
+              tag: tag,
+              message: 'Unknown type "' + typeVal + '" on "' + name + '". Valid types: ' + Object.keys(typeRegistry).join(', ') + '.',
+              friendlyMessage: 'Scene ' + dn + ' uses unknown type "' + typeVal + '". It may not display correctly.',
+              severity: 'warning'
+            });
+          }
+        }
+      });
+    });
+
     // --- Compute max depth (longest shortest path from start via BFS) ---
     var maxDepth = computeMaxDepth(graph, startKnot, knots);
 

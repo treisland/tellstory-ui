@@ -1550,7 +1550,7 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   // --- Tag system constants ---
-  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'GROUP'];
+  var METADATA_PREFIXES = window.TSCore.METADATA_PREFIXES;
   var KNOWN_TAG_PREFIXES = [
     'TYPE', 'DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'DAY',
     'CHAPTER', 'GROUP', 'LOCATION', 'BACKGROUND', 'MUSIC', 'LAYOUT',
@@ -2324,7 +2324,8 @@ console.log('[TellStory] editor.js v4 loaded');
     var filterList = document.getElementById('filter-type-list');
     if (filterList) {
       filterList.innerHTML = types.map(function (t) {
-        return '<label class="filter-item"><input type="checkbox" data-type="' + t + '" checked>' +
+        var desc = registry[t] && registry[t].description ? registry[t].description : '';
+        return '<label class="filter-item" title="' + desc + '"><input type="checkbox" data-type="' + t + '" checked>' +
           '<span class="filter-dot" style="background:var(--type-' + t + ')"></span>' +
           displayNames[t] + '</label>';
       }).join('');
@@ -2332,7 +2333,8 @@ console.log('[TellStory] editor.js v4 loaded');
 
     // 2. Type select options (shared by multiple dropdowns)
     var optionsHtml = types.map(function (t) {
-      return '<option value="' + t + '">' + displayNames[t] + '</option>';
+      var desc = registry[t] && registry[t].description ? registry[t].description : '';
+      return '<option value="' + t + '" title="' + desc + '">' + displayNames[t] + '</option>';
     }).join('');
 
     // Multi-select type dropdown
@@ -5136,6 +5138,61 @@ console.log('[TellStory] editor.js v4 loaded');
         if (!state.selectedKnot) return;
         pushUndo('set chapter on "' + state.selectedKnot + '"');
         setKnotMeta(state.selectedKnot, 'CHAPTER', inspChapter.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Location field (cascading) ---
+    var inspLocation = document.getElementById('inspector-location');
+    if (inspLocation) {
+      inspLocation.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change location on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'LOCATION', inspLocation.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Background field (cascading) ---
+    var inspBackground = document.getElementById('inspector-background');
+    if (inspBackground) {
+      inspBackground.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change background on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'BACKGROUND', inspBackground.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Music field (cascading) ---
+    var inspMusic = document.getElementById('inspector-music');
+    if (inspMusic) {
+      inspMusic.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change music on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'MUSIC', inspMusic.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Day field (cascading) ---
+    var inspDay = document.getElementById('inspector-day');
+    if (inspDay) {
+      inspDay.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change day on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'DAY', inspDay.value.trim());
+        reprocessAfterEdit(state.selectedKnot);
+      });
+    }
+
+    // --- Layout field ---
+    var inspLayout = document.getElementById('inspector-layout');
+    if (inspLayout) {
+      inspLayout.addEventListener('change', function () {
+        if (!state.selectedKnot) return;
+        pushUndo('change layout on "' + state.selectedKnot + '"');
+        setKnotMeta(state.selectedKnot, 'LAYOUT', inspLayout.value.trim());
         reprocessAfterEdit(state.selectedKnot);
       });
     }
@@ -8421,6 +8478,8 @@ console.log('[TellStory] editor.js v4 loaded');
     processSource: processSource,
     showToast: showToast,
     removeTagFromKnot: removeTagFromKnot,
+    addTagToKnot: addTagToKnot,
+    collectAllTags: collectAllTags,
     editChoice: editChoice,
     deleteChoice: deleteChoice,
     showConfirmDialog: showConfirmDialog,
