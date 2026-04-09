@@ -57,6 +57,16 @@
       return;
     }
 
+    // Library scope fetches platform catalog instead of IndexedDB
+    if (_scope === 'library') {
+      store.fetchPlatformCatalog(null, function (err, catalog) {
+        _cachedAssets = catalog || [];
+        _usageMap = {};
+        _doRender();
+      });
+      return;
+    }
+
     var storyId = window.designerData ? window.designerData.getStoryId() : null;
     var fetchFn = _scope === 'all' ? store.getAll :
                   _scope === 'global' ? function (cb) { store.getByScope('global', null, cb); } :
@@ -101,8 +111,9 @@
     // Main area
     html += '<div class="am-main">';
 
-    // Toolbar
-    html += '<div class="am-toolbar">';
+    // Toolbar (hidden in library scope)
+    var isLibrary = _scope === 'library';
+    html += '<div class="am-toolbar"' + (isLibrary ? ' style="display:none"' : '') + '>';
     html += '<button class="am-btn" id="am-import-btn">+ Import Files</button>';
     html += '<button class="am-btn" id="am-url-btn">Import URL</button>';
     html += '<button class="am-btn" id="am-cleanup-btn">Clean Up</button>';
@@ -120,8 +131,8 @@
     html += '<div class="am-filters">';
     // Scope tabs
     html += '<div class="am-scope-tabs">';
-    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All' };
-    ['story', 'global', 'all'].forEach(function (s) {
+    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All', library: 'Library' };
+    ['story', 'global', 'all', 'library'].forEach(function (s) {
       html += '<button class="am-scope-tab' + (_scope === s ? ' active' : '') + '" data-scope="' + s + '">' + scopeLabels[s] + '</button>';
     });
     html += '</div>';
@@ -211,10 +222,28 @@
       var kb = Math.round(size / 1024);
       meta += (meta ? ' \u00B7 ' : '') + (kb > 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB');
     }
-    if (usage) {
-      meta += (meta ? ' \u00B7 ' : '') + usage.count + ' use' + (usage.count !== 1 ? 's' : '');
-    } else {
-      meta += (meta ? ' \u00B7 ' : '') + 'unused';
+    if (_scope !== 'library') {
+      if (usage) {
+        meta += (meta ? ' \u00B7 ' : '') + usage.count + ' use' + (usage.count !== 1 ? 's' : '');
+      } else {
+        meta += (meta ? ' \u00B7 ' : '') + 'unused';
+      }
+    }
+
+    // Library assets get a platform badge + add buttons instead of scope badge + checkbox
+    if (_scope === 'library') {
+      return '<div class="am-card am-card-library" data-asset-id="' + asset.id + '">' +
+        '<div class="am-card-thumb">' + (asset.thumbUrl ? '<img class="am-card-thumb-img" src="' + TSCore.escapeHtml(asset.thumbUrl) + '" alt="" draggable="false">' : thumb) + '</div>' +
+        '<div class="am-card-info">' +
+          '<div class="am-card-name">' + TSCore.escapeHtml(asset.name) + '</div>' +
+          '<div class="am-card-meta">' + meta + '</div>' +
+          '<span class="am-badge am-badge-library">Platform</span>' +
+        '</div>' +
+        '<div class="am-card-library-actions">' +
+          '<button class="am-btn am-btn-small am-lib-add-story" data-asset-id="' + asset.id + '" title="Add to this story">+ Story</button>' +
+          '<button class="am-btn am-btn-small am-lib-add-global" data-asset-id="' + asset.id + '" title="Add to My Assets">+ My Assets</button>' +
+        '</div>' +
+      '</div>';
     }
 
     var scopeBadge = asset.scope === 'global' ? '<span class="am-badge am-badge-global">Global</span>' :
@@ -359,6 +388,38 @@
 
   // ── Events ────────────────────────────────────────────────
 
+  function _addPlatformAsset(assetId, scope) {
+    var catalog = window.assetStore.getPlatformCatalog();
+    var asset = null;
+    for (var i = 0; i < catalog.length; i++) {
+      if (catalog[i].id === assetId) { asset = catalog[i]; break; }
+    }
+    if (!asset || !asset.downloadUrl) {
+      if (window.editor && window.editor.showToast) window.editor.showToast('Could not find platform asset');
+      return;
+    }
+
+    var workerUrl = (window.firebaseConfig && window.firebaseConfig.workerUrl) || '';
+    var url = asset.downloadUrl.indexOf('http') === 0 ? asset.downloadUrl : workerUrl.replace(/\/$/, '') + asset.downloadUrl;
+    var storyId = scope === 'story' && window.designerData ? window.designerData.getStoryId() : null;
+
+    window.assetStore.importUrl(url, {
+      name: asset.name,
+      category: asset.category || 'image',
+      tags: asset.tags || [],
+      scope: scope,
+      storyId: storyId
+    }, function (err, meta) {
+      if (err) {
+        if (window.editor && window.editor.showToast) window.editor.showToast('Import failed: ' + err.message);
+        return;
+      }
+      if (window.editor && window.editor.showToast) window.editor.showToast('Added "' + asset.name + '" to ' + (scope === 'global' ? 'My Assets' : 'this story'));
+      _scope = scope;
+      render();
+    });
+  }
+
   function _bindEvents() {
     if (!_container) return;
 
@@ -389,6 +450,20 @@
     var catTabs = _container.querySelectorAll('.am-cat-tab');
     for (var ci = 0; ci < catTabs.length; ci++) {
       catTabs[ci].addEventListener('click', function () { _filter = this.dataset.filter; _doRender(); });
+    }
+
+    // Library "Add" buttons (event delegation)
+    var libAddStory = _container.querySelectorAll('.am-lib-add-story');
+    var libAddGlobal = _container.querySelectorAll('.am-lib-add-global');
+    for (var ls = 0; ls < libAddStory.length; ls++) {
+      libAddStory[ls].addEventListener('click', function () {
+        _addPlatformAsset(this.dataset.assetId, 'story');
+      });
+    }
+    for (var lg = 0; lg < libAddGlobal.length; lg++) {
+      libAddGlobal[lg].addEventListener('click', function () {
+        _addPlatformAsset(this.dataset.assetId, 'global');
+      });
     }
 
     // Import

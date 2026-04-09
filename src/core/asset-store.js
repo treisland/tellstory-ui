@@ -1158,6 +1158,74 @@
     }
   }
 
+  // ── Platform Catalog ──────────────────────────────────────
+
+  var _platformCatalog = null;
+  var _catalogFetchTime = 0;
+  var CATALOG_CACHE_MS = 60 * 60 * 1000; // 1 hour
+
+  function fetchPlatformCatalog(workerUrl, callback) {
+    if (!workerUrl) {
+      // Try to get from firebase config
+      workerUrl = window.firebaseConfig && window.firebaseConfig.workerUrl;
+    }
+    if (!workerUrl) {
+      callback(null, _platformCatalog || []);
+      return;
+    }
+
+    // Check memory cache
+    if (_platformCatalog && (Date.now() - _catalogFetchTime) < CATALOG_CACHE_MS) {
+      callback(null, _platformCatalog);
+      return;
+    }
+
+    // Check localStorage cache
+    try {
+      var cached = localStorage.getItem('ts_platform_catalog');
+      var cachedTime = parseInt(localStorage.getItem('ts_platform_catalog_time') || '0', 10);
+      if (cached && (Date.now() - cachedTime) < CATALOG_CACHE_MS) {
+        var parsed = JSON.parse(cached);
+        _platformCatalog = parsed.assets || [];
+        _catalogFetchTime = cachedTime;
+        callback(null, _platformCatalog);
+        return;
+      }
+    } catch (e) { /* ignore parse errors */ }
+
+    // Fetch from worker
+    var url = workerUrl.replace(/\/$/, '') + '/api/platform/catalog';
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onload = function () {
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          _platformCatalog = data.assets || [];
+          _catalogFetchTime = Date.now();
+          localStorage.setItem('ts_platform_catalog', xhr.responseText);
+          localStorage.setItem('ts_platform_catalog_time', String(_catalogFetchTime));
+          callback(null, _platformCatalog);
+        } catch (e) {
+          console.warn('[AssetStore] Failed to parse platform catalog:', e);
+          callback(null, _platformCatalog || []);
+        }
+      } else {
+        console.warn('[AssetStore] Platform catalog fetch failed:', xhr.status);
+        callback(null, _platformCatalog || []);
+      }
+    };
+    xhr.onerror = function () {
+      console.warn('[AssetStore] Platform catalog fetch error');
+      callback(null, _platformCatalog || []);
+    };
+    xhr.send();
+  }
+
+  function getPlatformCatalog() {
+    return _platformCatalog || [];
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.assetStore = {
@@ -1206,6 +1274,10 @@
     // Usage tracking
     getUsageMap: getUsageMap,
     getOrphanedAssets: getOrphanedAssets,
+
+    // Platform catalog
+    fetchPlatformCatalog: fetchPlatformCatalog,
+    getPlatformCatalog: getPlatformCatalog,
 
     // Utility
     getStorageEstimate: getStorageEstimate,
