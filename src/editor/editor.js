@@ -7487,33 +7487,14 @@ console.log('[TellStory] editor.js v4 loaded');
       contextEdge = null;
     }
 
-    // Prevent browser context menu on graph — suppress on container and all
-    // child canvases so the custom context menu is not covered.
+    // Prevent browser context menu on graph — use capture phase so the
+    // handler fires before any child element (including dynamically created
+    // Cytoscape canvases) can receive the event. This eliminates the race
+    // condition where new canvases created after cy.destroy()/re-init
+    // briefly lack their own contextmenu handler.
     container.addEventListener('contextmenu', function (e) {
       e.preventDefault();
-    });
-    // Cytoscape creates internal canvas elements that can fire contextmenu
-    // before the event bubbles to #cy on some browsers/OS — catch them early.
-    var observer = new MutationObserver(function () {
-      var canvases = container.querySelectorAll('canvas');
-      for (var ci = 0; ci < canvases.length; ci++) {
-        if (!canvases[ci]._ctxBound) {
-          canvases[ci]._ctxBound = true;
-          canvases[ci].addEventListener('contextmenu', function (e) {
-            e.preventDefault();
-          });
-        }
-      }
-    });
-    observer.observe(container, { childList: true, subtree: true });
-    // Bind any canvases already present
-    var existingCanvases = container.querySelectorAll('canvas');
-    for (var ec = 0; ec < existingCanvases.length; ec++) {
-      existingCanvases[ec]._ctxBound = true;
-      existingCanvases[ec].addEventListener('contextmenu', function (e) {
-        e.preventDefault();
-      });
-    }
+    }, true);
 
     document.addEventListener('click', function (e) {
       if (!menu.contains(e.target)) hideMenu();
