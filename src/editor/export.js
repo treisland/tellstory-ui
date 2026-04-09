@@ -783,21 +783,26 @@
       '  if (style.borderLeft) el.style.borderLeft = style.borderLeft;\n' +
       '}\n' +
       '\n' +
+      'function escText(s) {\n' +
+      '  var d = document.createElement("div"); d.textContent = s; return d.innerHTML;\n' +
+      '}\n' +
       'function renderNarration(el, widget, content) {\n' +
       '  var b = widget.binding || {};\n' +
       '  var paras = content.paragraphs || [];\n' +
-      '  var text = "";\n' +
+      '  var html = "";\n' +
       '  if (b.paragraphRange) {\n' +
-      '    text = paras.slice(b.paragraphRange[0], b.paragraphRange[1] + 1).join("\\n\\n");\n' +
+      '    var start = b.paragraphRange[0] || 0;\n' +
+      '    var end = b.paragraphRange[1];\n' +
+      '    if (end === -1 || end == null) end = paras.length;\n' +
+      '    html = paras.slice(start, end).map(escText).join("<br><br>");\n' +
       '  } else if (b.paragraphIndex != null) {\n' +
-      '    text = paras[b.paragraphIndex] || "";\n' +
+      '    html = escText(paras[b.paragraphIndex] || "");\n' +
       '  } else {\n' +
-      '    text = paras.join("\\n\\n");\n' +
+      '    html = paras.map(escText).join("<br><br>");\n' +
       '  }\n' +
-      '  var textEl = document.createElement("div");\n' +
-      '  textEl.className = "ds-narration-text";\n' +
-      '  textEl.textContent = text;\n' +
-      '  el.appendChild(textEl);\n' +
+      '  el.innerHTML = \'<div class="ds-narration-text">\' + html + \'</div>\';\n' +
+      '  el.style.overflowY = "auto";\n' +
+      '  el.style.overflowX = "hidden";\n' +
       '}\n' +
       '\n' +
       'function renderChoices(el, widget, content) {\n' +
