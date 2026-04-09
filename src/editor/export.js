@@ -548,6 +548,9 @@
       '\n' +
       miniRendererJs() +
       '\n' +
+      '// --- Plugin export renderers ---\n' +
+      getPluginExportCode() +
+      '\n' +
       '// --- Fit canvas to viewport at 16:9 ---\n' +
       'function resizeCanvas() {\n' +
       '  var container = document.getElementById("game-container");\n' +
@@ -632,6 +635,13 @@
    * Minimal renderer JavaScript for designed export.
    * Handles: narration, choices, sprite, image, textbox, hotspot, shape, zone.
    */
+  function getPluginExportCode() {
+    if (window.designerPlugins && window.designerPlugins.getExportRenderers) {
+      return window.designerPlugins.getExportRenderers();
+    }
+    return '';
+  }
+
   function miniRendererJs() {
     return '' +
       'function resolveAsset(ref) {\n' +
@@ -788,6 +798,7 @@
       '    case "variable-display": renderVariable(el, widget); break;\n' +
       '    case "zone": renderZone(el, widget, content, allWidgets); break;\n' +
       '    case "media": renderMedia(el, widget); break;\n' +
+      '    case "stats-hud": if (typeof renderStatsHud === "function") renderStatsHud(el, widget, content, story); break;\n' +
       '  }\n' +
       '\n' +
       '  container.appendChild(el);\n' +
