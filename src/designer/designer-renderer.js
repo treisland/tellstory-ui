@@ -717,8 +717,8 @@
       el.appendChild(placeholder);
     }
 
-    // Overlay text — frames can optionally show a paragraph or caption
-    if (widget.binding && widget.binding.source === 'passage' && content && content.paragraphs) {
+    // Overlay text — only show on frames that have an image loaded
+    if (src && widget.binding && widget.binding.source === 'passage' && content && content.paragraphs) {
       var binding = widget.binding;
       var text = '';
       if (binding.paragraphIndex !== undefined && binding.paragraphIndex !== null) {

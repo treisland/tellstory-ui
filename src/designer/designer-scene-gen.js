@@ -210,7 +210,7 @@
             rect: { x: pRect.x, y: pRect.y, w: pRect.w, h: pRect.h },
             zIndex: (rules.narration.zIndex || 10) + p + (pRect.zOffset || 0),
             style: frameStyle,
-            binding: { source: 'passage', paragraphIndex: p },
+            binding: null,
             props: { assetRef: null, fillMode: 'cover', maskShape: pRect.maskShape || 'rectangle', focalPoint: 'center' }
           }));
 
