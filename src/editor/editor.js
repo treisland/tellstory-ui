@@ -17,12 +17,12 @@ console.log('[TellStory] editor.js v4 loaded');
   // --- Story templates ---
   var STORY_TEMPLATES = {
     blank: {
-      name: 'Blank Story',
-      description: 'An empty canvas — start from scratch.',
+      name: 'Empty',
+      description: 'A blank canvas — start from scratch with nothing.',
       difficulty: 'beginner',
       features: [],
-      stats: { scenes: 1, variables: 0, choices: 0, endings: 0 },
-      source: '-> start\n\n=== start ===\n# TYPE: intro\n\nYour story begins here...\n\n-> END\n'
+      stats: { scenes: 0, variables: 0, choices: 0, endings: 0 },
+      source: ''
     },
     mystery: {
       name: 'Mystery Investigation',
@@ -3015,15 +3015,11 @@ console.log('[TellStory] editor.js v4 loaded');
     });
 
     // Add structure guide section
-    var structureHeader = document.createElement('h4');
-    structureHeader.style.cssText = 'margin:20px 0 8px;font-size:13px;color:var(--text-secondary)';
-    structureHeader.textContent = 'Or start with a story structure:';
+    var structureHeader = document.createElement('div');
+    structureHeader.className = 'template-section-header';
+    structureHeader.innerHTML = '<h4 style="margin:12px 0 2px;font-size:13px;color:var(--text-secondary)">Story Structures</h4>' +
+      '<p style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;opacity:0.7">Scaffolds with placeholder text you fill in.</p>';
     list.appendChild(structureHeader);
-
-    var structureDesc = document.createElement('p');
-    structureDesc.style.cssText = 'font-size:11px;color:var(--text-secondary);margin-bottom:12px;opacity:0.7';
-    structureDesc.textContent = 'These scaffolds give you the shape of a story with placeholder text you fill in.';
-    list.appendChild(structureDesc);
 
     Object.keys(STORY_STRUCTURES).forEach(function (key) {
       var struct = STORY_STRUCTURES[key];
