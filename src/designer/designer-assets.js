@@ -89,6 +89,9 @@
 
       files.forEach(function (file) {
         importFromFile(file, function (err, entry) {
+          if (err && window.editor && window.editor.showToast) {
+            window.editor.showToast(err.message);
+          }
           if (entry) results.push(entry);
           pending--;
           if (pending === 0) callback(null, results);

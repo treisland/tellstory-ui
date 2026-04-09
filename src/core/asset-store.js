@@ -18,6 +18,25 @@
     thumbs: 'assetThumbs'
   };
 
+  // ── Per-File Size Limits ──────────────────────────────────
+  var FILE_SIZE_LIMITS = {
+    image: 5 * 1024 * 1024,   // 5 MB
+    audio: 10 * 1024 * 1024,  // 10 MB
+    video: 25 * 1024 * 1024,  // 25 MB
+    font:  2 * 1024 * 1024    // 2 MB
+  };
+
+  function _checkFileSize(byteLength, category) {
+    var limit = FILE_SIZE_LIMITS[category] || FILE_SIZE_LIMITS.image;
+    if (byteLength > limit) {
+      var actualMB = (byteLength / (1024 * 1024)).toFixed(1);
+      var limitMB = (limit / (1024 * 1024)).toFixed(0);
+      return new Error(category.charAt(0).toUpperCase() + category.slice(1) +
+        ' file too large (' + actualMB + ' MB). Maximum allowed: ' + limitMB + ' MB.');
+    }
+    return null;
+  }
+
   // Object URL cache with LRU eviction
   var MAX_CACHED_URLS = 100;
   var _urlCache = {};       // assetId -> objectUrl
@@ -275,6 +294,10 @@
     reader.onload = function (e) {
       var arrayBuf = e.target.result;
 
+      // Check file size limit
+      var sizeErr = _checkFileSize(arrayBuf.byteLength, category);
+      if (sizeErr) { callback(sizeErr); return; }
+
       // Compute content hash for dedup
       computeHash(arrayBuf, function (hash) {
         // Check for duplicate
@@ -385,6 +408,10 @@
     var category = opts.category || detectCategory(mimeType, name);
     var arrayBuf = dataUrlToArrayBuffer(dataUrl);
     var assetId = generateId();
+
+    // Check file size limit
+    var sizeErr = _checkFileSize(arrayBuf.byteLength, category);
+    if (sizeErr) { callback(sizeErr); return; }
 
     // Compute hash and check for dedup
     computeHash(arrayBuf, function (hash) {
@@ -1209,7 +1236,8 @@
 
     // Utility
     getStorageEstimate: getStorageEstimate,
-    KNOWN_TAGS: KNOWN_TAGS
+    KNOWN_TAGS: KNOWN_TAGS,
+    FILE_SIZE_LIMITS: FILE_SIZE_LIMITS
   };
 
   console.log('[TellStory] asset-store.js loaded');
