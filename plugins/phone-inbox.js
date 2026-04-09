@@ -15,6 +15,8 @@
 
   var _messages = [];      // collected message knots (rebuilt on story start)
   var _readMessages = {};  // messageId -> true
+  var _visitedKnots = {};  // knotName -> true (tracked via onSceneEnter hook)
+  var _currentPlaybackKnot = null;
   var _currentTab = 'all';
   var _collected = false;  // prevent re-collecting on every render
 
@@ -61,21 +63,15 @@
 
   // ── Check which messages should be visible ────────────────
 
-  function getVisibleMessages(story, currentKnot) {
+  function getVisibleMessages(story) {
     var visible = [];
     for (var i = 0; i < _messages.length; i++) {
       var msg = _messages[i];
       var show = false;
 
-      // Trigger by knot visited — check Ink visit count
-      if (msg.triggerKnot && story) {
-        try {
-          var visits = story.state.VisitCountAtPathString(msg.triggerKnot);
-          if (visits > 0) show = true;
-        } catch (e) {
-          // Fallback: show if current knot matches trigger
-          if (msg.triggerKnot === currentKnot) show = true;
-        }
+      // Trigger by knot visited — check against our tracked visited set
+      if (msg.triggerKnot) {
+        if (_visitedKnots[msg.triggerKnot]) show = true;
       }
 
       // Trigger by variable
@@ -120,8 +116,7 @@
     render: function (el, widget, content, story) {
       if (!_collected) { collectMessages(); _collected = true; }
       var props = widget.props || {};
-      var currentKnot = window.TSCore && window.TSCore.state && window.TSCore.state.selectedKnot;
-      var visible = getVisibleMessages(story, currentKnot);
+      var visible = getVisibleMessages(story);
       var unread = visible.filter(function (m) { return !_readMessages[m.id]; }).length;
 
       el.style.display = 'flex';
@@ -210,14 +205,22 @@
     }
   });
 
-  // ── Reset read state on story start ──────────────────────
+  // ── Playback hooks: track visited knots + reset state ────
 
-  window.designerPlugins.registerPlaybackHook('phone-inbox-reset', {
+  window.designerPlugins.registerPlaybackHook('phone-inbox-hooks', {
     onStoryStart: function () {
       _messages = [];
       _readMessages = {};
+      _visitedKnots = {};
+      _currentPlaybackKnot = null;
       _currentTab = 'all';
       _collected = false;
+    },
+    onSceneEnter: function (knotName) {
+      if (knotName) {
+        _visitedKnots[knotName] = true;
+        _currentPlaybackKnot = knotName;
+      }
     }
   });
 
