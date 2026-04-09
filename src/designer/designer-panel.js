@@ -1121,18 +1121,50 @@
 
     var html = '';
 
-    // ── Draggable Widget Palette ──
+    // ── Categorized Widget Palette ──
+    var PALETTE_CATEGORIES = [
+      { label: 'Content', types: ['narration', 'choices', 'speech-bubble', 'textbox'] },
+      { label: 'Media', types: ['image', 'sprite', 'frame', 'media'] },
+      { label: 'Drawing & Layout', types: ['shape', 'zone', 'hotspot', 'variable-display'] }
+    ];
+    var SHAPE_SUBTYPES = ['rect', 'circle', 'ellipse', 'triangle', 'hexagon', 'star', 'diamond', 'arrow'];
+    var SHAPE_SUBTYPE_LABELS = {
+      'rect': 'Rectangle', 'circle': 'Circle', 'ellipse': 'Ellipse', 'triangle': 'Triangle',
+      'hexagon': 'Hexagon', 'star': 'Star', 'diamond': 'Diamond', 'arrow': 'Arrow'
+    };
+    var SHAPE_SUBTYPE_ICONS = {
+      'rect': '&#9632;', 'circle': '&#9679;', 'ellipse': '&#11054;', 'triangle': '&#9650;',
+      'hexagon': '&#11042;', 'star': '&#9733;', 'diamond': '&#9670;', 'arrow': '&#10132;'
+    };
+
     html += '<div class="ds-palette">';
-    html += '<div class="ds-palette-header">Drag to Add</div>';
-    html += '<div class="ds-widget-palette-grid">';
-    var types = ['zone', 'narration', 'choices', 'sprite', 'image', 'frame', 'shape', 'hotspot', 'textbox', 'variable-display', 'media', 'speech-bubble'];
-    types.forEach(function (t) {
-      html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
-        '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
-        '<span class="ds-palette-label">' + getWidgetTypeLabel(t) + '</span>' +
-        '</div>';
+    PALETTE_CATEGORIES.forEach(function (cat) {
+      html += '<div class="ds-palette-category">';
+      html += '<div class="ds-palette-category-label">' + cat.label + '</div>';
+      html += '<div class="ds-widget-palette-grid">';
+      cat.types.forEach(function (t) {
+        if (t === 'shape') {
+          html += '<div class="ds-palette-card ds-has-sub" data-widget-type="shape" draggable="true" title="Drag for default shape, or click to pick">' +
+            '<span class="ds-palette-icon">' + getWidgetTypeIcon('shape') + '</span>' +
+            '<span class="ds-palette-label">Shape &#9662;</span>' +
+            '</div>';
+          html += '<div class="ds-shape-subpalette" style="display:none">';
+          SHAPE_SUBTYPES.forEach(function (st) {
+            html += '<div class="ds-shape-sub-btn" draggable="true" data-shape-type="' + st + '" title="' + SHAPE_SUBTYPE_LABELS[st] + '">' +
+              '<span class="ds-shape-sub-icon">' + SHAPE_SUBTYPE_ICONS[st] + '</span>' +
+              '</div>';
+          });
+          html += '</div>';
+        } else {
+          html += '<div class="ds-palette-card" draggable="true" data-widget-type="' + t + '" title="Drag onto canvas to add ' + getWidgetTypeLabel(t) + '">' +
+            '<span class="ds-palette-icon">' + getWidgetTypeIcon(t) + '</span>' +
+            '<span class="ds-palette-label">' + getWidgetTypeLabel(t) + '</span>' +
+            '</div>';
+        }
+      });
+      html += '</div></div>';
     });
-    html += '</div></div>';
+    html += '</div>';
 
     // ── Scene Widget List ──
     if (!scene || !scene.widgets || scene.widgets.length === 0) {
@@ -1197,6 +1229,26 @@
       });
       paletteCards[p].addEventListener('dragend', function () {
         this.classList.remove('ds-palette-dragging');
+      });
+    }
+
+    // Bind shape sub-palette toggle
+    var shapeCard = dom.widgetPanel.querySelector('.ds-palette-card.ds-has-sub');
+    var shapeSubpalette = dom.widgetPanel.querySelector('.ds-shape-subpalette');
+    if (shapeCard && shapeSubpalette) {
+      shapeCard.addEventListener('click', function (e) {
+        if (e.detail === 0) return; // ignore synthetic clicks
+        var isVisible = shapeSubpalette.style.display !== 'none';
+        shapeSubpalette.style.display = isVisible ? 'none' : '';
+      });
+    }
+
+    // Bind shape sub-button drag events
+    var shapeSubBtns = dom.widgetPanel.querySelectorAll('.ds-shape-sub-btn');
+    for (var sb = 0; sb < shapeSubBtns.length; sb++) {
+      shapeSubBtns[sb].addEventListener('dragstart', function (e) {
+        e.dataTransfer.setData('text/plain', 'widget-type:shape:' + this.dataset.shapeType);
+        e.dataTransfer.effectAllowed = 'copy';
       });
     }
 
@@ -1381,7 +1433,7 @@
 
     propPanel.style.display = '';
     propPanel.innerHTML = '<div class="ds-prop-header">' +
-      '<span>' + (widget.label || getWidgetTypeLabel(widget.type)) + ' Properties</span>' +
+      '<input class="ds-prop-name-input" id="ds-widget-name" value="' + TSCore.escapeHtml(widget.label || getWidgetTypeLabel(widget.type)) + '" placeholder="' + TSCore.escapeHtml(getWidgetTypeLabel(widget.type)) + '" />' +
       '<span class="ds-prop-actions">' +
       '<button class="ds-prop-action-btn" id="ds-copy-style" title="Copy style">Copy</button>' +
       '<button class="ds-prop-action-btn" id="ds-paste-style" title="Paste style"' +
@@ -1391,6 +1443,22 @@
         : '') +
       '<button class="ds-reset-btn" id="ds-reset-widget" title="Reset to defaults">Reset</button>' +
       '</span></div>';
+
+    // Bind widget name input
+    var nameInput = propPanel.querySelector('#ds-widget-name');
+    if (nameInput) {
+      var commitName = function () {
+        var val = nameInput.value.trim();
+        applyPropertyChange(widgetId, 'label', val || null, 'text');
+        // Update widget list display
+        var listItem = dom.widgetPanel && dom.widgetPanel.querySelector('.ds-widget-name[data-widget-id="' + widgetId + '"]');
+        if (listItem) listItem.textContent = val || getWidgetTypeLabel(widget.type);
+      };
+      nameInput.addEventListener('blur', commitName);
+      nameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+      });
+    }
 
     // Bind reset button
     var resetBtn = propPanel.querySelector('#ds-reset-widget');
@@ -1461,6 +1529,41 @@
       propPanel.appendChild(bubbleDiv);
     }
 
+    // Dedicated panel: Image
+    if (widget.type === 'image') {
+      var imgPanel = document.createElement('div');
+      renderImagePanel(imgPanel, widget, propChangeHandler);
+      propPanel.appendChild(imgPanel);
+    }
+
+    // Dedicated panel: Textbox
+    if (widget.type === 'textbox') {
+      var tbPanel = document.createElement('div');
+      renderTextboxPanel(tbPanel, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(tbPanel);
+    }
+
+    // Dedicated panel: Media
+    if (widget.type === 'media') {
+      var mediaPanel = document.createElement('div');
+      renderMediaPanel(mediaPanel, widget, propChangeHandler);
+      propPanel.appendChild(mediaPanel);
+    }
+
+    // Dedicated panel: Hotspot
+    if (widget.type === 'hotspot') {
+      var hotPanel = document.createElement('div');
+      renderHotspotPanel(hotPanel, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(hotPanel);
+    }
+
+    // Dedicated panel: Variable Display
+    if (widget.type === 'variable-display') {
+      var varPanel = document.createElement('div');
+      renderVariablePanel(varPanel, widget, propChangeHandler);
+      propPanel.appendChild(varPanel);
+    }
+
     // Asset picker for image/media widgets
     if ((widget.type === 'image' || widget.type === 'media') && window.assetStore) {
       var assetDiv = document.createElement('div');
@@ -1470,16 +1573,16 @@
 
     // Typography panel for text-bearing widgets
     if (window.designerTypography && window.designerTypography.isTextWidget(widget.type)) {
-      var typoDiv = document.createElement('div');
-      window.designerTypography.renderPanel(typoDiv, widget, _currentKnot, propChangeHandler);
-      propPanel.appendChild(typoDiv);
+      var typoGroup = window.designerStyleEditor ? window.designerStyleEditor.collapsibleGroup('Typography', false) : document.createElement('div');
+      window.designerTypography.renderPanel(typoGroup, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(typoGroup);
     }
 
     // Effects panel for all widgets
     if (window.designerEffects) {
-      var fxDiv = document.createElement('div');
-      window.designerEffects.renderPanel(fxDiv, widget, _currentKnot, propChangeHandler);
-      propPanel.appendChild(fxDiv);
+      var fxGroup = window.designerStyleEditor ? window.designerStyleEditor.collapsibleGroup('Effects', false) : document.createElement('div');
+      window.designerEffects.renderPanel(fxGroup, widget, _currentKnot, propChangeHandler);
+      propPanel.appendChild(fxGroup);
     }
 
     // Use visual style editor if available, otherwise fall back to raw inputs
@@ -1493,10 +1596,10 @@
     // Binding section (skip for shapes — handled by shape's own text controls)
     var bindingHtml = '';
     if (widget.binding && widget.type !== 'shape') {
-      bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Binding</div>';
+      bindingHtml += '<div class="ds-prop-group ds-collapsed"><div class="ds-prop-group-title ds-collapsible">Binding</div>';
       bindingHtml += '<div class="ds-prop-row"><span class="ds-prop-label">Source</span><span class="ds-prop-value">' + TSCore.escapeHtml(widget.binding.source || 'none') + '</span></div>';
 
-      // Passage binding — paragraph mode selector
+      // Passage binding — paragraph picker dropdown
       if (widget.binding.source === 'passage') {
         var mode = (widget.binding.paragraphIndex !== undefined && widget.binding.paragraphIndex !== null) ? 'single' : 'all';
         bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Paragraphs</label>' +
@@ -1505,41 +1608,111 @@
           '<option value="single"' + (mode === 'single' ? ' selected' : '') + '>Single</option>' +
           '</select></div>';
         if (mode === 'single') {
-          bindingHtml += propRow('Paragraph #', 'binding.paragraphIndex', widget.binding.paragraphIndex, 'number');
+          // Rich paragraph dropdown using shared helper
+          var paraOpts = window.designerStyleEditor ? window.designerStyleEditor.buildParagraphOptions(_currentKnot) : [];
+          bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Paragraph</label>' +
+            '<select class="ds-prop-input" data-path="binding.paragraphIndex" data-input-type="number">';
+          for (var po = 0; po < paraOpts.length; po++) {
+            if (paraOpts[po].value === '-1') continue; // skip "All" since we're in single mode
+            bindingHtml += '<option value="' + paraOpts[po].value + '"' +
+              (String(widget.binding.paragraphIndex) === paraOpts[po].value ? ' selected' : '') + '>' +
+              TSCore.escapeHtml(paraOpts[po].label) + '</option>';
+          }
+          bindingHtml += '</select></div>';
         }
       }
 
       if (widget.binding.choiceIndex !== undefined) {
-        bindingHtml += propRow('Choice #', 'binding.choiceIndex', widget.binding.choiceIndex, 'number');
+        // Rich choice dropdown from parsed knot data
+        var knotChoices = state.parsedData && state.parsedData.knots && state.parsedData.knots[_currentKnot] &&
+          state.parsedData.knots[_currentKnot].choices ? state.parsedData.knots[_currentKnot].choices : [];
+        bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Choice</label>' +
+          '<select class="ds-prop-input" data-path="binding.choiceIndex" data-input-type="number">';
+        for (var ci = 0; ci < knotChoices.length; ci++) {
+          var choicePreview = (knotChoices[ci].text || 'Choice ' + ci);
+          if (choicePreview.length > 35) choicePreview = choicePreview.substring(0, 32) + '...';
+          bindingHtml += '<option value="' + ci + '"' + (widget.binding.choiceIndex === ci ? ' selected' : '') + '>' +
+            TSCore.escapeHtml('#' + ci + ': ' + choicePreview) + '</option>';
+        }
+        if (knotChoices.length === 0) {
+          bindingHtml += '<option value="' + (widget.binding.choiceIndex || 0) + '" selected>Choice #' + (widget.binding.choiceIndex || 0) + '</option>';
+        }
+        bindingHtml += '</select></div>';
       }
       if (widget.binding.variableName !== undefined) {
-        bindingHtml += propRow('Variable', 'binding.variableName', widget.binding.variableName, 'text');
+        // Rich variable dropdown from parsed data
+        var varNames = state.parsedData && state.parsedData.variables ? Object.keys(state.parsedData.variables) : [];
+        bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Variable</label>' +
+          '<select class="ds-prop-input" data-path="binding.variableName" data-input-type="text">' +
+          '<option value="">\u2014 Select \u2014</option>';
+        for (var vi = 0; vi < varNames.length; vi++) {
+          bindingHtml += '<option value="' + TSCore.escapeHtml(varNames[vi]) + '"' +
+            (widget.binding.variableName === varNames[vi] ? ' selected' : '') + '>' +
+            TSCore.escapeHtml(varNames[vi]) + '</option>';
+        }
+        bindingHtml += '</select></div>';
       }
       if (widget.binding.characterKey !== undefined) {
-        bindingHtml += propRow('Character', 'binding.characterKey', widget.binding.characterKey || '', 'text');
+        // Rich character dropdown from story characters
+        var chars = state.characters || [];
+        bindingHtml += '<div class="ds-prop-row"><label class="ds-prop-label">Character</label>' +
+          '<select class="ds-prop-input" data-path="binding.characterKey" data-input-type="text">' +
+          '<option value="">Auto-detect</option>';
+        for (var chi = 0; chi < chars.length; chi++) {
+          var charKey = (chars[chi].key || chars[chi].name || '').toLowerCase();
+          bindingHtml += '<option value="' + TSCore.escapeHtml(charKey) + '"' +
+            ((widget.binding.characterKey || '').toLowerCase() === charKey ? ' selected' : '') + '>' +
+            TSCore.escapeHtml(chars[chi].name || charKey) + '</option>';
+        }
+        bindingHtml += '</select></div>';
       }
       bindingHtml += '</div>';
     }
 
-    // Type-specific props
+    // Type-specific props (skip keys already managed by dedicated panels)
+    var HANDLED_PROPS = {
+      'shape': ['shapeType', 'fill', 'stroke', 'strokeWidth', 'rotation', 'text', 'fontSize', 'fontColor', 'textAlign', 'textVerticalAlign', 'assetRef', 'imageFit'],
+      'frame': ['assetRef', 'fillMode', 'maskShape', 'cornerRadius', 'focalPoint'],
+      'speech-bubble': ['shape', 'tailDirection', 'text'],
+      'choices': ['layout', 'buttonStyle', 'gap', 'animation', 'hoverStyle', 'activeStyle'],
+      'sprite': ['mood', 'flipX'],
+      'media': ['controls', 'loop', 'autoplay', 'muted', 'volume'],
+      'image': ['fit', 'assetRef', 'altText'],
+      'textbox': ['text', 'overflow'],
+      'hotspot': ['cursor', 'hoverStyle', 'tooltip'],
+      'variable-display': ['prefix', 'suffix', 'format', 'displayMode', 'barMin', 'barMax', 'barColor']
+    };
+    var handledSet = HANDLED_PROPS[widget.type] || [];
     if (widget.props && Object.keys(widget.props).length > 0) {
-      bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Type Settings</div>';
+      var unhandledHtml = '';
       Object.keys(widget.props).forEach(function (key) {
+        if (handledSet.indexOf(key) !== -1) return;
         var val = widget.props[key];
         if (typeof val === 'boolean') {
-          bindingHtml += propCheckbox(key, 'props.' + key, val);
+          unhandledHtml += propCheckbox(key, 'props.' + key, val);
         } else if (typeof val === 'object') {
           // Skip complex objects
         } else {
-          bindingHtml += propRow(key, 'props.' + key, val || '', typeof val === 'number' ? 'number' : 'text');
+          unhandledHtml += propRow(key, 'props.' + key, val || '', typeof val === 'number' ? 'number' : 'text');
         }
       });
-      bindingHtml += '</div>';
+      if (unhandledHtml) {
+        bindingHtml += '<div class="ds-prop-group ds-collapsed"><div class="ds-prop-group-title ds-collapsible">Type Settings</div>';
+        bindingHtml += unhandledHtml;
+        bindingHtml += '</div>';
+      }
     }
 
     if (bindingHtml) {
       var bindingDiv = document.createElement('div');
       bindingDiv.innerHTML = bindingHtml;
+      // Bind collapsible click handlers for HTML-rendered sections
+      var collapsibleHeaders = bindingDiv.querySelectorAll('.ds-prop-group-title.ds-collapsible');
+      for (var ch = 0; ch < collapsibleHeaders.length; ch++) {
+        collapsibleHeaders[ch].addEventListener('click', function () {
+          this.parentElement.classList.toggle('ds-collapsed');
+        });
+      }
       propPanel.appendChild(bindingDiv);
     }
 
@@ -1708,6 +1881,8 @@
     'style.fontWeight': function (el, v) { el.style.fontWeight = v; },
     'style.textTransform': function (el, v) { el.style.textTransform = v || ''; },
     'style.webkitTextStroke': function (el, v) { el.style.webkitTextStroke = v || ''; },
+    'style.clipPath': function (el, v) { el.style.clipPath = v || ''; el.style.webkitClipPath = v || ''; },
+    'style.transform': function (el, v) { el.style.transform = v || ''; },
     'style.filter': function (el, v) { el.style.filter = v || ''; },
     'style.backdropFilter': function (el, v) { el.style.backdropFilter = v || ''; el.style.webkitBackdropFilter = v || ''; },
     'style.mixBlendMode': function (el, v) { el.style.mixBlendMode = v || ''; },
@@ -1848,6 +2023,208 @@
   }
 
   // ── Frame Property Panel ────────────────────────────────────
+
+  // ── Dedicated Widget Panels ──────────────────────────────────
+
+  function renderImagePanel(container, widget, onPropertyChange) {
+    var props = widget.props || {};
+    var html = '<div class="ds-prop-group"><div class="ds-prop-group-title">Image Settings</div>';
+
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Fit Mode</label>';
+    html += '<select class="ds-prop-input" id="ds-image-fit">';
+    var fits = ['cover', 'contain', 'fill', 'scale-down', 'none'];
+    fits.forEach(function (f) {
+      html += '<option value="' + f + '"' + ((props.fit || 'cover') === f ? ' selected' : '') + '>' + f.charAt(0).toUpperCase() + f.slice(1) + '</option>';
+    });
+    html += '</select></div>';
+
+    html += '<div class="ds-prop-row"><label class="ds-prop-label">Alt Text</label>';
+    html += '<input class="ds-prop-input" type="text" id="ds-image-alt" value="' + TSCore.escapeHtml(props.altText || '') + '" placeholder="Describe the image"></div>';
+
+    html += '</div>';
+    container.innerHTML = html;
+
+    var fitSel = container.querySelector('#ds-image-fit');
+    if (fitSel) fitSel.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.fit', this.value);
+    });
+    var altInput = container.querySelector('#ds-image-alt');
+    if (altInput) altInput.addEventListener('change', function () {
+      onPropertyChange(widget.id, 'props.altText', this.value || null);
+    });
+  }
+
+  function renderTextboxPanel(container, widget, knotName, onPropertyChange) {
+    var props = widget.props || {};
+    var se = window.designerStyleEditor;
+    if (!se) return;
+
+    var group = se.collapsibleGroup('Text Box', true);
+
+    var hasBinding = widget.binding && widget.binding.source === 'passage';
+    var textMode = hasBinding ? 'bound' : 'custom';
+
+    group.appendChild(se.selectInput('Text Source', [
+      { value: 'custom', label: 'Custom Text' },
+      { value: 'bound', label: 'Story Text' }
+    ], textMode, function (mode) {
+      if (mode === 'custom') {
+        onPropertyChange(widget.id, 'binding', null);
+        onPropertyChange(widget.id, 'props.text', props.text || 'Text here');
+      } else {
+        onPropertyChange(widget.id, 'binding', { source: 'passage', paragraphIndex: 0 });
+      }
+      setTimeout(function () {
+        if (window.designerPanel && window.designerPanel.selectWidget) {
+          window.designerPanel.selectWidget(widget.id);
+        }
+      }, 50);
+    }));
+
+    if (textMode === 'custom') {
+      group.appendChild(se.textInput('Text', props.text || '', 'Enter text...', function (val) {
+        onPropertyChange(widget.id, 'props.text', val);
+      }));
+    } else if (textMode === 'bound') {
+      var paraOpts = se.buildParagraphOptions(knotName);
+      var curIdx = (widget.binding && widget.binding.paragraphIndex !== undefined) ? String(widget.binding.paragraphIndex) : '-1';
+      group.appendChild(se.selectInput('Paragraph', paraOpts, curIdx, function (val) {
+        var idx = parseInt(val, 10);
+        if (idx < 0) {
+          onPropertyChange(widget.id, 'binding', { source: 'passage' });
+        } else {
+          onPropertyChange(widget.id, 'binding.paragraphIndex', idx);
+        }
+      }));
+    }
+
+    group.appendChild(se.selectInput('Overflow', [
+      { value: 'hidden', label: 'Clip' },
+      { value: 'auto', label: 'Scroll' },
+      { value: 'visible', label: 'Visible' }
+    ], props.overflow || 'hidden', function (val) {
+      onPropertyChange(widget.id, 'props.overflow', val);
+    }));
+
+    container.appendChild(group);
+  }
+
+  function renderMediaPanel(container, widget, onPropertyChange) {
+    var props = widget.props || {};
+    var se = window.designerStyleEditor;
+    if (!se) return;
+
+    var group = se.collapsibleGroup('Media Settings', true);
+    group.appendChild(se.toggleSwitch('Show Controls', props.controls !== false, function (val) {
+      onPropertyChange(widget.id, 'props.controls', val);
+    }));
+    group.appendChild(se.toggleSwitch('Loop', !!props.loop, function (val) {
+      onPropertyChange(widget.id, 'props.loop', val);
+    }));
+    group.appendChild(se.toggleSwitch('Autoplay', !!props.autoplay, function (val) {
+      onPropertyChange(widget.id, 'props.autoplay', val);
+    }));
+    group.appendChild(se.toggleSwitch('Muted', !!props.muted, function (val) {
+      onPropertyChange(widget.id, 'props.muted', val);
+    }));
+    group.appendChild(se.rangeSlider('Volume', 0, 1, 0.1, props.volume !== undefined ? props.volume : 1, '', function (val) {
+      onPropertyChange(widget.id, 'props.volume', val);
+    }));
+    container.appendChild(group);
+  }
+
+  function renderHotspotPanel(container, widget, knotName, onPropertyChange) {
+    var props = widget.props || {};
+    var se = window.designerStyleEditor;
+    if (!se) return;
+
+    var group = se.collapsibleGroup('Hotspot Settings', true);
+
+    // Choice binding dropdown
+    if (widget.binding && widget.binding.source === 'choice') {
+      var knotChoices = state.parsedData && state.parsedData.knots && state.parsedData.knots[knotName] &&
+        state.parsedData.knots[knotName].choices ? state.parsedData.knots[knotName].choices : [];
+      var choiceOpts = [];
+      for (var i = 0; i < knotChoices.length; i++) {
+        var preview = (knotChoices[i].text || 'Choice ' + i);
+        if (preview.length > 35) preview = preview.substring(0, 32) + '...';
+        choiceOpts.push({ value: String(i), label: '#' + i + ': ' + preview });
+      }
+      if (choiceOpts.length === 0) {
+        choiceOpts.push({ value: String(widget.binding.choiceIndex || 0), label: 'Choice #' + (widget.binding.choiceIndex || 0) });
+      }
+      group.appendChild(se.selectInput('Linked Choice', choiceOpts, String(widget.binding.choiceIndex || 0), function (val) {
+        onPropertyChange(widget.id, 'binding.choiceIndex', parseInt(val, 10));
+      }));
+    }
+
+    group.appendChild(se.selectInput('Cursor', [
+      { value: 'pointer', label: 'Pointer' },
+      { value: 'crosshair', label: 'Crosshair' },
+      { value: 'grab', label: 'Grab' },
+      { value: 'help', label: 'Help' },
+      { value: 'default', label: 'Default' }
+    ], props.cursor || 'pointer', function (val) {
+      onPropertyChange(widget.id, 'props.cursor', val);
+    }));
+
+    group.appendChild(se.textInput('Tooltip', props.tooltip || '', 'Hover text...', function (val) {
+      onPropertyChange(widget.id, 'props.tooltip', val || null);
+    }));
+
+    container.appendChild(group);
+  }
+
+  function renderVariablePanel(container, widget, onPropertyChange) {
+    var props = widget.props || {};
+    var se = window.designerStyleEditor;
+    if (!se) return;
+
+    var group = se.collapsibleGroup('Variable Settings', true);
+
+    // Variable name dropdown
+    var varNames = state.parsedData && state.parsedData.variables ? Object.keys(state.parsedData.variables) : [];
+    var varOpts = [{ value: '', label: '\u2014 Select \u2014' }];
+    for (var i = 0; i < varNames.length; i++) {
+      varOpts.push({ value: varNames[i], label: varNames[i] });
+    }
+    group.appendChild(se.selectInput('Variable', varOpts, (widget.binding && widget.binding.variableName) || '', function (val) {
+      onPropertyChange(widget.id, 'binding.variableName', val || '');
+    }));
+
+    group.appendChild(se.selectInput('Display Mode', [
+      { value: 'text', label: 'Text' },
+      { value: 'progress', label: 'Progress Bar' }
+    ], props.displayMode || 'text', function (val) {
+      onPropertyChange(widget.id, 'props.displayMode', val);
+      setTimeout(function () {
+        if (window.designerPanel && window.designerPanel.selectWidget) {
+          window.designerPanel.selectWidget(widget.id);
+        }
+      }, 50);
+    }));
+
+    group.appendChild(se.textInput('Prefix', props.prefix || '', 'e.g. HP: ', function (val) {
+      onPropertyChange(widget.id, 'props.prefix', val || null);
+    }));
+    group.appendChild(se.textInput('Suffix', props.suffix || '', 'e.g. / 100', function (val) {
+      onPropertyChange(widget.id, 'props.suffix', val || null);
+    }));
+
+    if (props.displayMode === 'progress') {
+      group.appendChild(se.numberInput('Min', props.barMin || 0, 0, 9999, 1, '', function (val) {
+        onPropertyChange(widget.id, 'props.barMin', val);
+      }));
+      group.appendChild(se.numberInput('Max', props.barMax || 100, 1, 9999, 1, '', function (val) {
+        onPropertyChange(widget.id, 'props.barMax', val);
+      }));
+      group.appendChild(se.colorPicker('Bar Color', props.barColor || '#4a90d9', function (val) {
+        onPropertyChange(widget.id, 'props.barColor', val);
+      }));
+    }
+
+    container.appendChild(group);
+  }
 
   function renderFramePanel(container, widget, onPropertyChange) {
     var props = widget.props || {};
