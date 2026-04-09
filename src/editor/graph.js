@@ -400,6 +400,18 @@ console.log('[TellStory] graph.js v3 loaded');
         }
       },
       {
+        selector: 'node.active-knot',
+        style: {
+          'border-width': 4,
+          'border-color': '#ffffff',
+          'border-opacity': 1,
+          'z-index': 20,
+          'overlay-color': EDGE_SELECTED_COLOR,
+          'overlay-padding': 6,
+          'overlay-opacity': 0.25
+        }
+      },
+      {
         selector: 'node.highlighted',
         style: {
           'border-width': 3,
@@ -916,11 +928,12 @@ console.log('[TellStory] graph.js v3 loaded');
     if (!node || node.empty()) return;
 
     // Clear previous
-    cy.elements().removeClass('highlighted dimmed');
+    cy.elements().removeClass('highlighted dimmed active-knot');
     cy.elements().unselect();
 
     // Select and highlight connections
     node.select();
+    node.addClass('active-knot');
     selectedNode = knotName;
 
     var connected = node.connectedEdges();
@@ -937,7 +950,7 @@ console.log('[TellStory] graph.js v3 loaded');
   function clearNodeSelection() {
     selectedNode = null;
     if (cy) {
-      cy.elements().removeClass('highlighted dimmed');
+      cy.elements().removeClass('highlighted dimmed active-knot');
       cy.elements().unselect();
     }
   }
