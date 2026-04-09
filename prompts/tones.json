@@ -1,0 +1,10 @@
+{
+  "noir": "Write in a hard-boiled noir style. Use clipped sentences, world-weary narration, atmospheric descriptions of shadow and light, moral ambiguity, and a cynical but compelling voice.",
+  "whimsical": "Write in a whimsical, lighthearted style. Use playful language, gentle humor, colorful imagery, and a warm, inviting tone. The world should feel magical and wonder-filled.",
+  "horror": "Write in a horror style. Build dread through atmosphere, not gore. Use unsettling details, unreliable perceptions, creeping tension, and moments of genuine terror. Leave things to the imagination.",
+  "literary": "Write in a literary fiction style. Focus on nuanced character interiority, precise imagery, layered metaphor, and prose that rewards re-reading. Prioritize emotional truth over plot mechanics.",
+  "gothic": "Write in a gothic style. Emphasize brooding atmosphere, decaying grandeur, dark secrets, psychological intensity, and the tension between beauty and horror.",
+  "minimalist": "Write in a minimalist style. Use short, declarative sentences. Let subtext do the heavy lifting. Every word must earn its place. Omit needless description.",
+  "pulp": "Write in a pulpy adventure style. Use vivid action, bold characters, snappy dialogue, cliffhangers, and a breakneck pace. Prioritize excitement over subtlety.",
+  "fairy_tale": "Write in a fairy tale style. Use \"once upon a time\" conventions, archetypal characters, moral lessons, magical transformations, and a storytelling voice that speaks directly to the reader."
+}

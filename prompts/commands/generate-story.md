@@ -1,0 +1,1 @@
+Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. The file must begin with -> start. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.

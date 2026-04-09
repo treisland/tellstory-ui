@@ -1334,7 +1334,8 @@
   <script src="src/ai/settings.js?v=19"></script>
   <script src="src/ai/ai-providers.js?v=18"></script>
   <script src="src/ai/ai-ink.js?v=18"></script>
-  <script src="src/ai/ai-prompts.js?v=21"></script>
+  <script src="src/ai/ai-prompt-loader.js?v=1"></script>
+  <script src="src/ai/ai-prompts.js?v=22"></script>
   <script src="src/ai/ai-context.js?v=19"></script>
   <script src="src/ai/ai.js?v=19"></script>
   <script src="src/ai/ai-orchestrator.js?v=18"></script>
@@ -1345,11 +1346,13 @@
   <script>
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () {
+        if (window.aiPromptLoader) window.aiPromptLoader.loadAll();
         if (window.workspace) window.workspace.init();
         if (window._editorInit) window._editorInit();
         if (window.writerPanel) window.writerPanel.init();
       });
     } else {
+      if (window.aiPromptLoader) window.aiPromptLoader.loadAll();
       if (window.workspace) window.workspace.init();
       if (window._editorInit) window._editorInit();
       if (window.writerPanel) window.writerPanel.init();
