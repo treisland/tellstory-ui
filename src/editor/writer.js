@@ -34,6 +34,7 @@
   var _lineHeight = 0;       // computed line height for scroll calculations
   var _suppressLoad = false; // prevent reloading during our own edits
   var _collapsedChapters = {};
+  var _wordWrap = false;
 
   var REPROCESS_DELAY = 500;
   var HIGHLIGHT_DELAY = 80;
@@ -869,6 +870,14 @@
       });
     }
 
+    // Word wrap toggle
+    var wordWrapBtn = document.getElementById('btn-word-wrap');
+    if (wordWrapBtn) {
+      wordWrapBtn.addEventListener('click', function () {
+        toggleWordWrap();
+      });
+    }
+
     // Preview toggle
     var toggleBtn = document.getElementById('writer-preview-toggle');
     if (toggleBtn) {
@@ -996,6 +1005,26 @@
         toggleFocusMode();
       }
     });
+  }
+
+  // ── Word Wrap ─────────────────────────────────────────────
+
+  function toggleWordWrap() {
+    _wordWrap = !_wordWrap;
+    applyWordWrap();
+  }
+
+  function applyWordWrap() {
+    if (!_textarea || !_highlight) return;
+    var ws = _wordWrap ? 'pre-wrap' : 'pre';
+    _textarea.style.whiteSpace = ws;
+    _textarea.style.overflowWrap = _wordWrap ? 'break-word' : '';
+    _textarea.setAttribute('wrap', _wordWrap ? 'soft' : 'off');
+    _highlight.style.whiteSpace = ws;
+    _highlight.style.overflowWrap = _wordWrap ? 'break-word' : '';
+    var wrapBtn = document.getElementById('btn-word-wrap');
+    if (wrapBtn) wrapBtn.textContent = _wordWrap ? '\u2713 Word Wrap' : 'Word Wrap';
+    syncHighlight();
   }
 
   // ── Public API ────────────────────────────────────────────

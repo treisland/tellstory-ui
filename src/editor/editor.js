@@ -4745,6 +4745,14 @@ console.log('[TellStory] editor.js v4 loaded');
         if (window.storyGraph && window.storyGraph.setFontSize) window.storyGraph.setFontSize(-1);
       });
     }
+    var btnFontReset = document.getElementById('btn-font-reset');
+    if (btnFontReset) {
+      btnFontReset.addEventListener('click', function () {
+        fontSize = 13;
+        applyFontSize();
+        if (window.storyGraph && window.storyGraph.resetFontSize) window.storyGraph.resetFontSize();
+      });
+    }
     applyFontSize();
 
     // Panel collapse buttons
