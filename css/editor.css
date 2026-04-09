@@ -47,6 +47,11 @@
   --type-exploration: #26A69A;
   --type-combat: #FFB300;
   --type-intro: #F5A623;
+  --type-message: #43A047;
+  --type-event: #FF8F00;
+  --type-social: #1DA1F2;
+  --type-document: #8D6E63;
+  --type-evidence: #AB47BC;
   --font-mono: 'Source Code Pro', monospace;
   --font-sans: 'Libre Franklin', sans-serif;
   --toolbar-height: 48px;
@@ -1635,6 +1640,11 @@ textarea:focus-visible {
 .type-exploration { background: var(--type-exploration); }
 .type-combat { background: var(--type-combat); color: #1a1a2e; }
 .type-intro { background: var(--type-intro); color: #1a1a2e; }
+.type-message { background: var(--type-message); }
+.type-event { background: var(--type-event); color: #1a1a2e; }
+.type-social { background: var(--type-social); }
+.type-document { background: var(--type-document); }
+.type-evidence { background: var(--type-evidence); }
 
 /* --- Stencil Tray --- */
 .stencil-tray {

@@ -106,7 +106,19 @@
     intro:       { displayName: 'Intro',         shape: 'barrel',         defaultColor: '#F5A623',
                    description: 'Story opening — sets the stage.' },
     chapter:     { displayName: 'Chapter',       shape: 'barrel',         defaultColor: '#E8A838',
-                   description: 'Structural container. Cascades metadata (location, mood, music) to child knots.' }
+                   description: 'Structural container. Cascades metadata (location, mood, music) to child knots.' },
+
+    // ── Game System Types (for plugin-driven games) ──────────
+    message:     { displayName: 'Message',       shape: 'round-tag',      defaultColor: '#43A047',
+                   description: 'Triggered in-game message (text, email, DM). Set trigger conditions via tags.' },
+    event:       { displayName: 'Event',         shape: 'round-tag',      defaultColor: '#FF8F00',
+                   description: 'Random event with player choices. Fires when conditions are met.' },
+    social:      { displayName: 'Social Post',   shape: 'round-tag',      defaultColor: '#1DA1F2',
+                   description: 'Social media feed post. Can contain leads, bot detection, reply options.' },
+    document:    { displayName: 'Document',      shape: 'round-tag',      defaultColor: '#8D6E63',
+                   description: 'In-game document (memo, report, evidence). Viewable in document viewer.' },
+    evidence:    { displayName: 'Evidence',       shape: 'round-tag',      defaultColor: '#AB47BC',
+                   description: 'Evidence board entity with connections to other entities.' }
   };
 
   var ALL_KNOT_TYPES = Object.keys(KNOT_TYPE_REGISTRY);
@@ -121,7 +133,11 @@
     TYPE_DISPLAY_NAMES[k] = KNOT_TYPE_REGISTRY[k].displayName;
   });
 
-  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'CHAPTER', 'BACKGROUND', 'MUSIC', 'LAYOUT', 'LOCATION', 'DAY'];
+  var METADATA_PREFIXES = ['DISPLAY_NAME', 'STATUS', 'NOTE', 'MOOD', 'MEDIA', 'CHAPTER', 'BACKGROUND', 'MUSIC', 'LAYOUT', 'LOCATION', 'DAY',
+    'TRIGGER_KNOT', 'TRIGGER_VAR', 'SENDER', 'MESSAGE_TYPE', 'INTEL', 'DELAY',
+    'MIN_DAY', 'MAX_DAY', 'CONDITION', 'EFFECT',
+    'HANDLE', 'VERIFIED', 'POST_TYPE', 'REPLY_TO',
+    'DOC_TYPE', 'CLASSIFICATION', 'CONNECTIONS'];
 
   // ── Shared Helpers ───────────────────────────────────────
 
