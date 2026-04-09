@@ -504,17 +504,19 @@
 
         var prompt = 'Continue the story from scene "' + ctx.knotName + '".\n\n' +
           'Current content:\n```ink\n' + ctx.knotSource + '\n```\n\n' +
-          'You MUST return a single ```ink code block with EXACTLY this structure:\n\n' +
-          '1. FIRST: The updated "' + ctx.knotName + '" \u2014 keep all existing prose, add a choice or divert to connect to scene #2.\n' +
-          '2. THEN: A middle scene with 3-4 lines of prose and 2 choices leading to scene #3 or the ending.\n' +
-          '3. LAST: A final scene with 3-4 lines of prose ending with -> END.\n\n' +
-          'TOTAL: Exactly 3 knots. No more, no less.\n\n' +
-          'ZERO TOLERANCE RULES:\n' +
-          '- Every * [...] -> target and every -> target MUST point to a knot that exists in your response or an existing knot. NO EXCEPTIONS. If you write -> foo, then === foo === must exist.\n' +
-          '- The first knot MUST be "' + ctx.knotName + '" updated with a connection to the second knot.\n' +
-          '- Do NOT create a knot named "start". The entry point is "' + ctx.knotName + '".\n' +
-          '- Do NOT leave any scene without an exit.\n' +
-          '- Write 3-4 lines of real narrative prose per scene. No one-liners.';
+          'EXAMPLE \u2014 if the current scene is:\n```ink\n=== the_cave ===\n# TYPE: plot\nYou step into the dark cave. Water drips from the ceiling.\n```\n\n' +
+          'Then your response should be:\n```ink\n=== the_cave ===\n# TYPE: plot\nYou step into the dark cave. Water drips from the ceiling.\n\n* [Go deeper] -> cave_depths\n* [Turn back] -> cave_exit\n\n' +
+          '=== cave_depths ===\n# TYPE: exploration\nThe passage narrows as you push forward. Strange glowing mushrooms line the walls, casting an eerie blue light across the damp stone. You hear something moving ahead in the darkness \u2014 a low, rhythmic scraping sound that echoes off the walls.\n\n* [Investigate the sound] -> cave_exit\n* [Hide behind a rock] -> cave_exit\n\n' +
+          '=== cave_exit ===\n# TYPE: plot\nYou emerge from the cave into blinding daylight. The forest stretches before you, alive with birdsong. Whatever was in that cave, you left it behind \u2014 but the memory of those glowing walls lingers.\n\n-> END\n```\n\n' +
+          'NOW DO THE SAME FOR "' + ctx.knotName + '". Return a single ```ink code block with exactly 3 knots:\n\n' +
+          '1. "' + ctx.knotName + '" \u2014 the SAME knot with its ORIGINAL prose preserved, plus new choices added at the end.\n' +
+          '2. A middle scene \u2014 3-4 lines of prose, 2 choices pointing to the third knot or an existing scene.\n' +
+          '3. A final scene \u2014 3-4 lines of prose, ending with -> END.\n\n' +
+          'RULES:\n' +
+          '- Preserve the EXACT original prose in "' + ctx.knotName + '". Do NOT rewrite it.\n' +
+          '- Do NOT create a "start" knot. "' + ctx.knotName + '" is the entry point.\n' +
+          '- Every -> target must point to a === knot === you define or END. No exceptions.\n' +
+          '- Exactly 3 knots total.';
         return appendStructuralContext(prompt, ctx);
       },
       suggestWhen: function (state) {
