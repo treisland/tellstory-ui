@@ -1145,6 +1145,19 @@
       { label: 'Media', types: ['image', 'sprite', 'frame', 'media'] },
       { label: 'Drawing & Layout', types: ['shape', 'zone', 'hotspot', 'variable-display'] }
     ];
+
+    // Add registered plugin widgets as a dynamic category
+    if (window.designerPlugins) {
+      var pluginWidgets = window.designerPlugins.getRegisteredWidgets();
+      if (pluginWidgets.length > 0) {
+        var pluginTypes = pluginWidgets.map(function (p) { return p.typeId; });
+        PALETTE_CATEGORIES.push({ label: 'Game Plugins', types: pluginTypes });
+        // Register labels and icons for plugin types
+        pluginWidgets.forEach(function (p) {
+          WIDGET_TYPE_LABELS[p.typeId] = p.label;
+        });
+      }
+    }
     var SHAPE_SUBTYPES = ['rect', 'circle', 'ellipse', 'triangle', 'hexagon', 'star', 'diamond', 'arrow'];
     var SHAPE_SUBTYPE_LABELS = {
       'rect': 'Rectangle', 'circle': 'Circle', 'ellipse': 'Ellipse', 'triangle': 'Triangle',
@@ -1388,7 +1401,13 @@
   };
 
   function getWidgetTypeLabel(type) {
-    return WIDGET_TYPE_LABELS[type] || type;
+    if (WIDGET_TYPE_LABELS[type]) return WIDGET_TYPE_LABELS[type];
+    // Check plugin widgets
+    if (window.designerPlugins) {
+      var plugin = window.designerPlugins.getWidgetPlugin(type);
+      if (plugin) return plugin.label;
+    }
+    return type;
   }
 
   function getWidgetTypeIcon(type) {
@@ -1407,7 +1426,13 @@
       'shape': '&#9670;',             // diamond
       'zone': '&#9641;'              // grid
     };
-    return icons[type] || '&#9632;';
+    if (icons[type]) return icons[type];
+    // Check plugin widgets
+    if (window.designerPlugins) {
+      var plugin = window.designerPlugins.getWidgetPlugin(type);
+      if (plugin) return plugin.icon;
+    }
+    return '&#9632;';
   }
 
   function getBindingLabel(widget) {
@@ -1596,6 +1621,18 @@
       var varPanel = document.createElement('div');
       renderVariablePanel(varPanel, widget, propChangeHandler);
       propPanel.appendChild(varPanel);
+    }
+
+    // Plugin widget editor panel
+    if (window.designerPlugins && window.designerPlugins.isPluginWidget(widget.type)) {
+      var pluginDef = window.designerPlugins.getWidgetPlugin(widget.type);
+      if (pluginDef && typeof pluginDef.editorPanel === 'function') {
+        var pluginDiv = document.createElement('div');
+        pluginDiv.className = 'ds-prop-group';
+        pluginDiv.innerHTML = '<div class="ds-prop-group-title">' + TSCore.escapeHtml(pluginDef.label) + ' Settings</div>';
+        pluginDef.editorPanel(pluginDiv, widget, _currentKnot, propChangeHandler);
+        propPanel.appendChild(pluginDiv);
+      }
     }
 
     // Asset picker for image/media widgets
@@ -2514,7 +2551,19 @@
       'frame': { rect: { x: 5, y: 5, w: 40, h: 50 }, style: { backgroundColor: 'rgba(20,20,40,0.5)', border: '2px solid rgba(255,255,255,0.1)', borderRadius: 4 }, props: { assetRef: null, fillMode: 'cover', maskShape: 'rectangle', cornerRadius: 4, focalPoint: 'center' } },
       'zone': { rect: { x: 2, y: 2, w: 50, h: 40 }, zIndex: 10, style: {} }
     };
-    return defaults[type] || {};
+    if (defaults[type]) return defaults[type];
+    // Check plugin widgets for defaults
+    if (window.designerPlugins) {
+      var plugin = window.designerPlugins.getWidgetPlugin(type);
+      if (plugin) {
+        return {
+          rect: plugin.defaultRect,
+          style: plugin.defaultStyle,
+          props: plugin.defaultProps
+        };
+      }
+    }
+    return {};
   }
 
   // ── Location Map ────────────────────────────────────────────
