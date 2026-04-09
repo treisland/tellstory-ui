@@ -2640,7 +2640,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     if (dom.btnLoadGame) dom.btnLoadGame.addEventListener('click', loadFromProject);
     dom.btnNew.addEventListener('click', newStory);
-    dom.btnExport.addEventListener('click', exportInk);
+    // Export button is owned by export.js (showExportModal)
     dom.btnValidate.addEventListener('click', validate);
 
     // Empty state buttons
@@ -5167,17 +5167,6 @@ console.log('[TellStory] editor.js v4 loaded');
         // Close any open menus
         document.querySelectorAll('.menu-item.open').forEach(function (m) { m.classList.remove('open'); });
         openThemePreview();
-      });
-    }
-
-    // Graph export PNG
-    var btnExportPng = document.getElementById('btn-export-png');
-    if (btnExportPng) {
-      btnExportPng.addEventListener('click', function () {
-        if (window.storyGraph && window.storyGraph.exportPng) {
-          window.storyGraph.exportPng();
-          showToast('Graph exported as PNG');
-        }
       });
     }
 

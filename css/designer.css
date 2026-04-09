@@ -1884,6 +1884,16 @@
   color: var(--text);
 }
 
+.ds-scene-list-item {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  padding-bottom: 6px !important;
+}
+
+.ds-scene-list-item .ds-widget-icon {
+  font-size: 14px;
+}
+
 /* Hierarchical indentation for zone/panel children */
 .ds-widget-list-child {
   padding-left: 22px;

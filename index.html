@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=28">
-  <link rel="stylesheet" href="css/designer.css?v=12">
+  <link rel="stylesheet" href="css/editor.css?v=29">
+  <link rel="stylesheet" href="css/designer.css?v=13">
 </head>
 <body>
   <div id="app-layout">
@@ -26,8 +26,7 @@
           <input type="file" id="file-input" accept=".ink,.txt" hidden>
           <button class="menu-action" id="btn-new">New Story</button>
           <div class="menu-separator"></div>
-          <button class="menu-action" id="btn-export">Export .ink</button>
-          <button class="menu-action" id="btn-export-png">Export as Image</button>
+          <button class="menu-action" id="btn-export">Export</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-version-history">Version History</button>
           <div class="menu-separator"></div>
@@ -362,6 +361,7 @@
               <div class="ds-toolbar-dropdown-sep"></div>
               <button class="ds-toolbar-dropdown-item" id="ds-copy-layout-btn">&#128203; Copy Layout</button>
               <button class="ds-toolbar-dropdown-item" id="ds-paste-layout-btn" disabled>&#128203; Paste Layout</button>
+              <button class="ds-toolbar-dropdown-item" id="ds-paste-layout-all-btn" disabled>&#128203; Paste to All Scenes</button>
               <div class="ds-toolbar-dropdown-sep"></div>
               <button class="ds-toolbar-dropdown-item" id="ds-frame-layout-btn">&#128444; Insert Frames</button>
               <div class="ds-frame-layout-dropdown" id="ds-frame-layout-dropdown" hidden></div>
@@ -1284,12 +1284,13 @@
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+  <script src="https://unpkg.com/cytoscape-svg@0.4.0/cytoscape-svg.js"></script>
   <!-- Editor -->
   <script src="src/core/parser.js?v=18"></script>
   <script src="src/core/validator.js?v=19"></script>
   <script src="src/editor/graph.js?v=23"></script>
   <script src="src/editor/patterns.js?v=19"></script>
-  <script src="src/editor/editor.js?v=28"></script>
+  <script src="src/editor/editor.js?v=29"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
@@ -1298,12 +1299,12 @@
   <script src="src/editor/characters.js?v=19"></script>
   <script src="src/editor/conditions.js?v=18"></script>
   <script src="src/editor/events.js?v=18"></script>
-  <script src="src/editor/export.js?v=18"></script>
+  <script src="src/editor/export.js?v=20"></script>
   <script src="ink-full.js?v=18"></script>
   <!-- Designer -->
-  <script src="src/designer/designer-data.js?v=4"></script>
+  <script src="src/designer/designer-data.js?v=5"></script>
   <script src="src/designer/designer-assets.js?v=2"></script>
-  <script src="src/designer/designer-renderer.js?v=4"></script>
+  <script src="src/designer/designer-renderer.js?v=5"></script>
   <script src="src/designer/designer-canvas.js?v=3"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
   <script src="src/designer/designer-asset-browser.js?v=4"></script>
@@ -1328,7 +1329,7 @@
   <script src="src/designer/designer-ideas.js?v=1"></script>
   <script src="src/designer/designer-zones.js?v=1"></script>
   <script src="src/designer/designer-playback.js?v=1"></script>
-  <script src="src/designer/designer-panel.js?v=18"></script>
+  <script src="src/designer/designer-panel.js?v=20"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=19"></script>
   <script src="src/ai/settings.js?v=19"></script>
@@ -1388,6 +1389,20 @@
           <button class="btn btn-small btn-primary" id="btn-modal-cloud-save">Save Current Story</button>
         </div>
         <div id="cloud-saves-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Format Modal -->
+  <div id="export-modal" class="node-editor-modal" hidden>
+    <div class="node-editor-backdrop"></div>
+    <div class="node-editor-dialog" style="max-width:560px">
+      <div class="node-editor-header">
+        <h3>Export Story</h3>
+        <button class="node-editor-close" id="export-modal-close">&times;</button>
+      </div>
+      <div class="node-editor-body" style="padding:16px;overflow-y:auto">
+        <div class="export-grid" id="export-grid"></div>
       </div>
     </div>
   </div>

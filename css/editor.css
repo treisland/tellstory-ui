@@ -7444,3 +7444,92 @@ body.mode-fullscreen .ai-panel {
   color: var(--accent);
 }
 
+/* ── Export Modal Grid ──────────────────────────────────── */
+.export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.export-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-editor, #12122a);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 8px);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.export-card:hover {
+  border-color: var(--accent, #4A90D9);
+  background: rgba(74, 144, 217, 0.06);
+}
+
+.export-card-icon {
+  font-size: 24px;
+  line-height: 1;
+  flex-shrink: 0;
+  width: 32px;
+  text-align: center;
+}
+
+.export-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.export-card-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+
+.export-card-desc {
+  font-size: 11px;
+  color: var(--text-dim, #8892a8);
+  line-height: 1.4;
+}
+
+.export-card-badge {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(74, 144, 217, 0.15);
+  color: var(--accent, #4A90D9);
+  margin-top: 6px;
+  display: inline-block;
+}
+
+/* Embed snippet textarea */
+.export-embed-result {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg-editor, #12122a);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 8px);
+}
+
+.export-embed-result textarea {
+  width: 100%;
+  background: var(--bg-main, #0d0d20);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 12px;
+  resize: vertical;
+  min-height: 60px;
+}
+
+.export-embed-result .btn {
+  margin-top: 8px;
+}
+
