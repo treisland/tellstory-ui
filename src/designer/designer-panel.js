@@ -1490,9 +1490,9 @@
       propPanel.appendChild(stylePanel);
     }
 
-    // Binding section
+    // Binding section (skip for shapes — handled by shape's own text controls)
     var bindingHtml = '';
-    if (widget.binding) {
+    if (widget.binding && widget.type !== 'shape') {
       bindingHtml += '<div class="ds-prop-group"><div class="ds-prop-group-title">Binding</div>';
       bindingHtml += '<div class="ds-prop-row"><span class="ds-prop-label">Source</span><span class="ds-prop-value">' + TSCore.escapeHtml(widget.binding.source || 'none') + '</span></div>';
 
