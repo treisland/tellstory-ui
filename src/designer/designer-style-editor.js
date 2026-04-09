@@ -1153,6 +1153,31 @@
     frag.appendChild(rangeSlider('Width', 1, 100, 1, widget.rect.w, '%', changeHandler('rect.w')));
     frag.appendChild(rangeSlider('Height', 1, 100, 1, widget.rect.h, '%', changeHandler('rect.h')));
 
+    // Shape section (before generic style)
+    if (widget.type === 'shape') {
+      var shapeHeader = document.createElement('div');
+      shapeHeader.className = 'ds-prop-group-title';
+      shapeHeader.textContent = 'Shape';
+      frag.appendChild(shapeHeader);
+
+      var shapeProps = widget.props || {};
+      frag.appendChild(selectInput('Shape Type', [
+        { value: 'rect', label: 'Rectangle' },
+        { value: 'circle', label: 'Circle' },
+        { value: 'ellipse', label: 'Ellipse' },
+        { value: 'triangle', label: 'Triangle' },
+        { value: 'hexagon', label: 'Hexagon' },
+        { value: 'star', label: 'Star' },
+        { value: 'diamond', label: 'Diamond' },
+        { value: 'arrow', label: 'Arrow' }
+      ], shapeProps.shapeType || 'rect', changeHandler('props.shapeType')));
+
+      frag.appendChild(colorPicker('Fill', shapeProps.fill || '#4a90d9', changeHandler('props.fill')));
+      frag.appendChild(colorPicker('Stroke', shapeProps.stroke || null, changeHandler('props.stroke')));
+      frag.appendChild(rangeSlider('Stroke Width', 0, 20, 1, shapeProps.strokeWidth || 0, 'px', changeHandler('props.strokeWidth')));
+      frag.appendChild(rangeSlider('Rotation', 0, 360, 1, shapeProps.rotation || 0, '\u00B0', changeHandler('props.rotation')));
+    }
+
     // Style section
     var styleHeader = document.createElement('div');
     styleHeader.className = 'ds-prop-group-title';
