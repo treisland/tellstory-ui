@@ -855,6 +855,20 @@
       });
     }
 
+    // Preview fullscreen (native Fullscreen API)
+    var fullscreenBtn = document.getElementById('writer-preview-fullscreen');
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', function () {
+        var frame = document.getElementById('writer-preview-frame');
+        if (!frame) return;
+        if (!document.fullscreenElement) {
+          frame.requestFullscreen().catch(function () {});
+        } else {
+          document.exitFullscreen();
+        }
+      });
+    }
+
     // Preview toggle
     var toggleBtn = document.getElementById('writer-preview-toggle');
     if (toggleBtn) {

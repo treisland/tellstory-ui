@@ -9,7 +9,16 @@
 
   var _activeWorkspace = 'editor';
   var _appLayout = null;
-  var _modeBtns = [];
+  var _modeBadge = null;
+
+  // Display names for workspace badge
+  var WS_DISPLAY_NAMES = {
+    editor: 'Graph',
+    writer: 'Writer',
+    designer: 'Designer',
+    assets: 'Assets',
+    preview: 'Play'
+  };
 
   // Panel content elements keyed by workspace, populated during init
   // { editor: { left: el, center: el, right: el, bottom: el }, ... }
@@ -41,14 +50,9 @@
       _panels[ws][slot] = el;
     }
 
-    // Bind mode bar buttons
-    _modeBtns = document.querySelectorAll('.ws-mode-btn');
-    for (var j = 0; j < _modeBtns.length; j++) {
-      _modeBtns[j].addEventListener('click', function () {
-        var targetWs = this.getAttribute('data-ws');
-        if (targetWs) switchTo(targetWs);
-      });
-    }
+    // Mode badge
+    _modeBadge = document.getElementById('ws-mode-badge');
+    updateBadge();
 
     // Bind workspace menu items
     var menuItems = document.querySelectorAll('.ws-menu-item');
@@ -78,10 +82,8 @@
     _activeWorkspace = workspaceName;
     _appLayout.setAttribute('data-workspace', workspaceName);
 
-    // Update mode bar buttons
-    for (var i = 0; i < _modeBtns.length; i++) {
-      _modeBtns[i].classList.toggle('active', _modeBtns[i].getAttribute('data-ws') === workspaceName);
-    }
+    // Update mode badge
+    updateBadge();
 
     // Show/hide panel content
     applyVisibility();
@@ -117,6 +119,13 @@
         el.style.display = 'none';
       }
     }
+  }
+
+  // ── Badge ─────────────────────────────────────────────────
+
+  function updateBadge() {
+    if (!_modeBadge) return;
+    _modeBadge.textContent = WS_DISPLAY_NAMES[_activeWorkspace] || _activeWorkspace;
   }
 
   // ── Hooks ─────────────────────────────────────────────────
