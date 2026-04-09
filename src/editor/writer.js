@@ -1034,7 +1034,11 @@
     scrollToKnot: scrollToKnot,
     loadSource: loadSource,
     playFromHere: playFromHere,
-    refreshPreview: refreshPreview
+    refreshPreview: refreshPreview,
+    getSelectedText: function () {
+      if (!_textarea) return '';
+      return _textarea.value.substring(_textarea.selectionStart, _textarea.selectionEnd);
+    }
   };
 
   console.log('[TellStory] writer.js loaded');

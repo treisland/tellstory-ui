@@ -67,7 +67,7 @@
     var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
     var suggested = window.ai && window.ai.suggestActions ? window.ai.suggestActions() : [];
 
-    // Show user-facing actions as slash commands (those with a slug), sorted by label
+    // Show user-facing actions as slash commands (those with a slug)
     var actionIds = Object.keys(actions);
     for (var i = 0; i < actionIds.length; i++) {
       var id = actionIds[i];
@@ -78,6 +78,7 @@
         label: action.label,
         icon: action.icon,
         actionId: id,
+        category: action.category || null,
         suggested: suggested.indexOf(id) !== -1
       });
     }
@@ -91,11 +92,12 @@
         label: customs[j].name,
         icon: '\u2726',
         customIdx: j,
+        category: 'custom',
         suggested: false
       });
     }
 
-    // Sort all commands alphabetically by command name
+    // Sort within each category alphabetically
     commands.sort(function (a, b) {
       return a.command.toLowerCase().localeCompare(b.command.toLowerCase());
     });
@@ -111,12 +113,13 @@
     if (val.indexOf('/') === 0) {
       var query = val.substring(1).toLowerCase();
       var all = getSlashCommands();
-      var filtered = query ? all.filter(function (c) {
-        return c.command.substring(1).indexOf(query) !== -1 || c.label.toLowerCase().indexOf(query) !== -1;
+      var queryWord = query.split(' ')[0]; // Strip inline params for filtering
+      var filtered = queryWord ? all.filter(function (c) {
+        return c.command.substring(1).indexOf(queryWord) !== -1 || c.label.toLowerCase().indexOf(queryWord) !== -1;
       }) : all;
 
       if (filtered.length > 0) {
-        showSlashMenu(filtered);
+        showSlashMenu(filtered, all.length);
         return;
       }
     }
@@ -137,19 +140,48 @@
     return slashMenuEl;
   }
 
-  function showSlashMenu(items) {
+  function showSlashMenu(items, totalCount) {
     var menu = ensureSlashMenu();
     slashMenuItems = items;
     slashMenuIndex = 0;
     slashMenuVisible = true;
 
+    var categories = (window.aiPrompts && window.aiPrompts.COMMAND_CATEGORIES) || {};
+    var categoryLabels = {
+      create: 'Create', write: 'Write', edit: 'Edit',
+      structure: 'Structure', custom: 'Custom'
+    };
+    for (var ck in categories) {
+      if (categories.hasOwnProperty(ck)) categoryLabels[ck] = categories[ck].label;
+    }
+
+    // Show category headers only when displaying all commands (not filtered)
+    var isFiltered = totalCount ? items.length < totalCount : false;
     var html = '';
-    for (var i = 0; i < items.length; i++) {
-      var cls = 'ai-slash-item' + (i === 0 ? ' active' : '') + (items[i].suggested ? ' suggested' : '');
+    var lastCategory = null;
+    // Sort by category order, then alphabetically within category
+    var catOrder = { create: 1, write: 2, edit: 3, structure: 4, custom: 5 };
+    var sorted = items.slice().sort(function (a, b) {
+      var ca = catOrder[a.category] || 99;
+      var cb = catOrder[b.category] || 99;
+      if (ca !== cb) return ca - cb;
+      return a.command.toLowerCase().localeCompare(b.command.toLowerCase());
+    });
+    // Rebuild items array to match sorted order (indices must match for navigation)
+    slashMenuItems = sorted;
+
+    for (var i = 0; i < sorted.length; i++) {
+      var item = sorted[i];
+      // Show category header when category changes (skip if filtering)
+      if (!isFiltered && item.category && item.category !== lastCategory) {
+        lastCategory = item.category;
+        html += '<div class="ai-slash-category">' + escapeHtml(categoryLabels[item.category] || item.category) + '</div>';
+      }
+      var cls = 'ai-slash-item' + (i === 0 ? ' active' : '') + (item.suggested ? ' suggested' : '');
       html += '<div class="' + cls + '" data-idx="' + i + '">' +
-        '<span class="ai-slash-icon">' + items[i].icon + '</span>' +
-        '<span class="ai-slash-cmd">' + escapeHtml(items[i].command) + '</span>' +
-        '<span class="ai-slash-label">' + escapeHtml(items[i].label) + '</span>' +
+        '<span class="ai-slash-icon">' + item.icon + '</span>' +
+        '<span class="ai-slash-cmd">' + escapeHtml(item.command) + '</span>' +
+        '<span class="ai-slash-label">' + escapeHtml(item.label) + '</span>' +
         '</div>';
     }
     menu.innerHTML = html;
@@ -420,13 +452,18 @@
       return;
     }
 
-    // Resolve template
+    // Resolve all template variables from prompt context
     var prompt = action.prompt;
-    var knotCtx = window.ai.getSelectedKnotContext();
-    if (knotCtx) {
-      prompt = prompt.replace(/\{knotName\}/g, knotCtx.knotName);
-      prompt = prompt.replace(/\{knotSource\}/g, knotCtx.knotSource);
-    }
+    var ctx = (window.aiContext && window.aiContext.buildPromptContext) ? window.aiContext.buildPromptContext({}) : {};
+    prompt = prompt.replace(/\{knotName\}/g, ctx.knotName || '');
+    prompt = prompt.replace(/\{knotSource\}/g, ctx.knotSource || '');
+    prompt = prompt.replace(/\{storyOverview\}/g, ctx.storyOverview || '');
+    prompt = prompt.replace(/\{characters\}/g, ctx.characters || '');
+    prompt = prompt.replace(/\{variables\}/g, ctx.compactVarList || '');
+    prompt = prompt.replace(/\{selectedText\}/g, ctx.selectedText || '');
+    prompt = prompt.replace(/\{knotType\}/g, (ctx.knotName && ctx.allKnots && ctx.allKnots[ctx.knotName]) ? (ctx.allKnots[ctx.knotName].type || 'plot') : '');
+    prompt = prompt.replace(/\{chapterName\}/g, ctx.chapterName || '');
+    prompt = prompt.replace(/\{storyGraph\}/g, ctx.storyGraphMap || '');
 
     appendMessage('user', '\u2726 ' + action.name);
     setStreaming(true);
@@ -448,7 +485,7 @@
     });
   }
 
-  function handleAction(actionId) {
+  function handleAction(actionId, inlineParams) {
     if (isStreaming) return;
     if (!cachedSettings) return;
 
@@ -483,6 +520,19 @@
 
     // Word count target for expand_scene and improve
     if (actionId === 'expand_scene' || actionId === 'improve') {
+      // If inline param is a number, use it as word count target (skip modal)
+      var inlineWordCount = inlineParams ? parseInt(inlineParams, 10) : NaN;
+      if (!isNaN(inlineWordCount) && inlineWordCount > 0) {
+        var knotCtx = window.ai.getSelectedKnotContext();
+        var currentCount = knotCtx ? (knotCtx.knotSource || '').split(/\s+/).length : 0;
+        prompt += '\n\nTarget approximately ' + inlineWordCount + ' words. Current word count: ' + currentCount + '.';
+        executeActionWithPrompt(actionId, prompt);
+        return;
+      }
+      // Non-numeric inline params are additional instructions
+      if (inlineParams) {
+        prompt += '\n\nAdditional instructions: ' + inlineParams;
+      }
       showWordCountInput(actionId, function (target, currentCount) {
         if (target) {
           prompt += '\n\nTarget approximately ' + target + ' words. Current word count: ' + currentCount + '.';
@@ -490,6 +540,11 @@
         executeActionWithPrompt(actionId, prompt);
       });
       return;
+    }
+
+    // Append inline params as additional instructions for other commands
+    if (inlineParams) {
+      prompt += '\n\nAdditional instructions: ' + inlineParams;
     }
 
     executeActionWithPrompt(actionId, prompt);
@@ -1097,6 +1152,37 @@
       refineDiv.appendChild(refineBtn);
       var refineBody = el.querySelector('.ai-msg-body');
       if (refineBody) refineBody.appendChild(refineDiv);
+    }
+
+    // Follow-up suggestion chips (contextual next steps, skip on retry/refine)
+    if (actionId && !el.querySelector('.ai-followup-chips') && window.aiPrompts && window.aiPrompts.getFollowUps) {
+      var followUps = window.aiPrompts.getFollowUps(actionId);
+      if (followUps.length > 0) {
+        var followDiv = document.createElement('div');
+        followDiv.className = 'ai-followup-chips';
+        var followLabel = document.createElement('span');
+        followLabel.className = 'ai-followup-label';
+        followLabel.textContent = 'Next:';
+        followDiv.appendChild(followLabel);
+        var cmds = window.aiPrompts.COMMANDS;
+        for (var fi = 0; fi < followUps.length; fi++) {
+          var fid = followUps[fi];
+          var fcmd = cmds[fid];
+          if (!fcmd) continue;
+          var fchip = document.createElement('button');
+          fchip.className = 'ai-followup-chip';
+          fchip.setAttribute('data-action', fid);
+          fchip.innerHTML = (fcmd.icon ? '<span class="ai-chip-icon">' + fcmd.icon + '</span>' : '') +
+            '<span class="ai-chip-label">' + escapeHtml(fcmd.label) + '</span>';
+          fchip.addEventListener('click', function () {
+            var aid = this.getAttribute('data-action');
+            if (aid) handleAction(aid);
+          });
+          followDiv.appendChild(fchip);
+        }
+        var followBody = el.querySelector('.ai-msg-body');
+        if (followBody) followBody.appendChild(followDiv);
+      }
     }
 
     // Token usage badge
@@ -1880,33 +1966,37 @@
     var text = dom.aiInput.value.trim();
     if (!text) return;
 
-    // Check if input is a slash command
+    // Check if input is a slash command (with optional inline params)
     if (text.indexOf('/') === 0) {
-      var cmdText = text.substring(1).toLowerCase().replace(/-/g, '_');
+      // Split command from inline params: "/expand 500" → cmd="expand", params="500"
+      var spaceIdx = text.indexOf(' ');
+      var cmdPart = spaceIdx > 0 ? text.substring(0, spaceIdx) : text;
+      var inlineParams = spaceIdx > 0 ? text.substring(spaceIdx + 1).trim() : '';
+      var cmdText = cmdPart.substring(1).toLowerCase().replace(/-/g, '_');
       var actions = window.ai ? window.ai.PREDEFINED_ACTIONS : {};
       if (actions[cmdText]) {
         dom.aiInput.value = '';
         hideSlashMenu();
-        handleAction(cmdText);
+        handleAction(cmdText, inlineParams);
         return;
       }
       // Match by slug (e.g. /dialogue → write_dialogue)
-      var slugMatch = '/' + text.substring(1).toLowerCase().trim();
+      var slugMatch = '/' + cmdPart.substring(1).toLowerCase().trim();
       var actionIds = Object.keys(actions);
       for (var si = 0; si < actionIds.length; si++) {
         var act = actions[actionIds[si]];
         if (act && act.slug && act.slug === slugMatch) {
           dom.aiInput.value = '';
           hideSlashMenu();
-          handleAction(actionIds[si]);
+          handleAction(actionIds[si], inlineParams);
           return;
         }
       }
       // Check co-write mode (alternate spellings)
-      if (cmdText === 'co-write' || cmdText === 'co_write') {
+      if (cmdText === 'co-write' || cmdText === 'co_write' || cmdText === 'cowrite') {
         dom.aiInput.value = '';
         hideSlashMenu();
-        handleAction('cowrite');
+        handleAction('cowrite', inlineParams);
         return;
       }
       // Check custom actions

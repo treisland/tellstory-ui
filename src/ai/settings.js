@@ -335,9 +335,12 @@
         '<p class="form-hint">Short notes appended after custom instructions (e.g. "avoid cliches", "keep scenes under 200 words").</p>' +
       '</div>' +
       '<h4>Custom Actions</h4>' +
-      '<p class="form-hint" style="margin-bottom:8px">Create reusable action buttons. Use {knotName} and {knotSource} as placeholders.</p>' +
+      '<p class="form-hint" style="margin-bottom:8px">Create reusable actions. Template vars: {knotName} {knotSource} {selectedText} {characters} {variables} {storyOverview} {knotType} {chapterName} {storyGraph}</p>' +
       '<div id="settings-ai-custom-actions-list"></div>' +
-      '<button class="btn btn-link btn-small" id="settings-ai-add-custom-action" style="margin-top:4px">+ Add Action</button>' +
+      '<div style="display:flex;gap:8px;margin-top:4px">' +
+        '<button class="btn btn-link btn-small" id="settings-ai-add-custom-action">+ Add Action</button>' +
+        '<button class="btn btn-link btn-small" id="settings-ai-browse-library">Browse Library</button>' +
+      '</div>' +
     '</section>';
   }
 
@@ -644,6 +647,13 @@
       });
     }
 
+    var browseLibBtn = modalEl.querySelector('#settings-ai-browse-library');
+    if (browseLibBtn) {
+      browseLibBtn.addEventListener('click', function () {
+        showPromptLibrary();
+      });
+    }
+
     // --- Story section ---
 
     var loreFields = ['characters', 'setting', 'tone', 'plotPoints', 'conventions', 'custom'];
@@ -883,6 +893,130 @@
     });
   }
 
+  // ── Prompt Library ─────────────────────────────────────────
+  // Curated prompt templates users can browse and add as custom actions
+
+  var PROMPT_LIBRARY = [
+    // ─── Writing ───
+    { name: 'Set the Scene', category: 'Writing',
+      prompt: 'Write vivid scene-setting prose for "{knotName}". Describe the environment, atmosphere, lighting, sounds, and smells. Make the reader feel present in the location.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene with added environmental description in a ```ink code block.' },
+    { name: 'Inner Monologue', category: 'Writing',
+      prompt: 'Add internal thoughts and feelings for the protagonist in scene "{knotName}". Show their emotional state through inner monologue interspersed with the action.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene with added inner monologue in a ```ink code block.' },
+    { name: 'Action Sequence', category: 'Writing',
+      prompt: 'Transform this scene into a tense, fast-paced action sequence. Use short sentences, vivid verbs, and moment-by-moment description.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete rewritten scene in a ```ink code block.' },
+    { name: 'Foreshadowing', category: 'Writing',
+      prompt: 'Add subtle foreshadowing to scene "{knotName}" that hints at future events. The foreshadowing should feel natural — a detail, a remark, an uneasy feeling — not heavy-handed.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nStory overview: {storyOverview}\n\nReturn the complete scene with foreshadowing woven in, in a ```ink code block.' },
+
+    // ─── Characters ───
+    { name: 'Character Voice Check', category: 'Characters',
+      prompt: 'Review the dialogue in scene "{knotName}" for character voice consistency. Are characters speaking distinctly? Flag any dialogue that sounds generic or out of character.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nCharacters in story: {characters}\n\nProvide specific feedback with suggested rewrites.' },
+    { name: 'Relationship Tension', category: 'Characters',
+      prompt: 'Add interpersonal tension or subtext between characters in scene "{knotName}". Show their relationship dynamics through dialogue, body language, and reactions rather than telling.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene with added relationship dynamics in a ```ink code block.' },
+    { name: 'Character Introduction', category: 'Characters',
+      prompt: 'Write a memorable character introduction for a new character entering scene "{knotName}". Establish their appearance, mannerisms, and personality through action and dialogue rather than description dumps.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nExisting characters: {characters}\n\nReturn the updated scene in a ```ink code block.' },
+
+    // ─── Structure ───
+    { name: 'Pacing Analysis', category: 'Structure',
+      prompt: 'Analyze the pacing of this story. Identify scenes that feel too slow, too rushed, or where the tension drops unnecessarily.\n\nStory structure:\n{storyGraph}\n\nStory overview: {storyOverview}\n\nProvide specific suggestions for each pacing issue found. Keep the analysis under 300 words.' },
+    { name: 'Branch Balance', category: 'Structure',
+      prompt: 'Analyze the branching structure of this interactive story. Are branches roughly balanced in length and quality? Are there branches that dead-end too quickly?\n\nStory structure:\n{storyGraph}\n\nProvide a brief assessment with specific suggestions.' },
+    { name: 'Scene Transitions', category: 'Structure',
+      prompt: 'Review how scenes transition from one to the next. Identify any abrupt jumps or missing connective tissue between scenes.\n\nStory structure:\n{storyGraph}\n\nStory overview: {storyOverview}\n\nSuggest specific transition improvements. Keep it concise.' },
+
+    // ─── Genre-Specific ───
+    { name: 'Mystery Clue Drop', category: 'Genre',
+      prompt: 'Place a mystery clue in scene "{knotName}". The clue should be noticeable but not obvious — something the reader can piece together later. Consider red herrings too.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene with the clue integrated in a ```ink code block.' },
+    { name: 'Horror Atmosphere', category: 'Genre',
+      prompt: 'Rewrite scene "{knotName}" to build dread and unease. Use the five senses, unreliable perception, isolation, and the unknown. Never show the threat directly — suggest it.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete rewritten scene in a ```ink code block.' },
+    { name: 'Romance Beat', category: 'Genre',
+      prompt: 'Add a romantic beat to scene "{knotName}". Show attraction through small gestures, loaded dialogue, and physical awareness. Make it feel earned, not forced.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene in a ```ink code block.' },
+    { name: 'World-Building Detail', category: 'Genre',
+      prompt: 'Enrich scene "{knotName}" with world-building details that feel organic. Weave in cultural norms, history, technology, or ecology through the characters\' interactions rather than exposition.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene in a ```ink code block.' },
+
+    // ─── Editing ───
+    { name: 'Show Don\'t Tell', category: 'Editing',
+      prompt: 'Rewrite scene "{knotName}" to show rather than tell. Replace statements about emotions or states with actions, dialogue, and sensory details that convey the same meaning.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete rewritten scene in a ```ink code block.' },
+    { name: 'Tighten Prose', category: 'Editing',
+      prompt: 'Cut the word count of scene "{knotName}" by 30% without losing meaning. Remove filler words, redundancy, and unnecessary qualifiers. Every word must earn its place.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete tightened scene in a ```ink code block.' },
+    { name: 'Vary Sentence Length', category: 'Editing',
+      prompt: 'Rewrite the prose in scene "{knotName}" to vary sentence length for better rhythm. Mix short punchy sentences with longer flowing ones. Create emphasis through structure.\n\nCurrent scene:\n```ink\n{knotSource}\n```\n\nReturn the complete scene in a ```ink code block.' }
+  ];
+
+  function showPromptLibrary() {
+    if (!modalEl) return;
+
+    // Build category list
+    var cats = {};
+    for (var i = 0; i < PROMPT_LIBRARY.length; i++) {
+      var cat = PROMPT_LIBRARY[i].category || 'Other';
+      if (!cats[cat]) cats[cat] = [];
+      cats[cat].push(PROMPT_LIBRARY[i]);
+    }
+
+    var html = '<div class="prompt-library-overlay">' +
+      '<div class="prompt-library-dialog">' +
+      '<div class="prompt-library-header">' +
+        '<h3>Prompt Library</h3>' +
+        '<button class="btn btn-icon prompt-library-close">&times;</button>' +
+      '</div>' +
+      '<p class="form-hint" style="margin:0 0 12px">Click a prompt to add it as a custom action.</p>' +
+      '<div class="prompt-library-body">';
+
+    var catNames = Object.keys(cats);
+    for (var ci = 0; ci < catNames.length; ci++) {
+      html += '<div class="prompt-library-category">' + esc(catNames[ci]) + '</div>';
+      var items = cats[catNames[ci]];
+      for (var pi = 0; pi < items.length; pi++) {
+        html += '<div class="prompt-library-item" data-lib-idx="' + PROMPT_LIBRARY.indexOf(items[pi]) + '">' +
+          '<div class="prompt-library-item-name">' + esc(items[pi].name) + '</div>' +
+          '<div class="prompt-library-item-preview">' + esc(items[pi].prompt.substring(0, 80)) + '...</div>' +
+        '</div>';
+      }
+    }
+
+    html += '</div></div></div>';
+
+    var container = document.createElement('div');
+    container.innerHTML = html;
+    var overlay = container.firstChild;
+    document.body.appendChild(overlay);
+
+    // Close
+    overlay.querySelector('.prompt-library-close').addEventListener('click', function () {
+      overlay.remove();
+    });
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) overlay.remove();
+    });
+
+    // Click to add
+    var libItems = overlay.querySelectorAll('.prompt-library-item');
+    for (var li = 0; li < libItems.length; li++) {
+      libItems[li].addEventListener('click', function () {
+        var idx = parseInt(this.getAttribute('data-lib-idx'), 10);
+        var template = PROMPT_LIBRARY[idx];
+        if (!template) return;
+
+        // Add to custom actions list in settings
+        var list = modalEl.querySelector('#settings-ai-custom-actions-list');
+        if (list) {
+          var rowIdx = list.children.length;
+          list.appendChild(createCustomActionRow({ name: template.name, prompt: template.prompt }, rowIdx));
+        }
+
+        // Visual feedback
+        this.style.opacity = '0.4';
+        this.style.pointerEvents = 'none';
+        var self = this;
+        var badge = document.createElement('span');
+        badge.textContent = ' Added!';
+        badge.style.color = 'var(--success, #3ddc84)';
+        badge.style.fontSize = '10px';
+        self.querySelector('.prompt-library-item-name').appendChild(badge);
+      });
+    }
+  }
+
   // ── Custom Actions editor ─────────────────────────────────
 
   function renderCustomActionsEditor() {
@@ -902,7 +1036,7 @@
     row.setAttribute('data-idx', idx);
     row.innerHTML =
       '<input type="text" class="form-input form-input-sm ai-ca-name" placeholder="Action name" value="' + esc(action.name || '') + '">' +
-      '<textarea class="form-input form-input-sm ai-ca-prompt" rows="2" placeholder="Prompt template... use {knotName} and {knotSource}">' + esc(action.prompt || '') + '</textarea>' +
+      '<textarea class="form-input form-input-sm ai-ca-prompt" rows="2" placeholder="Prompt template... {knotName} {knotSource} {selectedText} {characters} {variables} {storyOverview} {knotType} {chapterName} {storyGraph}">' + esc(action.prompt || '') + '</textarea>' +
       '<button class="btn btn-icon ai-ca-remove" title="Remove">&times;</button>';
     row.querySelector('.ai-ca-remove').addEventListener('click', function () {
       row.remove();
