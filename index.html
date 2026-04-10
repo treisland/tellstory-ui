@@ -239,7 +239,7 @@
             </div>
             <div id="filter-type-list" class="filter-type-list"></div>
           </div>
-          <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
+          <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story knots"></ul>
         </div>
         <div class="ed-ltab-content" data-ed-ltab-content="stencils" style="display:none">
           <div id="stencil-grid" class="stencil-grid"></div>
@@ -449,7 +449,7 @@
       <div id="tab-inspector" class="tab-content active">
         <div id="inspector-empty" class="inspector-empty">
           <p>Select a knot or edge to inspect</p>
-          <p class="inspector-hint">Shift+click or drag-select for multiple nodes<br>Alt+drag or right-drag between nodes to connect</p>
+          <p class="inspector-hint">Shift+click or drag-select for multiple knots<br>Alt+drag or right-drag between knots to connect</p>
         </div>
         <div id="inspector-multi" class="inspector-content" hidden>
           <div class="inspector-header">
@@ -849,17 +849,17 @@
     <div class="node-editor-backdrop"></div>
     <div class="node-editor-dialog" style="max-width:480px">
       <div class="node-editor-header">
-        <h3>Add New Scene</h3>
+        <h3>Add New Knot</h3>
         <button class="btn btn-icon node-editor-close" id="add-knot-close">&times;</button>
       </div>
       <div class="node-editor-body" style="padding:16px">
-        <label class="form-label">Scene Name <span class="form-hint">(letters, numbers, underscores)</span></label>
-        <input type="text" id="add-knot-name" class="form-input" placeholder="my_scene_name" autocomplete="off">
+        <label class="form-label">Knot Name <span class="form-hint">(letters, numbers, underscores)</span></label>
+        <input type="text" id="add-knot-name" class="form-input" placeholder="my_knot_name" autocomplete="off">
         <p id="add-knot-error" class="form-error" hidden></p>
         <label class="form-label" style="margin-top:12px">Display Name <span class="form-hint">(optional, shown in the editor)</span></label>
         <input type="text" id="add-knot-display-name" class="form-input" placeholder="e.g. The Library at Midnight">
-        <label class="form-label" style="margin-top:12px">Scene Text</label>
-        <textarea id="add-knot-narrative" class="form-input" style="height:80px" placeholder="Write what the reader sees in this scene..."></textarea>
+        <label class="form-label" style="margin-top:12px">Content</label>
+        <textarea id="add-knot-narrative" class="form-input" style="height:80px" placeholder="Write what the reader sees..."></textarea>
         <label class="form-label" style="margin-top:12px">Type</label>
         <select id="add-knot-type" class="form-input">
           <option value="">(auto-detect)</option>
@@ -945,8 +945,8 @@
 
   <!-- Designer Strip Context Menu -->
   <div id="ds-strip-context-menu" class="context-menu" hidden>
-    <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Knot...</div>
-    <div class="context-menu-item" id="ctx-strip-rename-knot">Rename Knot...</div>
+    <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Scene...</div>
+    <div class="context-menu-item" id="ctx-strip-rename-knot">Rename Scene...</div>
     <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Editor</div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" id="ctx-strip-add-scene-after">Add Scene After</div>
@@ -963,7 +963,7 @@
   <div id="context-menu" class="context-menu" hidden>
     <!-- Canvas items (shown when right-clicking empty space) -->
     <div class="ctx-canvas-items">
-      <div class="context-menu-item" id="ctx-add-knot">Add Scene</div>
+      <div class="context-menu-item" id="ctx-add-knot">Add Knot</div>
       <div class="context-menu-item" id="ctx-auto-layout">Auto-Layout</div>
       <div class="context-menu-item" id="ctx-zoom-fit">Fit to View</div>
     </div>
@@ -975,7 +975,7 @@
     </div>
     <!-- Node items (shown when right-clicking a node) -->
     <div class="ctx-node-items" hidden>
-      <div class="context-menu-item" id="ctx-edit-node">Edit Scene</div>
+      <div class="context-menu-item" id="ctx-edit-node">Edit Knot</div>
       <div class="context-menu-item" id="ctx-duplicate-node">Duplicate</div>
       <div class="context-menu-item" id="ctx-connect-from">Connect From Here...</div>
       <div class="context-menu-separator"></div>
@@ -992,7 +992,7 @@
       <div class="context-menu-item ctx-ai-item" id="ctx-ai-improve">AI: Improve</div>
       <div class="context-menu-item ctx-ai-item" id="ctx-ai-fix" hidden>AI: Fix Errors</div>
       <div class="context-menu-separator"></div>
-      <div class="context-menu-item context-menu-item--danger" id="ctx-delete-node">Delete Scene</div>
+      <div class="context-menu-item context-menu-item--danger" id="ctx-delete-node">Delete Knot</div>
     </div>
   </div>
 
@@ -1087,12 +1087,12 @@
           <tr><td class="shortcut-key">Escape</td><td>Close modal / preview</td></tr>
           <tr><td class="shortcut-key">?</td><td>Show this help</td></tr>
           <tr><td colspan="2" style="padding-top:12px;color:var(--text-muted);font-size:11px">GRAPH INTERACTIONS</td></tr>
-          <tr><td class="shortcut-key">Click node</td><td>Select and inspect</td></tr>
-          <tr><td class="shortcut-key">Shift + Click</td><td>Multi-select nodes</td></tr>
-          <tr><td class="shortcut-key">Drag select</td><td>Box-select multiple nodes</td></tr>
-          <tr><td class="shortcut-key">Alt + Drag</td><td>Connect two nodes</td></tr>
-          <tr><td class="shortcut-key">Right-drag</td><td>Connect two nodes (alternate)</td></tr>
-          <tr><td class="shortcut-key">Double-click node</td><td>Open editor</td></tr>
+          <tr><td class="shortcut-key">Click knot</td><td>Select and inspect</td></tr>
+          <tr><td class="shortcut-key">Shift + Click</td><td>Multi-select knots</td></tr>
+          <tr><td class="shortcut-key">Drag select</td><td>Box-select multiple knots</td></tr>
+          <tr><td class="shortcut-key">Alt + Drag</td><td>Connect two knots</td></tr>
+          <tr><td class="shortcut-key">Right-drag</td><td>Connect two knots (alternate)</td></tr>
+          <tr><td class="shortcut-key">Double-click knot</td><td>Open editor</td></tr>
           <tr><td class="shortcut-key">Scroll wheel</td><td>Zoom in/out</td></tr>
         </table>
       </div>
@@ -1295,7 +1295,7 @@
   <script src="src/core/validator.js?v=20"></script>
   <script src="src/editor/graph.js?v=23"></script>
   <script src="src/editor/patterns.js?v=19"></script>
-  <script src="src/editor/editor.js?v=38"></script>
+  <script src="src/editor/editor.js?v=39"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>

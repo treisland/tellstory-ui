@@ -122,7 +122,7 @@
           JSON.stringify({ source: 'passage', paragraphIndex: p }));
         // Split divider between paragraphs (need 2+ paragraphs, show between them)
         if (_paragraphs.length > 1 && p < _paragraphs.length - 1) {
-          html += '<div class="ds-narrative-split-divider" data-split-at="' + (p + 1) + '" title="Split knot here — content below moves to a new scene">';
+          html += '<div class="ds-narrative-split-divider" data-split-at="' + (p + 1) + '" title="Split scene here — content below moves to a new scene">';
           html += '<span class="ds-narrative-split-line"></span>';
           html += '<button class="ds-narrative-split-btn">&#9986; Split Here</button>';
           html += '<span class="ds-narrative-split-line"></span>';

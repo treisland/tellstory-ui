@@ -189,7 +189,7 @@
     _orderedKnots = buildBfsOrder();
     var knots = state.parsedData && state.parsedData.knots;
     if (!knots || _orderedKnots.length === 0) {
-      _containerEl.innerHTML = '<div class="ds-strip-empty">No knots found. Write some Ink to get started.</div>';
+      _containerEl.innerHTML = '<div class="ds-strip-empty">No scenes found. Write some Ink to get started.</div>';
       return;
     }
 
@@ -197,7 +197,7 @@
 
     // Filter toggle
     html += '<div class="ds-strip-controls">';
-    html += '<button class="ds-strip-filter-btn" id="ds-strip-filter" title="Toggle: show all knots or only scenes">';
+    html += '<button class="ds-strip-filter-btn" id="ds-strip-filter" title="Toggle: show all scenes or only designed">';
     html += _showAllKnots ? 'All' : 'Scenes';
     html += '</button>';
     html += '<div class="ds-strip-sep"></div>';

@@ -23,13 +23,13 @@ Select a template or choose **Empty** to start fresh.
 
 Once your story loads, you'll see three main areas:
 
-1. **Knot List** (left sidebar) — All your story's scenes listed by name
+1. **Knot List** (left sidebar) — All your story's knots listed by name
 2. **Text Editor** (center) — Where you write your story content
-3. **Story Graph** (toggleable) — Visual map of how scenes connect
+3. **Story Graph** (toggleable) — Visual map of how knots connect
 
-## Writing Your First Scene
+## Writing Your First Knot
 
-Every story is made up of **knots** — individual scenes or passages. Here's the simplest possible story:
+Every story is made up of **knots** — individual passages or sections of content. In the Designer, each knot becomes a visual **scene** that you can design with images, layouts, and effects. Here's the simplest possible story:
 
 ```ink
 === start ===

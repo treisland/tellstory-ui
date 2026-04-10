@@ -21,7 +21,7 @@
 
     var knotName = window.designerPanel && window.designerPanel._currentKnot;
     if (!knotName || !window.designerData) {
-      _container.innerHTML = '<div class="ds-layers-empty">Select a knot to see layers.</div>';
+      _container.innerHTML = '<div class="ds-layers-empty">Select a scene to see layers.</div>';
       return;
     }
 

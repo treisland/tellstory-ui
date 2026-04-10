@@ -3913,9 +3913,9 @@ console.log('[TellStory] editor.js v4 loaded');
 
     var title = document.getElementById('drag-connect-title');
     var textInput = document.getElementById('drag-connect-text');
-    title.textContent = 'New ' + getTypeDisplayName(type) + ' scene';
+    title.textContent = 'New ' + getTypeDisplayName(type) + ' knot';
     textInput.value = '';
-    textInput.placeholder = 'Scene name (e.g. explore_cave)';
+    textInput.placeholder = 'Knot name (e.g. explore_cave)';
 
     var container = document.getElementById('graph-container');
     var rect = container ? container.getBoundingClientRect() : { left: 0, top: 0 };
@@ -6677,7 +6677,7 @@ console.log('[TellStory] editor.js v4 loaded');
       var targetSelect = document.createElement('select');
       targetSelect.className = 'form-input';
       targetSelect.style.flex = '1';
-      targetSelect.innerHTML = '<option value="">\u2014 target scene \u2014</option>';
+      targetSelect.innerHTML = '<option value="">\u2014 target knot \u2014</option>';
       if (state.parsedData && state.parsedData.knots) {
         Object.keys(state.parsedData.knots).sort().forEach(function (kn) {
           targetSelect.innerHTML += '<option value="' + escapeHtml(kn) + '"' +
@@ -6731,22 +6731,22 @@ console.log('[TellStory] editor.js v4 loaded');
       var name = (nameInput.value || '').trim();
 
       if (!name) {
-        errorEl.textContent = 'Scene name is required.';
+        errorEl.textContent = 'Knot name is required.';
         errorEl.hidden = false;
         return;
       }
       if (name.match(/\s/)) {
-        errorEl.textContent = 'Scene name cannot contain spaces. Use underscores instead.';
+        errorEl.textContent = 'Knot name cannot contain spaces. Use underscores instead.';
         errorEl.hidden = false;
         return;
       }
       if (!name.match(/^\w+$/)) {
-        errorEl.textContent = 'Scene name must use only letters, numbers, and underscores.';
+        errorEl.textContent = 'Knot name must use only letters, numbers, and underscores.';
         errorEl.hidden = false;
         return;
       }
       if (state.parsedData && state.parsedData.knots && state.parsedData.knots[name]) {
-        errorEl.textContent = 'A scene named "' + name + '" already exists.';
+        errorEl.textContent = 'A knot named "' + name + '" already exists.';
         errorEl.hidden = false;
         return;
       }
@@ -8240,7 +8240,7 @@ console.log('[TellStory] editor.js v4 loaded');
             dragLabel.textContent = 'Connect to ' + hoverNode.first().id();
             dragLabel.classList.add('drag-connect-label--active');
           } else {
-            dragLabel.textContent = 'Drag to a scene to connect';
+            dragLabel.textContent = 'Drag to a knot to connect';
             dragLabel.classList.remove('drag-connect-label--active');
           }
         }
@@ -8278,7 +8278,7 @@ console.log('[TellStory] editor.js v4 loaded');
         dragLabel.className = 'drag-connect-label';
         document.body.appendChild(dragLabel);
       }
-      dragLabel.textContent = 'Drag to a scene to connect';
+      dragLabel.textContent = 'Drag to a knot to connect';
       dragLabel.hidden = false;
     }
 
@@ -8429,9 +8429,9 @@ console.log('[TellStory] editor.js v4 loaded');
       // Reuse the drag-connect popup with extra fields
       var title = document.getElementById('drag-connect-title');
       var textInput = document.getElementById('drag-connect-text');
-      title.textContent = 'New scene from "' + source + '"';
+      title.textContent = 'New knot from "' + source + '"';
       textInput.value = '';
-      textInput.placeholder = 'Scene name (e.g. explore_cave)';
+      textInput.placeholder = 'Knot name (e.g. explore_cave)';
 
       popup.style.left = (rect.left + renderedPos.x) + 'px';
       popup.style.top = (rect.top + renderedPos.y) + 'px';
