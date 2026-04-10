@@ -4969,20 +4969,17 @@ console.log('[TellStory] editor.js v4 loaded');
       var toggleBottom = document.getElementById('toggle-bottom');
 
       function getActiveLeftPanel() {
-        // Find the visible left panel based on current workspace
-        var dsLeft = document.getElementById('designer-left-panel');
-        var edLeft = document.getElementById('knot-panel');
-        var wrLeft = document.getElementById('ws-left');
-        if (dsLeft && dsLeft.style.display !== 'none') return dsLeft;
-        if (wrLeft && wrLeft.style.display !== 'none') return wrLeft;
-        return edLeft;
+        // Return the visible left panel based on current workspace
+        var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
+        if (ws === 'designer') return document.getElementById('designer-left-panel');
+        if (ws === 'writer') return document.getElementById('writer-toc-panel');
+        return document.getElementById('knot-panel');
       }
 
       function getActiveRightPanel() {
-        var dsRight = document.getElementById('designer-right-panel');
-        var edRight = document.getElementById('right-panel');
-        if (dsRight && dsRight.style.display !== 'none') return dsRight;
-        return edRight;
+        var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
+        if (ws === 'designer') return document.getElementById('designer-right-panel');
+        return document.getElementById('right-panel');
       }
 
       function syncToggleState() {
