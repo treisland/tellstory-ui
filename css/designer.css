@@ -1323,6 +1323,19 @@
 
 
 
+/* ── Designer Panel Base Widths (required for collapse animation) ── */
+#designer-left-panel {
+  width: var(--sidebar-width, 260px);
+  min-width: 200px;
+  max-width: 400px;
+}
+
+#designer-right-panel {
+  width: var(--right-panel-width, 300px);
+  min-width: 220px;
+  max-width: 500px;
+}
+
 /* ── Designer Panel Collapse ──────────────────────────────── */
 
 #designer-left-panel.collapsed {
