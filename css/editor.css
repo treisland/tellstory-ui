@@ -811,6 +811,216 @@ html[data-theme="sunset"] {
   --type-intro: #fbbf24;
 }
 
+/* --- Catppuccin Mocha — pastel candy on velvet ───────── */
+html[data-theme="catppuccin"] {
+  --bg-body: #1e1e2e;
+  --bg-panel: #181825;
+  --bg-surface: #313244;
+  --bg-input: #11111b;
+  --bg-hover: #45475a;
+  --bg-selected: #585b70;
+  --bg-elevated: #1e1e2e;
+  --border: #313244;
+  --border-light: #45475a;
+  --text: #cdd6f4;
+  --text-secondary: #bac2de;
+  --text-muted: #6c7086;
+  --accent: #cba6f7;
+  --accent-hover: #d4bdf7;
+  --accent-glow: rgba(203, 166, 247, 0.18);
+  --error: #f38ba8;
+  --warning: #fab387;
+  --success: #a6e3a1;
+  --type-plot: #89b4fa;
+  --type-subplot: #cba6f7;
+  --type-character: #94e2d5;
+  --type-flashback: #b4befe;
+  --type-decision: #f9e2af;
+  --type-gate: #f38ba8;
+  --type-ending: #eba0ac;
+  --type-hub: #a6e3a1;
+  --type-utility: #9399b2;
+  --type-transition: #7f849c;
+  --type-merge: #fab387;
+  --type-exploration: #74c7ec;
+  --type-combat: #f5c2e7;
+  --type-intro: #f2cdcd;
+  --type-chapter: #cba6f7;
+  --type-message: #a6e3a1;
+  --type-event: #fab387;
+  --type-social: #89dceb;
+  --type-document: #f2cdcd;
+  --type-evidence: #f5c2e7;
+}
+
+/* --- Gruvbox — warm amber glow on dark earth ─────────── */
+html[data-theme="gruvbox"] {
+  --bg-body: #282828;
+  --bg-panel: #1d2021;
+  --bg-surface: #3c3836;
+  --bg-input: #1d2021;
+  --bg-hover: #504945;
+  --bg-selected: #665c54;
+  --bg-elevated: #32302f;
+  --border: #3c3836;
+  --border-light: #504945;
+  --text: #ebdbb2;
+  --text-secondary: #d5c4a1;
+  --text-muted: #7c6f64;
+  --accent: #fe8019;
+  --accent-hover: #ffaa3e;
+  --accent-glow: rgba(254, 128, 25, 0.18);
+  --error: #fb4934;
+  --warning: #fabd2f;
+  --success: #b8bb26;
+  --type-plot: #458588;
+  --type-subplot: #d3869b;
+  --type-character: #689d6a;
+  --type-flashback: #b16286;
+  --type-decision: #d79921;
+  --type-gate: #cc241d;
+  --type-ending: #9d0006;
+  --type-hub: #98971a;
+  --type-utility: #a89984;
+  --type-transition: #928374;
+  --type-merge: #fe8019;
+  --type-exploration: #8ec07c;
+  --type-combat: #fabd2f;
+  --type-intro: #d65d0e;
+  --type-chapter: #b16286;
+  --type-message: #b8bb26;
+  --type-event: #fe8019;
+  --type-social: #83a598;
+  --type-document: #bdae93;
+  --type-evidence: #d3869b;
+}
+
+/* --- Tokyo Night — neon signs in rain ────────────────── */
+html[data-theme="tokyo-night"] {
+  --bg-body: #1a1b26;
+  --bg-panel: #16161e;
+  --bg-surface: #24283b;
+  --bg-input: #13131d;
+  --bg-hover: #292e42;
+  --bg-selected: #33467c;
+  --bg-elevated: #1f2335;
+  --border: #292e42;
+  --border-light: #3b4261;
+  --text: #c0caf5;
+  --text-secondary: #a9b1d6;
+  --text-muted: #565f89;
+  --accent: #7aa2f7;
+  --accent-hover: #89b4fa;
+  --accent-glow: rgba(122, 162, 247, 0.2);
+  --error: #f7768e;
+  --warning: #e0af68;
+  --success: #9ece6a;
+  --type-plot: #7aa2f7;
+  --type-subplot: #bb9af7;
+  --type-character: #2ac3de;
+  --type-flashback: #9d7cd8;
+  --type-decision: #e0af68;
+  --type-gate: #f7768e;
+  --type-ending: #db4b4b;
+  --type-hub: #73daca;
+  --type-utility: #545c7e;
+  --type-transition: #737aa2;
+  --type-merge: #ff9e64;
+  --type-exploration: #41a6b5;
+  --type-combat: #ff007c;
+  --type-intro: #c0caf5;
+  --type-chapter: #bb9af7;
+  --type-message: #9ece6a;
+  --type-event: #ff9e64;
+  --type-social: #7dcfff;
+  --type-document: #c0caf5;
+  --type-evidence: #f7768e;
+}
+
+/* --- Rosé Pine — moonlit garden ─────────────────────── */
+html[data-theme="rose-pine"] {
+  --bg-body: #191724;
+  --bg-panel: #1f1d2e;
+  --bg-surface: #26233a;
+  --bg-input: #151320;
+  --bg-hover: #2a2740;
+  --bg-selected: #3e3a55;
+  --bg-elevated: #1f1d2e;
+  --border: #26233a;
+  --border-light: #393552;
+  --text: #e0def4;
+  --text-secondary: #908caa;
+  --text-muted: #6e6a86;
+  --accent: #ebbcba;
+  --accent-hover: #f0d0ce;
+  --accent-glow: rgba(235, 188, 186, 0.15);
+  --error: #eb6f92;
+  --warning: #f6c177;
+  --success: #9ccfd8;
+  --type-plot: #31748f;
+  --type-subplot: #c4a7e7;
+  --type-character: #9ccfd8;
+  --type-flashback: #c4a7e7;
+  --type-decision: #f6c177;
+  --type-gate: #eb6f92;
+  --type-ending: #b4637a;
+  --type-hub: #56949f;
+  --type-utility: #6e6a86;
+  --type-transition: #524f67;
+  --type-merge: #ebbcba;
+  --type-exploration: #9ccfd8;
+  --type-combat: #ea9a97;
+  --type-intro: #f6c177;
+  --type-chapter: #c4a7e7;
+  --type-message: #56949f;
+  --type-event: #f6c177;
+  --type-social: #9ccfd8;
+  --type-document: #ebbcba;
+  --type-evidence: #eb6f92;
+}
+
+/* --- One Dark — the Atom classic ────────────────────── */
+html[data-theme="one-dark"] {
+  --bg-body: #282c34;
+  --bg-panel: #21252b;
+  --bg-surface: #2c313a;
+  --bg-input: #1b1f27;
+  --bg-hover: #3e4452;
+  --bg-selected: #4b5263;
+  --bg-elevated: #2c313a;
+  --border: #3e4452;
+  --border-light: #4b5263;
+  --text: #abb2bf;
+  --text-secondary: #8b95a7;
+  --text-muted: #5c6370;
+  --accent: #61afef;
+  --accent-hover: #74bfff;
+  --accent-glow: rgba(97, 175, 239, 0.15);
+  --error: #e06c75;
+  --warning: #d19a66;
+  --success: #98c379;
+  --type-plot: #61afef;
+  --type-subplot: #c678dd;
+  --type-character: #56b6c2;
+  --type-flashback: #c678dd;
+  --type-decision: #e5c07b;
+  --type-gate: #e06c75;
+  --type-ending: #be5046;
+  --type-hub: #98c379;
+  --type-utility: #636d83;
+  --type-transition: #5c6370;
+  --type-merge: #d19a66;
+  --type-exploration: #56b6c2;
+  --type-combat: #e06c75;
+  --type-intro: #e5c07b;
+  --type-chapter: #c678dd;
+  --type-message: #98c379;
+  --type-event: #d19a66;
+  --type-social: #61afef;
+  --type-document: #abb2bf;
+  --type-evidence: #c678dd;
+}
+
 html, body {
   height: 100%;
   overflow: hidden;
@@ -967,6 +1177,109 @@ textarea:focus-visible {
 .layout-toggle.active:hover {
   color: var(--accent-hover, #5ea0e9);
   background: rgba(74, 144, 217, 0.1);
+}
+
+/* ── Theme toolbar dropdown ──────────────────────────────── */
+.theme-toolbar-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.theme-toolbar-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim, #5a6278);
+  cursor: pointer;
+  padding: 0;
+  margin-left: -2px;
+  border-radius: 0 3px 3px 0;
+  transition: color 0.15s, background 0.15s;
+}
+
+.theme-toolbar-arrow:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.theme-toolbar-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: var(--shadow-lg, 0 8px 32px rgba(0,0,0,0.3));
+  z-index: 9000;
+  width: 180px;
+  max-height: 360px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.theme-toolbar-dropdown[hidden] { display: none; }
+
+.theme-toolbar-dropdown-list {
+  overflow-y: auto;
+  padding: 4px;
+  flex: 1;
+}
+
+.theme-toolbar-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.theme-toolbar-opt:hover {
+  background: var(--bg-hover);
+}
+
+.theme-toolbar-opt.active {
+  background: var(--accent-glow, rgba(74,144,217,0.15));
+  color: var(--accent);
+}
+
+.theme-toolbar-opt-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,0.12);
+  flex-shrink: 0;
+}
+
+.theme-toolbar-opt-accent {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.theme-toolbar-group-label {
+  padding: 6px 8px 2px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
 }
 
 .toolbar-actions {
@@ -1160,6 +1473,11 @@ textarea:focus-visible {
 .theme-swatch[data-theme="forest"] { background: #1a2416; }
 .theme-swatch[data-theme="ocean"] { background: #0d1b2a; }
 .theme-swatch[data-theme="sunset"] { background: #1f1020; }
+.theme-swatch[data-theme="catppuccin"] { background: #1e1e2e; }
+.theme-swatch[data-theme="gruvbox"] { background: #282828; }
+.theme-swatch[data-theme="tokyo-night"] { background: #1a1b26; }
+.theme-swatch[data-theme="rose-pine"] { background: #191724; }
+.theme-swatch[data-theme="one-dark"] { background: #282c34; }
 
 /* --- Buttons --- */
 .btn {
@@ -1702,31 +2020,89 @@ textarea:focus-visible {
 .type-evidence { background: var(--type-evidence); }
 
 /* --- Stencil Tray --- */
-.stencil-tray {
-  flex-shrink: 0;
-  border-top: 1px solid var(--border);
-  margin-bottom: var(--validation-collapsed);
+/* ── Editor left panel tabs ─────────────────────────────── */
+.ed-ltab-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.stencil-header {
+.ed-ltab-content .knot-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* ── Inline type filter ────────────────────────────────── */
+.panel-filter-types {
+  border-bottom: 1px solid var(--border);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.filter-type-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  cursor: pointer;
-  user-select: none;
+  padding: 6px 12px 2px;
 }
 
-.stencil-header:hover {
-  background: var(--bg-hover);
-}
-
-.stencil-title {
-  font-size: var(--font-size-xs);
+.filter-type-title {
+  font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.8px;
+  color: var(--text-muted);
+}
+
+.filter-type-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-type-actions .btn {
+  font-size: 10px;
+  padding: 0 4px;
+}
+
+.filter-type-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 10px 8px;
+}
+
+.filter-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
   color: var(--text-secondary);
+  transition: all 0.12s;
+  user-select: none;
+}
+
+.filter-type-chip .filter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.filter-type-chip.active {
+  background: var(--bg-surface);
+  color: var(--text);
+  border-color: var(--border-light);
+}
+
+.filter-type-chip:hover {
+  background: var(--bg-hover);
 }
 
 .stencil-grid {
@@ -1734,6 +2110,7 @@ textarea:focus-visible {
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 6px 8px 10px;
+  overflow-y: auto;
 }
 
 .stencil-tile {
@@ -1776,15 +2153,7 @@ textarea:focus-visible {
   max-width: 100%;
 }
 
-#stencil-tray.collapsed .stencil-grid {
-  display: none;
-}
-
-#stencil-tray.collapsed .stencil-header svg {
-  transform: rotate(180deg);
-}
-
-#knot-panel.collapsed .stencil-tray {
+#knot-panel.collapsed .ed-ltab-content {
   display: none;
 }
 
@@ -5315,6 +5684,16 @@ textarea:focus-visible {
 .theme-picker-item[data-theme="ocean"] .theme-picker-swatch::after { background: #00b4d8; }
 .theme-picker-item[data-theme="sunset"] .theme-picker-swatch::before { background: #1f1020; }
 .theme-picker-item[data-theme="sunset"] .theme-picker-swatch::after { background: #f97316; }
+.theme-picker-item[data-theme="catppuccin"] .theme-picker-swatch::before { background: #1e1e2e; }
+.theme-picker-item[data-theme="catppuccin"] .theme-picker-swatch::after { background: #cba6f7; }
+.theme-picker-item[data-theme="gruvbox"] .theme-picker-swatch::before { background: #282828; }
+.theme-picker-item[data-theme="gruvbox"] .theme-picker-swatch::after { background: #fe8019; }
+.theme-picker-item[data-theme="tokyo-night"] .theme-picker-swatch::before { background: #1a1b26; }
+.theme-picker-item[data-theme="tokyo-night"] .theme-picker-swatch::after { background: #7aa2f7; }
+.theme-picker-item[data-theme="rose-pine"] .theme-picker-swatch::before { background: #191724; }
+.theme-picker-item[data-theme="rose-pine"] .theme-picker-swatch::after { background: #ebbcba; }
+.theme-picker-item[data-theme="one-dark"] .theme-picker-swatch::before { background: #282c34; }
+.theme-picker-item[data-theme="one-dark"] .theme-picker-swatch::after { background: #61afef; }
 
 /* --- Theme Preview Panel --- */
 .theme-preview-modal {

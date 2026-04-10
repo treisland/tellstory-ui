@@ -377,22 +377,28 @@
     var scene = window.designerData.getScene(knotName);
     var preserved = []; // content widgets to redistribute
     if (scene && scene.widgets) {
+      // BFS to find all descendant zones and rescue all non-zone descendants
       var toRemove = [];
-      for (var r = 0; r < scene.widgets.length; r++) {
-        var w = scene.widgets[r];
-        if (w.parentId === zoneId) {
-          if (w.type === 'zone') {
-            toRemove.push(w.id);
-          } else {
-            preserved.push(w);
+      var queue = [zoneId];
+      while (queue.length) {
+        var pid = queue.shift();
+        for (var r = 0; r < scene.widgets.length; r++) {
+          var w = scene.widgets[r];
+          if (w.parentId === pid) {
+            if (w.type === 'zone') {
+              toRemove.push(w.id);
+              queue.push(w.id); // recurse into nested zones
+            } else if (pid !== zoneId) {
+              // Non-zone child of a sub-zone — rescue it
+              preserved.push(w);
+            }
           }
         }
       }
-      // Rescue children of old sub-zones
-      for (var c = 0; c < scene.widgets.length; c++) {
-        var pid = scene.widgets[c].parentId;
-        if (pid && toRemove.indexOf(pid) !== -1 && scene.widgets[c].type !== 'zone') {
-          preserved.push(scene.widgets[c]);
+      // Direct non-zone children of the target zone
+      for (var dc = 0; dc < scene.widgets.length; dc++) {
+        if (scene.widgets[dc].parentId === zoneId && scene.widgets[dc].type !== 'zone') {
+          preserved.push(scene.widgets[dc]);
         }
       }
       // Clear parentId on preserved widgets temporarily

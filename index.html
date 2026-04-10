@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=31">
+  <link rel="stylesheet" href="css/editor.css?v=35">
   <link rel="stylesheet" href="css/designer.css?v=15">
 </head>
 <body>
@@ -82,36 +82,6 @@
           <button class="menu-action" id="btn-font-down">Decrease Font Size</button>
           <button class="menu-action" id="btn-font-reset">Reset Font Size</button>
           <button class="menu-action" id="btn-word-wrap">Word Wrap</button>
-          <div class="menu-separator"></div>
-          <div class="menu-action menu-has-sub">
-            Filter Types <span class="menu-arrow">&#9656;</span>
-            <div class="menu-submenu" id="filter-menu">
-              <div class="filter-actions">
-                <button class="btn btn-link btn-small" id="filter-select-all">All</button>
-                <button class="btn btn-link btn-small" id="filter-select-none">None</button>
-              </div>
-              <div id="filter-type-list"></div>
-            </div>
-          </div>
-          <div class="menu-separator"></div>
-          <div class="menu-action menu-has-sub">
-            Theme <span class="menu-arrow">&#9656;</span>
-            <div class="menu-submenu" id="theme-menu">
-              <button class="menu-action theme-picker-item active" data-theme="dark"><span class="theme-swatch" data-theme="dark"></span>Dark</button>
-              <button class="menu-action theme-picker-item" data-theme="light"><span class="theme-swatch" data-theme="light"></span>Light</button>
-              <button class="menu-action theme-picker-item" data-theme="midnight"><span class="theme-swatch" data-theme="midnight"></span>Midnight</button>
-              <button class="menu-action theme-picker-item" data-theme="solarized"><span class="theme-swatch" data-theme="solarized"></span>Solarized</button>
-              <button class="menu-action theme-picker-item" data-theme="high-contrast"><span class="theme-swatch" data-theme="high-contrast"></span>Hi-Contrast</button>
-              <button class="menu-action theme-picker-item" data-theme="dracula"><span class="theme-swatch" data-theme="dracula"></span>Dracula</button>
-              <button class="menu-action theme-picker-item" data-theme="nord"><span class="theme-swatch" data-theme="nord"></span>Nord</button>
-              <button class="menu-action theme-picker-item" data-theme="monokai"><span class="theme-swatch" data-theme="monokai"></span>Monokai</button>
-              <button class="menu-action theme-picker-item" data-theme="forest"><span class="theme-swatch" data-theme="forest"></span>Forest</button>
-              <button class="menu-action theme-picker-item" data-theme="ocean"><span class="theme-swatch" data-theme="ocean"></span>Ocean</button>
-              <button class="menu-action theme-picker-item" data-theme="sunset"><span class="theme-swatch" data-theme="sunset"></span>Sunset</button>
-              <div class="menu-separator"></div>
-              <button class="menu-action" id="btn-browse-themes">Browse Themes...</button>
-            </div>
-          </div>
           <button class="menu-action" id="btn-reset-tips">Reset Tips</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-output-menu">Output Panel</button>
@@ -157,6 +127,18 @@
       <button class="layout-toggle" id="toggle-focus" title="Focus mode — collapse all panels (Ctrl+\)">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 3h10v10H3V3zm1 1v8h8V4H4z" opacity="0.8"/><path d="M6 6h4v4H6V6z"/></svg>
       </button>
+      <span style="width:1px;height:16px;background:rgba(255,255,255,0.1);margin:0 2px"></span>
+      <div class="theme-toolbar-group" id="theme-toolbar-group">
+        <button class="layout-toggle" id="toggle-theme" title="Toggle dark/light theme">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 12.5V2.5a5.5 5.5 0 0 1 0 11z" opacity="0.8"/></svg>
+        </button>
+        <button class="theme-toolbar-arrow" id="toggle-theme-dropdown" title="Choose theme">
+          <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><path d="M1 2.5L4 5.5L7 2.5"/></svg>
+        </button>
+        <div class="theme-toolbar-dropdown" id="theme-toolbar-dropdown" hidden>
+          <div class="theme-toolbar-dropdown-list" id="theme-toolbar-list"></div>
+        </div>
+      </div>
     </div>
     <div class="toolbar-actions">
     </div>
@@ -233,27 +215,33 @@
       </div>
       <!-- Editor Left: Knot List -->
       <div data-ws="editor" data-ws-slot="left" id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
-        <div class="panel-header">
-          <h3><span data-glossary="knot">Knots</span> <span id="knot-count" class="badge">0</span></h3>
+        <div class="panel-tabs">
+          <button class="panel-tab active" data-ed-ltab="knots">Knots <span id="knot-count" class="badge">0</span></button>
+          <button class="panel-tab" data-ed-ltab="stencils">Stencils</button>
           <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-left" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
         </div>
-        <div class="panel-search">
-          <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
-          <select id="knot-tag-filter" class="form-input form-input-sm" style="margin-top:4px">
-            <option value="">All tags</option>
-          </select>
-        </div>
-        <div class="panel-filter-types" id="knot-type-filters" hidden></div>
-        <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
-        <div id="stencil-tray" class="stencil-tray">
-          <div class="stencil-header">
-            <span class="stencil-title">Stencil</span>
-            <button class="btn btn-icon panel-collapse-btn" id="btn-stencil-toggle" title="Toggle stencil">
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M2 3l3 4 3-4H2z"/></svg>
-            </button>
+        <div class="ed-ltab-content active" data-ed-ltab-content="knots">
+          <div class="panel-search">
+            <input type="text" id="knot-search" placeholder="Search knots..." autocomplete="off">
+            <select id="knot-tag-filter" class="form-input form-input-sm" style="margin-top:4px">
+              <option value="">All tags</option>
+            </select>
           </div>
+          <div class="panel-filter-types" id="knot-type-filters">
+            <div class="filter-type-header">
+              <span class="filter-type-title">Filter Types</span>
+              <div class="filter-type-actions">
+                <button class="btn btn-link btn-small" id="filter-select-all">All</button>
+                <button class="btn btn-link btn-small" id="filter-select-none">None</button>
+              </div>
+            </div>
+            <div id="filter-type-list" class="filter-type-list"></div>
+          </div>
+          <ul id="knot-list" class="knot-list" role="listbox" aria-label="Story scenes"></ul>
+        </div>
+        <div class="ed-ltab-content" data-ed-ltab-content="stencils" style="display:none">
           <div id="stencil-grid" class="stencil-grid"></div>
         </div>
       </div>
@@ -1307,7 +1295,7 @@
   <script src="src/core/validator.js?v=20"></script>
   <script src="src/editor/graph.js?v=23"></script>
   <script src="src/editor/patterns.js?v=19"></script>
-  <script src="src/editor/editor.js?v=33"></script>
+  <script src="src/editor/editor.js?v=38"></script>
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
@@ -1320,7 +1308,7 @@
   <script src="ink-full.js?v=18"></script>
   <!-- Designer -->
   <script src="src/designer/designer-plugins.js?v=2"></script>
-  <script src="src/designer/designer-data.js?v=6"></script>
+  <script src="src/designer/designer-data.js?v=7"></script>
   <script src="src/designer/designer-assets.js?v=2"></script>
   <script src="src/designer/designer-renderer.js?v=6"></script>
   <script src="src/designer/designer-canvas.js?v=3"></script>
@@ -1345,7 +1333,7 @@
   <script src="src/designer/designer-layers.js?v=1"></script>
   <script src="src/designer/designer-narrative.js?v=2"></script>
   <script src="src/designer/designer-ideas.js?v=1"></script>
-  <script src="src/designer/designer-zones.js?v=1"></script>
+  <script src="src/designer/designer-zones.js?v=2"></script>
   <script src="src/designer/designer-playback.js?v=2"></script>
   <script src="src/designer/designer-panel.js?v=21"></script>
   <!-- AI -->
