@@ -5038,12 +5038,11 @@ console.log('[TellStory] editor.js v4 loaded');
           var leftCollapsed = left ? left.classList.contains('collapsed') : true;
           var rightCollapsed = right ? right.classList.contains('collapsed') : true;
           var bottomCollapsed = bottom ? bottom.classList.contains('collapsed') : true;
-          var allCollapsed = leftCollapsed && rightCollapsed && bottomCollapsed;
+          var sidesCollapsed = leftCollapsed && rightCollapsed;
 
-          if (!_focusActive && !allCollapsed) {
-            // Save current state before collapsing
+          if (!_focusActive && !sidesCollapsed) {
+            // Save current state, then collapse ALL panels
             _focusSavedState = { left: leftCollapsed, right: rightCollapsed, bottom: bottomCollapsed };
-            // Collapse all
             if (left && !leftCollapsed) left.classList.add('collapsed');
             if (right && !rightCollapsed) right.classList.add('collapsed');
             if (bottom && !bottomCollapsed) {
@@ -5052,22 +5051,15 @@ console.log('[TellStory] editor.js v4 loaded');
             }
             _focusActive = true;
           } else {
-            // Restore — if we have saved state, restore it; otherwise open all
+            // Restore SIDE panels only — bottom stays collapsed
             if (_focusSavedState) {
               if (left && !_focusSavedState.left) left.classList.remove('collapsed');
               if (right && !_focusSavedState.right) right.classList.remove('collapsed');
-              if (bottom && !_focusSavedState.bottom) {
-                bottom.classList.remove('collapsed');
-                document.body.classList.add('validation-open');
-              }
+              // Bottom panel intentionally NOT restored
             } else {
-              // No saved state (panels were already all collapsed) — open all
+              // No saved state (sides were already collapsed) — open side panels
               if (left) left.classList.remove('collapsed');
               if (right) right.classList.remove('collapsed');
-              if (bottom) {
-                bottom.classList.remove('collapsed');
-                document.body.classList.add('validation-open');
-              }
             }
             _focusActive = false;
             _focusSavedState = null;
