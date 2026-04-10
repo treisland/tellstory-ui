@@ -7880,6 +7880,13 @@ console.log('[TellStory] editor.js v4 loaded');
     container.addEventListener('contextmenu', function (e) {
       e.preventDefault();
     }, true);
+    // Also block on the outer graph container for full coverage
+    var graphOuter = document.getElementById('graph-container');
+    if (graphOuter) {
+      graphOuter.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+      }, true);
+    }
 
     document.addEventListener('click', function (e) {
       if (!menu.contains(e.target)) hideMenu();
@@ -8061,8 +8068,8 @@ console.log('[TellStory] editor.js v4 loaded');
         if (nodeId !== '__ghost_target__') openNodeEditor(nodeId);
       });
 
-      // Right-click on node — use 'cxttap' (quick right-click) to show context menu
-      graphCy.on('cxttap', 'node', function (evt) {
+      // Right-click on node — use 'cxttapstart' (fires on press, not release)
+      graphCy.on('cxttapstart', 'node', function (evt) {
         var nodeId = evt.target.id();
         if (nodeId === '__ghost_target__') return;
         contextTarget = nodeId;
@@ -8078,7 +8085,7 @@ console.log('[TellStory] editor.js v4 loaded');
       });
 
       // Right-click on edge — show edge context menu
-      graphCy.on('cxttap', 'edge', function (evt) {
+      graphCy.on('cxttapstart', 'edge', function (evt) {
         var edge = evt.target;
         if (edge.hasClass('ghost-edge')) return;
         contextEdge = edge.data();
@@ -8088,7 +8095,7 @@ console.log('[TellStory] editor.js v4 loaded');
       });
 
       // Right-click on canvas (no node or edge)
-      graphCy.on('cxttap', function (evt) {
+      graphCy.on('cxttapstart', function (evt) {
         if (evt.target === graphCy) {
           var rp = evt.renderedPosition;
           var rect = container.getBoundingClientRect();
