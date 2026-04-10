@@ -351,6 +351,20 @@ body.mode-reading #validation-panel {
   opacity: 1;
 }
 
+/* ── Panel Collapse Animations ────────────────────────── */
+#knot-panel,
+#right-panel,
+#writer-toc-panel,
+#writer-preview-panel,
+#designer-left-panel,
+#designer-right-panel {
+  transition: width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease;
+}
+
+#validation-panel {
+  transition: height 0.2s ease;
+}
+
 #knot-panel.collapsed {
   width: 32px !important;
   min-width: 32px !important;
@@ -7426,7 +7440,46 @@ body.mode-fullscreen .ai-panel {
   flex-shrink: 0;
 }
 
-/* ── Writer Preview (bottom split) ───────────────────── */
+/* ── Writer Preview (right panel) ────────────────────── */
+.writer-preview-panel {
+  display: flex;
+  flex-direction: column;
+  width: var(--right-panel-width, 300px);
+  min-width: 250px;
+  max-width: 50vw;
+  resize: horizontal;
+  overflow: hidden;
+}
+
+.writer-preview-panel .writer-preview-frame {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: var(--bg);
+}
+
+.writer-preview-panel.collapsed {
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  resize: none;
+}
+
+.writer-preview-panel.collapsed .writer-preview-frame,
+.writer-preview-panel.collapsed .writer-preview-title,
+.writer-preview-panel.collapsed #writer-preview-play,
+.writer-preview-panel.collapsed #writer-preview-play-here,
+.writer-preview-panel.collapsed #writer-preview-fullscreen,
+.writer-preview-panel.collapsed .writer-toolbar-spacer {
+  display: none;
+}
+
+.writer-preview-panel.collapsed .writer-preview-header {
+  flex-direction: column;
+  padding: 8px 4px;
+}
+
+/* Legacy bottom split (kept for backwards compat) */
 .writer-preview-split {
   display: flex;
   flex-direction: column;

@@ -4979,6 +4979,7 @@ console.log('[TellStory] editor.js v4 loaded');
       function getActiveRightPanel() {
         var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
         if (ws === 'designer') return document.getElementById('designer-right-panel');
+        if (ws === 'writer') return document.getElementById('writer-preview-panel');
         return document.getElementById('right-panel');
       }
 

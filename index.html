@@ -301,18 +301,6 @@
           <textarea class="writer-textarea" id="writer-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
           <pre class="writer-highlight" id="writer-highlight" aria-hidden="true"></pre>
         </div>
-        <div class="writer-preview-resize" id="writer-preview-resize" title="Drag to resize preview"></div>
-        <div class="writer-preview-split" id="writer-preview-split">
-          <div class="writer-preview-header">
-            <span class="writer-preview-title">Story Preview</span>
-            <button class="btn btn-small btn-accent" id="writer-preview-play" title="Play from start">&#9654; Play</button>
-            <button class="btn btn-small" id="writer-preview-play-here" title="Play from current knot">&#9654; From Here</button>
-            <button class="btn btn-small btn-icon" id="writer-preview-fullscreen" title="Fullscreen preview">&#x26F6;</button>
-            <div class="writer-toolbar-spacer"></div>
-            <button class="btn btn-small btn-icon" id="writer-preview-toggle" title="Toggle preview panel">&#9660;</button>
-          </div>
-          <iframe id="writer-preview-frame" class="writer-preview-frame" sandbox="allow-scripts" title="Story preview"></iframe>
-        </div>
       </div>
       <!-- Editor Center: Graph -->
       <div data-ws="editor" data-ws-slot="center" id="center-column">
@@ -439,6 +427,20 @@
 
     <!-- ═══ RIGHT PANEL SLOT ═══ -->
     <div id="ws-right" class="ws-panel-slot ws-right">
+      <!-- Writer Right: Story Preview -->
+      <aside data-ws="writer" data-ws-slot="right" id="writer-preview-panel" class="panel writer-preview-panel" style="display:none">
+        <div class="writer-preview-header">
+          <span class="writer-preview-title">Story Preview</span>
+          <button class="btn btn-small btn-accent" id="writer-preview-play" title="Play from start">&#9654; Play</button>
+          <button class="btn btn-small" id="writer-preview-play-here" title="Play from current knot">&#9654; From Here</button>
+          <button class="btn btn-small btn-icon" id="writer-preview-fullscreen" title="Fullscreen preview">&#x26F6;</button>
+          <div class="writer-toolbar-spacer"></div>
+          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-writer-right" title="Collapse panel">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
+          </button>
+        </div>
+        <iframe id="writer-preview-frame" class="writer-preview-frame" sandbox="allow-scripts" title="Story preview"></iframe>
+      </aside>
       <!-- Editor Right: Inspector + Characters + Variables + Events -->
       <aside data-ws="editor" data-ws-slot="right" id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">

@@ -53,7 +53,7 @@
     _tocCount = document.getElementById('writer-toc-count');
     _statsEl = document.getElementById('writer-stats');
     _previewFrame = document.getElementById('writer-preview-frame');
-    _previewPanel = document.getElementById('writer-preview-split');
+    _previewPanel = document.getElementById('writer-preview-panel');
 
     if (!_textarea) return;
 
