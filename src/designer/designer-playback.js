@@ -105,6 +105,11 @@
   }
 
   function stop() {
+    // Plugin hooks: story end + cleanup
+    if (window.designerPlugins) {
+      if (_story) window.designerPlugins.fireHook('onStoryEnd', [_story]);
+      window.designerPlugins.resetPlaybackState();
+    }
     _playing = false;
     _story = null;
     _currentKnot = null;
@@ -157,6 +162,22 @@
     }
 
     _lastChapter = null;
+
+    // Plugin hooks: story start + variable snapshot + tick
+    if (window.designerPlugins) {
+      window.designerPlugins.snapshotVariables(_story);
+      window.designerPlugins.fireHook('onStoryStart', [_story]);
+      window.designerPlugins.startTick(_story);
+
+      // Notify widget plugins that have onStoryInit
+      var plugins = window.designerPlugins.getRegisteredWidgets();
+      for (var pi = 0; pi < plugins.length; pi++) {
+        if (typeof plugins[pi].onStoryInit === 'function') {
+          plugins[pi].onStoryInit(_story);
+        }
+      }
+    }
+
     renderNextKnot();
   }
 
@@ -216,6 +237,13 @@
       return;
     }
 
+    // Plugin hook: scene exit (fires BEFORE knot changes, with exiting knot name)
+    var exitingKnot = _currentKnot;
+    if (window.designerPlugins && choiceIndex !== undefined && exitingKnot) {
+      window.designerPlugins.fireHook('onSceneExit', [exitingKnot, _story]);
+      window.designerPlugins.fireHook('onChoice', [choiceIndex, _story]);
+    }
+
     // Determine which knot we're about to render
     if (choiceIndex !== undefined && choiceIndex >= 0) {
       // After a choice: resolve destination from parsedData
@@ -235,6 +263,11 @@
 
     // Collect content (just advances story until choices — no knot detection needed)
     var content = window.designerRenderer.collectKnotContent(_story);
+
+    // Plugin hook: check variable changes after content collection
+    if (window.designerPlugins) {
+      window.designerPlugins.checkVariableChanges(_story);
+    }
 
     TSCore.emit('playback:knot-changed', { name: _currentKnot });
 
@@ -274,11 +307,37 @@
       }
     }
 
+    // Plugin hook: scene enter fires BEFORE render so plugins can
+    // update state (e.g. visited knots) before widgets draw
+    if (window.designerPlugins) {
+      window.designerPlugins.fireHook('onSceneEnter', [_currentKnot, _story, content]);
+    }
+
     if (scene) {
       window.designerRenderer.renderScene(_canvas, scene, _story, { content: content });
       rebindChoiceButtons();
     } else {
       renderTextFallback(content);
+    }
+
+    // Plugin hooks: HUD rendering (after scene render)
+    if (window.designerPlugins) {
+
+      // Clean up existing HUD elements before re-rendering
+      var oldHuds = _canvas.querySelectorAll('.ds-plugin-hud');
+      for (var oh = 0; oh < oldHuds.length; oh++) {
+        oldHuds[oh].parentNode.removeChild(oldHuds[oh]);
+      }
+
+      // Render persistent HUD elements
+      var hudHooks = window.designerPlugins.getHUDHooks();
+      for (var hi = 0; hi < hudHooks.length; hi++) {
+        var hudContainer = document.createElement('div');
+        hudContainer.className = 'ds-plugin-hud';
+        hudContainer.dataset.pluginId = hudHooks[hi].id;
+        hudHooks[hi].renderHUD(hudContainer, _story);
+        _canvas.appendChild(hudContainer);
+      }
     }
 
     // Check for end after rendering (knot with no choices and story done)

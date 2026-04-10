@@ -248,6 +248,15 @@
           window.designerZones.renderZoneWidget(el, widget, content, _currentScene ? _currentScene.widgets : []);
         }
         break;
+      default:
+        // Check for plugin widget
+        if (window.designerPlugins && window.designerPlugins.isPluginWidget(widget.type)) {
+          var pluginDef = window.designerPlugins.getWidgetPlugin(widget.type);
+          if (pluginDef && typeof pluginDef.render === 'function') {
+            pluginDef.render(el, widget, content, _story);
+          }
+        }
+        break;
     }
 
     container.appendChild(el);

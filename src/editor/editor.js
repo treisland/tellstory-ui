@@ -2248,7 +2248,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
   // --- Theme system ---
   var THEME_KEY = 'tellstory_theme';
-  var AVAILABLE_THEMES = ['dark', 'light', 'midnight', 'solarized', 'high-contrast', 'dracula', 'nord', 'monokai', 'forest', 'ocean', 'sunset'];
+  var AVAILABLE_THEMES = ['dark', 'light', 'midnight', 'solarized', 'high-contrast', 'dracula', 'nord', 'monokai', 'forest', 'ocean', 'sunset', 'catppuccin', 'gruvbox', 'tokyo-night', 'rose-pine', 'one-dark'];
   var currentTheme = 'dark';
 
   function setTheme(name) {
@@ -2262,14 +2262,6 @@ console.log('[TellStory] editor.js v4 loaded');
       document.documentElement.setAttribute('data-theme', name);
     }
     try { localStorage.setItem(THEME_KEY, name); } catch (e) { /* ignore */ }
-    // Update picker UI
-    var picker = document.getElementById('theme-picker');
-    if (picker) {
-      var items = picker.querySelectorAll('.theme-picker-item');
-      for (var i = 0; i < items.length; i++) {
-        items[i].classList.toggle('active', items[i].getAttribute('data-theme') === name);
-      }
-    }
     // Notify graph to update theme-dependent colors
     if (window.storyGraph && window.storyGraph.applyTheme) {
       window.storyGraph.applyTheme();
@@ -2278,11 +2270,13 @@ console.log('[TellStory] editor.js v4 loaded');
     if (window.settingsManager) window.settingsManager.set('theme', name);
   }
 
-  // Backwards-compatible init: migrate 'light' from old toggle
+  // Theme init: saved preference → OS preference → default dark
   try {
     var savedTheme = localStorage.getItem(THEME_KEY);
     if (savedTheme && AVAILABLE_THEMES.indexOf(savedTheme) !== -1) {
       setTheme(savedTheme);
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      setTheme('light');
     }
   } catch (e) { /* ignore */ }
 
@@ -2482,14 +2476,14 @@ console.log('[TellStory] editor.js v4 loaded');
     var types = window.TSCore.ALL_KNOT_TYPES;
     var displayNames = window.TSCore.TYPE_DISPLAY_NAMES;
 
-    // 1. Filter checkboxes (View > Filter Types)
+    // 1. Filter type chips (left panel)
     var filterList = document.getElementById('filter-type-list');
     if (filterList) {
       filterList.innerHTML = types.map(function (t) {
         var desc = registry[t] && registry[t].description ? registry[t].description : '';
-        return '<label class="filter-item" title="' + desc + '"><input type="checkbox" data-type="' + t + '" checked>' +
+        return '<button class="filter-type-chip active" data-type="' + t + '" title="' + desc + '">' +
           '<span class="filter-dot" style="background:var(--type-' + t + ')"></span>' +
-          displayNames[t] + '</label>';
+          displayNames[t] + '</button>';
       }).join('');
     }
 
@@ -2552,7 +2546,7 @@ console.log('[TellStory] editor.js v4 loaded');
     dom.btnZoomFit = document.getElementById('btn-zoom-fit');
     dom.btnFilter = document.getElementById('btn-filter');
     dom.filterDropdown = document.getElementById('filter-dropdown');
-    dom.filterMenu = document.getElementById('filter-menu');
+    dom.filterTypeList = document.getElementById('filter-type-list');
     dom.knotSearch = document.getElementById('knot-search');
     dom.knotList = document.getElementById('knot-list');
     dom.knotCount = document.getElementById('knot-count');
@@ -2710,34 +2704,28 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    if (dom.filterMenu) {
-      dom.filterMenu.addEventListener('click', function (e) {
-        e.stopPropagation();
-      });
-    }
-
-    // Filter checkboxes (now in View menu submenu)
-    var filterCheckboxes = dom.filterMenu ? dom.filterMenu.querySelectorAll('input[data-type]') : [];
-    filterCheckboxes.forEach(function (cb) {
-      cb.addEventListener('change', function () {
+    // Filter type chips (left panel)
+    if (dom.filterTypeList) {
+      dom.filterTypeList.addEventListener('click', function (e) {
+        var chip = e.target.closest('.filter-type-chip');
+        if (!chip) return;
+        chip.classList.toggle('active');
         updateTypeFilter();
       });
-    });
+    }
 
     // Filter Select All / None
     var filterSelectAll = document.getElementById('filter-select-all');
     var filterSelectNone = document.getElementById('filter-select-none');
     if (filterSelectAll) {
-      filterSelectAll.addEventListener('click', function (e) {
-        e.stopPropagation();
-        filterCheckboxes.forEach(function (cb) { cb.checked = true; });
+      filterSelectAll.addEventListener('click', function () {
+        document.querySelectorAll('.filter-type-chip').forEach(function (c) { c.classList.add('active'); });
         updateTypeFilter();
       });
     }
     if (filterSelectNone) {
-      filterSelectNone.addEventListener('click', function (e) {
-        e.stopPropagation();
-        filterCheckboxes.forEach(function (cb) { cb.checked = false; });
+      filterSelectNone.addEventListener('click', function () {
+        document.querySelectorAll('.filter-type-chip').forEach(function (c) { c.classList.remove('active'); });
         updateTypeFilter();
       });
     }
@@ -3849,9 +3837,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
   function initStencilTray() {
     var grid = document.getElementById('stencil-grid');
-    var tray = document.getElementById('stencil-tray');
-    var toggleBtn = document.getElementById('btn-stencil-toggle');
-    if (!grid || !tray) return;
+    if (!grid) return;
 
     // Build tiles
     var types = Object.keys(TYPE_DISPLAY_NAMES);
@@ -3876,11 +3862,22 @@ console.log('[TellStory] editor.js v4 loaded');
       grid.appendChild(tile);
     });
 
-    // Toggle collapse
-    var header = tray.querySelector('.stencil-header');
-    if (header) {
-      header.addEventListener('click', function () {
-        tray.classList.toggle('collapsed');
+    // Editor left panel tabs
+    var edTabs = document.querySelectorAll('.panel-tab[data-ed-ltab]');
+    for (var et = 0; et < edTabs.length; et++) {
+      edTabs[et].addEventListener('click', function () {
+        var tabName = this.getAttribute('data-ed-ltab');
+        var tabs = document.querySelectorAll('.panel-tab[data-ed-ltab]');
+        var contents = document.querySelectorAll('.ed-ltab-content');
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].classList.toggle('active', tabs[i].getAttribute('data-ed-ltab') === tabName);
+        }
+        for (var j = 0; j < contents.length; j++) {
+          var show = contents[j].getAttribute('data-ed-ltab-content') === tabName;
+          contents[j].style.display = show ? '' : 'none';
+          if (show) contents[j].classList.add('active');
+          else contents[j].classList.remove('active');
+        }
       });
     }
 
@@ -4561,8 +4558,8 @@ console.log('[TellStory] editor.js v4 loaded');
 
   function updateTypeFilter() {
     var types = [];
-    dom.filterMenu.querySelectorAll('input[data-type]').forEach(function (cb) {
-      if (cb.checked) types.push(cb.getAttribute('data-type'));
+    document.querySelectorAll('.filter-type-chip.active').forEach(function (chip) {
+      types.push(chip.getAttribute('data-type'));
     });
 
     state.activeTypes = new Set(types);
@@ -4838,18 +4835,6 @@ console.log('[TellStory] editor.js v4 loaded');
         return;
       }
 
-      // Theme submenu
-      var theme = action.getAttribute('data-theme');
-      if (theme) {
-        setTheme(theme);
-        // Update active state in menu
-        document.querySelectorAll('#theme-menu .theme-picker-item').forEach(function (t) {
-          t.classList.toggle('active', t.getAttribute('data-theme') === theme);
-        });
-        closeAllMenus();
-        return;
-      }
-
       // For button-ID actions, the existing event listeners on those IDs handle it
       // Just close the menu
       closeAllMenus();
@@ -4962,6 +4947,246 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // ── Layout toggle buttons (toolbar) ──────────────────────
+    (function initLayoutToggles() {
+      var toggleLeft = document.getElementById('toggle-left');
+      var toggleRight = document.getElementById('toggle-right');
+      var toggleBottom = document.getElementById('toggle-bottom');
+
+      function getActiveLeftPanel() {
+        // Return the visible left panel based on current workspace
+        var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
+        if (ws === 'designer') return document.getElementById('designer-left-panel');
+        if (ws === 'writer') return document.getElementById('writer-toc-panel');
+        return document.getElementById('knot-panel');
+      }
+
+      function getActiveRightPanel() {
+        var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
+        if (ws === 'designer') return document.getElementById('designer-right-panel');
+        if (ws === 'writer') return document.getElementById('writer-preview-panel');
+        return document.getElementById('right-panel');
+      }
+
+      function syncToggleState() {
+        var left = getActiveLeftPanel();
+        var right = getActiveRightPanel();
+        var bottom = document.getElementById('validation-panel');
+        if (toggleLeft) toggleLeft.classList.toggle('active', left && !left.classList.contains('collapsed'));
+        if (toggleRight) toggleRight.classList.toggle('active', right && !right.classList.contains('collapsed'));
+        if (toggleBottom) toggleBottom.classList.toggle('active', bottom && !bottom.classList.contains('collapsed'));
+      }
+
+      if (toggleLeft) {
+        toggleLeft.addEventListener('click', function () {
+          var panel = getActiveLeftPanel();
+          if (!panel) return;
+          panel.classList.toggle('collapsed');
+          syncToggleState();
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+        });
+      }
+
+      if (toggleRight) {
+        toggleRight.addEventListener('click', function () {
+          var panel = getActiveRightPanel();
+          if (!panel) return;
+          panel.classList.toggle('collapsed');
+          syncToggleState();
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+        });
+      }
+
+      if (toggleBottom) {
+        toggleBottom.addEventListener('click', function () {
+          var panel = document.getElementById('validation-panel');
+          if (!panel) return;
+          panel.classList.toggle('collapsed');
+          document.body.classList.toggle('validation-open', !panel.classList.contains('collapsed'));
+          syncToggleState();
+        });
+      }
+
+      // ── Focus mode — collapse/restore all panels ──────────
+      var toggleFocus = document.getElementById('toggle-focus');
+      var _focusActive = false;
+      var _focusSavedState = null; // { left, right, bottom } — were they collapsed before focus?
+
+      if (toggleFocus) {
+        toggleFocus.addEventListener('click', function () {
+          var left = getActiveLeftPanel();
+          var right = getActiveRightPanel();
+          var bottom = document.getElementById('validation-panel');
+
+          var leftCollapsed = left ? left.classList.contains('collapsed') : true;
+          var rightCollapsed = right ? right.classList.contains('collapsed') : true;
+          var bottomCollapsed = bottom ? bottom.classList.contains('collapsed') : true;
+          var sidesCollapsed = leftCollapsed && rightCollapsed;
+
+          if (!_focusActive && !sidesCollapsed) {
+            // Save current state, then collapse ALL panels
+            _focusSavedState = { left: leftCollapsed, right: rightCollapsed, bottom: bottomCollapsed };
+            if (left && !leftCollapsed) left.classList.add('collapsed');
+            if (right && !rightCollapsed) right.classList.add('collapsed');
+            if (bottom && !bottomCollapsed) {
+              bottom.classList.add('collapsed');
+              document.body.classList.remove('validation-open');
+            }
+            _focusActive = true;
+          } else {
+            // Restore SIDE panels only — bottom stays collapsed
+            if (_focusSavedState) {
+              if (left && !_focusSavedState.left) left.classList.remove('collapsed');
+              if (right && !_focusSavedState.right) right.classList.remove('collapsed');
+              // Bottom panel intentionally NOT restored
+            } else {
+              // No saved state (sides were already collapsed) — open side panels
+              if (left) left.classList.remove('collapsed');
+              if (right) right.classList.remove('collapsed');
+            }
+            _focusActive = false;
+            _focusSavedState = null;
+          }
+
+          toggleFocus.classList.toggle('active', _focusActive);
+          syncToggleState();
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) setTimeout(function () { graphCy.resize(); }, 300);
+        });
+      }
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', function (e) {
+        // Ctrl+B — toggle left panel
+        if (e.ctrlKey && !e.shiftKey && e.key === 'b') {
+          e.preventDefault();
+          if (toggleLeft) toggleLeft.click();
+        }
+        // Ctrl+Shift+B — toggle right panel
+        if (e.ctrlKey && e.shiftKey && e.key === 'B') {
+          e.preventDefault();
+          if (toggleRight) toggleRight.click();
+        }
+        // Ctrl+J — toggle bottom panel
+        if (e.ctrlKey && !e.shiftKey && e.key === 'j') {
+          e.preventDefault();
+          if (toggleBottom) toggleBottom.click();
+        }
+        // Ctrl+\ — focus mode
+        if (e.ctrlKey && e.key === '\\') {
+          e.preventDefault();
+          if (toggleFocus) toggleFocus.click();
+        }
+      });
+
+      // ── Toolbar theme toggle + dropdown ──────────────────────
+      var toggleThemeBtn = document.getElementById('toggle-theme');
+      var themeDropdown = document.getElementById('theme-toolbar-dropdown');
+      var themeDropdownList = document.getElementById('theme-toolbar-list');
+      var themeArrowBtn = document.getElementById('toggle-theme-dropdown');
+
+      if (toggleThemeBtn) {
+        toggleThemeBtn.addEventListener('click', function () {
+          var next = currentTheme === 'light' ? 'dark' : 'light';
+          setTheme(next);
+          renderThemeDropdownList();
+        });
+      }
+
+      function renderThemeDropdownList() {
+        if (!themeDropdownList) return;
+        var groups = {};
+        AVAILABLE_THEMES.forEach(function (id) {
+          var meta = THEME_META[id];
+          if (!meta) return;
+          var g = meta.group || 'Other';
+          if (!groups[g]) groups[g] = [];
+          groups[g].push(id);
+        });
+        var html = '';
+        Object.keys(groups).forEach(function (g) {
+          html += '<div class="theme-toolbar-group-label">' + g + '</div>';
+          groups[g].forEach(function (id) {
+            var meta = THEME_META[id];
+            html += '<button class="theme-toolbar-opt' + (id === currentTheme ? ' active' : '') + '" data-theme="' + id + '">' +
+              '<span class="theme-toolbar-opt-swatch" style="background:' + meta.bg + '"></span>' +
+              meta.label +
+              '<span class="theme-toolbar-opt-accent" style="background:' + meta.accent + '"></span>' +
+            '</button>';
+          });
+        });
+        themeDropdownList.innerHTML = html;
+      }
+
+      if (themeArrowBtn && themeDropdown) {
+        themeArrowBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (themeDropdown.hidden) {
+            renderThemeDropdownList();
+            themeDropdown.hidden = false;
+          } else {
+            themeDropdown.hidden = true;
+          }
+        });
+
+        themeDropdownList.addEventListener('click', function (e) {
+          var btn = e.target.closest('.theme-toolbar-opt');
+          if (!btn) return;
+          var t = btn.getAttribute('data-theme');
+          if (t) {
+            setTheme(t);
+            renderThemeDropdownList();
+            themeDropdown.hidden = true;
+          }
+        });
+
+        // Live preview on hover
+        var _toolbarHoverTheme = null;
+        themeDropdownList.addEventListener('mouseover', function (e) {
+          var btn = e.target.closest('.theme-toolbar-opt');
+          if (!btn) return;
+          var t = btn.getAttribute('data-theme');
+          if (t && t !== _toolbarHoverTheme) {
+            _toolbarHoverTheme = t;
+            if (t === 'dark') {
+              document.documentElement.removeAttribute('data-theme');
+            } else {
+              document.documentElement.setAttribute('data-theme', t);
+            }
+          }
+        });
+        themeDropdownList.addEventListener('mouseleave', function () {
+          _toolbarHoverTheme = null;
+          if (currentTheme === 'dark') {
+            document.documentElement.removeAttribute('data-theme');
+          } else {
+            document.documentElement.setAttribute('data-theme', currentTheme);
+          }
+        });
+
+        // Close on outside click
+        document.addEventListener('click', function (e) {
+          if (!themeDropdown.hidden &&
+              !themeArrowBtn.contains(e.target) &&
+              !themeDropdown.contains(e.target)) {
+            themeDropdown.hidden = true;
+          }
+        });
+      }
+
+      // Sync state on workspace switches
+      TSCore.on('workspace:changed', function () {
+        _focusActive = false;
+        _focusSavedState = null;
+        if (toggleFocus) toggleFocus.classList.remove('active');
+        syncToggleState();
+      });
+      // Initial sync
+      setTimeout(syncToggleState, 100);
+    })();
+
     // Panel resize handles
     (function initPanelResize() {
       var resizeLeft = document.getElementById('resize-left');
@@ -5012,29 +5237,6 @@ console.log('[TellStory] editor.js v4 loaded');
 
     // View modes initialized by viewmodes.js self-init
 
-    // Theme picker
-    var btnTheme = document.getElementById('btn-theme');
-    var themePicker = document.getElementById('theme-picker');
-    if (btnTheme && themePicker) {
-      btnTheme.addEventListener('click', function (e) {
-        e.stopPropagation();
-        themePicker.hidden = !themePicker.hidden;
-      });
-      themePicker.addEventListener('click', function (e) {
-        var item = e.target.closest('.theme-picker-item');
-        if (item) {
-          setTheme(item.getAttribute('data-theme'));
-          themePicker.hidden = true;
-        }
-      });
-      // Close picker on outside click
-      document.addEventListener('click', function (e) {
-        if (!themePicker.hidden && !btnTheme.contains(e.target) && !themePicker.contains(e.target)) {
-          themePicker.hidden = true;
-        }
-      });
-    }
-
     // Theme preview panel
     var THEME_META = {
       dark:            { label: 'Dark',         group: 'Standard', bg: '#1a1a2e', panel: '#16213e', surface: '#1e2a45', text: '#e0e0e0', textMuted: '#8892a8', accent: '#4A90D9', border: '#2a2a4a', types: { plot: '#4A90D9', decision: '#FFD700', character: '#00BCD4', ending: '#E74C3C', hub: '#50C878' } },
@@ -5047,7 +5249,12 @@ console.log('[TellStory] editor.js v4 loaded');
       monokai:         { label: 'Monokai',       group: 'Dark',    bg: '#272822', panel: '#222318', surface: '#2d2e27', text: '#f8f8f2', textMuted: '#75715e', accent: '#a6e22e', border: '#49483e', types: { plot: '#66d9ef', decision: '#e6db74', character: '#a6e22e', ending: '#f92672', hub: '#a6e22e' } },
       forest:          { label: 'Forest',        group: 'Creative', bg: '#1a2416', panel: '#1e2b18', surface: '#243420', text: '#d4ddd0', textMuted: '#5f7358', accent: '#7bc96a', border: '#3a5232', types: { plot: '#5b9bd5', decision: '#d4a840', character: '#6bbd8a', ending: '#d45050', hub: '#7bc96a' } },
       ocean:           { label: 'Ocean',         group: 'Creative', bg: '#0d1b2a', panel: '#112233', surface: '#162b3e', text: '#c9d6e3', textMuted: '#4a6a8a', accent: '#00b4d8', border: '#1e3a56', types: { plot: '#00b4d8', decision: '#f0b429', character: '#48bb78', ending: '#e5574f', hub: '#48bb78' } },
-      sunset:          { label: 'Sunset',        group: 'Creative', bg: '#1f1020', panel: '#281428', surface: '#2e1a30', text: '#e8d8e8', textMuted: '#6d5570', accent: '#f97316', border: '#4a2d52', types: { plot: '#f97316', decision: '#fbbf24', character: '#ec4899', ending: '#ef4444', hub: '#fb923c' } }
+      sunset:          { label: 'Sunset',        group: 'Creative', bg: '#1f1020', panel: '#281428', surface: '#2e1a30', text: '#e8d8e8', textMuted: '#6d5570', accent: '#f97316', border: '#4a2d52', types: { plot: '#f97316', decision: '#fbbf24', character: '#ec4899', ending: '#ef4444', hub: '#fb923c' } },
+      catppuccin:      { label: 'Catppuccin',    group: 'Popular',  bg: '#1e1e2e', panel: '#181825', surface: '#313244', text: '#cdd6f4', textMuted: '#6c7086', accent: '#cba6f7', border: '#313244', types: { plot: '#89b4fa', decision: '#f9e2af', character: '#94e2d5', ending: '#eba0ac', hub: '#a6e3a1' } },
+      gruvbox:         { label: 'Gruvbox',       group: 'Popular',  bg: '#282828', panel: '#1d2021', surface: '#3c3836', text: '#ebdbb2', textMuted: '#7c6f64', accent: '#fe8019', border: '#3c3836', types: { plot: '#458588', decision: '#d79921', character: '#689d6a', ending: '#9d0006', hub: '#98971a' } },
+      'tokyo-night':   { label: 'Tokyo Night',   group: 'Popular',  bg: '#1a1b26', panel: '#16161e', surface: '#24283b', text: '#c0caf5', textMuted: '#565f89', accent: '#7aa2f7', border: '#292e42', types: { plot: '#7aa2f7', decision: '#e0af68', character: '#2ac3de', ending: '#db4b4b', hub: '#73daca' } },
+      'rose-pine':     { label: 'Ros\u00e9 Pine', group: 'Popular', bg: '#191724', panel: '#1f1d2e', surface: '#26233a', text: '#e0def4', textMuted: '#6e6a86', accent: '#ebbcba', border: '#26233a', types: { plot: '#31748f', decision: '#f6c177', character: '#9ccfd8', ending: '#b4637a', hub: '#56949f' } },
+      'one-dark':      { label: 'One Dark',      group: 'Popular',  bg: '#282c34', panel: '#21252b', surface: '#2c313a', text: '#abb2bf', textMuted: '#5c6370', accent: '#61afef', border: '#3e4452', types: { plot: '#61afef', decision: '#e5c07b', character: '#56b6c2', ending: '#be5046', hub: '#98c379' } }
     };
 
     var previewModal = document.getElementById('theme-preview-modal');
@@ -5140,15 +5347,35 @@ console.log('[TellStory] editor.js v4 loaded');
         });
         previewCanvas.innerHTML = buildPreviewMockup(previewSelected);
       });
+      // Live preview on hover — temporarily apply theme, revert on leave
+      var _hoverTheme = null;
+      previewList.addEventListener('mouseover', function (e) {
+        var btn = e.target.closest('.theme-preview-option');
+        if (!btn) return;
+        var t = btn.getAttribute('data-theme');
+        if (t && t !== _hoverTheme) {
+          _hoverTheme = t;
+          if (t === 'dark') {
+            document.documentElement.removeAttribute('data-theme');
+          } else {
+            document.documentElement.setAttribute('data-theme', t);
+          }
+        }
+      });
+      previewList.addEventListener('mouseleave', function () {
+        _hoverTheme = null;
+        // Revert to the confirmed selection
+        if (currentTheme === 'dark') {
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          document.documentElement.setAttribute('data-theme', currentTheme);
+        }
+      });
     }
 
     if (previewApply) {
       previewApply.addEventListener('click', function () {
         setTheme(previewSelected);
-        // Update menu active states
-        document.querySelectorAll('#theme-menu .theme-picker-item').forEach(function (t) {
-          t.classList.toggle('active', t.getAttribute('data-theme') === previewSelected);
-        });
         closeThemePreview();
         showToast('Theme changed to ' + (THEME_META[previewSelected] ? THEME_META[previewSelected].label : previewSelected));
       });
@@ -5158,15 +5385,6 @@ console.log('[TellStory] editor.js v4 loaded');
     if (previewModal) {
       previewModal.addEventListener('click', function (e) {
         if (e.target === previewModal) closeThemePreview();
-      });
-    }
-
-    var btnBrowseThemes = document.getElementById('btn-browse-themes');
-    if (btnBrowseThemes) {
-      btnBrowseThemes.addEventListener('click', function () {
-        // Close any open menus
-        document.querySelectorAll('.menu-item.open').forEach(function (m) { m.classList.remove('open'); });
-        openThemePreview();
       });
     }
 

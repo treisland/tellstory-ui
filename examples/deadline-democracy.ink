@@ -27,6 +27,18 @@ VAR wrote_aggressive = false
 VAR casey_helping = false
 VAR fact_check_score = 0
 
+// Intel variables — set by message/social post interactions via plugins
+VAR maya_kyle_tip = false
+VAR maya_email_verification = false
+VAR maya_lobbying_tip = false
+VAR kyle_analytics_data = false
+VAR kyle_extra_docs = false
+VAR partner_strategy = false
+VAR screecher_billing_tip = false
+VAR screecher_kyle_mood = false
+VAR screecher_new_source = false
+VAR screecher_ohio_tip = false
+
 -> chapter_day1
 
 // ============================================================
@@ -1589,3 +1601,1639 @@ You don't have a good answer.
 Final Score: Credibility {credibility} · Anonymity: Maximum
 
 -> END
+
+
+// ============================================================
+// GAME DATA — Messages, Social Posts, and Events
+// These knots are read by TellStory plugins (Phone Inbox,
+// Screecher Feed) via their # TYPE tags. They are not part
+// of the main story flow — plugins trigger them based on
+// TRIGGER_KNOT, DAY, and variable conditions.
+// ============================================================
+
+=== DONE ===
+// Stub knot for data knots that need a terminal divert
+-> END
+
+// ============================================================
+// GAME DATA — Auto-generated from JS data files
+// Messages, Social Posts, and Events as Ink knots
+// ============================================================
+
+// ════════════════════════════════════════════════════════════
+// MESSAGES (98)
+// ════════════════════════════════════════════════════════════
+
+=== msg_doug_pinchley_0 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: start
+# DELAY: 1000
+# DISPLAY_NAME: RE: Q3 Traffic Numbers
+
+Don't look at the Q3 numbers. Actually, don't look at any numbers. Just write something people click on. That's the business model now.
+
+— Doug
+Sent from my third coffee
+-> DONE
+
+=== msg_hr_department_1 ===
+# TYPE: message
+# SENDER: HR Department
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: start
+# DELAY: 3000
+# DISPLAY_NAME: Mandatory Fun: Team Building Thursday!
+
+Hi team! 🎉 This Thursday we're doing an escape room! Theme: "Escape the Dying Media Industry." Just kidding — it's pirate themed. Pizza will be provided (one slice per person, please).
+
+RSVP by Tuesday.
+-> DONE
+
+=== msg_spam_2 ===
+# TYPE: message
+# SENDER: Spam
+# MESSAGE_TYPE: spam
+# TRIGGER_KNOT: start
+# DELAY: 5000
+# DISPLAY_NAME: URGENT: Your Account Has Been Compromised
+
+Dear Valued Journalist,
+
+Your email has been hacked by FOREIGN AGENTS. Click here to secure your account immediately. This is definitely not a phishing email. We are very legitimate.
+
+— The Internet Security Team (Real)
+-> DONE
+
+=== msg_maya_chen_3 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: maya_story
+# DELAY: 2000
+
+thanks for meeting me. i know that was a lot. please be careful with what i gave you — if Vibe finds out i talked to you, the NDA lawsuit will be the least of my problems.
+-> DONE
+
+=== msg_maya_chen_4 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: maya_evidence
+# INTEL: maya_kyle_tip
+# DELAY: 3000
+
+one more thing — if you reach out to kyle, don't mention my name. he's paranoid enough already. say "civic engagement" and he'll know what you're asking about.
+-> DONE
+
+=== msg_maya_chen_5 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: maya_evidence
+# DELAY: 5000
+
+wait actually don't say that over text. say it in person.
+-> DONE
+
+=== msg_maya_chen_6 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: maya_motivation
+# DELAY: 4000
+
+i keep thinking about the engineers still there. they know what Compass does. some of them helped build it. are they sleeping at night? i wasn't.
+-> DONE
+
+=== msg_doug_pinchley_7 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: day1_fluff
+# DELAY: 2000
+
+Good Fletcher piece. 30K views. Puff pays bills.
+-> DONE
+
+=== msg_sen_fletcher_s_office_8 ===
+# TYPE: message
+# SENDER: Sen. Fletcher's Office
+# CHARACTER: fletcher
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: day1_fluff
+# DELAY: 5000
+# DISPLAY_NAME: Thank you for the wonderful coverage!
+
+Dear Reporter,
+
+Senator Fletcher greatly enjoyed your profile piece. She felt it really captured her authentic personality and deep commitment to bipartisan values.
+
+We'd love to have you back for our upcoming Digital Freedom Act signing ceremony. Press passes and refreshments provided.
+
+Best,
+Communications Team
+Office of Senator Pamela Fletcher
+-> DONE
+
+=== msg_it_department_9 ===
+# TYPE: message
+# SENDER: IT Department
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: day1_end
+# DELAY: 3000
+# DISPLAY_NAME: USB Device Alert
+
+Our security system flagged an unknown USB device connected to the air-gapped workstation at 4:47 PM. Please confirm this was authorized usage. Also, whoever keeps microwaving fish in the break room: stop.
+-> DONE
+
+=== msg_doug_pinchley_10 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: tell_doug_truth
+# DELAY: 3000
+
+Looked up Hale Dynamics. They own FOUR outlets.
+-> DONE
+
+=== msg_doug_pinchley_11 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: tell_doug_truth
+# DELAY: 4200
+
+We might be the only ones dumb enough to run this.
+-> DONE
+
+=== msg_doug_pinchley_12 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: tell_doug_truth
+# DELAY: 5000
+
+Or brave. Let's go with brave.
+-> DONE
+
+=== msg_doug_pinchley_13 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: tell_doug_nothing
+# DELAY: 2000
+# DISPLAY_NAME: Story assignments — tomorrow
+
+Need pitches by 8 AM. REAL pitches. Not "investigate the Senate cafeteria menu" again. Still a no.
+
+— Doug
+Sent from my anxiety
+-> DONE
+
+=== msg_maya_chen_14 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 2
+# DELAY: 5000
+
+i'm starting to wonder if this was a mistake. you don't seem to take this seriously. maybe i should have gone to someone else.
+-> DONE
+
+=== msg_mom_15 ===
+# TYPE: message
+# SENDER: Mom
+# MESSAGE_TYPE: text
+# DAY: 2
+# DELAY: 4000
+
+Hi sweetie! Are you eating enough? I saw The Daily Screamer wrote about a congressman's dog yesterday. Was that you? Very cute dog. Love you! 💕
+-> DONE
+
+=== msg_spam_16 ===
+# TYPE: message
+# SENDER: Spam
+# MESSAGE_TYPE: spam
+# DAY: 2
+# DELAY: 8000
+# DISPLAY_NAME: Grow Your Newsroom's Revenue 500%!!!
+
+Are YOU a struggling journalist? Turn your INVESTIGATIONS into PASSIVE INCOME with our AI-powered content monetization platform! Our algorithm writes the articles FOR you!
+
+Use code DEADMEDIA for 10% off.
+-> DONE
+
+=== msg_doug_pinchley_17 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 2
+# DELAY: 8000
+
+Update. Now.
+-> DONE
+
+=== msg_maya_chen_18 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 2
+# DELAY: 15000
+
+[A photo of a sunset over the Potomac]
+-> DONE
+
+=== msg_maya_chen_19 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 2
+# DELAY: 17500
+
+sorry. wrong person. actually no — i just needed to send that to someone.
+-> DONE
+
+=== msg_unknown_number_20 ===
+# TYPE: message
+# SENDER: Unknown Number
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: day2_kyle
+# DELAY: 1000
+
+...
+-> DONE
+
+=== msg_kyle_previn_21 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_push
+# DELAY: 3000
+
+i deletd our linkedin mesages. if anyoen asks we nevr talked.
+-> DONE
+
+=== msg_kyle_previn_22 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_push
+# DELAY: 3800
+
+i was never here. this numbr doesnt exist.
+-> DONE
+
+=== msg_kyle_previn_23 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_push
+# DELAY: 4300
+
+(pls dont actually call this number)
+-> DONE
+
+=== msg_kyle_previn_24 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_agrees
+# INTEL: kyle_extra_docs
+# DELAY: 2000
+
+jsut sent you somethign from a burner email. subject line is "lunch plans." its not abt lunch.
+-> DONE
+
+=== msg_kyle_previn_25 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_agrees
+# DELAY: 2600
+
+do NOT reply to it
+-> DONE
+
+=== msg_kyle_previn_26 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_agrees
+# DELAY: 3200
+
+ignore that last one. i mean DO read it. just dont reply.
+-> DONE
+
+=== msg_not_kyle_protonmail_com_27 ===
+# TYPE: message
+# SENDER: not.kyle@protonmail.com
+# CHARACTER: kyle
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: kyle_agrees
+# INTEL: kyle_analytics_data
+# DELAY: 5000
+# DISPLAY_NAME: lunch plans
+
+Attached: server_analytics_q3_FINAL_v2_REAL_FINAL.xlsx
+
+This shows Compass visibility scores per district mapped against Civic Reach ad spend. The correlation is 0.94. That's not an algorithm being "neutral." That's a price list.
+
+— A friend
+-> DONE
+
+=== msg_unknown_number_28 ===
+# TYPE: message
+# SENDER: Unknown Number
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_careful
+# DELAY: 2000
+
+dead drop: K St starbucks, 3rd floor bathrm, behind the paper towl dispenser. tmrw before noon.
+-> DONE
+
+=== msg_unknown_number_29 ===
+# TYPE: message
+# SENDER: Unknown Number
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: kyle_careful
+# DELAY: 2800
+
+after that im changign my number
+-> DONE
+
+=== msg_vibe_30 ===
+# TYPE: message
+# SENDER: Vibe
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: day2_test_accounts
+# DELAY: 3000
+# DISPLAY_NAME: Welcome to Vibe! 🎉
+
+Thanks for joining Vibe! We've already personalized your feed based on your interests. Enjoy content that matters to YOU!
+
+(You created this account 4 minutes ago. It has no interests. The feed is already full of one specific candidate.)
+-> DONE
+
+=== msg_maya_chen_31 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: day2_money_trail
+# INTEL: maya_lobbying_tip
+# DELAY: 4000
+
+following the money? smart. check the lobbying disclosures from last quarter — Hale Dynamics registered 14 new lobbyists in DC. fourteen. for a "social media company."
+-> DONE
+
+=== msg_sen_fletcher_s_office_32 ===
+# TYPE: message
+# SENDER: Sen. Fletcher's Office
+# CHARACTER: fletcher
+# MESSAGE_TYPE: email
+# DAY: 2
+# DELAY: 12000
+# DISPLAY_NAME: Exclusive Press Access — Digital Freedom Act Roundtable
+
+Dear Reporter,
+
+On behalf of the Office of Senator Pamela Fletcher, we are pleased to extend an exclusive press invitation to the Senator's upcoming Digital Freedom Act Policy Roundtable, to be held at the Russell Senate Office Building on Thursday.
+
+Light refreshments will be served. A pre-approved list of discussion topics is attached for your convenience.
+
+Senator Fletcher was so pleased by your recent coverage and looks forward to continuing what she describes as "a refreshing and productive relationship with the press."
+
+Please RSVP at your earliest convenience.
+
+Warm regards,
+Communications Division
+Office of Senator Pamela Fletcher
+
+This communication is intended solely for the named recipient. Any unauthorized distribution is prohibited.
+-> DONE
+
+=== msg_doug_pinchley_33 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: day2_verify_plant
+# DELAY: 2000
+
+Wait. You caught a planted document?
+-> DONE
+
+=== msg_doug_pinchley_34 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: day2_verify_plant
+# DELAY: 3000
+
+That means someone is SCARED of this story. Good.
+-> DONE
+
+=== msg_maya_chen_35 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 2500
+
+wait. page 3. those documents... i've never seen those before.
+-> DONE
+
+=== msg_maya_chen_36 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 3500
+
+oh no.
+-> DONE
+
+=== msg_doug_pinchley_37 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 4000
+
+Your source went dark, didn't she.
+-> DONE
+
+=== msg_doug_pinchley_38 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 5000
+
+We can still run with what we have. But it's thinner.
+-> DONE
+
+=== msg_maya_chen_39 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 500
+
+HEADS UP — Hale Dynamics is sending a lawyer to your newsroom today. Don't engage. Don't sign anything. Don't even take his business card.
+-> DONE
+
+=== msg_maya_chen_40 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 2000
+
+I still have contacts inside Vibe. They're scared.
+-> DONE
+
+=== msg_maya_chen_41 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 200
+
+Hey. How's the story coming?
+-> DONE
+
+=== msg_maya_chen_42 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 400
+
+I'm hearing things. Be careful today.
+-> DONE
+
+=== msg_doug_pinchley_43 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 3500
+
+I believe in this story. I believe in you.
+-> DONE
+
+=== msg_doug_pinchley_44 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 4200
+
+I've got your back.
+-> DONE
+
+=== msg_doug_pinchley_45 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 3500
+
+Board is asking questions. You haven't told me anything.
+-> DONE
+
+=== msg_doug_pinchley_46 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 4200
+
+Can't protect what I don't know about. Get it together.
+-> DONE
+
+=== msg_maya_chen_47 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 2000
+
+someone came to my apartment building asking questions. the doorman described a guy in an expensive suit... sound familiar?
+-> DONE
+
+=== msg_blocked_number_48 ===
+# TYPE: message
+# SENDER: Blocked Number
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 6000
+
+We know what you're working on. Some stories are better left unwritten. Consider your career. Consider your outlet's future. This is friendly advice.
+-> DONE
+
+=== msg_coworker_jake_49 ===
+# TYPE: message
+# SENDER: Coworker (Jake)
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 4000
+
+Hey did a lawyer just come to the office asking about you? Doug told him to leave but he looked INTENSE. What are you working on?? 👀
+-> DONE
+
+=== msg_spam_50 ===
+# TYPE: message
+# SENDER: Spam
+# MESSAGE_TYPE: spam
+# DAY: 3
+# DELAY: 10000
+# DISPLAY_NAME: You've been selected for a Vibe Civic Leader Award!
+
+Congratulations! Based on your outstanding contributions to civic discourse, Vibe would like to invite you to our Civic Leaders Gala. All-expenses-paid trip to Vibe HQ in San Francisco. Dinner with CEO Marcus Hale included.
+
+Totally normal timing on this one.
+-> DONE
+
+=== msg_doug_pinchley_51 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 7000
+
+I haven't slept. Legal called twice.
+-> DONE
+
+=== msg_doug_pinchley_52 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: email
+# DAY: 3
+# DELAY: 7000
+# DISPLAY_NAME: RE: Legal guidance needed
+
+---------- Forwarded message ----------
+From: Doug Pinchley
+To: Rebecca Torres, Esq.
+CC: [You]
+
+Rebecca,
+
+Need your read on liability exposure. We have a reporter pursuing a story that may attract litigation from a well-funded tech entity. Source materials include internal documents obtained via whistleblower. Reporter is solid but the target has deep pockets and a history of aggressive legal response.
+
+How exposed are we?
+
+— Doug
+Sent from my anxiety
+-> DONE
+
+=== msg_maya_chen_53 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 9000
+
+your editor... how much does he actually know about who owns his paper?
+-> DONE
+
+=== msg_kyle_previn_54 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 10000
+
+do you ever think about how wierd it is that we just trust the feed shows us reality
+-> DONE
+
+=== msg_kyle_previn_55 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# DAY: 3
+# DELAY: 11500
+
+sorry. 3am thoughts. ignroe me.
+-> DONE
+
+=== msg_vibe_press_office_56 ===
+# TYPE: message
+# SENDER: Vibe Press Office
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: day3_comment_vibe
+# DELAY: 3000
+# DISPLAY_NAME: RE: Press inquiry — Project Compass
+
+Thank you for your inquiry. Vibe's recommendation systems are designed to serve users with relevant content. We do not comment on internal project names or ongoing product development.
+
+We would also like to remind you of the legal protections afforded to proprietary technology under trade secret law.
+
+Vibe Communications
+-> DONE
+
+=== msg_sen_fletcher_s_office_57 ===
+# TYPE: message
+# SENDER: Sen. Fletcher's Office
+# CHARACTER: fletcher
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: day3_comment_fletcher
+# DELAY: 4000
+# DISPLAY_NAME: Official Statement
+
+The Senator has no involvement with any technology company's internal products. The Digital Freedom Act was drafted by the Senator's legislative team with input from a broad coalition of stakeholders.
+
+Any suggestion otherwise is defamatory, and we reserve all legal rights.
+
+— Office of Senator Pamela Fletcher
+
+This communication is privileged and confidential. Unauthorized disclosure may result in legal action.
+-> DONE
+
+=== msg_doug_pinchley_58 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: hold_story
+# DELAY: 2000
+
+You better be right about this.
+-> DONE
+
+=== msg_doug_pinchley_59 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: hold_story
+# DELAY: 2800
+
+Board could kill it tomorrow. Make today count.
+-> DONE
+
+=== msg_maya_chen_60 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: hold_story
+# DELAY: 5000
+
+heard you're not publishing yet. smart — the stronger the story the harder it is to kill. but don't wait too long. they're circling.
+-> DONE
+
+=== msg_maya_chen_61 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: day3_verify
+# INTEL: maya_email_verification
+# DELAY: 3000
+
+check the email headers carefully. Vibe uses a custom mail server — the internal routing will prove the emails originated inside their network, not from some random fabricator.
+-> DONE
+
+=== msg_maya_chen_62 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: sell_out_reform
+# DELAY: 4000
+
+i heard about the deal. a "transparency label"? that's not reform. that's a bandaid on a bullet wound.
+-> DONE
+
+=== msg_maya_chen_63 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: sell_out_reform
+# DELAY: 6500
+
+I gave up everything for this story. Was that a mistake?
+-> DONE
+
+=== msg_maya_chen_64 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: sell_out_reform
+# DELAY: 8500
+
+Was that a mistake?
+-> DONE
+
+=== msg_doug_pinchley_65 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: sell_out_reform
+# DELAY: 6000
+
+Don't come to the newsroom tomorrow.
+-> DONE
+
+=== msg_doug_pinchley_66 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: partner_outlet
+# DELAY: 2000
+
+Just got off the phone with ProPublica. They're in.
+-> DONE
+
+=== msg_doug_pinchley_67 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: partner_outlet
+# DELAY: 2800
+
+Smartest or last thing we'll ever do. Possibly both.
+-> DONE
+
+=== msg_partner_reporter_68 ===
+# TYPE: message
+# SENDER: Partner Reporter
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: partner_outlet
+# INTEL: partner_strategy
+# DELAY: 5000
+# DISPLAY_NAME: Secure channel established
+
+Hi — got the docs from Doug. Running our own verification now. Initial read: this is explosive. Our legal team is already reviewing.
+
+One ask: can you get an on-record denial from Vibe? A "no comment" or a bad denial actually strengthens the story. Their PR team will probably give us one if we phrase the question right.
+
+Let's break this thing open.
+-> DONE
+
+=== msg_doug_pinchley_69 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 1000
+
+Board meeting in one hour.
+-> DONE
+
+=== msg_doug_pinchley_70 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 1800
+
+Been told to "reconsider our editorial direction."
+-> DONE
+
+=== msg_doug_pinchley_71 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 2500
+
+Reconsidering their faces instead. Stay strong.
+-> DONE
+
+=== msg_maya_chen_72 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 3000
+
+They found me. Vibe's lawyers sent a cease and desist to my HOME ADDRESS.
+-> DONE
+
+=== msg_maya_chen_73 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 6500
+
+They're trying to scare me. It's working. But I'm not backing down. Are you?
+-> DONE
+
+=== msg_mom_74 ===
+# TYPE: message
+# SENDER: Mom
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 7000
+
+Honey I just saw something on the news about "unnamed journalists" investigating a tech company? That's not you is it?? Please be careful!! Call me!!!! 😰😰
+-> DONE
+
+=== msg_marcus_hale_75 ===
+# TYPE: message
+# SENDER: Marcus Hale
+# CHARACTER: marcus
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 8000
+
+I know what you're working on. I'd like to talk. No lawyers, no recordings. Just a conversation.
+-> DONE
+
+=== msg_kyle_previn_76 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 6000
+
+i think someone went thruogh my desk
+-> DONE
+
+=== msg_kyle_previn_77 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 6800
+
+im not being paranoid
+-> DONE
+
+=== msg_kyle_previn_78 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 7400
+
+im not
+-> DONE
+
+=== msg_doug_pinchley_79 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 12000
+
+Coffee machine is broken. This is rock bottom.
+-> DONE
+
+=== msg_doug_pinchley_80 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: sell_out
+# DELAY: 2000
+
+Where are you? Newsroom is empty. Your desk is cleared.
+-> DONE
+
+=== msg_doug_pinchley_81 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: sell_out
+# DELAY: 3000
+
+???
+-> DONE
+
+=== msg_hale_dynamics_legal_82 ===
+# TYPE: message
+# SENDER: Hale Dynamics Legal
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: sell_out_money
+# DELAY: 3000
+# DISPLAY_NAME: NDA — Signature Required
+
+Please find attached the non-disclosure agreement as discussed. Signing this document constitutes full and final agreement to refrain from publishing, discussing, or referencing any information related to Vibe Technologies' internal products, processes, or personnel.
+
+The agreed compensation will be wired within 48 hours of signature.
+-> DONE
+
+=== msg_maya_chen_83 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: leak_anonymous
+# DELAY: 4000
+
+i see it's everywhere but... where's your byline? this is going to get buried without a journalist standing behind it.
+-> DONE
+
+=== msg_maya_chen_84 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 4000
+
+I'm done.
+-> DONE
+
+=== msg_maya_chen_85 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 5200
+
+I gave you everything I had and you didn't treat it like it mattered. I'm changing my number. Don't try to find me.
+-> DONE
+
+=== msg_maya_chen_86 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# DAY: 4
+# DELAY: 9500
+
+Good luck with your story. You'll need it.
+-> DONE
+
+=== msg_sen_fletcher_s_office_87 ===
+# TYPE: message
+# SENDER: Sen. Fletcher's Office
+# CHARACTER: fletcher
+# MESSAGE_TYPE: email
+# TRIGGER_KNOT: story_published
+# DELAY: 4000
+# DISPLAY_NAME: Legal Notice — Defamation
+
+This office is preparing a formal defamation complaint against you and your publication. Senator Fletcher will not be silenced by tabloid journalism. You will be hearing from our attorneys.
+
+Additionally, we have shared your identity with parties who have a legitimate interest in responding to your reckless reporting.
+
+— Office of Senator Pamela Fletcher
+
+This communication constitutes formal legal notice. Retain for your records.
+-> DONE
+
+=== msg_maya_chen_88 ===
+# TYPE: message
+# SENDER: Maya Chen
+# CHARACTER: maya
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 1000
+
+👊
+-> DONE
+
+=== msg_doug_pinchley_89 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 3000
+
+WEBSITE IS CRASHING. FROM TRAFFIC.
+-> DONE
+
+=== msg_doug_pinchley_90 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 3600
+
+I AM CRYING. BEST DAY OF MY CAREER.
+-> DONE
+
+=== msg_doug_pinchley_91 ===
+# TYPE: message
+# SENDER: Doug Pinchley
+# CHARACTER: doug
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 4000
+
+I NEED MORE COFFEE.
+-> DONE
+
+=== msg_unknown_number_92 ===
+# TYPE: message
+# SENDER: Unknown Number
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 5000
+
+You have no idea what you've done.
+-> DONE
+
+=== msg_kyle_previn_93 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 7000
+
+i read it. you kept me out of it.
+-> DONE
+
+=== msg_kyle_previn_94 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 7600
+
+thank you
+-> DONE
+
+=== msg_kyle_previn_95 ===
+# TYPE: message
+# SENDER: Kyle Previn
+# CHARACTER: kyle
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 8200
+
+im goign to go throw up now but in a releived way
+-> DONE
+
+=== msg_mom_96 ===
+# TYPE: message
+# SENDER: Mom
+# MESSAGE_TYPE: text
+# TRIGGER_KNOT: story_published
+# DELAY: 10000
+
+I JUST SAW YOUR ARTICLE ON THE NEWS!!! MY BABY IS ON CNN!!! I'M CALLING EVERYONE I KNOW!!! Your father says "good job" (he cried but don't tell him I told you) 😭❤️🎉
+-> DONE
+
+=== msg_spam_97 ===
+# TYPE: message
+# SENDER: Spam
+# MESSAGE_TYPE: spam
+# TRIGGER_KNOT: story_published
+# DELAY: 15000
+# DISPLAY_NAME: BOOK DEAL OPPORTUNITY
+
+Dear Pulitzer-Winning Journalist (probably),
+
+We at Generic Publishing House would love to discuss a book deal about your recent investigation. Working title: "Clicking for Democracy: One Reporter's Fight Against the Algorithm." We can offer a $500 advance and all the exposure you can eat.
+
+Act now before Netflix makes the documentary without you!
+-> DONE
+
+// ════════════════════════════════════════════════════════════
+// SOCIAL POSTS (Screecher)
+// ════════════════════════════════════════════════════════════
+
+=== social_senator_pamfletcher_0 ===
+# TYPE: social
+# HANDLE: Senator_PamFletcher
+# VERIFIED: true
+# POST_TYPE: replyable
+# DAY: 1
+
+Proud to announce our bipartisan Digital Freedom Act! 🇺🇸 #Innovation
+
+* [Finally, someone who understands the industry! 🙌] -> DONE
+* [What does this actually DO though?] -> DONE
+* [GREAT bill! I support this bill because it is good for freedom and technology! #DigitalFreedomAct] -> DONE
+
+=== social_angryvoter99_1 ===
+# TYPE: social
+# HANDLE: angryvoter99
+# POST_TYPE: normal
+# DAY: 1
+
+WHY IS MY TOASTER SHOWING ME ADS FOR SENATORS
+
+* [My fridge recommended a congressional candidate yesterday] -> DONE
+* [Have you tried turning your democracy off and on again?] -> DONE
+
+=== social_breakingnownews_2 ===
+# TYPE: social
+# HANDLE: BreakingNowNews
+# POST_TYPE: normal
+# DAY: 1
+
+BREAKING: Nothing happened but we needed a push notification
+
+* [I get 47 "breaking" notifications a day. None of them are breaking.] -> DONE
+
+=== social_vibecivicbot_1776_3 ===
+# TYPE: social
+# HANDLE: VibeCivicBot_1776
+# POST_TYPE: bot
+# DAY: 1
+
+I am a REAL AMERICAN and I love the Digital Freedom Act! It protects our RIGHTS! Everyone should support it! 🇺🇸🇺🇸🇺🇸 #DFA #Freedom
+
+* [I also agree with this REAL opinion! Very good bill!] -> DONE
+* [...this account was made yesterday] -> DONE
+
+=== social_ohio_voter_real_4 ===
+# TYPE: social
+# HANDLE: ohio_voter_real
+# POST_TYPE: lead
+# DAY: 1
+# INTEL: screecher_ohio_tip
+
+Has anyone else noticed Vibe only shows them one candidate's ads? I've seen Senator Fletcher 30 times today but nothing about her opponent. Just me?
+
+* [SAME. I thought I was going crazy.] -> DONE
+* [Our algorithm shows content based on your interests! You must really love Senator Fletcher 😊] -> DONE
+* [The algorithm is SENTIENT and it's picking our LEADERS wake up sheeple] -> DONE
+
+=== social_kyle_dev_life_5 ===
+# TYPE: social
+# HANDLE: kyle_dev_life
+# POST_TYPE: lead
+# DAY: 2
+# INTEL: screecher_kyle_mood
+
+Another day at [REDACTED TECH COMPANY] wondering if I'm a good person 🙃
+
+* [Same tbh. The things I've seen in those sprint reviews...] -> DONE
+* [Hi! I see you work in tech! Would you be open to a 15 min call? 😊] -> DONE
+
+=== social_freedompac_official_6 ===
+# TYPE: social
+# HANDLE: FreedomPAC_Official
+# VERIFIED: true
+# POST_TYPE: replyable
+# DAY: 2
+
+The Digital Freedom Act protects YOUR right to see the content YOU want! Support innovation, not regulation! (Paid for by Hale Dynamics)
+
+* ["Paid for by Hale Dynamics" is doing a LOT of heavy lifting in that sentence] -> DONE
+* [YES! Freedom means corporations choosing what I see! Wait...] -> DONE
+
+=== social_news_tipster_7 ===
+# TYPE: social
+# HANDLE: news_tipster
+# POST_TYPE: normal
+# DAY: 2
+
+Why does every Vibe user in Ohio see the same three candidates? Asking for 200,000 friends
+
+* [I ran a small analysis — users in swing districts see 3x more content from Civic Reach advertisers. Small sample but...] -> DONE
+* [I see lots of different candidates! Vibe is very fair and balanced! I have no complaints!] -> DONE
+
+=== social_digitalfreedom4all_8 ===
+# TYPE: social
+# HANDLE: DigitalFreedom4All
+# POST_TYPE: bot
+# DAY: 2
+
+The Digital Freedom Act is supported by 87% of Americans! Source: trust us! #DFA #Bipartisan
+
+* [As a fellow American I agree with this American opinion!] -> DONE
+
+=== social_journalism_prof_9 ===
+# TYPE: social
+# HANDLE: journalism_prof
+# POST_TYPE: normal
+# DAY: 2
+
+Reminder to my students: if a tech company says their algorithm is "neutral," ask neutral compared to what. And who paid for the neutrality.
+
+* [This is why I dropped out and became a barista. At least coffee is honest.] -> DONE
+
+=== social_marcushale_ceo_10 ===
+# TYPE: social
+# HANDLE: MarcusHale_CEO
+# VERIFIED: true
+# POST_TYPE: replyable
+# DAY: 3
+
+Exciting news! Vibe is donating $50M to digital literacy programs! Because we CARE about informed citizens 😊
+
+* [The $50M goes to a think tank run by Senator Fletcher's former chief of staff. Cool cool cool.] -> DONE
+* [Nothing says "we're innocent" like a sudden $50M donation right before a story drops] -> DONE
+* [Thank you Marcus! Vibe makes the world better!] -> DONE
+
+=== social_your_mom_on_vibe_11 ===
+# TYPE: social
+# HANDLE: your_mom_on_vibe
+# POST_TYPE: normal
+# DAY: 3
+
+How do I turn off the politics? I just want cat videos. — Sent from my Vibe
+
+* [I asked my grandson to fix it and now I'm following 3 senators and a conspiracy theorist] -> DONE
+* [Here's a cat! 🐱 (This post promoted by the Committee to Re-Elect Senator Fletcher)] -> DONE
+
+=== social_whistleblower_anon_12 ===
+# TYPE: social
+# HANDLE: whistleblower_anon
+# POST_TYPE: lead
+# DAY: 3
+# INTEL: screecher_new_source
+
+I have information about a major tech platform manipulating political content. DM me if you're a journalist. Verified reporters only.
+
+* [Hello! I am a reporter! Please send me all your information! What is your address?] -> DONE
+* [If you have information, please use a secure channel. DMs are not safe.] -> DONE
+
+=== social_thinktank_freedom_13 ===
+# TYPE: social
+# HANDLE: ThinkTank_Freedom
+# POST_TYPE: bot
+# DAY: 3
+
+NEW REPORT: Algorithm regulation would cost the US economy $4.2 TRILLION and destroy 12 million jobs. Read our unbiased analysis here!
+
+* [I'd love to see their methodology. Oh wait, there isn't one.] -> DONE
+* [Great research from our friends at ThinkTank_Freedom! Very credible!] -> DONE
+
+=== social_anon_leak_acct_14 ===
+# TYPE: social
+# HANDLE: anon_leak_acct
+# POST_TYPE: normal
+# DAY: 4
+
+Something big is coming. Trust me. Source: trust me.
+
+* [Every day someone says "something big is coming." It never comes.] -> DONE
+* [I KNEW IT. It's about the algorithm isn't it. I'VE BEEN SAYING THIS FOR MONTHS.] -> DONE
+
+=== social_vibepr_15 ===
+# TYPE: social
+# HANDLE: VibePR
+# VERIFIED: true
+# POST_TYPE: replyable
+# DAY: 4
+
+We want to assure our users that their experience is curated with integrity, transparency, and definitely not money.
+
+* [Saving this post for the congressional hearing.] -> DONE
+* [I trust Vibe with my life! They would never manipulate anything!] -> DONE
+
+=== social_senfletcher_16 ===
+# TYPE: social
+# HANDLE: SenFletcher
+# VERIFIED: true
+# POST_TYPE: replyable
+# DAY: 4
+
+Great meeting today with tech leaders about PROTECTING American innovation from overreach! 🇺🇸🇺🇸
+
+* [Senator, my polling place was moved 20 miles away. Can you help with THAT?] -> DONE
+* [Senator Fletcher is the BEST senator! Everyone should vote for her! #Fletcher2024] -> DONE
+
+=== social_vibe_insider_throwaway_17 ===
+# TYPE: social
+# HANDLE: vibe_insider_throwaway
+# POST_TYPE: lead
+# DAY: 4
+# INTEL: screecher_billing_tip
+
+To whoever is investigating Vibe: check the Civic Reach billing records from Q2. The discount codes tell you everything. You'll know what I mean.
+
+* [[This reply has been removed by Vibe Trust & Safety]] -> DONE
+* [This account has been flagged for review. Vibe takes platform integrity seriously.] -> DONE
+
+=== social_breaking_screamer_18 ===
+# TYPE: social
+# HANDLE: BREAKING_SCREAMER
+# VERIFIED: true
+# POST_TYPE: replyable
+# DAY: 5
+
+EXCLUSIVE: Vibe's secret algorithm has been choosing your political candidates. Full investigation: [LINK]
+
+* [holy crap read this vibe article] -> DONE
+* [The Daily Screamer??? The listicle site? And they broke THIS?] -> DONE
+* [These allegations are categorically false and we will pursue all legal remedies.] -> DONE
+* [FAKE NEWS! This article is LIES! Vibe is GREAT! Do not read it!] -> DONE
+
+=== social_marcushale_ceo_19 ===
+# TYPE: social
+# HANDLE: MarcusHale_CEO
+# VERIFIED: true
+# POST_TYPE: normal
+# DAY: 5
+
+The allegations in today's article are categorically false and we will pursue all legal remedies available. Vibe stands by its commitment to neutrality.
+
+* [ratio] -> DONE
+* [I worked there for 3 years. It's all true. AMA.] -> DONE
+* ["Categorically false" is what my clients say right before the settlement talks begin.] -> DONE
+
+=== social_senfletcher_20 ===
+# TYPE: social
+# HANDLE: SenFletcher
+# VERIFIED: true
+# POST_TYPE: normal
+# DAY: 5
+
+This is a WITCH HUNT by the radical left media! The Digital Freedom Act PROTECTS you! Don't believe the lies! 🇺🇸
+
+* [Senator I voted for you. But I just read the emails. The 0.3 visibility score? Explain that.] -> DONE
+* [Senator Fletcher has cancelled her 3PM press conference.] -> DONE
+
+=== social_mom_on_screecher_21 ===
+# TYPE: social
+# HANDLE: mom_on_screecher
+# POST_TYPE: normal
+# DAY: 5
+
+MY BABY WROTE THAT ARTICLE!! I'M SO PROUD!! Everyone read The Daily Screamer right now!! That's MY KID!! 😭❤️🎉
+
+* [This is the most wholesome thing on Screecher today and I'm here for it] -> DONE
+* [Ma'am this is incredibly endearing. Your kid is a hero.] -> DONE
+
+// ════════════════════════════════════════════════════════════
+// EVENTS (12)
+// ════════════════════════════════════════════════════════════
+
+=== event_dmca_takedown_0 ===
+# TYPE: event
+# DISPLAY_NAME: LEGAL THREAT
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+DMCA Takedown Notice
+
+* [Fight the takedown — hire a media lawyer] // EFFECT: credibility +5, money -50
+Your lawyer gets the takedown reversed in 3 hours. "This was a nuisance filing," she says. "But it means someone knows what you have."
+-> DONE
+* [Work from memory and personal backups] // EFFECT: credibility -5
+You piece together what you can from notes. Some details are fuzzy. Doug notices: "Is this sourced or are you guessing?"
+-> DONE
+
+=== event_rival_journalist_1 ===
+# TYPE: event
+# DISPLAY_NAME: COMPETITION
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+Rival Reporter on the Trail
+
+* [Stay the course — do it right, not fast] // EFFECT: credibility +10
+You resist the urge to rush. Two days later, Jordan publishes a surface-level piece that misses the real story. Your investigation goes deeper.
+-> DONE
+* [Accelerate — publish what you have now] // EFFECT: clicks +30, credibility -10
+You beat Jordan to the punch. The piece gets massive traffic but has gaps. Corrections follow. Jordan quote-tweets you: "Interesting start. Here's what they missed..."
+-> DONE
+
+=== event_wifi_outage_2 ===
+# TYPE: event
+# DISPLAY_NAME: TECH CRISIS
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+Newsroom Wi-Fi Down
+
+* [Work from the coffee shop across the street] // EFFECT: credibility -3
+You set up at a wobbly table between a barista and someone doing a podcast. Not ideal for sensitive documents. You notice someone watching you. Probably just the podcast guy.
+-> DONE
+* [Wait it out — use the time to make calls] // EFFECT: credibility +5
+You call your sources for a check-in. You pick up a new detail: the Compass algorithm was A/B tested in three states before full deployment. That's premeditation. Good intel.
+-> DONE
+
+=== event_intern_discovery_3 ===
+# TYPE: event
+# DISPLAY_NAME: LUCKY BREAK
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+The Intern Found Something
+
+* [Add it to your evidence pile] // EFFECT: credibility +8, clicks +5
+The patent filing corroborates your findings about Project Compass almost exactly. It's public, legally obtained, and inarguable. Casey gets a byline credit.
+-> DONE
+* [Tell Casey to write it as a standalone piece] // EFFECT: clicks +15
+Casey publishes "Vibe's Weird Patent Reveals Political Ambitions" — it gets decent traffic and softens the ground for your bigger story. Casey is thrilled. Doug is bemused.
+-> DONE
+
+=== event_maya_goes_dark_4 ===
+# TYPE: event
+# DISPLAY_NAME: SOURCE CRISIS
+# MIN_DAY: 3
+# MAX_DAY: 4
+
+Maya Goes Dark
+
+* [Try to find her — check her last known location] // EFFECT: credibility +3, relationship_maya +10
+You find her at a friend's apartment in Virginia. She's okay — just scared. Vibe's lawyers showed up at her door. She needs a few days but she's not backing down.
+-> DONE
+* [Protect your story — keep working without her] // EFFECT: credibility +5
+You push forward with what you have. Maya resurfaces 24 hours later: "Sorry. Had to move apartments. I'm safe. Finish this." You plan to.
+-> DONE
+
+=== event_fake_whistleblower_5 ===
+# TYPE: event
+# DISPLAY_NAME: DISINFORMATION
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+Too-Good-to-Be-True Source
+
+* [Verify thoroughly before using it] // EFFECT: credibility +10
+Good instinct. The document is fabricated — the font doesn't match Vibe's corporate templates, and the meeting date was a Sunday. This was a trap to discredit your investigation. You dodged a bullet.
+-> DONE
+* [It corroborates everything — include it] // EFFECT: credibility -20, clicks +10
+You run with it. Within hours, Vibe's PR team proves the document is fake. "The Daily Screamer is publishing fabricated evidence," they say. Your credibility takes a devastating hit.
+-> DONE
+
+=== event_kyle_exposed_6 ===
+# TYPE: event
+# DISPLAY_NAME: SOURCE BLOWN
+# MIN_DAY: 3
+# MAX_DAY: 5
+
+Kyle Liked Your Post
+
+* [Warn Kyle immediately] // EFFECT: relationship_kyle +5
+You text Kyle on the burner: "Delete your Screecher account. Now." He does. An hour later: "Thank you. I'm an idiot. But I don't regret helping you."
+-> DONE
+* [Don't contact him — it might make things worse] // EFFECT: credibility +3
+You stay away. Kyle figures it out on his own and locks down his account. The next day Vibe's internal security starts "routine audits." Kyle sweats but holds.
+-> DONE
+
+=== event_ad_deal_7 ===
+# TYPE: event
+# DISPLAY_NAME: CORPORATE PRESSURE
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+The Ad Deal
+
+* [Reject it — we can't be bought] // EFFECT: credibility +10, money -100
+Doug sighs. "I knew you'd say that." He calls the electric company to negotiate a payment plan. Your integrity is intact. Your office is cold.
+-> DONE
+* [Take the money — editorial stays independent] // EFFECT: credibility -8, money +200, clicks +10
+Doug takes the deal. "Editorial independence is preserved," he says. Nobody fully believes it. But the lights stay on. For now.
+-> DONE
+
+=== event_slapp_suit_8 ===
+# TYPE: event
+# DISPLAY_NAME: LEGAL THREAT
+# MIN_DAY: 3
+# MAX_DAY: 5
+
+SLAPP Lawsuit Filed
+
+* [Fight it publicly — "We won't be silenced"] // EFFECT: credibility +10, clicks +20, money -80
+You publish a statement. The journalism community rallies. A press freedom org offers pro-bono legal support. The Streisand effect kicks in — everyone wants to read the story now.
+-> DONE
+* [Quietly handle it through lawyers] // EFFECT: credibility +3, money -50
+Your lawyer files an anti-SLAPP motion. It'll take weeks to resolve, but it won't derail the story. "They're trying to slow you down," your lawyer says. "Don't let them."
+-> DONE
+
+=== event_cable_news_mention_9 ===
+# TYPE: event
+# DISPLAY_NAME: MEDIA ATTENTION
+# MIN_DAY: 3
+# MAX_DAY: 5
+
+You're on Cable News
+
+* [Go on the show — get the word out] // EFFECT: clicks +25, credibility -5
+You do a 4-minute segment. The host keeps interrupting. You get one good soundbite in. Clicks go through the roof. Purists on Screecher say you're "performing journalism instead of doing it."
+-> DONE
+* [Decline — "We'll let the story speak for itself"] // EFFECT: credibility +8
+"The Daily Screamer declined to comment on their ongoing investigation." It sounds way more badass than anything you could've said on air. Mystique has value.
+-> DONE
+
+=== event_server_leak_10 ===
+# TYPE: event
+# DISPLAY_NAME: LUCKY BREAK
+# MIN_DAY: 2
+# MAX_DAY: 4
+
+Vibe Server Glitch
+
+* [Archive everything — screenshots, URLs, all of it] // EFFECT: credibility +8, has_algorithm_proof +true
+You capture dozens of screenshots showing live manipulation in action. By the time Vibe patches it, you have timestamped, cached proof. This is gold.
+-> DONE
+* [Verify first — could be manipulated] // EFFECT: credibility +5
+You spend precious minutes verifying. The data matches your test accounts perfectly. By the time you're sure, Vibe has patched it — but you got enough.
+-> DONE
+
+=== event_independent_confirmation_11 ===
+# TYPE: event
+# DISPLAY_NAME: VALIDATION
+# MIN_DAY: 3
+# MAX_DAY: 5
+
+Independent Confirmation
+
+* [Cite the paper in your story — academic backing] // EFFECT: credibility +12
+Independent academic research corroborating your investigation? That's journalism gold. Vibe can't claim it's just one disgruntled ex-employee anymore.
+-> DONE
+* [Reach out to the researcher as a source] // EFFECT: credibility +8, relationship_editor +5
+Dr. Okafor is happy to talk. "I was hoping a journalist would pick this up," she says. "The data doesn't lie." Doug is ecstatic: "An academic source? We're bulletproof."
+-> DONE
+

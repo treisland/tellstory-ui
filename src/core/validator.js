@@ -134,8 +134,27 @@
     });
 
     // --- 4. Orphan knots (nothing diverts to them, except start) ---
+    // Game data types (message, social, event, document, evidence) are data-only
+    // knots read by plugins — they are intentionally unconnected.
+    var DATA_KNOT_TYPES = { message: 1, social: 1, event: 1, document: 1, evidence: 1 };
+
+    function isDataKnot(knotName) {
+      var k = knots[knotName];
+      if (!k) return false;
+      if (DATA_KNOT_TYPES[k.type]) return true;
+      // Also check tags for explicit # TYPE: tag
+      var tags = k.tags || [];
+      for (var t = 0; t < tags.length; t++) {
+        var m = tags[t].match(/^TYPE:\s*(\w+)/i);
+        if (m && DATA_KNOT_TYPES[m[1].toLowerCase()]) return true;
+      }
+      return false;
+    }
+
     knotNames.forEach(function (name) {
       if (name === startKnot) return;
+      if (name === 'DONE') return;
+      if (isDataKnot(name)) return;
       var incoming = incomingEdges[name] || [];
       if (incoming.length === 0) {
         warnings.push({
@@ -260,6 +279,8 @@
 
     // --- 9. Unreachable knots (not already reported as orphans) ---
     unreachableKnots.forEach(function (name) {
+      if (name === 'DONE') return;
+      if (isDataKnot(name)) return;
       // Check if already reported as orphan to avoid noise
       var alreadyOrphan = warnings.some(function (w) {
         return w.type === 'orphan' && w.knot === name;

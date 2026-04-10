@@ -328,14 +328,38 @@
     }
     if (idx === -1) return false;
 
-    // If removing a zone, orphan its children (clear parentId)
+    // If removing a zone, recursively remove child zones and orphan non-zone children
     if (scene.widgets[idx].type === 'zone') {
-      for (var c = 0; c < scene.widgets.length; c++) {
-        if (scene.widgets[c].parentId === widgetId) {
-          scene.widgets[c].parentId = null;
-          scene.widgets[c].order = 0;
+      var childZoneIds = [];
+      // Collect all descendant zone ids (BFS)
+      var queue = [widgetId];
+      while (queue.length) {
+        var pid = queue.shift();
+        for (var c = 0; c < scene.widgets.length; c++) {
+          if (scene.widgets[c].parentId === pid) {
+            if (scene.widgets[c].type === 'zone') {
+              childZoneIds.push(scene.widgets[c].id);
+              queue.push(scene.widgets[c].id);
+            } else {
+              // Orphan non-zone children (promote to root)
+              scene.widgets[c].parentId = null;
+              scene.widgets[c].order = 0;
+            }
+          }
         }
       }
+      // Remove descendant zones (reverse to avoid index shifts)
+      for (var z = scene.widgets.length - 1; z >= 0; z--) {
+        if (childZoneIds.indexOf(scene.widgets[z].id) !== -1) {
+          scene.widgets.splice(z, 1);
+        }
+      }
+      // Re-find idx after possible splices above
+      idx = -1;
+      for (var j = 0; j < scene.widgets.length; j++) {
+        if (scene.widgets[j].id === widgetId) { idx = j; break; }
+      }
+      if (idx === -1) return false;
     }
 
     scene.widgets.splice(idx, 1);
