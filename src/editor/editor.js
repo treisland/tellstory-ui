@@ -4962,6 +4962,95 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
+    // ── Layout toggle buttons (toolbar) ──────────────────────
+    (function initLayoutToggles() {
+      var toggleLeft = document.getElementById('toggle-left');
+      var toggleRight = document.getElementById('toggle-right');
+      var toggleBottom = document.getElementById('toggle-bottom');
+
+      function getActiveLeftPanel() {
+        // Find the visible left panel based on current workspace
+        var dsLeft = document.getElementById('designer-left-panel');
+        var edLeft = document.getElementById('knot-panel');
+        var wrLeft = document.getElementById('ws-left');
+        if (dsLeft && dsLeft.style.display !== 'none') return dsLeft;
+        if (wrLeft && wrLeft.style.display !== 'none') return wrLeft;
+        return edLeft;
+      }
+
+      function getActiveRightPanel() {
+        var dsRight = document.getElementById('designer-right-panel');
+        var edRight = document.getElementById('right-panel');
+        if (dsRight && dsRight.style.display !== 'none') return dsRight;
+        return edRight;
+      }
+
+      function syncToggleState() {
+        var left = getActiveLeftPanel();
+        var right = getActiveRightPanel();
+        var bottom = document.getElementById('validation-panel');
+        if (toggleLeft) toggleLeft.classList.toggle('active', left && !left.classList.contains('collapsed'));
+        if (toggleRight) toggleRight.classList.toggle('active', right && !right.classList.contains('collapsed'));
+        if (toggleBottom) toggleBottom.classList.toggle('active', bottom && !bottom.classList.contains('collapsed'));
+      }
+
+      if (toggleLeft) {
+        toggleLeft.addEventListener('click', function () {
+          var panel = getActiveLeftPanel();
+          if (!panel) return;
+          panel.classList.toggle('collapsed');
+          syncToggleState();
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+        });
+      }
+
+      if (toggleRight) {
+        toggleRight.addEventListener('click', function () {
+          var panel = getActiveRightPanel();
+          if (!panel) return;
+          panel.classList.toggle('collapsed');
+          syncToggleState();
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) setTimeout(function () { graphCy.resize(); }, 250);
+        });
+      }
+
+      if (toggleBottom) {
+        toggleBottom.addEventListener('click', function () {
+          var panel = document.getElementById('validation-panel');
+          if (!panel) return;
+          panel.classList.toggle('collapsed');
+          document.body.classList.toggle('validation-open', !panel.classList.contains('collapsed'));
+          syncToggleState();
+        });
+      }
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', function (e) {
+        // Ctrl+B — toggle left panel
+        if (e.ctrlKey && !e.shiftKey && e.key === 'b') {
+          e.preventDefault();
+          if (toggleLeft) toggleLeft.click();
+        }
+        // Ctrl+Shift+B — toggle right panel
+        if (e.ctrlKey && e.shiftKey && e.key === 'B') {
+          e.preventDefault();
+          if (toggleRight) toggleRight.click();
+        }
+        // Ctrl+J — toggle bottom panel
+        if (e.ctrlKey && !e.shiftKey && e.key === 'j') {
+          e.preventDefault();
+          if (toggleBottom) toggleBottom.click();
+        }
+      });
+
+      // Sync state on workspace switches
+      TSCore.on('workspace:changed', syncToggleState);
+      // Initial sync
+      setTimeout(syncToggleState, 100);
+    })();
+
     // Panel resize handles
     (function initPanelResize() {
       var resizeLeft = document.getElementById('resize-left');

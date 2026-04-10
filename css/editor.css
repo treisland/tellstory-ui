@@ -914,6 +914,46 @@ textarea:focus-visible {
   flex: 1;
 }
 
+/* ── Layout Toggle Buttons ──────────────────────────────── */
+.toolbar-layout-toggles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 8px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+}
+
+.layout-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim, #5a6278);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+  padding: 0;
+}
+
+.layout-toggle:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.layout-toggle.active {
+  color: var(--accent, #4A90D9);
+}
+
+.layout-toggle.active:hover {
+  color: var(--accent-hover, #5ea0e9);
+  background: rgba(74, 144, 217, 0.1);
+}
+
 .toolbar-actions {
   display: flex;
   align-items: center;
