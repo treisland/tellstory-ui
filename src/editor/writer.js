@@ -10,6 +10,18 @@
   var state = window.TSCore.state;
   var escapeHtml = window.TSCore.escapeHtml;
 
+  // Return '#fff' or '#1a1a2e' based on background luminance
+  function contrastTextColor(hex) {
+    if (!hex || hex.charAt(0) !== '#') return '#fff';
+    var c = hex.replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var r = parseInt(c.substring(0, 2), 16);
+    var g = parseInt(c.substring(2, 4), 16);
+    var b = parseInt(c.substring(4, 6), 16);
+    var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.55 ? '#1a1a2e' : '#fff';
+  }
+
   // ── DOM refs ──────────────────────────────────────────────
   var _textarea = null;
   var _highlight = null;
@@ -478,13 +490,9 @@
     if (name === _activeKnot) cls += ' toc-active';
 
     var type = knot.type || 'plot';
-    var registry = TSCore.KNOT_TYPE_REGISTRY;
-    var typeInfo = null;
-    for (var t = 0; t < registry.length; t++) {
-      if (registry[t].id === type) { typeInfo = registry[t]; break; }
-    }
-    var typeColor = typeInfo ? typeInfo.color : '#888';
-    var typeLabel = typeInfo ? typeInfo.label : type;
+    var typeInfo = TSCore.KNOT_TYPE_REGISTRY[type];
+    var typeColor = typeInfo ? typeInfo.defaultColor : '#888';
+    var typeLabel = typeInfo ? typeInfo.displayName : type;
 
     // Display name
     var displayName = name;
@@ -512,7 +520,8 @@
     var html = '<li class="' + cls + '" data-knot="' + escapeHtml(name) + '">';
     html += statusDot;
     html += '<span class="toc-item-name">' + escapeHtml(displayName) + '</span>';
-    html += '<span class="toc-type-badge" style="background:' + typeColor + '">' + escapeHtml(typeLabel) + '</span>';
+    var textColor = contrastTextColor(typeColor);
+    html += '<span class="toc-type-badge" style="background:' + typeColor + ';color:' + textColor + '">' + escapeHtml(typeLabel) + '</span>';
     html += '<span class="toc-word-count">' + words + ' w</span>';
     html += '</li>';
     return html;
@@ -608,6 +617,87 @@
         if (window.storyGraph) window.storyGraph.centerOnKnot(knotName);
       }
     });
+
+    // Right-click context menu
+    var tocCtxMenu = document.getElementById('writer-toc-context-menu');
+    var _tocCtxKnot = null;
+
+    function hideTocContextMenu() {
+      if (tocCtxMenu) tocCtxMenu.hidden = true;
+      _tocCtxKnot = null;
+    }
+
+    _tocList.addEventListener('contextmenu', function (e) {
+      var item = e.target.closest('[data-knot]');
+      if (!item || !tocCtxMenu) return;
+      e.preventDefault();
+      e.stopPropagation();
+      _tocCtxKnot = item.getAttribute('data-knot');
+      tocCtxMenu.style.left = e.clientX + 'px';
+      tocCtxMenu.style.top = e.clientY + 'px';
+      tocCtxMenu.hidden = false;
+    });
+
+    document.addEventListener('click', function () { hideTocContextMenu(); });
+    document.addEventListener('contextmenu', function () { hideTocContextMenu(); });
+
+    // Send to Graph
+    var ctxSendGraph = document.getElementById('ctx-toc-send-graph');
+    if (ctxSendGraph) {
+      ctxSendGraph.addEventListener('click', function () {
+        var knot = _tocCtxKnot;
+        hideTocContextMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('editor');
+          TSCore.emit('knot:selected', { name: knot });
+          if (window.storyGraph) window.storyGraph.centerOnKnot(knot);
+        }
+      });
+    }
+
+    // Send to Designer
+    var ctxSendDesigner = document.getElementById('ctx-toc-send-designer');
+    if (ctxSendDesigner) {
+      ctxSendDesigner.addEventListener('click', function () {
+        var knot = _tocCtxKnot;
+        hideTocContextMenu();
+        if (knot && window.workspace) {
+          state.selectedKnot = knot;
+          window.workspace.switchTo('designer');
+          TSCore.emit('knot:selected', { name: knot });
+        }
+      });
+    }
+
+    // Rename
+    var ctxRename = document.getElementById('ctx-toc-rename');
+    if (ctxRename) {
+      ctxRename.addEventListener('click', function () {
+        var knot = _tocCtxKnot;
+        hideTocContextMenu();
+        if (knot && window.editor && window.editor.renameKnot) {
+          var newName = prompt('Rename "' + knot + '" to:', knot);
+          if (newName && newName !== knot) {
+            window.editor.renameKnot(knot, newName);
+          }
+        }
+      });
+    }
+
+    // Delete
+    var ctxDelete = document.getElementById('ctx-toc-delete');
+    if (ctxDelete) {
+      ctxDelete.addEventListener('click', function () {
+        var knot = _tocCtxKnot;
+        hideTocContextMenu();
+        if (knot && window.editor && window.editor.deleteKnot) {
+          if (confirm('Delete knot "' + knot + '"? This cannot be undone.')) {
+            window.editor.deleteKnot(knot);
+          }
+        }
+      });
+    }
 
     // Search filter
     if (_tocSearch) {

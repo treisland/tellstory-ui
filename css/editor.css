@@ -7806,6 +7806,16 @@ body.mode-fullscreen .ai-panel {
   flex-shrink: 0;
 }
 
+.toc-type-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  letter-spacing: 0.3px;
+}
+
 .toc-item-status {
   width: 6px;
   height: 6px;

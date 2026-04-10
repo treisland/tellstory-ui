@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=35">
+  <link rel="stylesheet" href="css/editor.css?v=36">
   <link rel="stylesheet" href="css/designer.css?v=15">
 </head>
 <body>
@@ -943,11 +943,21 @@
     </div>
   </div>
 
+  <!-- Writer TOC Context Menu -->
+  <div id="writer-toc-context-menu" class="context-menu" hidden>
+    <div class="context-menu-item" id="ctx-toc-send-graph">Send to Graph</div>
+    <div class="context-menu-item" id="ctx-toc-send-designer">Send to Designer</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item" id="ctx-toc-rename">Rename Knot...</div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-item context-menu-item--danger" id="ctx-toc-delete">Delete Knot</div>
+  </div>
+
   <!-- Designer Strip Context Menu -->
   <div id="ds-strip-context-menu" class="context-menu" hidden>
     <div class="context-menu-item" id="ctx-strip-edit-knot">Edit Scene...</div>
     <div class="context-menu-item" id="ctx-strip-rename-knot">Rename Scene...</div>
-    <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Editor</div>
+    <div class="context-menu-item" id="ctx-strip-send-to-editor">Send to Graph</div>
     <div class="context-menu-separator"></div>
     <div class="context-menu-item" id="ctx-strip-add-scene-after">Add Scene After</div>
     <div class="context-menu-item" id="ctx-strip-add-branch">Add Branch / Choice</div>
@@ -1299,7 +1309,7 @@
   <script src="src/firebase/firebase-save-menu.js?v=1"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
-  <script src="src/editor/writer.js?v=8"></script>
+  <script src="src/editor/writer.js?v=13"></script>
   <script src="src/editor/viewmodes.js?v=18"></script>
   <script src="src/editor/characters.js?v=19"></script>
   <script src="src/editor/conditions.js?v=18"></script>
