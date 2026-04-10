@@ -1,0 +1,109 @@
+site_name: TellStory Documentation
+site_description: User guide for TellStory — the visual interactive fiction editor
+site_url: https://docs.tellstory.app
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  font:
+    text: Inter
+    code: Fira Code
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.tabs.link
+    - content.code.copy
+    - content.code.annotate
+  icon:
+    logo: material/book-open-variant
+    repo: fontawesome/brands/github
+
+copyright: Copyright &copy; 2026 Island Gaming Company LLC
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/techtimefly/tellstory-ui
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.mark
+  - pymdownx.keys
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - attr_list
+  - md_in_html
+  - def_list
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+  - minify:
+      minify_html: true
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Quick Start: getting-started/quick-start.md
+    - Interface Overview: getting-started/interface-overview.md
+  - Writing Stories:
+    - Knots & Choices: writing/knots-and-choices.md
+    - Chapters: writing/chapters.md
+    - Characters: writing/characters.md
+    - Conditions & Events: writing/conditions-and-events.md
+    - Story Patterns: writing/patterns.md
+  - Scene Designer:
+    - Scenes & Canvas: designer/scenes.md
+    - Widgets: designer/widgets.md
+    - Zones & Layouts: designer/zones.md
+    - Style Presets: designer/style-presets.md
+    - Design Ideas: designer/design-ideas.md
+    - Director: designer/director.md
+  - Playback:
+    - Story Mode: playback/story-mode.md
+    - Game Mode: playback/game-mode.md
+  - Exporting:
+    - Export Formats: export/formats.md
+    - HTML Game Export: export/html-game.md
+    - Embedding: export/embedding.md
+  - Assets:
+    - Importing Assets: assets/importing.md
+    - Cloud Sync: assets/cloud-sync.md
+  - AI Assistant:
+    - Setup: ai/setup.md
+    - Commands: ai/commands.md
+  - License & Credits: license.md
