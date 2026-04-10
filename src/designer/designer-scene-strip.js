@@ -620,17 +620,14 @@
           state.selectedKnot = knot;
           window.workspace.switchTo('editor');
           TSCore.emit('knot:selected', { name: knot });
-          // Focus the knot in the graph
-          if (window.storyGraph) {
-            var cy = window.storyGraph.getCy();
-            if (cy) {
-              var node = cy.getElementById(knot);
-              if (node.length) {
-                cy.animate({ center: { eles: node }, zoom: cy.zoom() }, { duration: 300 });
-                node.select();
-              }
-            }
-          }
+          // Focus the knot in the graph after container resizes
+          setTimeout(function () {
+            var cy = window.storyGraph && window.storyGraph.getCy();
+            if (cy) cy.resize();
+            setTimeout(function () {
+              if (window.storyGraph) window.storyGraph.centerOnKnot(knot);
+            }, 100);
+          }, 200);
         }
       });
     }

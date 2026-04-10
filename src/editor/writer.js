@@ -614,7 +614,13 @@
       if (knotName && window.workspace) {
         state.selectedKnot = knotName;
         window.workspace.switchTo('editor');
-        if (window.storyGraph) window.storyGraph.centerOnKnot(knotName);
+        setTimeout(function () {
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) graphCy.resize();
+          setTimeout(function () {
+            if (window.storyGraph) window.storyGraph.centerOnKnot(knotName);
+          }, 100);
+        }, 200);
       }
     });
 
@@ -651,7 +657,13 @@
           state.selectedKnot = knot;
           window.workspace.switchTo('editor');
           TSCore.emit('knot:selected', { name: knot });
-          if (window.storyGraph) window.storyGraph.centerOnKnot(knot);
+          setTimeout(function () {
+            var graphCy = window.storyGraph && window.storyGraph.getCy();
+            if (graphCy) graphCy.resize();
+            setTimeout(function () {
+              if (window.storyGraph) window.storyGraph.centerOnKnot(knot);
+            }, 100);
+          }, 200);
         }
       });
     }
