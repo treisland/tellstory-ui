@@ -5024,6 +5024,53 @@ console.log('[TellStory] editor.js v4 loaded');
         });
       }
 
+      // ── Focus mode — collapse/restore all panels ──────────
+      var toggleFocus = document.getElementById('toggle-focus');
+      var _focusActive = false;
+      var _focusSavedState = null; // { left, right, bottom } — were they collapsed before focus?
+
+      if (toggleFocus) {
+        toggleFocus.addEventListener('click', function () {
+          var left = getActiveLeftPanel();
+          var right = getActiveRightPanel();
+          var bottom = document.getElementById('validation-panel');
+
+          if (!_focusActive) {
+            // Save current state before collapsing
+            _focusSavedState = {
+              left: left ? left.classList.contains('collapsed') : true,
+              right: right ? right.classList.contains('collapsed') : true,
+              bottom: bottom ? bottom.classList.contains('collapsed') : true
+            };
+            // Collapse all
+            if (left && !left.classList.contains('collapsed')) left.classList.add('collapsed');
+            if (right && !right.classList.contains('collapsed')) right.classList.add('collapsed');
+            if (bottom && !bottom.classList.contains('collapsed')) {
+              bottom.classList.add('collapsed');
+              document.body.classList.remove('validation-open');
+            }
+            _focusActive = true;
+          } else {
+            // Restore saved state
+            if (_focusSavedState) {
+              if (left && !_focusSavedState.left) left.classList.remove('collapsed');
+              if (right && !_focusSavedState.right) right.classList.remove('collapsed');
+              if (bottom && !_focusSavedState.bottom) {
+                bottom.classList.remove('collapsed');
+                document.body.classList.add('validation-open');
+              }
+            }
+            _focusActive = false;
+            _focusSavedState = null;
+          }
+
+          toggleFocus.classList.toggle('active', _focusActive);
+          syncToggleState();
+          var graphCy = window.storyGraph && window.storyGraph.getCy();
+          if (graphCy) setTimeout(function () { graphCy.resize(); }, 300);
+        });
+      }
+
       // Keyboard shortcuts
       document.addEventListener('keydown', function (e) {
         // Ctrl+B — toggle left panel
@@ -5041,10 +5088,20 @@ console.log('[TellStory] editor.js v4 loaded');
           e.preventDefault();
           if (toggleBottom) toggleBottom.click();
         }
+        // Ctrl+\ — focus mode
+        if (e.ctrlKey && e.key === '\\') {
+          e.preventDefault();
+          if (toggleFocus) toggleFocus.click();
+        }
       });
 
       // Sync state on workspace switches
-      TSCore.on('workspace:changed', syncToggleState);
+      TSCore.on('workspace:changed', function () {
+        _focusActive = false;
+        _focusSavedState = null;
+        if (toggleFocus) toggleFocus.classList.remove('active');
+        syncToggleState();
+      });
       // Initial sync
       setTimeout(syncToggleState, 100);
     })();
