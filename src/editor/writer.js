@@ -897,12 +897,14 @@
     var totalWords = pd.metadata.totalWords || 0;
     var knotCount = pd.metadata.totalKnots || 0;
     var lineCount = _textarea ? _textarea.value.split('\n').length : 0;
+    var readMins = totalWords > 0 ? Math.ceil(totalWords / 200) : 0;
 
     var parts = [
       totalWords.toLocaleString() + ' words',
+      readMins > 0 ? '~' + readMins + ' min read' : null,
       knotCount + ' knots',
       lineCount + ' lines'
-    ];
+    ].filter(Boolean);
 
     // Current knot word count
     if (_activeKnot && pd.knots && pd.knots[_activeKnot]) {

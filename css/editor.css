@@ -138,7 +138,7 @@ body.mode-zen #right-panel {
 }
 
 body.mode-zen #graph-container {
-  background: #111122;
+  background: var(--bg);
 }
 
 .zen-bar {
@@ -151,7 +151,7 @@ body.mode-zen #graph-container {
   align-items: center;
   gap: 10px;
   padding: 6px 16px;
-  background: rgba(22, 33, 62, 0.9);
+  background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-top: none;
   border-radius: 0 0 8px 8px;

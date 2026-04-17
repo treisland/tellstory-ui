@@ -773,7 +773,7 @@
     var sid = el.getAttribute('data-stream-id');
     if (sid) {
       streamingText[sid] = (streamingText[sid] || '') + textDelta;
-      // Throttled markdown render (every 80ms)
+      // Throttled markdown render (every 30ms for responsive feel)
       if (!streamingTimer[sid]) {
         streamingTimer[sid] = setTimeout(function () {
           streamingTimer[sid] = null;
@@ -782,7 +782,7 @@
             contentEl.innerHTML = window.aiMarkdown.render(streamingText[sid]);
           }
           scrollChatToBottom();
-        }, 80);
+        }, 30);
       }
     } else {
       // Fallback: plain text append
