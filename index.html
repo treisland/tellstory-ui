@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=36">
+  <link rel="stylesheet" href="css/editor.css?v=37">
   <link rel="stylesheet" href="css/designer.css?v=15">
 </head>
 <body>
@@ -157,6 +157,7 @@
       <div id="sync-status" class="sync-status sync-local" title="Local only">
         <span id="sync-dot" class="sync-dot"></span>
         <span id="sync-label" class="sync-label">Local</span>
+        <span id="sync-ago" class="sync-ago"></span>
       </div>
       <div id="auth-status" class="auth-status">
         <button class="btn btn-secondary btn-small" id="btn-login" title="Sign in">Sign In</button>
@@ -282,6 +283,15 @@
     <div id="ws-center" class="ws-panel-slot ws-center">
       <!-- Writer Center: Source Editor + Story Preview (bottom split) -->
       <div data-ws="writer" data-ws-slot="center" id="writer-container" class="writer-container" style="display:none">
+        <div id="writer-empty" class="empty-state">
+          <svg class="empty-state-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          <h2>No story loaded</h2>
+          <p>Load an .ink file or start a new story to begin writing.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="btn-writer-empty-load">Load .ink file</button>
+            <button class="btn btn-secondary" id="btn-writer-empty-new">New Story</button>
+          </div>
+        </div>
         <div class="writer-toolbar">
           <span class="writer-stats" id="writer-stats"></span>
           <div class="writer-toolbar-spacer"></div>
@@ -304,6 +314,7 @@
             <p>Rendering graph...</p>
           </div>
           <div id="graph-empty" class="empty-state">
+            <svg class="empty-state-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><line x1="7" y1="11.5" x2="17" y2="6.5"/><line x1="7" y1="12.5" x2="17" y2="17.5"/></svg>
             <h2>No story loaded</h2>
             <p>Load an .ink file or start a new story to begin editing.</p>
             <div class="empty-actions">
@@ -1082,6 +1093,19 @@
   </div>
 
   <!-- Keyboard Shortcuts Modal -->
+  <!-- Cmd+K Quick Open palette -->
+  <div id="quick-open" class="quick-open" hidden>
+    <div class="quick-open-backdrop"></div>
+    <div class="quick-open-dialog">
+      <div class="quick-open-search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="quick-open-input" class="quick-open-input" placeholder="Jump to knot..." autocomplete="off" spellcheck="false">
+        <span class="quick-open-hint">Esc to close</span>
+      </div>
+      <ul id="quick-open-list" class="quick-open-list"></ul>
+    </div>
+  </div>
+
   <div id="shortcuts-modal" class="node-editor-modal" hidden>
     <div class="node-editor-backdrop"></div>
     <div class="node-editor-dialog" style="max-width:440px">
@@ -1094,6 +1118,7 @@
           <tr><td class="shortcut-key">Ctrl/Cmd + Z</td><td>Undo</td></tr>
           <tr><td class="shortcut-key">Ctrl/Cmd + Y</td><td>Redo</td></tr>
           <tr><td class="shortcut-key">Ctrl/Cmd + Shift + Z</td><td>Redo (alternate)</td></tr>
+          <tr><td class="shortcut-key">Ctrl/Cmd + K</td><td>Quick jump to knot</td></tr>
           <tr><td class="shortcut-key">Escape</td><td>Close modal / preview</td></tr>
           <tr><td class="shortcut-key">?</td><td>Show this help</td></tr>
           <tr><td colspan="2" style="padding-top:12px;color:var(--text-muted);font-size:11px">GRAPH INTERACTIONS</td></tr>
@@ -1305,8 +1330,8 @@
   <script src="src/core/validator.js?v=20"></script>
   <script src="src/editor/graph.js?v=23"></script>
   <script src="src/editor/patterns.js?v=19"></script>
-  <script src="src/editor/editor.js?v=40"></script>
-  <script src="src/firebase/firebase-save-menu.js?v=1"></script>
+  <script src="src/editor/editor.js?v=41"></script>
+  <script src="src/firebase/firebase-save-menu.js?v=2"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
   <script src="src/editor/writer.js?v=15"></script>

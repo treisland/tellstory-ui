@@ -2141,6 +2141,130 @@ console.log('[TellStory] editor.js v4 loaded');
     renderStep();
   }
 
+  // --- Quick Open (Cmd+K) ---
+  var _quickOpenActive = -1; // index of keyboard-highlighted item
+
+  function openQuickOpen() {
+    if (!state.parsedData || !state.parsedData.knots) return;
+    var overlay = document.getElementById('quick-open');
+    var input = document.getElementById('quick-open-input');
+    if (!overlay || !input) return;
+    overlay.hidden = false;
+    input.value = '';
+    _quickOpenActive = -1;
+    renderQuickOpenList('');
+    setTimeout(function () { input.focus(); }, 30);
+  }
+
+  function closeQuickOpen() {
+    var overlay = document.getElementById('quick-open');
+    if (overlay) overlay.hidden = true;
+    _quickOpenActive = -1;
+  }
+
+  function renderQuickOpenList(query) {
+    var list = document.getElementById('quick-open-list');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!state.parsedData || !state.parsedData.knots) return;
+
+    var q = query.toLowerCase().trim();
+    var knots = Object.keys(state.parsedData.knots);
+    var filtered = q ? knots.filter(function (k) { return k.toLowerCase().indexOf(q) !== -1; }) : knots;
+    filtered = filtered.slice(0, 40);
+
+    if (!filtered.length) {
+      var empty = document.createElement('li');
+      empty.className = 'quick-open-empty';
+      empty.textContent = 'No knots match "' + query + '"';
+      list.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(function (knotName, idx) {
+      var knotData = state.parsedData.knots[knotName];
+      var type = (knotData && knotData.type) || 'plot';
+      var typeInfo = TSCore.KNOT_TYPE_REGISTRY[type] || {};
+      var color = typeInfo.defaultColor || '#888';
+
+      var li = document.createElement('li');
+      li.className = 'quick-open-item';
+      li.setAttribute('data-knot', knotName);
+      li.setAttribute('data-idx', idx);
+
+      var badge = document.createElement('span');
+      badge.className = 'quick-open-item-type';
+      badge.textContent = type;
+      badge.style.background = color + '22';
+      badge.style.color = color;
+      badge.style.border = '1px solid ' + color + '55';
+
+      var name = document.createElement('span');
+      name.className = 'quick-open-item-name';
+      name.textContent = knotName;
+
+      li.appendChild(badge);
+      li.appendChild(name);
+      li.addEventListener('click', function () {
+        closeQuickOpen();
+        selectKnot(knotName);
+      });
+      list.appendChild(li);
+    });
+  }
+
+  function initQuickOpen() {
+    var overlay = document.getElementById('quick-open');
+    var input = document.getElementById('quick-open-input');
+    if (!overlay || !input) return;
+
+    // Close on backdrop click
+    overlay.querySelector('.quick-open-backdrop').addEventListener('click', closeQuickOpen);
+
+    // Filter on input
+    input.addEventListener('input', function () {
+      _quickOpenActive = -1;
+      renderQuickOpenList(input.value);
+    });
+
+    // Keyboard navigation
+    input.addEventListener('keydown', function (e) {
+      var items = document.querySelectorAll('#quick-open-list .quick-open-item');
+      if (e.key === 'Escape') {
+        closeQuickOpen();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        _quickOpenActive = Math.min(_quickOpenActive + 1, items.length - 1);
+        updateQuickOpenHighlight(items);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        _quickOpenActive = Math.max(_quickOpenActive - 1, 0);
+        updateQuickOpenHighlight(items);
+      } else if (e.key === 'Enter') {
+        var active = _quickOpenActive >= 0 ? items[_quickOpenActive] : items[0];
+        if (active) {
+          closeQuickOpen();
+          selectKnot(active.getAttribute('data-knot'));
+        }
+      }
+    });
+
+    // Also close on Escape from document
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay && !overlay.hidden) {
+        closeQuickOpen();
+        e.stopPropagation();
+      }
+    });
+  }
+
+  function updateQuickOpenHighlight(items) {
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle('qo-active', i === _quickOpenActive);
+      if (i === _quickOpenActive) items[i].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   // --- Keyboard shortcuts modal ---
   function toggleShortcutsModal() {
     var modal = document.getElementById('shortcuts-modal');
@@ -2206,6 +2330,9 @@ console.log('[TellStory] editor.js v4 loaded');
         knotCount: (state.parsedData && state.parsedData.knots) ? Object.keys(state.parsedData.knots).length : 0
       };
       window.firebaseDB.autoSaveToCloud(state.fileName, state.rawSource, metadata);
+    } else if (window.firebaseSaveMenu && window.firebaseSaveMenu.setLocalSaved) {
+      // Local-only user: show "Saved locally · Xs ago" in sync indicator
+      window.firebaseSaveMenu.setLocalSaved(Date.now());
     }
   }
 
@@ -2431,6 +2558,7 @@ console.log('[TellStory] editor.js v4 loaded');
     bindMenuEvents();
     initGlossaryTooltips();
     initShortcutsModal();
+    initQuickOpen();
     initAddVariable();
     initSearchReplace();
     initVersionHistory();
@@ -2556,6 +2684,9 @@ console.log('[TellStory] editor.js v4 loaded');
     dom.btnEmptyLoad = document.getElementById('btn-empty-load');
     dom.btnEmptyNew = document.getElementById('btn-empty-new');
     dom.btnEmptyGame = document.getElementById('btn-empty-game');
+    dom.writerEmpty = document.getElementById('writer-empty');
+    dom.btnWriterEmptyLoad = document.getElementById('btn-writer-empty-load');
+    dom.btnWriterEmptyNew = document.getElementById('btn-writer-empty-new');
 
     // Inspector
     dom.inspectorEmpty = document.getElementById('inspector-empty');
@@ -2641,6 +2772,8 @@ console.log('[TellStory] editor.js v4 loaded');
     dom.btnEmptyLoad.addEventListener('click', function () { dom.fileInput.click(); });
     dom.btnEmptyNew.addEventListener('click', newStory);
     if (dom.btnEmptyGame) dom.btnEmptyGame.addEventListener('click', loadFromProject);
+    if (dom.btnWriterEmptyLoad) dom.btnWriterEmptyLoad.addEventListener('click', function () { dom.fileInput.click(); });
+    if (dom.btnWriterEmptyNew) dom.btnWriterEmptyNew.addEventListener('click', newStory);
 
     // Reset tips button
     var btnResetTips = document.getElementById('btn-reset-tips');
@@ -3270,8 +3403,9 @@ console.log('[TellStory] editor.js v4 loaded');
     renderCharacters();
     renderValidation();
 
-    // Hide empty state
+    // Hide empty states
     if (dom.graphEmpty) dom.graphEmpty.style.display = 'none';
+    if (dom.writerEmpty) dom.writerEmpty.style.display = 'none';
 
     setTimeout(function () { showContextTutorial('graph'); }, 1000);
 
@@ -4864,6 +4998,12 @@ console.log('[TellStory] editor.js v4 loaded');
       if ((e.ctrlKey || e.metaKey) && e.key === ',') {
         e.preventDefault();
         if (window.settingsManager) window.settingsManager.openModal('general');
+        return;
+      }
+      // Ctrl/Cmd+K — Quick open knot palette
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        openQuickOpen();
         return;
       }
       // Don't handle undo/redo when designer mode is active (designer-history handles it)

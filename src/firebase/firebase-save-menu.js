@@ -16,6 +16,46 @@
   // Driven by: autoSave() in editor.js (sets 'unsaved'),
   //            cloud:saving/cloud:saved/cloud:error events from firebase-db.js,
   //            auth:changed from firebase-auth.js
+  var _localSavedAt = null;
+  var _localSavedTimer = null;
+
+  function formatAgo(ts) {
+    var sec = Math.floor((Date.now() - ts) / 1000);
+    if (sec < 5)  return 'just now';
+    if (sec < 60) return sec + 's ago';
+    var min = Math.floor(sec / 60);
+    if (min < 60) return min + 'm ago';
+    return Math.floor(min / 60) + 'h ago';
+  }
+
+  function updateLocalSavedLabel() {
+    var label = document.getElementById('sync-label');
+    var agoEl = document.getElementById('sync-ago');
+    if (!label || !_localSavedAt) return;
+    label.textContent = 'Saved locally';
+    if (agoEl) agoEl.textContent = '· ' + formatAgo(_localSavedAt);
+  }
+
+  function setLocalSaved(ts) {
+    _localSavedAt = ts || Date.now();
+    var container = document.getElementById('sync-status');
+    var label = document.getElementById('sync-label');
+    if (!container || !label) return;
+    container.className = 'sync-status sync-local-saved';
+    updateLocalSavedLabel();
+    // Refresh "ago" text every 15s
+    if (_localSavedTimer) clearInterval(_localSavedTimer);
+    _localSavedTimer = setInterval(function () {
+      var current = container.className;
+      if (current.indexOf('sync-local-saved') === -1) {
+        clearInterval(_localSavedTimer);
+        _localSavedTimer = null;
+        return;
+      }
+      updateLocalSavedLabel();
+    }, 15000);
+  }
+
   function setSyncStatus(newStatus) {
     var container = document.getElementById('sync-status');
     var label = document.getElementById('sync-label');
@@ -29,6 +69,13 @@
     container.className = 'sync-status sync-' + newStatus;
     container.title = labels[newStatus] || newStatus;
     label.textContent = labels[newStatus] || newStatus;
+    // Clear local save timer when cloud takes over
+    if (_localSavedTimer && newStatus !== 'local') {
+      clearInterval(_localSavedTimer);
+      _localSavedTimer = null;
+    }
+    var agoEl = document.getElementById('sync-ago');
+    if (agoEl) agoEl.textContent = '';
   }
 
   // ── Formatting helpers ──────────────────────────────────
@@ -475,6 +522,7 @@
     openSavesModal: openSavesModal,
     closeSavesModal: closeSavesModal,
     setSyncStatus: setSyncStatus,
+    setLocalSaved: setLocalSaved,
     renderCloudFiles: renderCloudFiles
   };
 
