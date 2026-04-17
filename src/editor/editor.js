@@ -2863,10 +2863,23 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Knot list search
+    // Knot list search — filter list + pan graph to first match
+    var _knotSearchPanTimer = null;
     dom.knotSearch.addEventListener('input', function () {
       state.knotListFilter = dom.knotSearch.value.toLowerCase();
       renderKnotList();
+
+      // Pan graph to first match when graph workspace is active
+      var q = state.knotListFilter;
+      if (!q || !window.storyGraph || !window.workspace || !window.workspace.isActive('editor')) return;
+      if (_knotSearchPanTimer) clearTimeout(_knotSearchPanTimer);
+      _knotSearchPanTimer = setTimeout(function () {
+        if (!state.parsedData || !state.parsedData.knots) return;
+        var match = Object.keys(state.parsedData.knots).find(function (n) {
+          return n.toLowerCase().indexOf(q) !== -1;
+        });
+        if (match) window.storyGraph.centerOnKnot(match);
+      }, 300);
     });
 
     var tagFilter = document.getElementById('knot-tag-filter');
@@ -3399,6 +3412,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     // Update UI
     renderKnotList();
+    updateKnotTargetsDatalist();
     populateTagFilter();
     renderCharacters();
     renderValidation();
@@ -4408,6 +4422,15 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     });
     select.innerHTML = html;
+  }
+
+  function updateKnotTargetsDatalist() {
+    var dl = document.getElementById('knot-targets-datalist');
+    if (!dl || !state.parsedData || !state.parsedData.knots) return;
+    var names = Object.keys(state.parsedData.knots).sort();
+    dl.innerHTML = names.map(function (n) {
+      return '<option value="' + escapeHtml(n) + '">';
+    }).join('');
   }
 
   function renderKnotList() {
@@ -6454,19 +6477,13 @@ console.log('[TellStory] editor.js v4 loaded');
     var row = document.createElement('div');
     row.className = 'se-choice-row';
 
-    var targetOptions = '<option value="">— no target —</option>';
-    knots.forEach(function (name) {
-      var sel = (choice && choice.target === name) ? ' selected' : '';
-      targetOptions += '<option value="' + escapeHtml(name) + '"' + sel + '>' + escapeHtml(name) + '</option>';
-    });
-
     var condParsed = choice ? parseConditionFromInk(choice.condition) : { varName: '', operator: '', value: '' };
     var condVarType = condParsed.varName ? getVarType(condParsed.varName) : 'number';
 
     row.innerHTML =
       '<div class="se-choice-main">' +
         '<input type="text" class="form-input se-choice-text" placeholder="Choice text..." value="' + escapeHtml((choice && choice.text) || '') + '">' +
-        '<select class="form-input se-choice-target">' + targetOptions + '</select>' +
+        '<input type="text" class="form-input se-choice-target" list="knot-targets-datalist" placeholder="Target knot..." value="' + escapeHtml((choice && choice.target) || '') + '" autocomplete="off">' +
         '<button class="btn btn-icon se-choice-remove" title="Remove choice">&times;</button>' +
       '</div>' +
       '<div class="se-choice-extras">' +
@@ -6916,7 +6933,7 @@ console.log('[TellStory] editor.js v4 loaded');
         contentLines.push('');
         choiceRows.forEach(function (row) {
           var ct = row.querySelector('input').value.trim();
-          var ctarget = row.querySelector('select').value;
+          var ctarget = (row.querySelector('#new-choice-target') || row.querySelector('select') || { value: '' }).value;
           if (ct) {
             hasChoices = true;
             contentLines.push('* [' + ct + ']' + (ctarget ? ' -> ' + ctarget : ''));
@@ -7582,11 +7599,7 @@ console.log('[TellStory] editor.js v4 loaded');
     row.innerHTML =
       '<div style="display:flex;gap:6px;align-items:center;width:100%">' +
       '<input type="text" class="form-input form-input-sm" placeholder="Choice text..." id="new-choice-text" style="flex:1">' +
-      '<select class="form-input form-input-sm" id="new-choice-target" style="flex:1">' +
-      '<option value="">Target...</option>' +
-      knotNames.map(function (n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('') +
-      '<option value="__new__">+ New knot...</option>' +
-      '</select>' +
+      '<input type="text" class="form-input form-input-sm" id="new-choice-target" list="knot-targets-datalist" placeholder="Target knot..." style="flex:1" autocomplete="off">' +
       '<button class="btn btn-primary btn-small" id="new-choice-save">Add</button>' +
       '<button class="btn btn-secondary btn-small" id="new-choice-cancel">X</button>' +
       '</div>' +
