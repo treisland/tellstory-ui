@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=37">
+  <link rel="stylesheet" href="css/editor.css?v=38">
   <link rel="stylesheet" href="css/designer.css?v=15">
 </head>
 <body>
@@ -758,6 +758,7 @@
         <span class="ai-context-label" id="ai-context-label"></span>
       </span>
     </div>
+    <div id="ai-session-tokens" class="ai-session-tokens" hidden></div>
     <div id="ai-suggestion-chips" class="ai-suggestion-chips" hidden></div>
     <div class="ai-input-bar">
       <textarea id="ai-input" class="ai-input" placeholder="Ask the AI or type / for commands..." rows="2"></textarea>
@@ -1382,7 +1383,7 @@
   <script src="src/ai/ai.js?v=19"></script>
   <script src="src/ai/ai-orchestrator.js?v=18"></script>
   <script src="src/ai/ai-markdown.js?v=18"></script>
-  <script src="src/ai/ai-panel.js?v=19"></script>
+  <script src="src/ai/ai-panel.js?v=20"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>

@@ -6522,11 +6522,22 @@ body.mode-fullscreen .ai-panel {
 }
 
 .ai-msg-tokens {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: 6px;
   font-family: var(--font-mono, monospace);
-  opacity: 0.6;
+  opacity: 0.7;
+  cursor: default;
+}
+
+.ai-session-tokens {
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 3px 12px 4px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono, monospace);
+  opacity: 0.8;
+  text-align: right;
 }
 
 .ai-msg-actions {

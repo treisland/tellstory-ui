@@ -11,6 +11,58 @@
   var cachedSettings = null;
   var cachedLore = null;
 
+  // Session-level token accumulator (reset on new chat)
+  var _sessionTokensIn = 0;
+  var _sessionTokensOut = 0;
+
+  // Per-million-token pricing: { input, output } in USD
+  // Only models we can confidently price; unknown models show tokens only
+  var TOKEN_PRICING = {
+    // Anthropic
+    'claude-opus-4-7':              { input: 15.00,  output: 75.00  },
+    'claude-sonnet-4-6':            { input: 3.00,   output: 15.00  },
+    'claude-haiku-4-5':             { input: 0.80,   output: 4.00   },
+    'claude-3-5-sonnet-20241022':   { input: 3.00,   output: 15.00  },
+    'claude-3-5-haiku-20241022':    { input: 0.80,   output: 4.00   },
+    'claude-3-opus-20240229':       { input: 15.00,  output: 75.00  },
+    // OpenAI
+    'gpt-4o':                       { input: 2.50,   output: 10.00  },
+    'gpt-4o-mini':                  { input: 0.15,   output: 0.60   },
+    'gpt-4-turbo':                  { input: 10.00,  output: 30.00  },
+    'gpt-4':                        { input: 30.00,  output: 60.00  },
+    'gpt-3.5-turbo':                { input: 0.50,   output: 1.50   },
+    // Gemini
+    'gemini-1.5-pro':               { input: 1.25,   output: 5.00   },
+    'gemini-1.5-flash':             { input: 0.075,  output: 0.30   },
+    'gemini-2.0-flash':             { input: 0.10,   output: 0.40   }
+  };
+
+  function estimateCost(model, tokensIn, tokensOut) {
+    var pricing = TOKEN_PRICING[model];
+    if (!pricing) return null;
+    var cost = (tokensIn / 1e6) * pricing.input + (tokensOut / 1e6) * pricing.output;
+    if (cost < 0.0001) return '<$0.0001';
+    return '~$' + cost.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+  }
+
+  function formatTokenCount(n) {
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+    return n.toString();
+  }
+
+  function updateSessionTotal() {
+    var el = document.getElementById('ai-session-tokens');
+    if (!el) return;
+    var total = _sessionTokensIn + _sessionTokensOut;
+    if (total === 0) { el.textContent = ''; el.hidden = true; return; }
+    var model = cachedSettings && cachedSettings.model || '';
+    var cost = estimateCost(model, _sessionTokensIn, _sessionTokensOut);
+    var text = formatTokenCount(total) + ' tokens this session';
+    if (cost) text += ' · ' + cost;
+    el.textContent = text;
+    el.hidden = false;
+  }
+
   // ── Helpers ──────────────────────────────────────────────
 
   function escapeHtml(str) {
@@ -348,6 +400,9 @@
       window.ai.archiveConversation(currentStoryName).then(function (session) {
         window.ai.clearContinuityResult(currentStoryName);
         if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+        _sessionTokensIn = 0;
+        _sessionTokensOut = 0;
+        updateSessionTotal();
         showWelcomeMessage();
         if (session) {
           appendSystemMessage('Previous chat archived.');
@@ -356,6 +411,9 @@
         // Fallback: just clear without archiving
         window.ai.clearConversation(currentStoryName);
         if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+        _sessionTokensIn = 0;
+        _sessionTokensOut = 0;
+        updateSessionTotal();
         showWelcomeMessage();
       });
     });
@@ -1252,11 +1310,26 @@
     var usageIn = parseInt(el.getAttribute('data-usage-in'), 10) || 0;
     var usageOut = parseInt(el.getAttribute('data-usage-out'), 10) || 0;
     if (usageIn > 0 || usageOut > 0) {
+      var model = el.getAttribute('data-model') || (cachedSettings && cachedSettings.model) || '';
+      var cost = estimateCost(model, usageIn, usageOut);
+      var totalTokens = usageIn + usageOut;
+
       var tokenBadge = document.createElement('div');
       tokenBadge.className = 'ai-msg-tokens';
-      tokenBadge.textContent = usageIn.toLocaleString() + ' in \u00b7 ' + usageOut.toLocaleString() + ' out';
+      tokenBadge.title = usageIn.toLocaleString() + ' in \u00b7 ' + usageOut.toLocaleString() + ' out';
+
+      var parts = [];
+      if (cost) parts.push(cost);
+      parts.push(formatTokenCount(totalTokens) + ' tokens');
+      tokenBadge.textContent = parts.join(' \u00b7 ');
+
       var msgBody = el.querySelector('.ai-msg-body');
       if (msgBody) msgBody.appendChild(tokenBadge);
+
+      // Accumulate session totals
+      _sessionTokensIn += usageIn;
+      _sessionTokensOut += usageOut;
+      updateSessionTotal();
     }
   }
   // ── Auto-Retry Pipeline ─────────────────────────────────
