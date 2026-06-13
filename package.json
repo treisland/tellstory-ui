@@ -2,7 +2,14 @@
   "name": "tellstory-ui",
   "version": "0.1.0",
   "description": "Visual editor for Ink interactive fiction stories",
-  "keywords": ["ink", "interactive-fiction", "story-editor", "visual-editor", "narrative", "cytoscape"],
+  "keywords": [
+    "ink",
+    "interactive-fiction",
+    "story-editor",
+    "visual-editor",
+    "narrative",
+    "cytoscape"
+  ],
   "author": "techtimefly",
   "license": "MIT",
   "repository": {
@@ -10,6 +17,22 @@
     "url": "https://github.com/techtimefly/tellstory-ui.git"
   },
   "scripts": {
-    "start": "npx serve ."
+    "start": "serve .",
+    "check:js": "node tools/check-syntax.mjs",
+    "check:html": "html-validate index.html",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test": "npm run check:js && npm run check:html && npm run test:unit",
+    "ci": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "html-validate": "^9.7.1",
+    "jsdom": "^26.1.0",
+    "serve": "^14.2.4",
+    "vitest": "^3.2.6"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
   }
 }

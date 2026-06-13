@@ -1,0 +1,18 @@
+{
+  "extends": ["html-validate:recommended"],
+  "rules": {
+    "element-required-attributes": "off",
+    "attribute-allowed-values": "off",
+    "no-implicit-button-type": "off",
+    "no-inline-style": "off",
+    "no-raw-characters": "off",
+    "no-redundant-role": "off",
+    "prefer-native-element": "off",
+    "prefer-tbody": "off",
+    "require-sri": "off",
+    "svg-focusable": "off",
+    "text-content": "off",
+    "unique-landmark": "off",
+    "wcag/h37": "off"
+  }
+}

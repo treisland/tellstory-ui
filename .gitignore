@@ -1,7 +1,34 @@
 node_modules/
+
+# OS/editor noise
 .DS_Store
 *.swp
 *.swo
 *~
+
+# Local environment/config
 .env
+.env.*
+.venv/
+.venv/**
+**/.venv/
+**/.venv/**
 .wrangler/
+
+# Test/build artifacts
+coverage/
+docs-site/site/
+docs-site/site/**
+playwright-report/
+test-results/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
