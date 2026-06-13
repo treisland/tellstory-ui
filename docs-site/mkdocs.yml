@@ -1,6 +1,6 @@
 site_name: TellStory Documentation
 site_description: User guide for TellStory — the visual interactive fiction editor
-site_url: https://docs.tellstory.app
+site_url: https://docs.tellstory-ui.lan
 
 theme:
   name: material

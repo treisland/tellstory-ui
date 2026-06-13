@@ -245,3 +245,73 @@ If the LXC route fails:
 2. Restart Odyssey Docker if needed: `docker start tellstory-ui`.
 3. Reload nginx after `nginx -t`.
 4. Leave LXC 120 intact for diagnosis unless it causes an IP conflict.
+
+## Docs Site On The TellStory UI LXC
+
+TellStory docs are deployed as a separate MkDocs static site on the same LXC as the app.
+
+```text
+VMID: 120
+Hostname: tellstory-ui
+IP: 10.0.10.105/24
+Runtime: native nginx
+App web root: /var/www/tellstory-ui
+Docs web root: /var/www/tellstory-docs
+LAN URL: https://docs.tellstory-ui.lan
+```
+
+Install the docs nginx server block into the existing TellStory UI LXC:
+
+```bash
+scp deploy/provision-docs-lxc.sh hal9000@192.168.1.201:/tmp/tellstory-docs-provision-lxc.sh
+scp deploy/lxc-docs-nginx.conf hal9000@192.168.1.201:/tmp/tellstory-docs-nginx.conf
+ssh hal9000@192.168.1.201 \
+  "sudo /usr/sbin/pct push 120 /tmp/tellstory-docs-provision-lxc.sh /tmp/provision-docs-lxc.sh --perms 0755"
+ssh hal9000@192.168.1.201 \
+  "sudo /usr/sbin/pct push 120 /tmp/tellstory-docs-nginx.conf /tmp/lxc-docs-nginx.conf --perms 0644"
+ssh hal9000@192.168.1.201 \
+  "sudo /usr/sbin/pct exec 120 -- bash /tmp/provision-docs-lxc.sh"
+```
+
+Build and deploy:
+
+```bash
+bash deploy/deploy-docs-to-lxc.sh
+```
+
+Pi-hole DNS should point the docs hostname to nginx LXC 107:
+
+```text
+10.0.10.20 docs.tellstory-ui.lan
+```
+
+Create `/etc/nginx/sites-available/tellstory-docs` on LXC 107:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name docs.tellstory-ui.lan;
+
+    ssl_certificate     /etc/nginx/certs/lan.crt;
+    ssl_certificate_key /etc/nginx/certs/lan.key;
+
+    location / {
+        proxy_pass http://10.0.10.105;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+```
+
+Add `docs.tellstory-ui.lan` to the shared mkcert SAN list on nginx LXC 107, then validate and reload nginx.
+
+Smoke tests:
+
+```bash
+curl -H 'Host: docs.tellstory-ui.lan' -I http://10.0.10.105/
+curl -kI https://docs.tellstory-ui.lan/
+curl -ks https://docs.tellstory-ui.lan/getting-started/quick-start/ | grep -q "Quick Start"
+```
