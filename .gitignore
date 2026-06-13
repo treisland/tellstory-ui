@@ -14,6 +14,7 @@ node_modules/
 **/.venv/
 **/.venv/**
 .wrangler/
+notes
 
 # Test/build artifacts
 coverage/
