@@ -93,6 +93,10 @@ nav:
     - Style Presets: designer/style-presets.md
     - Design Ideas: designer/design-ideas.md
     - Director: designer/director.md
+    - Presentation System Roadmap: designer/presentation-system.md
+    - Presentation Schema Draft: designer/presentation-schema.md
+    - Presentation Validation Rules: designer/presentation-validation.md
+    - Legacy Designer Mapping: designer/presentation-legacy-mapping.md
   - Playback:
     - Story Mode: playback/story-mode.md
     - Game Mode: playback/game-mode.md

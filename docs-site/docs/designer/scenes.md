@@ -2,6 +2,8 @@
 
 The Scene Designer lets you create visual layouts for each knot in your story. Every knot can have a designed scene with backgrounds, widgets, and animations.
 
+This editor is also the current compatibility layer for the future **presentation system** roadmap, which will separate layout, skin, motion, and export metadata into portable scene recipes.
+
 ## The Canvas
 
 The canvas is the visual editing area where you compose scenes. It uses a **1280x720** base resolution (16:9 aspect ratio).

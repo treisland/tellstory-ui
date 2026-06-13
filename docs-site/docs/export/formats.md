@@ -43,6 +43,9 @@ A self-contained HTML file with the Ink runtime embedded. Opens in any browser â
 
 A full standalone game with your designed scenes, assets, and animations. See [HTML Game Export](html-game.md) for details.
 
+!!! note
+    The future presentation system roadmap will add a more portable scene package for engine exports. HTML Game remains the current browser-first export path.
+
 ## PDF
 
 Opens a print-ready view with:

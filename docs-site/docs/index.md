@@ -6,7 +6,7 @@ TellStory is a visual interactive fiction editor that lets you write, design, an
 |---|---|
 | :material-rocket-launch: **[Getting Started](getting-started/quick-start.md)** | Create your first interactive story in minutes. |
 | :material-pencil: **[Writing Stories](writing/knots-and-choices.md)** | Learn about knots, choices, chapters, and characters. |
-| :material-palette: **[Scene Designer](designer/scenes.md)** | Add visuals, layouts, and animations to your scenes. |
+| :material-palette: **[Scene Designer](designer/scenes.md)** | Add visuals, layouts, animations, and presentation templates to your scenes. |
 | :material-export: **[Exporting](export/formats.md)** | Publish as HTML, PDF, or embeddable games. |
 
 ## What Can You Build?
