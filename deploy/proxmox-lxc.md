@@ -231,7 +231,7 @@ After cutover:
 docker stop tellstory-ui
 ```
 
-Then update `~/agent/obsidian/home_network/Architecture/inventory.yaml`:
+Then update `/mnt/obsidian-vault/20 Areas/Home Lab/Architecture/inventory.yaml`:
 
 - Add LXC 120 as the native TellStory UI runtime.
 - Remove `tellstory-ui` from Odyssey Docker services.

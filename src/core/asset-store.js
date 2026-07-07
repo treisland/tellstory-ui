@@ -522,6 +522,72 @@
     }
   }
 
+  // ── Import AssetLibrary Asset (remote reference) ───────────
+
+  function importAssetLibraryAsset(asset, opts, callback) {
+    opts = opts || {};
+    if (!asset) { callback(new Error('No AssetLibrary asset')); return; }
+
+    var normalized = window.assetLibraryClient && window.assetLibraryClient.normalizeAsset
+      ? window.assetLibraryClient.normalizeAsset(asset)
+      : asset;
+    var assetLibraryId = normalized.id || asset.id;
+    var fileUrl = normalized.file_url || normalized.fileUrl || asset.file_url || asset.fileUrl;
+    if (!assetLibraryId || !fileUrl) {
+      callback(new Error('AssetLibrary selection missing asset ID or file URL'));
+      return;
+    }
+
+    getAll(function (err, all) {
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].source !== 'assetlibrary') continue;
+        if (String(all[i].assetlibraryId) !== String(assetLibraryId)) continue;
+        if (opts.scope && all[i].scope !== opts.scope) continue;
+        if ((opts.scope || 'story') === 'story' && opts.storyId && all[i].storyId !== opts.storyId) continue;
+        callback(null, all[i]);
+        return;
+      }
+
+      var assetId = generateId();
+      var category = detectCategory(normalized.mime_type || normalized.mimeType, normalized.display_name || normalized.name);
+      if (normalized.kind) {
+        if (normalized.kind === 'document' || normalized.kind === 'other') category = 'image';
+        else category = normalized.kind;
+      }
+
+      var meta = {
+        id: assetId,
+        name: normalized.display_name || normalized.name || ('AssetLibrary ' + assetLibraryId),
+        mimeType: normalized.mime_type || normalized.mimeType || null,
+        fileSize: normalized.size_bytes || normalized.sizeBytes || null,
+        category: category,
+        tags: normalized.tags || [],
+        collections: normalized.collections || [],
+        width: normalized.width || null,
+        height: normalized.height || null,
+        durationMs: normalized.durationMs || null,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        source: 'assetlibrary',
+        sourceUrl: fileUrl,
+        thumbnailUrl: normalized.thumbnail_url || normalized.thumbnailUrl || '',
+        hasBinary: false,
+        contentHash: null,
+        scope: opts.scope || 'story',
+        storyId: opts.storyId || null,
+        cloudUrl: null,
+        syncState: 'remote',
+        assetlibraryId: String(assetLibraryId),
+        assetlibraryFileUrl: fileUrl,
+        assetlibraryThumbnailUrl: normalized.thumbnail_url || normalized.thumbnailUrl || '',
+        assetlibraryReferenceIds: {},
+        assetlibraryPendingSync: false
+      };
+
+      _storeMetaOnly(meta, callback);
+    });
+  }
+
   // ── Internal Store Helpers ───────────────────────────────
 
   function _storeBinaryAndMeta(assetId, arrayBuf, meta, callback) {
@@ -797,7 +863,13 @@
       var tx = d.transaction(STORES.thumbs, 'readonly');
       var req = tx.objectStore(STORES.thumbs).get(assetId);
       req.onsuccess = function () {
-        callback(null, req.result ? req.result.data : null);
+        if (req.result && req.result.data) {
+          callback(null, req.result.data);
+          return;
+        }
+        getMeta(assetId, function (err, meta) {
+          callback(null, meta ? (meta.thumbnailUrl || meta.assetlibraryThumbnailUrl || null) : null);
+        });
       };
       req.onerror = function () { callback(null, null); };
     }).catch(function () { callback(null, null); });
@@ -809,11 +881,9 @@
     getMeta(assetId, function (err, meta) {
       if (!meta) { callback(new Error('Asset not found')); return; }
 
-      if (changes.name !== undefined) meta.name = changes.name;
-      if (changes.tags !== undefined) meta.tags = changes.tags;
-      if (changes.category !== undefined) meta.category = changes.category;
-      if (changes.scope !== undefined) meta.scope = changes.scope;
-      if (changes.storyId !== undefined) meta.storyId = changes.storyId;
+      Object.keys(changes).forEach(function (key) {
+        meta[key] = changes[key];
+      });
       meta.updatedAt = Date.now();
 
       open().then(function (d) {
@@ -1133,6 +1203,100 @@
     map[id].count++;
   }
 
+  function getUsageReferenceMap(callback) {
+    var usageMap = {};
+
+    function add(assetRef, ref) {
+      if (!assetRef || assetRef.indexOf('#asset:') !== 0) return;
+      var id = assetRef.substring(7);
+      if (!usageMap[id]) usageMap[id] = [];
+      ref.key = ref.entityType + ':' + ref.entityId + ':' + ref.field;
+      usageMap[id].push(ref);
+    }
+
+    if (window.designerData) {
+      var sf = window.designerData.getSceneFile();
+      if (sf && sf.scenes) {
+        Object.keys(sf.scenes).forEach(function (knotName) {
+          var scene = sf.scenes[knotName];
+          if (!scene) return;
+
+          add(scene.canvas && scene.canvas.background, {
+            entityType: 'scene',
+            entityId: knotName,
+            field: 'canvas.background',
+            label: knotName + ' background'
+          });
+
+          if (scene.widgets) {
+            scene.widgets.forEach(function (w) {
+              if (!w) return;
+              add(w.props && w.props.assetRef, {
+                entityType: 'scene_widget',
+                entityId: knotName + '/' + (w.id || 'widget'),
+                field: 'props.assetRef',
+                label: knotName + ' widget asset'
+              });
+              add(w.style && w.style.backgroundImage, {
+                entityType: 'scene_widget',
+                entityId: knotName + '/' + (w.id || 'widget'),
+                field: 'style.backgroundImage',
+                label: knotName + ' widget background'
+              });
+            });
+          }
+
+          if (scene.audio) {
+            add(scene.audio.bgm && scene.audio.bgm.assetRef, {
+              entityType: 'scene_audio',
+              entityId: knotName,
+              field: 'bgm',
+              label: knotName + ' background music'
+            });
+            if (scene.audio.sfx) {
+              scene.audio.sfx.forEach(function (sfx, idx) {
+                add(sfx && sfx.assetRef, {
+                  entityType: 'scene_audio',
+                  entityId: knotName + '/sfx_' + idx,
+                  field: 'sfx',
+                  label: knotName + ' sound effect'
+                });
+              });
+            }
+          }
+        });
+      }
+      if (sf && sf.styleDoc && sf.styleDoc.background && sf.styleDoc.background.locationMap) {
+        Object.keys(sf.styleDoc.background.locationMap).forEach(function (loc) {
+          add(sf.styleDoc.background.locationMap[loc], {
+            entityType: 'location',
+            entityId: loc,
+            field: 'background',
+            label: loc + ' background'
+          });
+        });
+      }
+    }
+
+    var state = window.TSCore && window.TSCore.state;
+    if (state && state.characters) {
+      state.characters.forEach(function (ch) {
+        if (!ch.portraits) return;
+        Object.keys(ch.portraits).forEach(function (tier) {
+          var key = ch.key || ch.name || 'character';
+          add(ch.portraits[tier], {
+            entityType: 'character',
+            entityId: key,
+            field: 'portrait.' + tier,
+            label: key + ' ' + tier + ' portrait'
+          });
+        });
+      });
+    }
+
+    callback(null, usageMap);
+  }
+
   function getOrphanedAssets(callback) {
     getUsageMap(function (err, usageMap) {
       getAll(function (err, all) {
@@ -1311,6 +1475,7 @@
     importFile: importFile,
     importDataUrl: importDataUrl,
     importUrl: importUrl,
+    importAssetLibraryAsset: importAssetLibraryAsset,
 
     // Retrieval
     getAll: getAll,
@@ -1348,6 +1513,7 @@
 
     // Usage tracking
     getUsageMap: getUsageMap,
+    getUsageReferenceMap: getUsageReferenceMap,
     getOrphanedAssets: getOrphanedAssets,
 
     // Platform catalog

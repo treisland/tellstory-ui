@@ -23,6 +23,8 @@ TellStory's AI assistant uses a Bring Your Own Key (BYOK) model — you provide 
 !!! tip "Ollama (Free & Local)"
     [Ollama](https://ollama.com) runs AI models on your own machine — no API key or cloud costs. Install Ollama, pull a model (e.g., `ollama pull llama3`), and TellStory connects to it automatically.
 
+    On the homelab deployment, use `https://ollama.lan` as the Ollama Base URL. Direct `http://192.168.x.x:11434` URLs can hit browser CORS or mixed-content restrictions when TellStory is opened over HTTPS.
+
 ## API Key Security
 
 - Keys are stored in your browser's localStorage

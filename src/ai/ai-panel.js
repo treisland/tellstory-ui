@@ -10,6 +10,8 @@
   var currentStoryName = '';
   var cachedSettings = null;
   var cachedLore = null;
+  var panelPipeline = null;
+  var wizardPipeline = null;
 
   // Session-level token accumulator (reset on new chat)
   var _sessionTokensIn = 0;
@@ -75,6 +77,64 @@
     if (dom.chatMessages) {
       dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
     }
+  }
+
+  function initPipelines() {
+    if (!window.aiPipeline) return;
+    if (dom.pipelineHost) {
+      panelPipeline = window.aiPipeline.create(dom.pipelineHost, {
+        placement: 'overlay',
+        autoDismissMs: 4500
+      });
+    }
+    if (dom.wizardPipelineHost) wizardPipeline = window.aiPipeline.create(dom.wizardPipelineHost);
+  }
+
+  function commandPipelineKind(actionId) {
+    var command = window.aiPrompts && window.aiPrompts.getCommand ? window.aiPrompts.getCommand(actionId) : null;
+    return command && command.outputMode === 'ink' ? 'ink' : 'action';
+  }
+
+  function beginPanelPipeline(kind, title, detail) {
+    if (!panelPipeline) return;
+    panelPipeline.begin(kind || 'action', {
+      title: title || 'Preparing AI draft',
+      detail: detail || 'Gathering the story, selection, lore, and validation context.'
+    });
+    panelPipeline.setStep('plan', 'running', 'Sketching the response shape before drafting.');
+  }
+
+  function panelPipelineDraft(kind, detail) {
+    if (!panelPipeline) return;
+    panelPipeline.setStep('draft', 'running', detail || (kind === 'ink' ? 'Drafting Ink content.' : 'Drafting the response.'));
+  }
+
+  function panelPipelineCheck(kind, detail) {
+    if (!panelPipeline) return;
+    panelPipeline.setStep('check', 'running', detail || (kind === 'ink' ? 'Checking generated Ink before showing actions.' : 'Reviewing the generated result.'));
+  }
+
+  function usageSummary(result, extra) {
+    var summary = {};
+    var usage = result && result.usage || {};
+    var totalTokens = (usage.input || 0) + (usage.output || 0);
+    if (totalTokens) summary.Tokens = formatTokenCount(totalTokens);
+    if (cachedSettings && cachedSettings.model) summary.Model = cachedSettings.model;
+    if (extra) {
+      var keys = Object.keys(extra);
+      for (var i = 0; i < keys.length; i++) summary[keys[i]] = extra[keys[i]];
+    }
+    return summary;
+  }
+
+  function completePanelPipeline(kind, result, detail, extra) {
+    if (!panelPipeline) return;
+    panelPipeline.complete(detail || (kind === 'ink' ? 'Ink draft is ready to review.' : 'AI result is ready to review.'), usageSummary(result, extra));
+  }
+
+  function failPanelPipeline(message) {
+    if (!panelPipeline) return;
+    panelPipeline.fail(message || 'The AI request could not complete.');
   }
 
   function updateContextIndicator(tokenEstimate, contextLimit) {
@@ -287,6 +347,7 @@
   function init() {
     cacheDom();
     if (!dom.aiPanel) return;
+    initPipelines();
 
     window.aiStore.open().then(function () {
       return window.aiStore.getSettings();
@@ -331,6 +392,7 @@
     dom.settingsBtn = document.getElementById('ai-settings-btn');
     dom.loreBtn = document.getElementById('ai-lore-btn');
     dom.newChatBtn = document.getElementById('ai-new-chat-btn');
+    dom.pipelineHost = document.getElementById('ai-pipeline-overlay-host') || document.getElementById('ai-pipeline-host');
 
     // Settings and Lore modals are now managed by settings.js
 
@@ -342,6 +404,7 @@
     dom.wizOutlineText = document.getElementById('ai-wiz-outline-text');
     dom.wizOutlineStatus = document.getElementById('ai-wiz-outline-status');
     dom.wizStatusText = document.getElementById('ai-wiz-status-text');
+    dom.wizardPipelineHost = document.getElementById('ai-wizard-pipeline-host');
   }
 
   function bindEvents() {
@@ -380,6 +443,7 @@
     // Stop
     if (dom.stopBtn) dom.stopBtn.addEventListener('click', function () {
       window.aiProviders.abort();
+      failPanelPipeline('Response stopped by the user.');
       setStreaming(false);
       // Finalize any in-progress streaming message
       var streaming = dom.chatMessages && dom.chatMessages.querySelector('.ai-msg-streaming');
@@ -400,6 +464,7 @@
       window.ai.archiveConversation(currentStoryName).then(function (session) {
         window.ai.clearContinuityResult(currentStoryName);
         if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+        if (panelPipeline) panelPipeline.reset();
         _sessionTokensIn = 0;
         _sessionTokensOut = 0;
         updateSessionTotal();
@@ -411,6 +476,7 @@
         // Fallback: just clear without archiving
         window.ai.clearConversation(currentStoryName);
         if (dom.chatMessages) dom.chatMessages.innerHTML = '';
+        if (panelPipeline) panelPipeline.reset();
         _sessionTokensIn = 0;
         _sessionTokensOut = 0;
         updateSessionTotal();
@@ -589,18 +655,31 @@
     appendMessage('user', '\u2726 ' + action.name);
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
+    var customDraftStarted = false;
+    beginPanelPipeline('action', action.name, 'Gathering context for the custom prompt.');
 
     window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
-        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+        if (chunk.type === 'text') {
+          if (!customDraftStarted) {
+            customDraftStarted = true;
+            panelPipelineDraft('action', 'Drafting the custom response.');
+          }
+          updateStreamingMessage(msgEl, chunk.content);
+        }
       },
       onDone: function (result) {
+        panelPipelineCheck('action', 'Reviewing the response before showing it.');
         var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
-        if (!retrying) setStreaming(false);
+        if (!retrying) {
+          completePanelPipeline('action', result, 'Custom response is ready to review.');
+          setStreaming(false);
+        }
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
         appendSystemMessage('Error: ' + err.message);
+        failPanelPipeline(err.message);
         setStreaming(false);
       }
     });
@@ -674,11 +753,15 @@
   function executeActionWithPrompt(actionId, prompt) {
     // Show action label in chat
     var action = window.ai.PREDEFINED_ACTIONS[actionId];
+    var pipelineKind = commandPipelineKind(actionId);
+    var actionLabel = action ? action.label : actionId;
     appendMessage('user', action ? action.icon + ' ' + action.label : prompt);
     if (window.outputLog) window.outputLog('AI: ' + (action ? action.label : actionId) + (cachedSettings ? ' [' + cachedSettings.model + ']' : ''), 'info', 'debug');
 
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
+    var actionDraftStarted = false;
+    beginPanelPipeline(pipelineKind, actionLabel, 'Gathering story context, selected scene, lore, and validation notes.');
 
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-action-id', actionId || '');
@@ -688,11 +771,21 @@
     // which would re-resolve and lose the word count suffix)
     window.ai.sendChat(currentStoryName, prompt, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
-        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+        if (chunk.type === 'text') {
+          if (!actionDraftStarted) {
+            actionDraftStarted = true;
+            panelPipelineDraft(pipelineKind, pipelineKind === 'ink' ? 'Drafting Ink changes.' : 'Drafting the response.');
+          }
+          updateStreamingMessage(msgEl, chunk.content);
+        }
       },
       onDone: function (result) {
+        panelPipelineCheck(pipelineKind, pipelineKind === 'ink' ? 'Checking Ink and preparing review actions.' : 'Reviewing the AI result.');
         var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
-        if (!retrying) setStreaming(false);
+        if (!retrying) {
+          completePanelPipeline(pipelineKind, result, pipelineKind === 'ink' ? 'Ink draft is ready to review or apply.' : 'Response is ready to review.');
+          setStreaming(false);
+        }
         // After continuity check, store result and show fix button
         if (actionId === 'check_continuity') {
           // Only store if issues were found (not "no issues" responses)
@@ -710,6 +803,7 @@
         finalizeStreamingMessage(msgEl, '');
         appendSystemMessage('Error: ' + err.message);
         if (window.outputLog) window.outputLog('AI error: ' + err.message, 'error', 'debug');
+        failPanelPipeline(err.message);
         setStreaming(false);
       }
     });
@@ -1338,12 +1432,16 @@
     if (retryCount >= 2) {
       // Give up — finalize with current code (errors will show in banner)
       msgEl.removeAttribute('data-auto-retrying');
+      if (panelPipeline) panelPipeline.fail('Ink still has compile issues after automatic repair attempts.');
       finalizeStreamingMessage(msgEl, msgEl.getAttribute('data-raw-text') || '', null);
       setStreaming(false);
       return;
     }
 
     // Show retry indicator
+    if (panelPipeline) {
+      panelPipeline.setStep('check', 'warn', 'Ink compile issue found. Asking AI for an automatic repair.');
+    }
     var contentEl = msgEl.querySelector('.ai-msg-content');
     if (contentEl) {
       var notice = document.createElement('div');
@@ -1386,6 +1484,7 @@
         if (!fixedInk) {
           // Retry produced no code — show original
           msgEl.removeAttribute('data-auto-retrying');
+          if (panelPipeline) panelPipeline.fail('Auto-fix did not return usable Ink.');
           finalizeStreamingMessage(msgEl, msgEl.getAttribute('data-raw-text') || '', result.usage);
           setStreaming(false);
           return;
@@ -1408,7 +1507,9 @@
 
           msgEl.removeAttribute('data-auto-retrying');
           msgEl.setAttribute('data-retry-done', '1');
+          if (panelPipeline) panelPipeline.setStep('result', 'running', 'Auto-fix succeeded. Preparing the corrected Ink.');
           finalizeStreamingMessage(msgEl, fixedText, result.usage);
+          completePanelPipeline('ink', result, 'Corrected Ink is ready to review.', { Repairs: retryCount + 1 });
           setStreaming(false);
         } else {
           // Try again
@@ -1418,6 +1519,7 @@
       function onError() {
         // Network error during retry — show original
         msgEl.removeAttribute('data-auto-retrying');
+        if (panelPipeline) panelPipeline.fail('Auto-fix request failed. Original draft is still available for review.');
         finalizeStreamingMessage(msgEl, msgEl.getAttribute('data-raw-text') || '', null);
         setStreaming(false);
       }
@@ -2237,21 +2339,34 @@
     appendMessage('user', text);
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
+    var chatDraftStarted = false;
+    beginPanelPipeline('action', 'Answering chat request', 'Gathering conversation and story context.');
 
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-prompt', text);
 
     window.ai.sendChat(currentStoryName, text, cachedSettings, cachedLore, {
       onChunk: function (chunk) {
-        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
+        if (chunk.type === 'text') {
+          if (!chatDraftStarted) {
+            chatDraftStarted = true;
+            panelPipelineDraft('action', 'Drafting the chat response.');
+          }
+          updateStreamingMessage(msgEl, chunk.content);
+        }
       },
       onDone: function (result) {
+        panelPipelineCheck('action', 'Reviewing the response before showing follow-up actions.');
         var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
-        if (!retrying) setStreaming(false);
+        if (!retrying) {
+          completePanelPipeline('action', result, 'Response is ready.');
+          setStreaming(false);
+        }
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
         appendSystemMessage('Error: ' + err.message);
+        failPanelPipeline(err.message);
         setStreaming(false);
       }
     });
@@ -2453,12 +2568,20 @@
     if (dom.wizStatusText) dom.wizStatusText.textContent = 'Generating outline...';
     if (dom.wizGenerate) dom.wizGenerate.disabled = true;
     dom.wizOutlineText.value = '';
+    if (wizardPipeline) {
+      wizardPipeline.begin('outline', {
+        title: 'Sketching story outline',
+        detail: 'Gathering premise, tone, structure, and character notes.'
+      });
+      wizardPipeline.setStep('plan', 'running', 'Sketching the branch shape before drafting the outline.');
+    }
 
     var prompt = buildOutlinePrompt();
     var systemPrompt = window.ai.buildSystemPrompt(cachedSettings);
 
     var providerName = cachedSettings.provider || 'anthropic';
     var providerConfig = cachedSettings.providers[providerName] || {};
+    var outlineDraftStarted = false;
 
     window.aiProviders.stream(
       {
@@ -2472,16 +2595,27 @@
         maxTokens: cachedSettings.maxTokens
       },
       function onChunk(chunk) {
-        if (chunk.type === 'text') dom.wizOutlineText.value += chunk.content;
+        if (chunk.type === 'text') {
+          if (!outlineDraftStarted && wizardPipeline) {
+            outlineDraftStarted = true;
+            wizardPipeline.setStep('outline', 'running', 'Drafting the story outline.');
+          }
+          dom.wizOutlineText.value += chunk.content;
+        }
       },
       function onDone(result) {
         wizardState.outline = dom.wizOutlineText.value;
         if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
         if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        if (wizardPipeline) {
+          var outlineCount = (wizardState.outline.match(/^===\s*\w+\s*===/gm) || []).length;
+          wizardPipeline.complete('Outline is ready to review and edit.', usageSummary(result, { Scenes: outlineCount || 'draft' }));
+        }
       },
       function onError(err) {
         if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
         if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        if (wizardPipeline) wizardPipeline.fail(err.message);
         alert('Failed to generate outline: ' + err.message);
       }
     );
@@ -2536,6 +2670,13 @@
     if (dom.wizGenerate) dom.wizGenerate.disabled = true;
     if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
     if (dom.wizStatusText) dom.wizStatusText.textContent = 'Generating full story...';
+    if (wizardPipeline) {
+      wizardPipeline.begin('story', {
+        title: 'Drafting full story',
+        detail: 'Reading the approved outline and preparing a full Ink draft.'
+      });
+      wizardPipeline.setStep('plan', 'running', 'Mapping outline beats into playable Ink scenes.');
+    }
 
     var prompt = buildGenerationPrompt(outline);
     var systemPrompt = window.ai.buildSystemPrompt(cachedSettings);
@@ -2543,6 +2684,7 @@
     var providerName = cachedSettings.provider || 'anthropic';
     var providerConfig = cachedSettings.providers[providerName] || {};
     var fullSource = '';
+    var storyDraftStarted = false;
 
     window.aiProviders.stream(
       {
@@ -2557,6 +2699,10 @@
       },
       function onChunk(chunk) {
         if (chunk.type === 'text') {
+          if (!storyDraftStarted && wizardPipeline) {
+            storyDraftStarted = true;
+            wizardPipeline.setStep('draft', 'running', 'Drafting the full Ink story.');
+          }
           fullSource += chunk.content;
           if (dom.wizStatusText) {
             var knotCount = (fullSource.match(/^===\s*\w+\s*===/gm) || []).length;
@@ -2565,11 +2711,13 @@
         }
       },
       function onDone(result) {
+        if (wizardPipeline) wizardPipeline.setStep('check', 'running', 'Extracting and checking the generated Ink.');
         // Extract just the Ink code from the response
         var inkSource = extractInkFromResponse(result.text);
         if (!inkSource) {
           if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
           if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+          if (wizardPipeline) wizardPipeline.fail('No valid Ink source could be extracted from the response.');
           alert('Failed to extract valid Ink source from the response.');
           return;
         }
@@ -2580,6 +2728,7 @@
         // Load into editor
         dom.wizardModal.hidden = true;
         if (window.editor && window.editor.state) {
+          if (wizardPipeline) wizardPipeline.setStep('load', 'running', 'Loading the generated story into the editor.');
           window.editor.state.fileName = 'generated-story.ink';
           window.editor.processSource(inkSource);
           if (window.editor.showToast) window.editor.showToast('Story generated! ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes created.');
@@ -2587,6 +2736,9 @@
 
         // Log generation
         var sceneCount = (inkSource.match(/^===\s*\w+\s*===/gm) || []).length;
+        if (wizardPipeline) {
+          wizardPipeline.complete('Generated story is loaded and ready to edit.', usageSummary(result, { Scenes: sceneCount }));
+        }
         if (window.aiStore) {
           window.aiStore.addDecisionLog({
             storyName: 'generated-story.ink',
@@ -2601,6 +2753,7 @@
       function onError(err) {
         if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
         if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+        if (wizardPipeline) wizardPipeline.fail(err.message);
         alert('Story generation failed: ' + err.message);
       }
     );

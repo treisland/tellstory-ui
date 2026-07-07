@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=39">
+  <link rel="stylesheet" href="css/editor.css?v=41">
   <link rel="stylesheet" href="css/designer.css?v=15">
 </head>
 <body>
@@ -1276,6 +1276,7 @@
             <span class="ai-wiz-spinner"></span>
             <span id="ai-wiz-status-text">Generating outline...</span>
           </div>
+          <div id="ai-wizard-pipeline-host" class="ai-pipeline-host ai-pipeline-host-wizard" hidden></div>
           <textarea id="ai-wiz-outline-text" class="form-input" rows="14" placeholder="Outline will appear here..." style="font-family:var(--font-mono);font-size:12px"></textarea>
         </div>
       </div>
@@ -1313,7 +1314,8 @@
   <!-- Scripts -->
   <!-- Core -->
   <script src="src/core/core.js?v=20"></script>
-  <script src="src/core/asset-store.js?v=3"></script>
+  <script src="src/core/asset-store.js?v=4"></script>
+  <script src="src/core/assetlibrary-client.js?v=1"></script>
   <script src="src/core/workspace.js?v=3"></script>
   <!-- Firebase SDK (compat for ES5) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -1342,17 +1344,17 @@
   <script src="src/editor/characters.js?v=19"></script>
   <script src="src/editor/conditions.js?v=18"></script>
   <script src="src/editor/events.js?v=18"></script>
-  <script src="src/editor/export.js?v=21"></script>
+  <script src="src/editor/export.js?v=22"></script>
   <script src="ink-full.js?v=18"></script>
   <!-- Designer -->
   <script src="src/designer/designer-plugins.js?v=2"></script>
   <script src="src/designer/designer-data.js?v=7"></script>
-  <script src="src/designer/designer-assets.js?v=2"></script>
-  <script src="src/designer/designer-renderer.js?v=6"></script>
+  <script src="src/designer/designer-assets.js?v=3"></script>
+  <script src="src/designer/designer-renderer.js?v=7"></script>
   <script src="src/designer/designer-canvas.js?v=3"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
-  <script src="src/designer/designer-asset-browser.js?v=4"></script>
-  <script src="src/designer/designer-asset-manager.js?v=1"></script>
+  <script src="src/designer/designer-asset-browser.js?v=5"></script>
+  <script src="src/designer/designer-asset-manager.js?v=2"></script>
   <script src="src/designer/designer-style-editor.js?v=12"></script>
   <script src="src/designer/designer-backgrounds.js?v=1"></script>
   <script src="src/designer/designer-characters.js?v=1"></script>
@@ -1376,7 +1378,7 @@
   <script src="src/designer/designer-panel.js?v=21"></script>
   <!-- AI -->
   <script src="src/ai/ai-store.js?v=19"></script>
-  <script src="src/ai/settings.js?v=19"></script>
+  <script src="src/ai/settings.js?v=21"></script>
   <script src="src/ai/ai-providers.js?v=18"></script>
   <script src="src/ai/ai-ink.js?v=18"></script>
   <script src="src/ai/ai-prompt-loader.js?v=1"></script>
@@ -1385,7 +1387,10 @@
   <script src="src/ai/ai.js?v=19"></script>
   <script src="src/ai/ai-orchestrator.js?v=18"></script>
   <script src="src/ai/ai-markdown.js?v=18"></script>
-  <script src="src/ai/ai-panel.js?v=21"></script>
+  <div id="ai-pipeline-overlay-host" class="ai-pipeline-host" hidden></div>
+
+  <script src="src/ai/ai-pipeline.js?v=3"></script>
+  <script src="src/ai/ai-panel.js?v=23"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>
@@ -1404,10 +1409,7 @@
     }
   </script>
 
-  <!-- Game Plugins (loaded after designer, before init) -->
-  <script src="plugins/stats-hud.js?v=1"></script>
-  <script src="plugins/phone-inbox.js?v=1"></script>
-  <script src="plugins/screecher-feed.js?v=1"></script>
+  <!-- Optional game-specific plugin examples live in plugins/examples/ and are not loaded by default. -->
 
   <!-- Pattern Library Modal -->
   <div id="pattern-library-modal" class="node-editor-modal" hidden>

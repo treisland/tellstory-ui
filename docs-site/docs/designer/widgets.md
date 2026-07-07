@@ -96,3 +96,7 @@ Some widgets automatically bind to story content:
 - **Sprite** can bind to character tags
 
 Binding means the widget's content updates automatically when you edit the underlying story text.
+
+## Optional Plugin Widgets
+
+TellStory supports project-specific Designer plugins, but game-specific sample widgets are not loaded by default. See [Plugin Examples](plugin-examples.md) for the optional Stats HUD, Phone Inbox, and Social Feed examples.

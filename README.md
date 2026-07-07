@@ -92,6 +92,7 @@ Visual scene authoring layer built from 29 modules (`src/designer/`).
 - **12 style presets** — Visual novel, comic, text-adventure, point-and-click, cinematic, blank, manga, storybook, chat, RPG, newspaper, screenplay.
 - **Auto-generation** — Scenes auto-generated from Ink content and style doc rules. Manual overrides are preserved.
 - **Director timeline** — Step sequencer for timed reveals, animations, and triggered actions.
+- **Plugin API** — Custom widgets and playback hooks can be registered for project-specific game UI. Sample plugins live in `plugins/examples/` and are not loaded by default.
 - **Scene strip** — BFS-ordered scene navigation with chapter dividers and status indicators (green=valid, orange=stale, blue=manual override).
 - **Knot management** — Create, split, rename, and branch knots directly from the designer. Split a scene at any paragraph boundary. Add choices with auto-created target knots.
 - **Playback** — Story mode (sandboxed text iframe) and Game mode (designed scenes with director animations). Chapter title cards shown at chapter boundaries.
@@ -147,6 +148,8 @@ All sync is Firebase auth-gated. Asset binaries go to Cloudflare R2; metadata go
 **Contextual welcome screen** — The AI panel opening state adapts to story state (empty story, story loaded, knot selected).
 
 **Context pipeline** — Every command routes through `ai-context.js`, which assembles: current knot source, BFS neighborhood (up to 12 connected knots), all story variables, validation state, lore, and token budget. Context is never bypassed.
+
+**Writer Desk pipeline** — Long-running AI work shows staged progress such as context gathering, sketching, drafting, checking Ink, and preparing results.
 
 **Auto-retry** — Detects Ink compilation errors in AI output and retries up to 2 times with the error included.
 
@@ -238,6 +241,8 @@ css/
 prompts/
   commands/   → 24 AI command prompt templates (.md files with {{var}} syntax)
   tones.json  → 8 tone presets for AI style
+plugins/
+  examples/    → Optional sample Designer plugins, not loaded by default
 worker/       → Cloudflare Worker for R2 asset storage (separate deploy)
 examples/     → Example .ink stories with chapter structure
 ```

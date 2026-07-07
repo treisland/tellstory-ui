@@ -93,6 +93,8 @@ nav:
     - Style Presets: designer/style-presets.md
     - Design Ideas: designer/design-ideas.md
     - Director: designer/director.md
+    - Plugin Examples: designer/plugin-examples.md
+    - Visual Novel Builder Plan: designer/visual-novel-builder-plan.md
     - Presentation System Roadmap: designer/presentation-system.md
     - Presentation Schema Draft: designer/presentation-schema.md
     - Presentation Validation Rules: designer/presentation-validation.md
@@ -110,4 +112,5 @@ nav:
   - AI Assistant:
     - Setup: ai/setup.md
     - Commands: ai/commands.md
+    - Writer Desk Pipeline Plan: ai/writer-desk-pipeline-plan.md
   - License & Credits: license.md

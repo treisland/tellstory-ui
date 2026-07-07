@@ -29,6 +29,8 @@ The mini renderer in the export handles:
 | **Frame** | Styled container with optional image |
 | **Zone** | Flex/grid container with sorted children |
 
+Optional plugin widgets can export too, but only when their plugin is loaded at export time and provides an export renderer.
+
 ### Fallback Rendering
 
 Knots without designed scenes get a **text-only fallback** — clean paragraph display with styled choice buttons, similar to the HTML Story export.

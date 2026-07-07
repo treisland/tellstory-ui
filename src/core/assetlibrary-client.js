@@ -1,0 +1,313 @@
+/* ============================================================
+   TellStory — AssetLibrary Integration Client
+   Optional browser-side bridge for the self-hosted AssetLibrary app.
+   Exposes: window.assetLibraryClient
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var APP_ID = 'tellstory-ui';
+  var APP_NAME = 'TellStory UI';
+  var LS_PREFIX = 'tellstory_';
+  var _reconcileTimer = null;
+  var _reconcileRunning = false;
+
+  function lsGet(key) {
+    try { return localStorage.getItem(LS_PREFIX + key); } catch (e) { return null; }
+  }
+
+  function getSettings() {
+    return {
+      enabled: lsGet('asset_library_enabled') === '1',
+      baseUrl: (lsGet('asset_library_base_url') || '').replace(/\/+$/, ''),
+      token: lsGet('asset_library_token') || ''
+    };
+  }
+
+  function isEnabled() {
+    var s = getSettings();
+    return !!(s.enabled && s.baseUrl);
+  }
+
+  function normalizeUrl(url, baseUrl) {
+    if (!url) return '';
+    if (/^https?:\/\//i.test(url) || /^data:/i.test(url) || /^blob:/i.test(url)) return url;
+    baseUrl = (baseUrl || getSettings().baseUrl || '').replace(/\/+$/, '');
+    if (!baseUrl) return url;
+    if (url.charAt(0) !== '/') url = '/' + url;
+    return baseUrl + url;
+  }
+
+  function buildPickerUrl(opts) {
+    opts = opts || {};
+    var s = getSettings();
+    var baseUrl = (opts.baseUrl || s.baseUrl || '').replace(/\/+$/, '');
+    if (!baseUrl) return '';
+    var params = [];
+    if (opts.kind && opts.kind !== 'all') params.push('kind=' + encodeURIComponent(opts.kind));
+    if (opts.tag) params.push('tag=' + encodeURIComponent(opts.tag));
+    if (opts.collection) params.push('collection=' + encodeURIComponent(opts.collection));
+    params.push('state=' + encodeURIComponent(opts.state || 'active'));
+    params.push('target_origin=' + encodeURIComponent(opts.targetOrigin || window.location.origin));
+    return baseUrl + '/picker' + (params.length ? '?' + params.join('&') : '');
+  }
+
+  function getAssetId(asset) {
+    return asset && (asset.id !== undefined && asset.id !== null ? String(asset.id) : '');
+  }
+
+  function normalizeAsset(asset, baseUrl) {
+    asset = asset || {};
+    baseUrl = (baseUrl || getSettings().baseUrl || '').replace(/\/+$/, '');
+    var fileUrl = normalizeUrl(asset.file_url || asset.fileUrl || asset.url || '', baseUrl);
+    var thumbUrl = normalizeUrl(asset.thumbnail_url || asset.thumbnailUrl || asset.thumbUrl || '', baseUrl);
+    var displayName = asset.display_name || asset.displayName || asset.name || asset.original_filename || ('Asset ' + getAssetId(asset));
+    var kind = asset.kind || asset.category || asset.type || 'image';
+    return {
+      id: getAssetId(asset),
+      display_name: displayName,
+      name: displayName,
+      kind: kind,
+      mime_type: asset.mime_type || asset.mimeType || null,
+      size_bytes: asset.size_bytes || asset.sizeBytes || asset.fileSize || null,
+      file_url: fileUrl,
+      thumbnail_url: thumbUrl,
+      tags: asset.tags || [],
+      collections: asset.collections || [],
+      source_url: asset.source_url || asset.sourceUrl || '',
+      is_remote: !!asset.is_remote
+    };
+  }
+
+  function authHeaders() {
+    var token = getSettings().token;
+    var headers = { 'Accept': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return headers;
+  }
+
+  function jsonHeaders() {
+    var headers = authHeaders();
+    headers['Content-Type'] = 'application/json';
+    return headers;
+  }
+
+  function fetchJson(url, opts) {
+    opts = opts || {};
+    opts.headers = opts.headers || authHeaders();
+    return fetch(url, opts).then(function (resp) {
+      if (!resp.ok) throw new Error('AssetLibrary request failed: ' + resp.status);
+      return resp.json();
+    });
+  }
+
+  function testConnection() {
+    var s = getSettings();
+    if (!s.baseUrl) return Promise.reject(new Error('AssetLibrary URL is required'));
+    return fetchJson(s.baseUrl + '/api/v1/health');
+  }
+
+  function listAssets(params) {
+    params = params || {};
+    var s = getSettings();
+    if (!isEnabled()) return Promise.resolve([]);
+    var query = [];
+    if (params.q) query.push('q=' + encodeURIComponent(params.q));
+    if (params.kind && params.kind !== 'all') query.push('kind=' + encodeURIComponent(params.kind));
+    if (params.tag) query.push('tag=' + encodeURIComponent(params.tag));
+    if (params.collection) query.push('collection=' + encodeURIComponent(params.collection));
+    query.push('state=' + encodeURIComponent(params.state || 'active'));
+    return fetchJson(s.baseUrl + '/api/v1/assets' + (query.length ? '?' + query.join('&') : '')).then(function (data) {
+      var assets = data.assets || data.items || (Array.isArray(data) ? data : []);
+      return assets.map(function (asset) { return normalizeAsset(asset, s.baseUrl); });
+    }).catch(function (err) {
+      console.warn('[AssetLibrary] Asset list failed:', err.message);
+      return [];
+    });
+  }
+
+  function buildReferencePayload(ref) {
+    return {
+      app_id: APP_ID,
+      app_name: APP_NAME,
+      entity_type: ref.entityType,
+      entity_id: ref.entityId,
+      field: ref.field,
+      label: ref.label || ref.field || 'TellStory asset'
+    };
+  }
+
+  function createReference(assetLibraryId, ref) {
+    var s = getSettings();
+    if (!isEnabled() || !assetLibraryId) return Promise.reject(new Error('AssetLibrary is not configured'));
+    return fetchJson(s.baseUrl + '/api/v1/assets/' + encodeURIComponent(assetLibraryId) + '/references', {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify(buildReferencePayload(ref))
+    });
+  }
+
+  function deleteReference(assetLibraryId, referenceId) {
+    var s = getSettings();
+    if (!isEnabled() || !assetLibraryId || !referenceId) return Promise.resolve();
+    return fetch(s.baseUrl + '/api/v1/assets/' + encodeURIComponent(assetLibraryId) + '/references/' + encodeURIComponent(referenceId), {
+      method: 'DELETE',
+      headers: authHeaders()
+    }).then(function (resp) {
+      if (!resp.ok && resp.status !== 404) throw new Error('AssetLibrary reference delete failed: ' + resp.status);
+    });
+  }
+
+  function extractReferenceId(data) {
+    if (!data) return '';
+    if (data.reference_id !== undefined && data.reference_id !== null) return String(data.reference_id);
+    if (data.id !== undefined && data.id !== null) return String(data.id);
+    if (data.reference && data.reference.id !== undefined && data.reference.id !== null) return String(data.reference.id);
+    return '';
+  }
+
+  function scheduleReconcile(delayMs) {
+    if (!isEnabled()) return;
+    clearTimeout(_reconcileTimer);
+    _reconcileTimer = setTimeout(function () {
+      reconcileReferences();
+    }, delayMs === undefined ? 900 : delayMs);
+  }
+
+  function reconcileReferences(callback) {
+    callback = callback || function () {};
+    if (_reconcileRunning || !isEnabled() || !window.assetStore || !window.assetStore.getAll || !window.assetStore.getUsageReferenceMap) {
+      callback(null, { created: 0, removed: 0, pending: 0 });
+      return;
+    }
+    _reconcileRunning = true;
+    window.assetStore.getAll(function (err, all) {
+      window.assetStore.getUsageReferenceMap(function (err2, usageMap) {
+        var remoteAssets = (all || []).filter(function (a) { return a.source === 'assetlibrary' && a.assetlibraryId; });
+        var queue = [];
+        for (var i = 0; i < remoteAssets.length; i++) {
+          collectReferenceTasks(queue, remoteAssets[i], usageMap[remoteAssets[i].id] || []);
+        }
+        runReferenceTasks(queue, 0, { created: 0, removed: 0, pending: 0 }, function (result) {
+          _reconcileRunning = false;
+          callback(null, result);
+        });
+      });
+    });
+  }
+
+  function collectReferenceTasks(queue, meta, currentRefs) {
+    var ids = meta.assetlibraryReferenceIds || {};
+    var currentKeys = {};
+    for (var i = 0; i < currentRefs.length; i++) {
+      currentKeys[currentRefs[i].key] = currentRefs[i];
+      if (!ids[currentRefs[i].key]) {
+        queue.push({ action: 'create', meta: meta, ref: currentRefs[i] });
+      }
+    }
+    var storedKeys = Object.keys(ids);
+    for (var j = 0; j < storedKeys.length; j++) {
+      if (!currentKeys[storedKeys[j]]) {
+        queue.push({ action: 'delete', meta: meta, key: storedKeys[j], referenceId: ids[storedKeys[j]] });
+      }
+    }
+  }
+
+  function runReferenceTasks(queue, idx, result, done) {
+    if (idx >= queue.length) { done(result); return; }
+    var task = queue[idx];
+    if (task.action === 'create') {
+      createReference(task.meta.assetlibraryId, task.ref).then(function (data) {
+        var id = extractReferenceId(data);
+        if (!id) {
+          window.assetStore.updateMeta(task.meta.id, { assetlibraryPendingSync: true }, function () {
+            result.pending++;
+            runReferenceTasks(queue, idx + 1, result, done);
+          });
+          return;
+        }
+        var ids = task.meta.assetlibraryReferenceIds || {};
+        ids[task.ref.key] = id;
+        window.assetStore.updateMeta(task.meta.id, {
+          assetlibraryReferenceIds: ids,
+          assetlibraryPendingSync: false
+        }, function () {
+          result.created++;
+          runReferenceTasks(queue, idx + 1, result, done);
+        });
+      }).catch(function () {
+        window.assetStore.updateMeta(task.meta.id, { assetlibraryPendingSync: true }, function () {
+          result.pending++;
+          runReferenceTasks(queue, idx + 1, result, done);
+        });
+      });
+    } else {
+      deleteReference(task.meta.assetlibraryId, task.referenceId).then(function () {
+        var ids = task.meta.assetlibraryReferenceIds || {};
+        delete ids[task.key];
+        window.assetStore.updateMeta(task.meta.id, {
+          assetlibraryReferenceIds: ids,
+          assetlibraryPendingSync: false
+        }, function () {
+          result.removed++;
+          runReferenceTasks(queue, idx + 1, result, done);
+        });
+      }).catch(function () {
+        window.assetStore.updateMeta(task.meta.id, { assetlibraryPendingSync: true }, function () {
+          result.pending++;
+          runReferenceTasks(queue, idx + 1, result, done);
+        });
+      });
+    }
+  }
+
+  function init() {
+    if (window.TSCore && window.TSCore.on) {
+      window.TSCore.on('scene:changed', function () { scheduleReconcile(); });
+      window.TSCore.on('scene:loaded', function () { scheduleReconcile(1500); });
+    }
+
+    window.addEventListener('message', function (event) {
+      var data = event.data || {};
+      if (data.type !== 'assetlibrary:selected' || !data.asset || !window.designerAssets) return;
+      var s = getSettings();
+      if (!s.baseUrl || (event.origin !== 'null' && normalizeUrl('/', event.origin).indexOf(s.baseUrl) !== 0 && event.origin !== s.baseUrl)) {
+        if (s.baseUrl && event.origin !== s.baseUrl) {
+          console.warn('[AssetLibrary] Ignoring picker message from unexpected origin:', event.origin);
+          return;
+        }
+      }
+      window.designerAssets.importFromAssetLibrary(data.asset, function (err) {
+        if (err && window.editor && window.editor.showToast) window.editor.showToast(err.message);
+        if (!err && window.editor && window.editor.showToast) window.editor.showToast('Added AssetLibrary asset');
+        if (window.designerAssetBrowser && window.designerAssetBrowser.render) window.designerAssetBrowser.render();
+        if (window.designerAssetManager && window.designerAssetManager.refresh) window.designerAssetManager.refresh();
+      });
+    });
+  }
+
+  window.assetLibraryClient = {
+    APP_ID: APP_ID,
+    APP_NAME: APP_NAME,
+    getSettings: getSettings,
+    isEnabled: isEnabled,
+    normalizeUrl: normalizeUrl,
+    normalizeAsset: normalizeAsset,
+    buildPickerUrl: buildPickerUrl,
+    testConnection: testConnection,
+    listAssets: listAssets,
+    buildReferencePayload: buildReferencePayload,
+    createReference: createReference,
+    deleteReference: deleteReference,
+    scheduleReconcile: scheduleReconcile,
+    reconcileReferences: reconcileReferences,
+    _test: {
+      normalizeUrl: normalizeUrl,
+      normalizeAsset: normalizeAsset,
+      buildReferencePayload: buildReferencePayload
+    }
+  };
+
+  init();
+  console.log('[TellStory] assetlibrary-client.js loaded');
+})();

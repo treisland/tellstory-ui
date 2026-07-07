@@ -22,7 +22,11 @@
     defaultKnotType:  '',
     showMinimap:      true,
     graphAnimation:   true,
-    typeFilters:      null  // null = all types active
+    typeFilters:      null,  // null = all types active
+    // AssetLibrary
+    assetLibraryEnabled: false,
+    assetLibraryBaseUrl: '',
+    assetLibraryToken: ''
   };
 
   var cache = {};
@@ -58,6 +62,10 @@
     cache.defaultKnotType = lsGet('default_knot_type') || DEFAULTS.defaultKnotType;
     cache.showMinimap = lsGet('show_minimap') !== '0';
     cache.graphAnimation = lsGet('graph_animation') !== '0';
+
+    cache.assetLibraryEnabled = lsGet('asset_library_enabled') === '1';
+    cache.assetLibraryBaseUrl = lsGet('asset_library_base_url') || '';
+    cache.assetLibraryToken = lsGet('asset_library_token') || '';
 
     var savedFilters = lsGet('type_filters');
     if (savedFilters) {
@@ -138,6 +146,7 @@
     { id: 'editor',  label: 'Editor',       icon: '\u270E' },
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
     { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' },
+    { id: 'assets',  label: 'Assets',        icon: '\u25A3' },
     { id: 'cloud',   label: 'Cloud',         icon: '\u2601' }
   ];
 
@@ -287,6 +296,7 @@
           '<input type="text" id="settings-ai-base-url" class="form-input" value="' + esc(providerConfig.baseUrl || 'http://localhost:11434') + '" style="flex:1">' +
           '<button class="btn btn-secondary btn-small" id="settings-ai-fetch-models">Fetch Models</button>' +
         '</div>' +
+        '<p class="form-hint">For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.</p>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Model</label>' +
@@ -383,6 +393,29 @@
     '</section>';
   }
 
+  function buildAssetsSection() {
+    return '<section id="settings-assets" class="settings-section" hidden>' +
+      '<h4>AssetLibrary</h4>' +
+      '<div class="form-group">' +
+        '<label class="form-label-check"><input type="checkbox" id="settings-assetlibrary-enabled"' + (cache.assetLibraryEnabled ? ' checked' : '') + '> Enable AssetLibrary integration</label>' +
+        '<p class="form-hint">Browse and attach reusable remote assets while keeping TellStory scene data on #asset:id references.</p>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">AssetLibrary Base URL</label>' +
+        '<input type="text" id="settings-assetlibrary-base-url" class="form-input" placeholder="http://127.0.0.1:8080" value="' + esc(cache.assetLibraryBaseUrl || '') + '">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">API Token</label>' +
+        '<input type="password" id="settings-assetlibrary-token" class="form-input" placeholder="Optional token for usage references" value="' + esc(cache.assetLibraryToken || '') + '">' +
+        '<p class="form-hint">Stored in this browser only. Needed when AssetLibrary protects mutating API calls.</p>' +
+      '</div>' +
+      '<div class="form-group" style="display:flex;gap:8px;align-items:center">' +
+        '<button class="btn btn-secondary btn-small" id="settings-assetlibrary-test">Test Connection</button>' +
+        '<span id="settings-assetlibrary-status" class="form-hint" style="margin:0"></span>' +
+      '</div>' +
+    '</section>';
+  }
+
   function buildCloudSection() {
     var isAuth = window.firebaseAuth && window.firebaseAuth.isAuthenticated();
     var user = window.firebaseAuth && window.firebaseAuth.getUser();
@@ -463,6 +496,7 @@
             buildEditorSection() +
             buildAISection() +
             buildStorySection() +
+            buildAssetsSection() +
             buildCloudSection() +
           '</div>' +
         '</div>' +
@@ -710,6 +744,30 @@
             if (status) status.textContent = 'Error: ' + (err.message || 'Failed');
             aiExtractBtn.disabled = false;
           }
+        });
+      });
+    }
+
+    // --- Assets section ---
+    var assetLibraryTestBtn = modalEl.querySelector('#settings-assetlibrary-test');
+    if (assetLibraryTestBtn) {
+      assetLibraryTestBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+        var enabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
+        var baseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
+        var tokenEl = modalEl.querySelector('#settings-assetlibrary-token');
+        set('assetLibraryEnabled', enabledEl ? enabledEl.checked : true);
+        set('assetLibraryBaseUrl', baseUrlEl ? baseUrlEl.value.trim() : '');
+        set('assetLibraryToken', tokenEl ? tokenEl.value.trim() : '');
+        if (!window.assetLibraryClient) { if (statusEl) statusEl.textContent = 'AssetLibrary client not loaded'; return; }
+        if (statusEl) statusEl.textContent = 'Checking...';
+        assetLibraryTestBtn.disabled = true;
+        window.assetLibraryClient.testConnection().then(function (data) {
+          if (statusEl) statusEl.textContent = 'Connected' + (data && data.app_version ? ' (' + data.app_version + ')' : '');
+          assetLibraryTestBtn.disabled = false;
+        }).catch(function (err) {
+          if (statusEl) statusEl.textContent = 'Error: ' + err.message;
+          assetLibraryTestBtn.disabled = false;
         });
       });
     }
@@ -1087,6 +1145,14 @@
     if (minimapEl) set('showMinimap', minimapEl.checked);
     if (animationEl) set('graphAnimation', animationEl.checked);
 
+    // ── AssetLibrary ──
+    var alEnabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
+    var alBaseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
+    var alTokenEl = modalEl.querySelector('#settings-assetlibrary-token');
+    if (alEnabledEl) set('assetLibraryEnabled', alEnabledEl.checked);
+    if (alBaseUrlEl) set('assetLibraryBaseUrl', alBaseUrlEl.value.trim());
+    if (alTokenEl) set('assetLibraryToken', alTokenEl.value.trim());
+
     // ── AI ──
     if (aiSettings) {
       var providerEl = modalEl.querySelector('#settings-ai-provider');
@@ -1175,6 +1241,7 @@
       // General/editor settings
       var keys = Object.keys(DEFAULTS);
       for (var i = 0; i < keys.length; i++) {
+        if (keys[i] === 'assetLibraryToken') continue;
         data[keys[i]] = cache[keys[i]];
       }
       // AI settings (provider, API keys, model, system prompt)

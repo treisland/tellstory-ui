@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maintain TellStory Docs"
+  short_description: "Keep docs and Obsidian notes current"
+  default_prompt: "Use $maintain-tellstory-docs to update TellStory docs and the Obsidian notebook after product changes."

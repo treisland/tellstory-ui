@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deploy TellStory LXC"
+  short_description: "Deploy TellStory app and docs to LXC"
+  default_prompt: "Use $deploy-tellstory-lxc to deploy the TellStory UI app and docs site to the LXC host."

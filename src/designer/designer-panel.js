@@ -1151,7 +1151,7 @@
       var pluginWidgets = window.designerPlugins.getRegisteredWidgets();
       if (pluginWidgets.length > 0) {
         var pluginTypes = pluginWidgets.map(function (p) { return p.typeId; });
-        PALETTE_CATEGORIES.push({ label: 'Game Plugins', types: pluginTypes });
+        PALETTE_CATEGORIES.push({ label: 'Plugin Widgets', types: pluginTypes });
         // Register labels and icons for plugin types
         pluginWidgets.forEach(function (p) {
           WIDGET_TYPE_LABELS[p.typeId] = p.label;

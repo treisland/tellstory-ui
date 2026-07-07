@@ -409,6 +409,12 @@
       }
     }
 
+    var readiness = validateDesignedExport(parsedData, exportScenes);
+    if (readiness.errors.length > 0) {
+      alert('Designed export is not ready:\n\n' + readiness.errors.join('\n'));
+      return;
+    }
+
     // Collect all #asset: references from the merged scenes
     var assetIds = collectAssetRefs(exportScenes);
 
@@ -435,6 +441,205 @@
       downloadBlob(blob, getBaseName() + '-designed.html');
       toast('Exported designed HTML game');
     });
+  }
+
+  function validateDesignedExport(parsedData, exportScenes) {
+    var result = { errors: [], warnings: [], info: [] };
+    var knots = (parsedData && parsedData.knots) || {};
+    var knotNames = Object.keys(knots);
+    var sceneNames = Object.keys(exportScenes || {});
+    var designedCount = 0;
+
+    if (sceneNames.length === 0) {
+      result.errors.push('No designed scenes found. Open Designer and generate scenes before exporting a designed game.');
+      return result;
+    }
+
+    for (var s = 0; s < sceneNames.length; s++) {
+      var scene = exportScenes[sceneNames[s]];
+      if (scene && scene.widgets && scene.widgets.length > 0) designedCount++;
+    }
+    if (designedCount === 0) {
+      result.errors.push('Designed scenes exist, but none contain widgets.');
+    }
+
+    var missingScenes = [];
+    var choiceWarnings = [];
+    var unsupported = [];
+    var optionalExampleWidgets = collectOptionalExampleWidgets(exportScenes);
+
+    for (var i = 0; i < knotNames.length; i++) {
+      var knotName = knotNames[i];
+      var knot = knots[knotName];
+      var type = (knot && (knot.type || knot.classifiedType)) || '';
+      var isChapter = type === 'chapter';
+      var choices = (knot && knot.choices) || [];
+      var sceneForKnot = exportScenes[knotName];
+
+      if (!isChapter && !sceneForKnot) missingScenes.push(knotName);
+
+      if (sceneForKnot && choices.length > 0 && !sceneHasChoiceRenderer(sceneForKnot)) {
+        choiceWarnings.push(knotName + ' has choices but no choices/hotspot widget.');
+      }
+
+      if (choices.length > 0) {
+        for (var c = 0; c < choices.length; c++) {
+          if (!choices[c].target) unsupported.push(knotName + ' choice "' + choices[c].text + '" has no static target.');
+          if (choices[c].condition) unsupported.push(knotName + ' uses conditional choice routing.');
+        }
+      }
+
+      if (knot && knot.conditionals && knot.conditionals.length > 0) {
+        unsupported.push(knotName + ' contains Ink conditionals; verify Game mode follows the expected route.');
+      }
+      if (knot && knot.rawSource && (/<-/.test(knot.rawSource) || /->\s*[A-Za-z_][\w.]*\s*\(/.test(knot.rawSource))) {
+        unsupported.push(knotName + ' may use tunnels/functions that designed export cannot fully map.');
+      }
+      if (knot && knot.diverts && knot.diverts.length > 1) {
+        unsupported.push(knotName + ' has multiple direct diverts; designed export follows a simplified route model.');
+      }
+    }
+
+    if (missingScenes.length > 0) {
+      result.warnings.push(missingScenes.length + ' knot(s) have no designed scene and will use text fallback: ' + missingScenes.slice(0, 8).join(', ') + (missingScenes.length > 8 ? ', ...' : ''));
+    }
+    for (var cw = 0; cw < choiceWarnings.length; cw++) result.warnings.push(choiceWarnings[cw]);
+    if (unsupported.length > 0) {
+      result.warnings.push('Advanced Ink/navigation patterns found. Test the exported game carefully: ' + unsupported.slice(0, 8).join(' | ') + (unsupported.length > 8 ? ' | ...' : ''));
+    }
+    if (optionalExampleWidgets.length > 0) {
+      result.warnings.push('Optional example plugin widgets found. They are not loaded by default, so export may omit them unless you enable the plugin code: ' + optionalExampleWidgets.slice(0, 8).join(', ') + (optionalExampleWidgets.length > 8 ? ', ...' : ''));
+    }
+
+    var assetIds = collectAssetRefs(exportScenes);
+    var missingAssetRefs = [];
+    var remoteAssetRefs = [];
+    for (var a = 0; a < assetIds.length; a++) {
+      var assetId = assetIds[a];
+      var assetEntry = window.designerData && window.designerData.getAsset ? window.designerData.getAsset(assetId) : null;
+      if (!assetEntry) missingAssetRefs.push(assetId);
+      if (assetEntry && assetEntry.source === 'assetlibrary') remoteAssetRefs.push(assetId);
+    }
+    if (missingAssetRefs.length > 0) {
+      result.warnings.push('Some #asset references are not registered in scene data and may export blank unless they exist in IndexedDB: ' + missingAssetRefs.slice(0, 8).join(', ') + (missingAssetRefs.length > 8 ? ', ...' : ''));
+    }
+    if (remoteAssetRefs.length > 0) {
+      result.warnings.push('Remote AssetLibrary references may not embed into single-file HTML unless cached locally: ' + remoteAssetRefs.slice(0, 8).join(', '));
+    }
+
+    result.info.push(designedCount + ' designed scene(s)');
+    result.info.push(assetIds.length + ' asset reference(s)');
+    return result;
+  }
+
+  function collectOptionalExampleWidgets(exportScenes) {
+    var labels = {
+      'stats-hud': 'Stats HUD',
+      'phone-inbox': 'Phone Inbox',
+      'screecher-feed': 'Social Feed'
+    };
+    var found = {};
+    var sceneNames = Object.keys(exportScenes || {});
+    for (var s = 0; s < sceneNames.length; s++) {
+      var scene = exportScenes[sceneNames[s]];
+      var widgets = (scene && scene.widgets) || [];
+      for (var w = 0; w < widgets.length; w++) {
+        var type = widgets[w] && widgets[w].type;
+        if (labels[type]) found[labels[type] + ' in ' + sceneNames[s]] = true;
+      }
+    }
+    return Object.keys(found);
+  }
+
+  function sceneHasChoiceRenderer(scene) {
+    var widgets = (scene && scene.widgets) || [];
+    for (var i = 0; i < widgets.length; i++) {
+      if (!widgets[i]) continue;
+      if (widgets[i].type === 'choices') return true;
+      if (widgets[i].type === 'hotspot' && widgets[i].binding && widgets[i].binding.source === 'choice') return true;
+    }
+    return false;
+  }
+
+  function showDesignedExportReadiness() {
+    var parsedData = (window.editor && window.editor.state && window.editor.state.parsedData);
+    if (!parsedData || !window.designerData) {
+      hideExportModal();
+      doExportHtmlDesigned();
+      return;
+    }
+
+    var sceneFile = window.designerData.getSceneFile();
+    var rawScenes = (sceneFile && sceneFile.scenes) || {};
+    var exportScenes = {};
+    var names = Object.keys(rawScenes);
+    for (var i = 0; i < names.length; i++) {
+      var scene = window.designerData.getScene(names[i]);
+      if (scene) {
+        exportScenes[names[i]] = {
+          id: scene.id,
+          canvas: scene.canvas || {},
+          widgets: scene.widgets || [],
+          template: scene.template
+        };
+      }
+    }
+
+    var readiness = validateDesignedExport(parsedData, exportScenes);
+    var grid = document.getElementById('export-grid');
+    if (!grid) {
+      hideExportModal();
+      doExportHtmlDesigned();
+      return;
+    }
+
+    var html = '<div class="export-readiness">';
+    html += '<div class="export-readiness-header">';
+    html += '<div><div class="export-readiness-kicker">Designed HTML Game</div><h4>Export Readiness</h4></div>';
+    html += '<span class="export-readiness-status ' + (readiness.errors.length ? 'is-blocked' : readiness.warnings.length ? 'has-warnings' : 'is-ready') + '">' +
+      (readiness.errors.length ? 'Blocked' : readiness.warnings.length ? 'Warnings' : 'Ready') + '</span>';
+    html += '</div>';
+
+    if (readiness.info.length) {
+      html += '<div class="export-readiness-info">';
+      for (var info = 0; info < readiness.info.length; info++) html += '<span>' + escapeHtml(readiness.info[info]) + '</span>';
+      html += '</div>';
+    }
+
+    html += renderReadinessList('Errors', readiness.errors, 'error');
+    html += renderReadinessList('Warnings', readiness.warnings, 'warning');
+    if (!readiness.errors.length && !readiness.warnings.length) {
+      html += '<p class="export-readiness-empty">No readiness issues found. Still play-test the downloaded file before publishing.</p>';
+    }
+
+    html += '<div class="export-readiness-actions">';
+    html += '<button class="btn btn-secondary" id="export-readiness-back">Back</button>';
+    if (readiness.errors.length) {
+      html += '<button class="btn btn-primary" disabled>Fix errors to export</button>';
+    } else {
+      html += '<button class="btn btn-accent" id="export-readiness-continue">' + (readiness.warnings.length ? 'Export Anyway' : 'Export Designed Game') + '</button>';
+    }
+    html += '</div></div>';
+    grid.innerHTML = html;
+
+    var backBtn = document.getElementById('export-readiness-back');
+    if (backBtn) backBtn.addEventListener('click', renderExportGrid);
+    var continueBtn = document.getElementById('export-readiness-continue');
+    if (continueBtn) continueBtn.addEventListener('click', function () {
+      hideExportModal();
+      doExportHtmlDesigned();
+    });
+  }
+
+  function renderReadinessList(title, items, kind) {
+    if (!items || !items.length) return '';
+    var html = '<div class="export-readiness-section export-readiness-' + kind + '">';
+    html += '<h5>' + escapeHtml(title) + '</h5><ul>';
+    for (var i = 0; i < items.length; i++) {
+      html += '<li>' + escapeHtml(items[i]) + '</li>';
+    }
+    html += '</ul></div>';
+    return html;
   }
 
   /**
@@ -1702,7 +1907,7 @@
       case 'ink':           hideExportModal(); doExportInk(); break;
       case 'json':          hideExportModal(); doExportJson(); break;
       case 'html':          hideExportModal(); doExportHtml(); break;
-      case 'html_designed': hideExportModal(); doExportHtmlDesigned(); break;
+      case 'html_designed': showDesignedExportReadiness(); break;
       case 'pdf':           hideExportModal(); doExportPdf(); break;
       case 'graph_png':     hideExportModal(); doExportGraphPng(); break;
       case 'graph_svg':     hideExportModal(); doExportGraphSvg(); break;

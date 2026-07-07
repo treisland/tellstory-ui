@@ -9,7 +9,7 @@ npx serve .
 # Serves at http://localhost:3000 — no build step needed
 ```
 
-There are no tests, no linter, and no build tooling. This is a zero-dependency vanilla ES5 app served as static files. ~65 JS files + 2 CSS files across `src/` and `plugins/`.
+There are no tests, no linter, and no build tooling. This is a zero-dependency vanilla ES5 app served as static files. ~65 JS files + 2 CSS files across `src/` and optional plugin examples.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ src/
                 zones, layers, narrative, ideas, playback, asset-manager, plugins, etc.)
   ai/         → ai-store.js, ai-providers.js, ai-ink.js, ai-prompts.js, ai-context.js,
                 ai.js, ai-orchestrator.js, ai-prompt-loader.js, ai-markdown.js,
-                ai-panel.js, settings.js
+                ai-pipeline.js, ai-panel.js, settings.js
   firebase/   → firebase-config.js, firebase-auth.js, firebase-db.js,
                 firebase-save-menu.js, firebase-cloud-sync.js
 css/
@@ -34,7 +34,7 @@ css/
 prompts/
   commands/   → 24 AI command prompt templates (.md files with {{var}} placeholders)
   tones.json  → 8 tone presets for AI style
-plugins/      → stats-hud.js, phone-inbox.js, screecher-feed.js (loaded last)
+plugins/examples/ → optional sample widgets (stats-hud, phone-inbox, screecher-feed; not loaded by default)
 worker/       → Cloudflare Worker for R2 asset storage (separate deploy)
 examples/     → Example .ink stories (the-lighthouse.ink, deadline-democracy.ink, supernatural.ink)
 ```
@@ -52,8 +52,9 @@ examples/     → Example .ink stories (the-lighthouse.ink, deadline-democracy.i
 10. `ink-full.js` (vendor, stays at root)
 11. Designer modules: plugins → data → layout → assets → templates → renderer → canvas → ... → narrative → ideas → playback → asset-manager → panel (must load last in group)
 12. AI suite: ai-store → ai-providers → ... → ai-prompt-loader → settings → ai-panel
-13. `plugins/` files (stats-hud, phone-inbox, screecher-feed)
-14. Init: `window._editorInit()` on DOMContentLoaded
+13. Init: `window._editorInit()` on DOMContentLoaded
+
+Optional game-specific plugin examples in `plugins/examples/` are documentation/sample code. Do not load them in `index.html` unless a project deliberately opts into those widgets.
 
 **Cross-module communication:**
 - `TSCore.state` — shared mutable state (parsedData, selectedKnot, activeTypes, designerMode, etc.)
@@ -73,6 +74,7 @@ examples/     → Example .ink stories (the-lighthouse.ink, deadline-democracy.i
 - `ai-context.js` → `window.aiContext` — Context assembly (variables, validation, BFS knot neighborhood, story overview, token budgeting). Never bypassed.
 - `ai-orchestrator.js` → `window.aiOrchestrator` — Single `execute(commandId, opts, callbacks)` entry point.
 - `settings.js` → `window.settingsManager` — Unified settings with cloud sync. Settings auto-sync to Firestore on change (5s debounce), load from cloud on sign-in.
+- `ai-pipeline.js` → `window.aiPipeline` — Writer Desk progress indicator for browser-side AI operations.
 
 **Asset store** (`src/core/asset-store.js` → `window.assetStore`): IndexedDB-backed binary asset storage with cloud sync support. Three object stores: `assets` (metadata with contentHash, scope, storyId, cloudUrl, syncState), `assetBinaries` (ArrayBuffer), `assetThumbs` (JPEG data URLs at 240px). LRU cache (100 entries) for object URLs. Auto-resize images >1920×1080 on import. SHA-256 content hash for dedup. Scoped assets (story vs global). Usage tracking + orphan detection. Cloud fallback in `resolve()`: if binary missing locally but `cloudUrl` exists, fetches from R2 and caches.
 

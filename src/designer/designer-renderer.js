@@ -317,24 +317,44 @@
     el.style.boxSizing = 'border-box';
   }
 
+  function appendTextWithBreaks(parent, text, breakCount) {
+    var parts = String(text || '').split('\n');
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) parent.appendChild(document.createElement('br'));
+      parent.appendChild(document.createTextNode(parts[i]));
+    }
+    if (breakCount) {
+      for (var b = 0; b < breakCount; b++) parent.appendChild(document.createElement('br'));
+    }
+  }
+
   function renderNarrationWidget(el, widget, content) {
     if (!content || !content.paragraphs) return;
     var binding = widget.binding || {};
     var paragraphs = content.paragraphs;
-    var text = '';
+    var selected = [];
 
     if (binding.paragraphIndex !== undefined && binding.paragraphIndex !== null) {
-      text = paragraphs[binding.paragraphIndex] || '';
+      selected = [paragraphs[binding.paragraphIndex] || ''];
     } else if (binding.paragraphRange) {
       var start = binding.paragraphRange[0] || 0;
       var end = binding.paragraphRange[1];
       if (end === -1 || end === undefined) end = paragraphs.length;
-      text = paragraphs.slice(start, end).join('<br><br>');
+      selected = paragraphs.slice(start, end);
     } else {
-      text = paragraphs.join('<br><br>');
+      selected = paragraphs.slice();
     }
 
-    el.innerHTML = '<div class="ds-narration-text">' + text + '</div>';
+    var textWrap = document.createElement('div');
+    textWrap.className = 'ds-narration-text';
+    for (var i = 0; i < selected.length; i++) {
+      if (i > 0) {
+        textWrap.appendChild(document.createElement('br'));
+        textWrap.appendChild(document.createElement('br'));
+      }
+      appendTextWithBreaks(textWrap, selected[i], 0);
+    }
+    el.appendChild(textWrap);
     // Always allow vertical scroll for narration — text often exceeds widget height
     el.style.overflowY = 'auto';
     el.style.overflowX = 'hidden';
@@ -647,7 +667,7 @@
       if (pi !== undefined && pi !== null) {
         displayText = content.paragraphs[pi] || '';
       } else {
-        displayText = content.paragraphs.join('<br>');
+        displayText = content.paragraphs.join('\n');
       }
     } else if (props.text) {
       displayText = TSCore.escapeHtml(props.text);
@@ -656,7 +676,7 @@
     if (displayText) {
       var textEl = document.createElement('div');
       textEl.className = 'ds-shape-text';
-      textEl.innerHTML = displayText;
+      appendTextWithBreaks(textEl, displayText, 0);
       if (props.textAlign) textEl.style.textAlign = props.textAlign;
       if (props.textVerticalAlign === 'top') {
         textEl.style.alignItems = 'flex-start';

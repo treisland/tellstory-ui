@@ -77,6 +77,9 @@
     html += '<div class="ds-asset-toolbar">';
     html += '<button class="ds-asset-import-btn" id="ds-asset-import-btn" title="Import files">+ Import</button>';
     html += '<button class="ds-asset-url-btn" id="ds-asset-url-btn" title="Import from URL">URL</button>';
+    if (window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
+      html += '<button class="ds-asset-url-btn" id="ds-assetlibrary-btn" title="Choose from AssetLibrary">Library</button>';
+    }
     html += '<button class="ds-asset-cleanup-btn" id="ds-asset-cleanup-btn" title="Find and remove unused assets">Clean Up</button>';
     html += '</div>';
 
@@ -118,6 +121,10 @@
     if (window.assetStore) {
       filtered.forEach(function (asset) {
         if ((asset.category || asset.type) === 'image') {
+          if (asset.thumbnailUrl || asset.assetlibraryThumbnailUrl) {
+            var directThumbEl = _container && _container.querySelector('.ds-asset-thumb-img[data-asset-id="' + asset.id + '"]');
+            if (directThumbEl) directThumbEl.src = asset.thumbnailUrl || asset.assetlibraryThumbnailUrl;
+          }
           window.assetStore.getThumb(asset.id, function (err, thumbData) {
             if (!thumbData) return;
             var thumbEl = _container && _container.querySelector('.ds-asset-thumb-img[data-asset-id="' + asset.id + '"]');
@@ -169,6 +176,7 @@
     if (asset.syncState === 'synced') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud" title="Synced to cloud">&#9729;</span>';
     else if (asset.syncState === 'cloud-only') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud-only" title="Cloud only (not cached locally)">&#8595;</span>';
     else if (asset.syncState === 'cached') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cached" title="Cached from cloud">&#9729;</span>';
+    else if (asset.syncState === 'remote' || asset.source === 'assetlibrary') syncBadge = '<span class="ds-asset-sync-badge ds-sync-cloud" title="Remote AssetLibrary asset">&#8644;</span>';
     else syncBadge = '<span class="ds-asset-sync-badge ds-sync-local" title="Local only">&#9679;</span>';
 
     return '<div class="ds-asset-card" data-asset-id="' + asset.id + '" draggable="true" title="' + TSCore.escapeHtml(asset.name) + '">' +
@@ -222,6 +230,14 @@
     if (importBtn) {
       importBtn.addEventListener('click', function () {
         importFiles();
+      });
+    }
+
+    var assetLibraryBtn = _container.querySelector('#ds-assetlibrary-btn');
+    if (assetLibraryBtn) {
+      assetLibraryBtn.addEventListener('click', function () {
+        var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter });
+        if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
       });
     }
 
@@ -380,6 +396,7 @@
 
     scene.canvas.background = '#asset:' + assetId;
     window.designerData.setScene(knotName, scene);
+    if (window.assetLibraryClient) window.assetLibraryClient.scheduleReconcile();
 
     if (window.designerPanel) window.designerPanel.refreshPreview();
   }
@@ -462,6 +479,9 @@
       el.appendChild(img);
 
       // Load full thumbnail (or binary) for larger preview
+      if (asset.thumbnailUrl || asset.assetlibraryThumbnailUrl) {
+        img.src = asset.thumbnailUrl || asset.assetlibraryThumbnailUrl;
+      }
       if (window.assetStore) {
         window.assetStore.getThumb(assetId, function (err, thumbData) {
           if (thumbData && _popoverAssetId === assetId) {
@@ -732,6 +752,7 @@
     window.designerData.updateWidget(knotName, widgetId, {
       props: { assetRef: assetRef }
     });
+    if (window.assetLibraryClient) window.assetLibraryClient.scheduleReconcile();
     if (window.designerPanel) {
       window.designerPanel.refreshPreview();
       if (window.designerPanel.loadKnotScene) {
@@ -803,6 +824,7 @@
     }
 
     window.designerData.addWidget(knotName, widget);
+    if (window.assetLibraryClient) window.assetLibraryClient.scheduleReconcile();
 
     if (window.designerHistory) {
       window.designerHistory.pushWidgetAdd(knotName, widget);
