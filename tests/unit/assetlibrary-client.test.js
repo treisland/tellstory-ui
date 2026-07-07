@@ -101,12 +101,43 @@ describe('assetLibraryClient', () => {
 
     const result = await win.assetLibraryClient.searchForSceneContext(
       { location: 'Basement', mood: 'tense' },
-      { intent: 'music', q: 'rain' }
+      { intent: 'music', q: 'rain', tag: 'storm', collection: 'Mystery Story' }
     );
 
-    expect(requestedUrl).toBe('http://assets.local/api/v1/assets?q=rain&kind=audio&state=active');
+    expect(requestedUrl).toBe('http://assets.local/api/v1/assets?q=rain&kind=audio&tag=storm&collection=Mystery%20Story&state=active');
     expect(result.search.kind).toBe('audio');
     expect(result.assets[0].file_url).toBe('http://assets.local/api/v1/assets/7/file');
+  });
+
+  it('lists tags and collections for read-only organization filters', async () => {
+    const win = loadClient();
+    win.localStorage.setItem('tellstory_asset_library_enabled', '1');
+    win.localStorage.setItem('tellstory_asset_library_base_url', 'http://assets.local');
+
+    const requested = [];
+    win.fetch = (url) => {
+      requested.push(url);
+      if (url.endsWith('/api/v1/tags')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ items: [{ name: 'basement', count: 3 }, 'tense'] })
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ collections: [{ name: 'Mystery Story', asset_count: 8 }] })
+      });
+    };
+
+    const tags = await win.assetLibraryClient.listTags();
+    const collections = await win.assetLibraryClient.listCollections();
+
+    expect(requested).toEqual([
+      'http://assets.local/api/v1/tags',
+      'http://assets.local/api/v1/collections'
+    ]);
+    expect(tags).toEqual([{ name: 'basement', count: 3 }, { name: 'tense', count: null }]);
+    expect(collections).toEqual([{ name: 'Mystery Story', count: 8 }]);
   });
 
   it('marks AssetLibrary reference sync pending when create fails', async () => {

@@ -13,9 +13,13 @@
     error: '',
     query: '',
     kind: 'all',
+    tag: '',
+    collection: '',
     intent: 'scene',
     context: {},
     assets: [],
+    tags: [],
+    collections: [],
     search: null
   };
   var _searchTimer = null;
@@ -58,8 +62,17 @@
       }
       var pickerBtn = event.target.closest('[data-asset-drawer-picker]');
       if (pickerBtn && window.assetLibraryClient) {
-        var url = window.assetLibraryClient.buildPickerUrl({ kind: _state.kind });
+        var url = window.assetLibraryClient.buildPickerUrl({ kind: _state.kind, tag: _state.tag, collection: _state.collection });
         if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
+      }
+      var clearBtn = event.target.closest('[data-asset-drawer-clear-filter]');
+      if (clearBtn) {
+        var filter = clearBtn.getAttribute('data-asset-drawer-clear-filter');
+        if (filter === 'query') _state.query = '';
+        if (filter === 'tag') _state.tag = '';
+        if (filter === 'collection') _state.collection = '';
+        render();
+        loadAssets();
       }
       var actionBtn = event.target.closest('[data-asset-drawer-select]');
       if (actionBtn) selectAsset(actionBtn.getAttribute('data-asset-drawer-select'));
@@ -71,6 +84,17 @@
       _searchTimer = setTimeout(function () {
         loadAssets();
       }, 180);
+    });
+    _root.addEventListener('change', function (event) {
+      if (!event.target) return;
+      if (event.target.id === 'ts-asset-drawer-tag') {
+        _state.tag = event.target.value || '';
+        loadAssets();
+      }
+      if (event.target.id === 'ts-asset-drawer-collection') {
+        _state.collection = event.target.value || '';
+        loadAssets();
+      }
     });
     document.addEventListener('keydown', function (event) {
       if (_state.open && event.key === 'Escape') close();
@@ -119,12 +143,17 @@
       error: '',
       query: opts.query || '',
       kind: opts.kind || meta.kind || 'all',
+      tag: opts.tag || '',
+      collection: opts.collection || '',
       intent: intent,
       context: extractSceneContext(opts),
       assets: [],
+      tags: [],
+      collections: [],
       search: null
     };
     render();
+    loadFacets();
     loadAssets();
   }
 
@@ -157,6 +186,8 @@
     window.assetLibraryClient.searchForSceneContext(_state.context, {
       q: _state.query,
       kind: _state.kind,
+      tag: _state.tag,
+      collection: _state.collection,
       intent: _state.intent
     }).then(function (result) {
       _state.loading = false;
@@ -167,6 +198,22 @@
       _state.loading = false;
       _state.error = err && err.message ? err.message : 'Could not reach Asset Library.';
       _state.assets = [];
+      render();
+    });
+  }
+
+  function loadFacets() {
+    if (!window.assetLibraryClient || !window.assetLibraryClient.isEnabled()) return;
+    Promise.all([
+      window.assetLibraryClient.listTags ? window.assetLibraryClient.listTags() : Promise.resolve([]),
+      window.assetLibraryClient.listCollections ? window.assetLibraryClient.listCollections() : Promise.resolve([])
+    ]).then(function (parts) {
+      _state.tags = parts[0] || [];
+      _state.collections = parts[1] || [];
+      render();
+    }).catch(function () {
+      _state.tags = [];
+      _state.collections = [];
       render();
     });
   }
@@ -265,6 +312,35 @@
     return chips.length ? '<div class="ts-asset-context">' + chips.join('') + '</div>' : '<div class="ts-asset-context ts-asset-context-empty">No scene tags yet. Search by name, mood, place, character, or sound.</div>';
   }
 
+  function renderFacetSelect(id, label, value, items) {
+    items = items || [];
+    var html = '<label class="ts-asset-filter-field"><span>' + esc(label) + '</span><select id="' + esc(id) + '">';
+    html += '<option value="">Any ' + esc(label.toLowerCase()) + '</option>';
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {};
+      var name = item.name || '';
+      if (!name) continue;
+      html += '<option value="' + esc(name) + '"' + (value === name ? ' selected' : '') + '>' + esc(name) + (item.count !== null && item.count !== undefined ? ' (' + esc(item.count) + ')' : '') + '</option>';
+    }
+    html += '</select></label>';
+    return html;
+  }
+
+  function renderFilterControls() {
+    return '<div class="ts-asset-drawer-filters">' +
+      renderFacetSelect('ts-asset-drawer-tag', 'Tag', _state.tag, _state.tags) +
+      renderFacetSelect('ts-asset-drawer-collection', 'Collection', _state.collection, _state.collections) +
+    '</div>' + renderActiveFilters();
+  }
+
+  function renderActiveFilters() {
+    var chips = [];
+    if (_state.query) chips.push('<button type="button" data-asset-drawer-clear-filter="query">Search: ' + esc(_state.query) + ' &times;</button>');
+    if (_state.tag) chips.push('<button type="button" data-asset-drawer-clear-filter="tag">Tag: ' + esc(_state.tag) + ' &times;</button>');
+    if (_state.collection) chips.push('<button type="button" data-asset-drawer-clear-filter="collection">Collection: ' + esc(_state.collection) + ' &times;</button>');
+    return chips.length ? '<div class="ts-asset-active-filters">' + chips.join('') + '</div>' : '';
+  }
+
   function renderAssetCard(asset) {
     var kind = asset.kind || asset.category || 'image';
     var thumb = asset.thumbnail_url || asset.thumbnailUrl || '';
@@ -329,6 +405,7 @@
         '</header>' +
         renderContextChips() +
         '<div class="ts-asset-drawer-search"><input id="ts-asset-drawer-search" type="search" placeholder="Search scenery, cast, props, music..." value="' + esc(_state.query) + '"></div>' +
+        renderFilterControls() +
         '<div class="ts-asset-drawer-tabs">' + intentTabs + '</div>' +
         '<div class="ts-asset-drawer-kind-tabs">' + kindTabs + '<button type="button" class="ts-asset-picker-link" data-asset-drawer-picker>Open full picker</button></div>' +
         '<div class="ts-asset-drawer-results">' + renderSections() + '</div>' +

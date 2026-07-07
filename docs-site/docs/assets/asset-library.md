@@ -40,6 +40,8 @@ The drawer and Assets workspace search AssetLibrary by:
 - tags and collections stored in AssetLibrary
 - scene metadata such as location, character, mood, music, and sound cues
 
+The native drawer and the **Shared Library** tab both expose tag and collection filters. These controls are read-only against AssetLibrary organization: TellStory can search by existing tags and collections, but it does not create, rename, or delete shared library tags or collections.
+
 ## Linked Assets
 
 When you choose a shared asset, TellStory stores a remote reference instead of copying the binary into the story immediately. Linked assets show badges:

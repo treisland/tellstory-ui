@@ -3331,6 +3331,88 @@
   outline: none;
 }
 
+.ts-asset-drawer-filters,
+.am-library-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.ts-asset-drawer-filters {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 0 20px 8px;
+}
+
+.ts-asset-filter-field,
+.am-library-filter {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ts-asset-filter-field span,
+.am-library-filter span {
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ts-asset-filter-field select,
+.am-library-filter select {
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  padding: 7px 9px;
+}
+
+.ts-asset-filter-field select:focus,
+.am-library-filter select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.ts-asset-active-filters,
+.am-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ts-asset-active-filters {
+  padding: 0 20px 8px;
+}
+
+.ts-asset-active-filters button,
+.am-filter-chip {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 999px;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+}
+
+.am-library-filter-bar {
+  padding: 8px 0 0;
+}
+
+.am-filter-chips {
+  padding-top: 8px;
+}
+
 .ts-asset-drawer-tabs,
 .ts-asset-drawer-kind-tabs {
   display: flex;
@@ -3491,6 +3573,11 @@
 @media (max-width: 720px) {
   .ts-asset-drawer {
     width: 100vw;
+  }
+
+  .ts-asset-drawer-filters,
+  .am-library-filter-bar {
+    grid-template-columns: 1fr;
   }
 
   .ts-asset-picker-link {

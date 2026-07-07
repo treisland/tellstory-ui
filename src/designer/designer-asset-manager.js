@@ -14,6 +14,10 @@
   var _searchTimer = null;
   var _cachedAssets = [];
   var _usageMap = {};
+  var _libraryTags = [];
+  var _libraryCollections = [];
+  var _libraryTag = '';
+  var _libraryCollection = '';
   var _selectedAssets = {};  // assetId -> true
   var _detailAssetId = null;
   var _initialized = false;
@@ -60,13 +64,21 @@
     // Library scope fetches AssetLibrary assets when configured.
     if (_scope === 'library') {
       if (window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
-        window.assetLibraryClient.listAssets({ q: _searchText, kind: _filter }).then(function (catalog) {
-          _cachedAssets = catalog || [];
+        Promise.all([
+          window.assetLibraryClient.listAssets({ q: _searchText, kind: _filter, tag: _libraryTag, collection: _libraryCollection }),
+          window.assetLibraryClient.listTags ? window.assetLibraryClient.listTags() : Promise.resolve([]),
+          window.assetLibraryClient.listCollections ? window.assetLibraryClient.listCollections() : Promise.resolve([])
+        ]).then(function (parts) {
+          _cachedAssets = parts[0] || [];
+          _libraryTags = parts[1] || [];
+          _libraryCollections = parts[2] || [];
           _usageMap = {};
           _doRender();
         });
       } else {
         _cachedAssets = [];
+        _libraryTags = [];
+        _libraryCollections = [];
         _usageMap = {};
         _doRender();
       }
@@ -108,6 +120,35 @@
     return out;
   }
 
+  function _renderFacetSelect(id, label, value, items) {
+    items = items || [];
+    var html = '<label class="am-library-filter"><span>' + TSCore.escapeHtml(label) + '</span><select id="' + id + '">';
+    html += '<option value="">Any ' + TSCore.escapeHtml(label.toLowerCase()) + '</option>';
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {};
+      var name = item.name || '';
+      if (!name) continue;
+      html += '<option value="' + TSCore.escapeHtml(name) + '"' + (value === name ? ' selected' : '') + '>' +
+        TSCore.escapeHtml(name) + (item.count !== null && item.count !== undefined ? ' (' + TSCore.escapeHtml(item.count) + ')' : '') +
+        '</option>';
+    }
+    html += '</select></label>';
+    return html;
+  }
+
+  function _renderLibraryFilters() {
+    var chips = [];
+    if (_searchText) chips.push('<button type="button" class="am-filter-chip" data-am-clear-filter="query">Search: ' + TSCore.escapeHtml(_searchText) + ' &times;</button>');
+    if (_libraryTag) chips.push('<button type="button" class="am-filter-chip" data-am-clear-filter="tag">Tag: ' + TSCore.escapeHtml(_libraryTag) + ' &times;</button>');
+    if (_libraryCollection) chips.push('<button type="button" class="am-filter-chip" data-am-clear-filter="collection">Collection: ' + TSCore.escapeHtml(_libraryCollection) + ' &times;</button>');
+    return '<div class="am-library-filter-bar">' +
+      _renderFacetSelect('am-library-tag', 'Tag', _libraryTag, _libraryTags) +
+      _renderFacetSelect('am-library-collection', 'Collection', _libraryCollection, _libraryCollections) +
+      '<button type="button" class="am-btn am-btn-small" id="am-library-clear-filters">Clear Filters</button>' +
+      '</div>' +
+      (chips.length ? '<div class="am-filter-chips">' + chips.join('') + '</div>' : '');
+  }
+
   // ── Build UI ──────────────────────────────────────────────
 
   function _doRender() {
@@ -120,7 +161,7 @@
     }
     if (_searchText) {
       var lower = _searchText.toLowerCase();
-      filtered = filtered.filter(function (a) {
+      filtered = _scope === 'library' ? filtered : filtered.filter(function (a) {
         return (a.name || '').toLowerCase().indexOf(lower) !== -1;
       });
     }
@@ -160,6 +201,10 @@
     html += '<input type="text" class="am-search-input" id="am-search" placeholder="Search assets by name..." value="' + TSCore.escapeHtml(_searchText) + '">';
     if (_searchText) html += '<button class="am-search-clear" id="am-search-clear">&times;</button>';
     html += '</div>';
+
+    if (isLibrary && window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
+      html += _renderLibraryFilters();
+    }
 
     // Filters
     html += '<div class="am-filters">';
@@ -480,16 +525,16 @@
     var pickerBtn = _container.querySelector('#am-picker-btn');
     if (pickerBtn) pickerBtn.addEventListener('click', function () {
       if (window.designerAssetDrawer) {
-        window.designerAssetDrawer.open({ intent: 'scene', kind: _filter, query: _searchText });
+        window.designerAssetDrawer.open({ intent: 'scene', kind: _filter, query: _searchText, tag: _libraryTag, collection: _libraryCollection });
         return;
       }
-      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter });
+      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter, tag: _libraryTag, collection: _libraryCollection });
       if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
     });
 
     var externalPickerBtn = _container.querySelector('#am-external-picker-btn');
     if (externalPickerBtn) externalPickerBtn.addEventListener('click', function () {
-      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter });
+      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter, tag: _libraryTag, collection: _libraryCollection });
       if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
     });
 
@@ -528,12 +573,40 @@
       });
     }
     var searchClear = _container.querySelector('#am-search-clear');
-    if (searchClear) searchClear.addEventListener('click', function () { _searchText = ''; _doRender(); });
+    if (searchClear) searchClear.addEventListener('click', function () { _searchText = ''; if (_scope === 'library') render(); else _doRender(); });
+
+    var libraryTag = _container.querySelector('#am-library-tag');
+    if (libraryTag) libraryTag.addEventListener('change', function () {
+      _libraryTag = this.value || '';
+      render();
+    });
+    var libraryCollection = _container.querySelector('#am-library-collection');
+    if (libraryCollection) libraryCollection.addEventListener('change', function () {
+      _libraryCollection = this.value || '';
+      render();
+    });
+    var libraryClear = _container.querySelector('#am-library-clear-filters');
+    if (libraryClear) libraryClear.addEventListener('click', function () {
+      _searchText = '';
+      _libraryTag = '';
+      _libraryCollection = '';
+      render();
+    });
+    var clearFilterBtns = _container.querySelectorAll('[data-am-clear-filter]');
+    for (var cf = 0; cf < clearFilterBtns.length; cf++) {
+      clearFilterBtns[cf].addEventListener('click', function () {
+        var filter = this.getAttribute('data-am-clear-filter');
+        if (filter === 'query') _searchText = '';
+        if (filter === 'tag') _libraryTag = '';
+        if (filter === 'collection') _libraryCollection = '';
+        render();
+      });
+    }
 
     // Scope tabs
     var scopeTabs = _container.querySelectorAll('.am-scope-tab');
     for (var si = 0; si < scopeTabs.length; si++) {
-      scopeTabs[si].addEventListener('click', function () { _scope = this.dataset.scope; render(); });
+      scopeTabs[si].addEventListener('click', function () { _scope = this.dataset.scope; _selectedAssets = {}; _detailAssetId = null; render(); });
     }
 
     // Category tabs

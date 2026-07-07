@@ -79,6 +79,16 @@
     };
   }
 
+  function normalizeFacetItem(item) {
+    if (typeof item === 'string') return { name: item, count: null };
+    item = item || {};
+    var name = item.name || item.tag || item.collection || item.value || item.label || '';
+    return {
+      name: String(name || ''),
+      count: item.count !== undefined ? item.count : item.asset_count !== undefined ? item.asset_count : null
+    };
+  }
+
   function authHeaders() {
     var token = getSettings().token;
     var headers = { 'Accept': 'application/json' };
@@ -122,6 +132,30 @@
       return assets.map(function (asset) { return normalizeAsset(asset, s.baseUrl); });
     }).catch(function (err) {
       console.warn('[AssetLibrary] Asset list failed:', err.message);
+      return [];
+    });
+  }
+
+  function listTags() {
+    var s = getSettings();
+    if (!isEnabled()) return Promise.resolve([]);
+    return fetchJson(s.baseUrl + '/api/v1/tags').then(function (data) {
+      var items = data.items || data.tags || (Array.isArray(data) ? data : []);
+      return items.map(normalizeFacetItem).filter(function (item) { return item.name; });
+    }).catch(function (err) {
+      console.warn('[AssetLibrary] Tag list failed:', err.message);
+      return [];
+    });
+  }
+
+  function listCollections() {
+    var s = getSettings();
+    if (!isEnabled()) return Promise.resolve([]);
+    return fetchJson(s.baseUrl + '/api/v1/collections').then(function (data) {
+      var items = data.items || data.collections || (Array.isArray(data) ? data : []);
+      return items.map(normalizeFacetItem).filter(function (item) { return item.name; });
+    }).catch(function (err) {
+      console.warn('[AssetLibrary] Collection list failed:', err.message);
       return [];
     });
   }
@@ -362,6 +396,8 @@
     buildPickerUrl: buildPickerUrl,
     testConnection: testConnection,
     listAssets: listAssets,
+    listTags: listTags,
+    listCollections: listCollections,
     buildSceneSearchContext: buildSceneSearchContext,
     searchForSceneContext: searchForSceneContext,
     buildReferencePayload: buildReferencePayload,
@@ -372,6 +408,7 @@
     _test: {
       normalizeUrl: normalizeUrl,
       normalizeAsset: normalizeAsset,
+      normalizeFacetItem: normalizeFacetItem,
       buildSceneSearchContext: buildSceneSearchContext,
       buildReferencePayload: buildReferencePayload
     }

@@ -110,6 +110,7 @@ nav:
     - Importing Assets: assets/importing.md
     - Asset Library: assets/asset-library.md
     - Linked Asset Removal Plan: assets/linked-asset-removal-plan.md
+    - Asset Library Organization Plan: assets/asset-library-organization-plan.md
     - Cloud Sync: assets/cloud-sync.md
   - AI Assistant:
     - Setup: ai/setup.md
