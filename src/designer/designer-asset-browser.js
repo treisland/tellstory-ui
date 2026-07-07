@@ -78,7 +78,8 @@
     html += '<button class="ds-asset-import-btn" id="ds-asset-import-btn" title="Import files">+ Import</button>';
     html += '<button class="ds-asset-url-btn" id="ds-asset-url-btn" title="Import from URL">URL</button>';
     if (window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
-      html += '<button class="ds-asset-url-btn" id="ds-assetlibrary-btn" title="Choose from AssetLibrary">Library</button>';
+      html += '<button class="ds-asset-url-btn" id="ds-assetlibrary-btn" title="Find assets for this scene">Find Scene Assets</button>';
+      html += '<button class="ds-asset-url-btn" id="ds-assetlibrary-bg-btn" title="Choose a background from your shared library">Choose Background</button>';
     }
     html += '<button class="ds-asset-cleanup-btn" id="ds-asset-cleanup-btn" title="Find and remove unused assets">Clean Up</button>';
     html += '</div>';
@@ -170,6 +171,15 @@
     var tags = asset.tags && asset.tags.length > 0 ? '<div class="ds-asset-tags">' + asset.tags.map(function (t) {
       return '<span class="ds-asset-tag">' + TSCore.escapeHtml(t) + '</span>';
     }).join('') + '</div>' : '';
+    var removal = window.designerAssetRemoval;
+    var removeTitle = removal ? removal.removalTooltip(asset) : 'Delete';
+    var linkedBadges = '';
+    if (asset.source === 'assetlibrary') {
+      linkedBadges += '<span class="ds-asset-state-badge ds-asset-linked">Linked</span>';
+      if (asset.assetlibraryPendingSync) linkedBadges += '<span class="ds-asset-state-badge ds-asset-pending">Pending Sync</span>';
+      if (!asset.assetlibraryFileUrl && !asset.sourceUrl) linkedBadges += '<span class="ds-asset-state-badge ds-asset-missing">Missing</span>';
+      linkedBadges = '<div class="ds-asset-state-badges">' + linkedBadges + '</div>';
+    }
 
     // Sync badge
     var syncBadge = '';
@@ -185,6 +195,7 @@
       '<div class="ds-asset-info">' +
         '<div class="ds-asset-name" data-asset-id="' + asset.id + '">' + TSCore.escapeHtml(asset.name) + '</div>' +
         (meta ? '<div class="ds-asset-meta">' + meta + '</div>' : '') +
+        linkedBadges +
         tags +
       '</div>' +
       '<div class="ds-asset-actions">' +
@@ -192,7 +203,7 @@
         '<button class="ds-asset-use-bg" data-asset-id="' + asset.id + '" title="Set as background">BG</button>' +
         (asset.scope === 'story' ? '<button class="ds-asset-promote" data-asset-id="' + asset.id + '" title="Make global">&#9733;</button>' :
          asset.scope === 'global' ? '<button class="ds-asset-demote" data-asset-id="' + asset.id + '" title="Copy to story">&#8595;</button>' : '') +
-        '<button class="ds-asset-delete" data-asset-id="' + asset.id + '" title="Delete">&times;</button>' +
+        '<button class="ds-asset-delete" data-asset-id="' + asset.id + '" title="' + TSCore.escapeHtml(removeTitle) + '">&times;</button>' +
       '</div>' +
       '</div>';
   }
@@ -236,8 +247,14 @@
     var assetLibraryBtn = _container.querySelector('#ds-assetlibrary-btn');
     if (assetLibraryBtn) {
       assetLibraryBtn.addEventListener('click', function () {
-        var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter });
-        if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
+        if (window.designerAssetDrawer) window.designerAssetDrawer.open({ intent: 'scene', kind: _filter });
+      });
+    }
+
+    var assetLibraryBgBtn = _container.querySelector('#ds-assetlibrary-bg-btn');
+    if (assetLibraryBgBtn) {
+      assetLibraryBgBtn.addEventListener('click', function () {
+        if (window.designerAssetDrawer) window.designerAssetDrawer.open({ intent: 'background' });
       });
     }
 
@@ -405,12 +422,18 @@
     if (window.assetStore) {
       // Get metadata before deleting (needed for cloud cleanup)
       window.assetStore.getMeta(assetId, function (err, meta) {
+        var removal = window.designerAssetRemoval;
+        var message = removal ? removal.removalConfirm(meta) : 'Delete this asset?';
+        if (!confirm(message)) return;
         window.assetStore.remove(assetId, function () {
           // Remove from designerData for backward compat
           if (window.designerData) window.designerData.removeAsset(assetId);
           // Remove from cloud (Firestore metadata + R2 binary)
           if (window.cloudSync && meta) {
             window.cloudSync.deleteAssetFromCloud(assetId, meta);
+          }
+          if (window.editor && window.editor.showToast) {
+            window.editor.showToast(removal ? removal.removalToast(meta) : 'Deleted asset from TellStory.');
           }
           render();
         });

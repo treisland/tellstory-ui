@@ -126,6 +126,72 @@
     });
   }
 
+  function cleanTerm(value) {
+    return String(value || '').replace(/^#asset:/i, '').replace(/[_-]+/g, ' ').trim();
+  }
+
+  function uniqueTerms(values) {
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < values.length; i++) {
+      var term = cleanTerm(values[i]);
+      if (!term) continue;
+      var key = term.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(term);
+    }
+    return out;
+  }
+
+  function buildSceneSearchContext(context, opts) {
+    context = context || {};
+    opts = opts || {};
+    var intent = opts.intent || context.intent || 'scene';
+    var terms = uniqueTerms([
+      opts.q,
+      context.query,
+      context.location,
+      context.character,
+      context.mood,
+      context.background,
+      context.music,
+      context.sfx
+    ]);
+    var visualTerms = uniqueTerms([context.location, context.background, context.mood, context.character, opts.q, context.query]);
+    var audioTerms = uniqueTerms([context.music, context.sfx, context.mood, context.location, opts.q, context.query]);
+    var characterTerms = uniqueTerms([context.character, context.mood, opts.q, context.query]);
+    var kind = opts.kind || context.kind || 'all';
+    if (intent === 'background' || intent === 'character' || intent === 'prop') kind = 'image';
+    if (intent === 'music' || intent === 'sfx' || intent === 'audio') kind = 'audio';
+    return {
+      intent: intent,
+      kind: kind,
+      query: terms.join(' '),
+      terms: terms,
+      visualTerms: visualTerms,
+      audioTerms: audioTerms,
+      characterTerms: characterTerms
+    };
+  }
+
+  function searchForSceneContext(context, opts) {
+    var search = buildSceneSearchContext(context, opts);
+    var q = opts && opts.q !== undefined ? opts.q : '';
+    return listAssets({
+      q: q || '',
+      kind: search.kind,
+      tag: opts && opts.tag,
+      collection: opts && opts.collection,
+      state: opts && opts.state || 'active'
+    }).then(function (assets) {
+      return {
+        search: search,
+        assets: assets
+      };
+    });
+  }
+
   function buildReferencePayload(ref) {
     return {
       app_id: APP_ID,
@@ -296,6 +362,8 @@
     buildPickerUrl: buildPickerUrl,
     testConnection: testConnection,
     listAssets: listAssets,
+    buildSceneSearchContext: buildSceneSearchContext,
+    searchForSceneContext: searchForSceneContext,
     buildReferencePayload: buildReferencePayload,
     createReference: createReference,
     deleteReference: deleteReference,
@@ -304,6 +372,7 @@
     _test: {
       normalizeUrl: normalizeUrl,
       normalizeAsset: normalizeAsset,
+      buildSceneSearchContext: buildSceneSearchContext,
       buildReferencePayload: buildReferencePayload
     }
   };

@@ -16,6 +16,12 @@
       name: meta.name,
       src: '#asset:' + meta.id,
       thumbnail: null,
+      source: meta.source || 'local',
+      sourceUrl: meta.sourceUrl || null,
+      assetlibraryId: meta.assetlibraryId || null,
+      assetlibraryFileUrl: meta.assetlibraryFileUrl || null,
+      assetlibraryThumbnailUrl: meta.assetlibraryThumbnailUrl || null,
+      assetlibraryPendingSync: !!meta.assetlibraryPendingSync,
       metadata: {
         width: meta.width || null,
         height: meta.height || null,

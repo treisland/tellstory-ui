@@ -94,6 +94,20 @@
 
   function refresh() { render(); }
 
+  function _assetsByIds(ids) {
+    var out = [];
+    ids = ids || [];
+    for (var i = 0; i < ids.length; i++) {
+      for (var j = 0; j < _cachedAssets.length; j++) {
+        if (String(_cachedAssets[j].id) === String(ids[i])) {
+          out.push(_cachedAssets[j]);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
   // ── Build UI ──────────────────────────────────────────────
 
   function _doRender() {
@@ -131,7 +145,8 @@
     if (isLibrary) {
       html += '<div class="am-toolbar">';
       if (window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
-        html += '<button class="am-btn" id="am-picker-btn">Open Picker</button>';
+        html += '<button class="am-btn" id="am-picker-btn">Find Shared Assets</button>';
+        html += '<button class="am-btn" id="am-external-picker-btn">Open Full Picker</button>';
         html += '<button class="am-btn" id="am-library-refresh-btn">Refresh</button>';
       } else {
         html += '<span class="am-storage">AssetLibrary is disabled. Configure it in Settings > Assets.</span>';
@@ -150,7 +165,7 @@
     html += '<div class="am-filters">';
     // Scope tabs
     html += '<div class="am-scope-tabs">';
-    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All', library: 'Library' };
+    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All', library: 'Shared Library' };
     ['story', 'global', 'all', 'library'].forEach(function (s) {
       html += '<button class="am-scope-tab' + (_scope === s ? ' active' : '') + '" data-scope="' + s + '">' + scopeLabels[s] + '</button>';
     });
@@ -167,9 +182,12 @@
 
     // Bulk action bar
     if (selCount > 0) {
+      var selectedAssets = _assetsByIds(Object.keys(_selectedAssets));
+      var removal = window.designerAssetRemoval;
+      var bulkRemovalLabel = removal ? removal.bulkRemovalLabel(selectedAssets) : 'Delete';
       html += '<div class="am-bulk-bar">';
       html += '<span class="am-bulk-count">' + selCount + ' selected</span>';
-      html += '<button class="am-btn am-bulk-btn" id="am-bulk-delete">Delete</button>';
+      html += '<button class="am-btn am-bulk-btn" id="am-bulk-delete">' + TSCore.escapeHtml(bulkRemovalLabel) + '</button>';
       html += '<button class="am-btn am-bulk-btn" id="am-bulk-tag">Tag</button>';
       html += '<button class="am-btn am-bulk-btn" id="am-bulk-promote">Make Global</button>';
       html += '<button class="am-btn am-bulk-btn" id="am-bulk-clear">Clear</button>';
@@ -179,7 +197,7 @@
     // Grid
     if (filtered.length === 0) {
       html += '<div class="am-empty-grid">';
-      html += isLibrary ? '<p>No AssetLibrary assets match your filters.</p>' :
+      html += isLibrary ? '<p>No shared library assets match your filters.</p>' :
         (_cachedAssets.length === 0 ? '<p>No assets yet. Click <strong>+ Import Files</strong> to get started.</p>' :
         '<p>No assets match your filters.</p>');
       html += '</div>';
@@ -257,17 +275,22 @@
         '<div class="am-card-info">' +
           '<div class="am-card-name">' + TSCore.escapeHtml(asset.name || asset.display_name || 'Untitled') + '</div>' +
           '<div class="am-card-meta">' + meta + '</div>' +
-          '<span class="am-badge am-badge-library">AssetLibrary</span>' +
+          '<span class="am-badge am-badge-library">Linked</span>' +
         '</div>' +
         '<div class="am-card-library-actions">' +
-          '<button class="am-btn am-btn-small am-lib-add-story" data-asset-id="' + asset.id + '" title="Add to this story">+ Story</button>' +
-          '<button class="am-btn am-btn-small am-lib-add-global" data-asset-id="' + asset.id + '" title="Add to My Assets">+ My Assets</button>' +
+          '<button class="am-btn am-btn-small am-lib-add-story" data-asset-id="' + asset.id + '" title="Use in this story">Add to Story</button>' +
+          '<button class="am-btn am-btn-small am-lib-add-global" data-asset-id="' + asset.id + '" title="Save as reusable">Add to Global</button>' +
         '</div>' +
       '</div>';
     }
 
     var scopeBadge = asset.scope === 'global' ? '<span class="am-badge am-badge-global">Global</span>' :
                      asset.scope === 'story' ? '<span class="am-badge am-badge-story">Story</span>' : '';
+    if (asset.source === 'assetlibrary') {
+      scopeBadge += '<span class="am-badge am-badge-library">Linked</span>';
+      if (asset.assetlibraryPendingSync) scopeBadge += '<span class="am-badge am-badge-pending">Pending Sync</span>';
+      if (!asset.assetlibraryFileUrl && !asset.sourceUrl) scopeBadge += '<span class="am-badge am-badge-missing">Missing</span>';
+    }
 
     return '<div class="am-card' + (selected ? ' selected' : '') + '" data-asset-id="' + asset.id + '" draggable="true">' +
       '<input type="checkbox" class="am-card-check" data-asset-id="' + asset.id + '"' + (selected ? ' checked' : '') + '>' +
@@ -340,6 +363,8 @@
     }
 
     // Actions
+    var removal = window.designerAssetRemoval;
+    var removeLabel = removal ? removal.removalLabel(asset) : 'Delete';
     html += '<div class="am-detail-actions">';
     html += '<button class="am-btn" id="am-detail-rename" data-id="' + assetId + '">Rename</button>';
     html += '<button class="am-btn" id="am-detail-copy-ref" data-id="' + assetId + '">Copy Ref</button>';
@@ -348,7 +373,7 @@
     } else if (asset.scope === 'global') {
       html += '<button class="am-btn" id="am-detail-demote" data-id="' + assetId + '">Move to Story</button>';
     }
-    html += '<button class="am-btn am-btn-danger" id="am-detail-delete" data-id="' + assetId + '">Delete</button>';
+    html += '<button class="am-btn am-btn-danger" id="am-detail-delete" data-id="' + assetId + '">' + TSCore.escapeHtml(removeLabel) + '</button>';
     html += '</div>';
 
     html += '</aside>';
@@ -454,6 +479,16 @@
 
     var pickerBtn = _container.querySelector('#am-picker-btn');
     if (pickerBtn) pickerBtn.addEventListener('click', function () {
+      if (window.designerAssetDrawer) {
+        window.designerAssetDrawer.open({ intent: 'scene', kind: _filter, query: _searchText });
+        return;
+      }
+      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter });
+      if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
+    });
+
+    var externalPickerBtn = _container.querySelector('#am-external-picker-btn');
+    if (externalPickerBtn) externalPickerBtn.addEventListener('click', function () {
       var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter });
       if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
     });
@@ -544,14 +579,19 @@
           if (window.editor && window.editor.showToast) window.editor.showToast('No unused assets found');
           return;
         }
-        if (!confirm('Delete ' + orphaned.length + ' unused asset(s)?')) return;
+        var removal = window.designerAssetRemoval;
+        var confirmText = removal ? removal.bulkRemovalConfirm(orphaned) : 'Delete ' + orphaned.length + ' unused asset(s)?';
+        if (!confirm(confirmText)) return;
         var pending = orphaned.length;
         for (var d = 0; d < orphaned.length; d++) {
           (function (asset) {
             if (window.cloudSync) window.cloudSync.deleteAssetFromCloud(asset.id, asset);
             window.assetStore.remove(asset.id, function () {
               pending--;
-              if (pending === 0) render();
+              if (pending === 0) {
+                if (window.editor && window.editor.showToast && removal) window.editor.showToast(removal.bulkRemovalToast(orphaned));
+                render();
+              }
             });
           })(orphaned[d]);
         }
@@ -591,14 +631,21 @@
     var bulkDelete = _container.querySelector('#am-bulk-delete');
     if (bulkDelete) bulkDelete.addEventListener('click', function () {
       var ids = Object.keys(_selectedAssets);
-      if (!confirm('Delete ' + ids.length + ' asset(s)?')) return;
+      var selectedAssets = _assetsByIds(ids);
+      var removal = window.designerAssetRemoval;
+      var confirmText = removal ? removal.bulkRemovalConfirm(selectedAssets) : 'Delete ' + ids.length + ' asset(s)?';
+      if (!confirm(confirmText)) return;
       var pending = ids.length;
       ids.forEach(function (id) {
         window.assetStore.getMeta(id, function (err, meta) {
           if (window.cloudSync && meta) window.cloudSync.deleteAssetFromCloud(id, meta);
           window.assetStore.remove(id, function () {
             pending--;
-            if (pending === 0) { _selectedAssets = {}; render(); }
+            if (pending === 0) {
+              if (window.editor && window.editor.showToast && removal) window.editor.showToast(removal.bulkRemovalToast(selectedAssets));
+              _selectedAssets = {};
+              render();
+            }
           });
         });
       });
@@ -675,11 +722,16 @@
 
     var detailDelete = _container.querySelector('#am-detail-delete');
     if (detailDelete) detailDelete.addEventListener('click', function () {
-      if (!confirm('Delete this asset?')) return;
       var delId = this.dataset.id;
       window.assetStore.getMeta(delId, function (err, meta) {
+        var removal = window.designerAssetRemoval;
+        var confirmText = removal ? removal.removalConfirm(meta) : 'Delete this asset?';
+        if (!confirm(confirmText)) return;
         if (window.cloudSync && meta) window.cloudSync.deleteAssetFromCloud(delId, meta);
         window.assetStore.remove(delId, function () {
+          if (window.editor && window.editor.showToast) {
+            window.editor.showToast(removal ? removal.removalToast(meta) : 'Deleted asset from TellStory.');
+          }
           _detailAssetId = null;
           render();
         });

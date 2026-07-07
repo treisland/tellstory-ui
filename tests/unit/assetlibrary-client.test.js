@@ -62,6 +62,53 @@ describe('assetLibraryClient', () => {
     });
   });
 
+  it('builds scene-aware search context from story metadata', () => {
+    const win = loadClient();
+    const search = win.assetLibraryClient.buildSceneSearchContext({
+      location: 'Basement',
+      character: 'Mara',
+      mood: 'tense',
+      music: 'quiet-piano'
+    }, { intent: 'background' });
+
+    expect(search.kind).toBe('image');
+    expect(search.terms).toEqual(['Basement', 'Mara', 'tense', 'quiet piano']);
+    expect(search.visualTerms).toEqual(['Basement', 'tense', 'Mara']);
+    expect(search.audioTerms).toEqual(['quiet piano', 'tense', 'Basement']);
+  });
+
+  it('searches AssetLibrary with API v1 filters for scene context', async () => {
+    const win = loadClient();
+    win.localStorage.setItem('tellstory_asset_library_enabled', '1');
+    win.localStorage.setItem('tellstory_asset_library_base_url', 'http://assets.local');
+
+    let requestedUrl = '';
+    win.fetch = (url) => {
+      requestedUrl = url;
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          assets: [{
+            id: 7,
+            display_name: 'Basement Rain',
+            kind: 'audio',
+            file_url: '/api/v1/assets/7/file',
+            thumbnail_url: '/api/v1/assets/7/thumbnail'
+          }]
+        })
+      });
+    };
+
+    const result = await win.assetLibraryClient.searchForSceneContext(
+      { location: 'Basement', mood: 'tense' },
+      { intent: 'music', q: 'rain' }
+    );
+
+    expect(requestedUrl).toBe('http://assets.local/api/v1/assets?q=rain&kind=audio&state=active');
+    expect(result.search.kind).toBe('audio');
+    expect(result.assets[0].file_url).toBe('http://assets.local/api/v1/assets/7/file');
+  });
+
   it('marks AssetLibrary reference sync pending when create fails', async () => {
     const win = loadClient();
     win.localStorage.setItem('tellstory_asset_library_enabled', '1');
