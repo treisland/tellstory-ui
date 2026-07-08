@@ -7924,36 +7924,73 @@ body.mode-fullscreen .ai-panel {
   font-weight: 400;
 }
 
-/* Auth status in toolbar */
-.auth-status {
+/* Auth session in toolbar */
+.auth-session {
   display: flex;
   align-items: center;
   margin-right: 8px;
 }
 
-.user-badge {
+.auth-session[hidden] {
+  display: none;
+}
+
+.auth-session-badge {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border-radius: 4px;
+  gap: 7px;
+  min-height: 32px;
+  padding: 3px 6px 3px 8px;
+  border: 1px solid rgba(80, 200, 120, 0.25);
+  border-radius: 6px;
   background: var(--surface-2, rgba(255,255,255,0.06));
 }
 
-.user-avatar {
-  width: 22px;
-  height: 22px;
+.auth-session-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
   border-radius: 50%;
-  object-fit: cover;
+  flex: 0 0 auto;
+  background: linear-gradient(135deg, rgba(80, 200, 120, 0.9), rgba(72, 149, 239, 0.9));
+  color: #061223;
+  font-size: 10px;
+  font-weight: 800;
 }
 
-.user-name {
+.auth-session-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.05;
+}
+
+.auth-session-name {
   font-size: 12px;
-  color: var(--text-secondary);
-  max-width: 120px;
+  color: var(--text-primary);
+  max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.auth-session-provider {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.auth-session-logout {
+  opacity: 0.78;
+}
+
+.auth-session-logout:hover {
+  opacity: 1;
 }
 
 /* Login dropdown */

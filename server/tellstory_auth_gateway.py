@@ -210,6 +210,8 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             return self.handle_callback(parsed)
         if parsed.path == "/auth/logout":
             return self.handle_logout()
+        if parsed.path == "/auth/me":
+            return self.handle_me()
         if not self.current_session():
             next_url = self.path if self.path.startswith("/") else "/"
             return self.redirect("/auth/login?next=" + urllib.parse.quote(next_url))
@@ -290,6 +292,35 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
         end_session = discovery().get("end_session_endpoint", "")
         cookies = [cookie_header(COOKIE_NAME, "", 0, "/")]
         self.redirect(end_session or "/auth/login", cookies)
+
+    def handle_me(self) -> None:
+        session = self.current_session()
+        if not session:
+            self.send_response(HTTPStatus.UNAUTHORIZED)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b'{"authenticated":false}')
+            return
+        payload = {
+            "authenticated": True,
+            "user": {
+                "name": session.get("name") or "User",
+                "email": session.get("email") or "",
+            },
+            "provider": {
+                "type": "oidc",
+                "issuer": ISSUER_URL,
+            },
+            "expiresAt": session.get("exp", 0),
+        }
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def serve_static(self, request_path: str, head_only: bool = False) -> None:
         rel = urllib.parse.unquote(request_path).lstrip("/")

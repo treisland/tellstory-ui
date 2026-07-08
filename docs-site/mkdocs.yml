@@ -82,6 +82,7 @@ nav:
     - Interface Overview: getting-started/interface-overview.md
     - Storage And Auth: getting-started/storage-and-auth.md
     - Authentik Protected Route: getting-started/authentik-protected-route.md
+    - Self-Hosted Story Storage Plan: getting-started/self-hosted-story-storage-plan.md
   - Writing Stories:
     - Knots & Choices: writing/knots-and-choices.md
     - Chapters: writing/chapters.md
