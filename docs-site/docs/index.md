@@ -29,6 +29,6 @@ TellStory combines a **text editor** for writing branching narratives with a **v
 | **AssetLibrary Integration** | Link shared images, audio, and video from a self-hosted AssetLibrary without copying files into every story |
 | **15 Knot Types** | Plot, dialogue, decision, gate, hub, chapter, and more |
 | **AI Assistant** | BYOK support for Anthropic, OpenAI, Gemini, Ollama, and OpenRouter |
-| **Cloud Sync** | Save and sync stories across devices with Firebase |
+| **Local And Self-Hosted Storage** | Local-first story work with Authentik-protected deployment and AssetLibrary-linked media |
 | **8 Export Formats** | Ink source, JSON, HTML, designed HTML, PDF, graph images, embed code |
 | **11 Themes** | Dark, light, midnight, solarized, high-contrast, and more |

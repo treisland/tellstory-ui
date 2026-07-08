@@ -1,61 +1,26 @@
-# Cloud Sync
+# Legacy Cloud Sync Removed
 
-TellStory uses Firebase Authentication, Firestore, and Cloudflare R2 to sync your stories and assets across devices.
+TellStory no longer loads Firebase, Google OAuth, GitHub OAuth, Firestore, or the former Cloudflare Worker/R2 sync path. The app is local-first by default and can be protected on a self-hosted route with Authentik.
 
-## Signing In
+## Current Storage Model
 
-Click the **Sign In** button to authenticate with your account. Once signed in, cloud sync is automatic.
+| Data | Current Storage | Notes |
+|------|-----------------|-------|
+| Ink source | Browser/editor state and exported files | Use TellStory Ink export to preserve app metadata. |
+| Scene data | Browser local storage / TellStory metadata export | Designer data travels with TellStory metadata blocks. |
+| Character worksheets | Browser local storage / TellStory metadata export | Enriched worksheets restore when exported with metadata. |
+| Local assets | IndexedDB | Asset binaries stay local unless linked remotely. |
+| Shared media | AssetLibrary links | TellStory stores local `#asset:id` records that point at AssetLibrary URLs. |
+| Settings | Browser local storage | Runtime deployment defaults seed fresh browsers. |
 
-## What Syncs
+## Self-Hosted Storage Direction
 
-| Data | Storage | Trigger |
-|------|---------|---------|
-| **Ink source** | Firestore | On save (3s debounce) |
-| **Scene data** | Firestore (chunked at 800KB) | On scene edit (3s debounce) |
-| **Asset metadata** | Firestore subcollection | On asset import/change |
-| **Asset binaries** | Cloudflare R2 | On asset import |
-| **Settings** | Firestore | On change (5s debounce) |
+The replacement for Firebase should be a small TellStory backend/BFF that supports:
 
-## How It Works
+- Authentik/OIDC sessions on protected deployments
+- `single` mode with a local owner for simple installs
+- user-owned stories, autosaves, versions, and settings
+- project metadata bundles for scene data and Character Studio worksheets
+- asset references that point to TellStory local assets or AssetLibrary remote assets
 
-### Saving
-
-When you save your story:
-
-1. Ink source is saved to Firestore
-2. Scene data is chunked (if over 800KB) and saved to a Firestore subcollection
-3. New or changed assets are uploaded — metadata to Firestore, binaries to R2
-4. All operations run in parallel for speed
-
-### Loading
-
-When you open a story from the cloud:
-
-1. Ink source loads from Firestore
-2. Scene data chunks are reassembled
-3. Asset metadata loads, then binaries are fetched from R2 on demand
-4. Assets are cached locally in IndexedDB for offline access
-
-### Offline Support
-
-Assets loaded once are cached locally. You can continue working offline — changes sync when you reconnect.
-
-!!! info "Cloud Fallback"
-    If an asset's binary is missing locally but has a `cloudUrl`, TellStory automatically fetches it from R2 and caches it. This makes switching devices seamless.
-
-## Settings Sync
-
-Your preferences sync automatically:
-
-- Theme selection
-- AI provider configuration
-- Editor preferences
-- Designer settings
-
-Settings sync on a 5-second debounce — changes are batched to avoid excessive writes.
-
-## Data Management
-
-- **Delete from cloud** — Removes Firestore documents and R2 binaries
-- **Local-only mode** — Sign out to work entirely offline
-- **Storage** — Firestore has generous free-tier limits; R2 provides cost-effective binary storage
+AssetLibrary should remain the media source of truth for shared images, audio, and video. TellStory should own story/project records and reference media through stable asset IDs and URLs.

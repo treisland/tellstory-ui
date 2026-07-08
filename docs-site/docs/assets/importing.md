@@ -76,8 +76,8 @@ The Assets workspace provides:
 
 Removing a linked AssetLibrary item removes TellStory's local link. It does not delete the original shared asset from AssetLibrary.
 
-## Cloud Sync And Export
+## Self-Hosted Storage And Export
 
-Signed-in users can sync TellStory asset metadata and supported local assets through cloud sync. Remote URL assets and AssetLibrary links still depend on their source URLs being available.
+TellStory no longer syncs assets through Firebase. Local imports remain in browser IndexedDB, URL imports keep their source URL, and AssetLibrary links continue to resolve through AssetLibrary stable URLs.
 
 Designed HTML export warns when linked remote assets may not embed into a single-file game. For fully offline distribution, use local imports for required media.

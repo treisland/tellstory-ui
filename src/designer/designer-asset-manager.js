@@ -658,7 +658,6 @@
         var pending = orphaned.length;
         for (var d = 0; d < orphaned.length; d++) {
           (function (asset) {
-            if (window.cloudSync) window.cloudSync.deleteAssetFromCloud(asset.id, asset);
             window.assetStore.remove(asset.id, function () {
               pending--;
               if (pending === 0) {
@@ -711,7 +710,6 @@
       var pending = ids.length;
       ids.forEach(function (id) {
         window.assetStore.getMeta(id, function (err, meta) {
-          if (window.cloudSync && meta) window.cloudSync.deleteAssetFromCloud(id, meta);
           window.assetStore.remove(id, function () {
             pending--;
             if (pending === 0) {
@@ -800,7 +798,6 @@
         var removal = window.designerAssetRemoval;
         var confirmText = removal ? removal.removalConfirm(meta) : 'Delete this asset?';
         if (!confirm(confirmText)) return;
-        if (window.cloudSync && meta) window.cloudSync.deleteAssetFromCloud(delId, meta);
         window.assetStore.remove(delId, function () {
           if (window.editor && window.editor.showToast) {
             window.editor.showToast(removal ? removal.removalToast(meta) : 'Deleted asset from TellStory.');

@@ -30,6 +30,7 @@
   };
 
   var cache = {};
+  var sourceMap = {};
   var modalEl = null;
   var activeCategory = 'general';
 
@@ -49,6 +50,21 @@
     try { localStorage.setItem(LS_PREFIX + key, value); } catch (e) { /* ignore */ }
   }
 
+  function hasLocal(key) {
+    return lsGet(key) !== null;
+  }
+
+  function markSource(settingKey, source) {
+    sourceMap[settingKey] = source || 'default';
+  }
+
+  function getRuntimeAssetDefaults() {
+    if (window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults) {
+      return window.tellstoryRuntimeConfig.getAssetLibraryDefaults() || {};
+    }
+    return {};
+  }
+
   // ── Cache management ──────────────────────────────────────
 
   function loadCache() {
@@ -63,9 +79,31 @@
     cache.showMinimap = lsGet('show_minimap') !== '0';
     cache.graphAnimation = lsGet('graph_animation') !== '0';
 
-    cache.assetLibraryEnabled = lsGet('asset_library_enabled') === '1';
-    cache.assetLibraryBaseUrl = lsGet('asset_library_base_url') || '';
+    var runtimeAsset = getRuntimeAssetDefaults();
+    if (hasLocal('asset_library_enabled')) {
+      cache.assetLibraryEnabled = lsGet('asset_library_enabled') === '1';
+      markSource('assetLibraryEnabled', 'local');
+    } else if (runtimeAsset.enabled === true || runtimeAsset.enabled === false) {
+      cache.assetLibraryEnabled = runtimeAsset.enabled;
+      markSource('assetLibraryEnabled', 'runtime');
+    } else {
+      cache.assetLibraryEnabled = DEFAULTS.assetLibraryEnabled;
+      markSource('assetLibraryEnabled', 'default');
+    }
+
+    if (hasLocal('asset_library_base_url')) {
+      cache.assetLibraryBaseUrl = lsGet('asset_library_base_url') || '';
+      markSource('assetLibraryBaseUrl', 'local');
+    } else if (runtimeAsset.baseUrl) {
+      cache.assetLibraryBaseUrl = runtimeAsset.baseUrl;
+      markSource('assetLibraryBaseUrl', 'runtime');
+    } else {
+      cache.assetLibraryBaseUrl = DEFAULTS.assetLibraryBaseUrl;
+      markSource('assetLibraryBaseUrl', 'default');
+    }
+
     cache.assetLibraryToken = lsGet('asset_library_token') || '';
+    markSource('assetLibraryToken', hasLocal('asset_library_token') ? 'local' : 'default');
 
     var savedFilters = lsGet('type_filters');
     if (savedFilters) {
@@ -93,6 +131,7 @@
     } else {
       lsSet(lsKey, String(value));
     }
+    markSource(key, 'local');
 
     if (old !== value && window.TSCore) {
       window.TSCore.emit('settings:changed', { key: key, value: value, old: old });
@@ -111,6 +150,17 @@
   function setLore(b) { storyLore = b; }
 
   function setCurrentStoryName(name) { currentStoryName = name || ''; }
+
+  function getSource(key) {
+    return sourceMap[key] || 'default';
+  }
+
+  function getSourceLabel(key) {
+    var src = getSource(key);
+    if (src === 'runtime') return 'deployment default';
+    if (src === 'local') return 'saved in this browser';
+    return 'app default';
+  }
 
   // ── Apply settings to running app ─────────────────────────
 
@@ -147,7 +197,7 @@
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
     { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' },
     { id: 'assets',  label: 'Assets',        icon: '\u25A3' },
-    { id: 'cloud',   label: 'Cloud',         icon: '\u2601' }
+    { id: 'storage', label: 'Storage',       icon: '\uD83D\uDCBE' }
   ];
 
   var AVAILABLE_THEMES = [
@@ -394,6 +444,7 @@
   }
 
   function buildAssetsSection() {
+    var runtimeSource = window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getSource ? window.tellstoryRuntimeConfig.getSource() : 'default';
     return '<section id="settings-assets" class="settings-section" hidden>' +
       '<h4>AssetLibrary</h4>' +
       '<div class="form-group">' +
@@ -401,71 +452,62 @@
         '<p class="form-hint">Browse and attach reusable remote assets while keeping TellStory scene data on #asset:id references.</p>' +
       '</div>' +
       '<div class="form-group">' +
-        '<label class="form-label">AssetLibrary Base URL</label>' +
+        '<label class="form-label">AssetLibrary Base URL <span class="form-hint">(' + esc(getSourceLabel('assetLibraryBaseUrl')) + ')</span></label>' +
         '<input type="text" id="settings-assetlibrary-base-url" class="form-input" placeholder="http://127.0.0.1:8080" value="' + esc(cache.assetLibraryBaseUrl || '') + '">' +
       '</div>' +
       '<div class="form-group">' +
-        '<label class="form-label">API Token</label>' +
+        '<label class="form-label">API Token <span class="form-hint">(' + esc(getSourceLabel('assetLibraryToken')) + ')</span></label>' +
         '<input type="password" id="settings-assetlibrary-token" class="form-input" placeholder="Optional token for usage references" value="' + esc(cache.assetLibraryToken || '') + '">' +
         '<p class="form-hint">Stored in this browser only. Needed when AssetLibrary protects mutating API calls.</p>' +
       '</div>' +
-      '<div class="form-group" style="display:flex;gap:8px;align-items:center">' +
+      '<div class="form-group">' +
+        '<p class="form-hint">Deployment defaults: ' + esc(runtimeSource) + '. Local browser settings win over deployment defaults and are not reset by cloud sync.</p>' +
+      '</div>' +
+      '<div class="form-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
         '<button class="btn btn-secondary btn-small" id="settings-assetlibrary-test">Test Connection</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-export-local">Export Settings</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-import-local">Import Settings</button>' +
+        '<input type="file" id="settings-import-local-file" accept="application/json" hidden>' +
         '<span id="settings-assetlibrary-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
     '</section>';
   }
 
-  function buildCloudSection() {
-    var isAuth = window.firebaseAuth && window.firebaseAuth.isAuthenticated();
-    var user = window.firebaseAuth && window.firebaseAuth.getUser();
-    var hasWorker = !!(window.firebaseConfig && window.firebaseConfig.workerUrl);
+  function formatBytes(bytes) {
+    if (bytes === null || bytes === undefined) return 'browser database';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
 
-    var statusHTML = '';
-    if (isAuth && user) {
-      statusHTML = '<div class="cloud-status cloud-connected">' +
-        '<span class="cloud-status-dot">&#9679;</span> Signed in as <strong>' + esc(user.displayName || user.email || 'User') + '</strong></div>';
-    } else {
-      statusHTML = '<div class="cloud-status cloud-disconnected">' +
-        '<span class="cloud-status-dot">&#9675;</span> Not signed in — cloud sync disabled</div>';
+  function buildStorageRows() {
+    if (!window.tellstoryAppStorage || !window.tellstoryAppStorage.listBuckets) {
+      return '<p class="form-hint">Local storage inventory is not available.</p>';
     }
+    var buckets = window.tellstoryAppStorage.listBuckets();
+    var html = '';
+    for (var i = 0; i < buckets.length; i++) {
+      html += '<label class="settings-storage-row">' +
+        '<input type="radio" name="settings-storage-bucket" value="' + esc(buckets[i].id) + '"' + (i === 0 ? ' checked' : '') + '> ' +
+        '<span><strong>' + esc(buckets[i].label) + '</strong><br>' +
+        '<span class="form-hint">' + esc(buckets[i].description) + ' ' + esc(formatBytes(buckets[i].bytes)) + '</span></span>' +
+      '</label>';
+    }
+    return html;
+  }
 
-    return '<section id="settings-cloud" class="settings-section" hidden>' +
-      statusHTML +
-      '<div class="form-group" style="margin-top:12px">' +
-        '<label class="form-label">Sync Settings</label>' +
-        '<p class="form-hint">Settings (theme, font, AI keys) sync automatically when signed in.</p>' +
+  function buildStorageSection() {
+    return '<section id="settings-storage" class="settings-section" hidden>' +
+      '<h4>Local App Storage</h4>' +
+      '<p class="form-hint">TellStory stores local data per browser origin. https://tellstory-ui.lan and https://tellstory-ui.home.lan have separate browser storage.</p>' +
+      '<div id="settings-storage-list" class="form-group">' + buildStorageRows() + '</div>' +
+      '<div class="form-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<button class="btn btn-secondary btn-small" id="settings-storage-refresh">Refresh</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-storage-clear">Clear Selected Bucket</button>' +
+        '<button class="btn btn-danger btn-small" id="settings-storage-reset">Reset All Local TellStory Data</button>' +
+        '<span id="settings-storage-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
-      '<div class="form-group">' +
-        '<label class="form-label">Scene Data Sync</label>' +
-        '<p class="form-hint">Designer layouts, widgets, and style docs sync with your stories. Changes save within 3 seconds.</p>' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<label class="form-label">Asset Storage</label>' +
-        (hasWorker
-          ? '<p class="form-hint">Assets upload to cloud storage when you save. On other devices, assets download on first view.</p>'
-          : '<p class="form-hint">Cloud asset storage not configured. Assets remain local only.</p>') +
-      '</div>' +
-      '<div class="form-group" style="margin-top:12px">' +
-        '<button class="btn btn-accent btn-small" id="settings-cloud-sync-now">Sync Now</button>' +
-        '<span id="settings-cloud-sync-status" class="form-hint" style="margin-left:8px"></span>' +
-      '</div>' +
-      '<div class="form-group" style="margin-top:12px">' +
-        '<label class="form-label">Storage Usage</label>' +
-        '<div id="settings-storage-section" class="settings-storage-section">' +
-          '<div class="settings-storage-bar-wrap">' +
-            '<div class="settings-storage-bar">' +
-              '<div class="settings-storage-fill" id="storage-fill-story" data-scope="story"></div>' +
-              '<div class="settings-storage-fill" id="storage-fill-global" data-scope="global"></div>' +
-              '<div class="settings-storage-fill" id="storage-fill-other" data-scope="other"></div>' +
-            '</div>' +
-            '<div class="settings-storage-total" id="storage-total-label">Checking...</div>' +
-          '</div>' +
-          '<div class="settings-storage-legend" id="storage-legend"></div>' +
-          '<div class="settings-storage-largest" id="storage-largest"></div>' +
-          '<button class="btn btn-small" id="settings-manage-assets" style="margin-top:8px">Manage Assets</button>' +
-        '</div>' +
-      '</div>' +
+      '<p class="form-hint">Use Export Settings in Assets for a portable settings backup. IndexedDB asset binaries are not exported by that lightweight settings backup.</p>' +
     '</section>';
   }
 
@@ -497,7 +539,7 @@
             buildAISection() +
             buildStorySection() +
             buildAssetsSection() +
-            buildCloudSection() +
+            buildStorageSection() +
           '</div>' +
         '</div>' +
         '<div class="node-editor-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">' +
@@ -505,6 +547,58 @@
           '<button class="btn btn-primary" id="settings-save">Save</button>' +
         '</div>' +
       '</div>';
+  }
+
+  function exportLocalSettings() {
+    if (window.tellstoryAppStorage && window.tellstoryAppStorage.exportSettings) {
+      return window.tellstoryAppStorage.exportSettings();
+    }
+    var data = { app: 'tellstory-ui', version: 1, exportedAt: new Date().toISOString(), localStorage: {} };
+    var keys = Object.keys(DEFAULTS);
+    for (var i = 0; i < keys.length; i++) {
+      var lsKey = LS_PREFIX + keys[i].replace(/([A-Z])/g, function (m) { return '_' + m.toLowerCase(); });
+      var value = localStorage.getItem(lsKey);
+      if (value !== null) data.localStorage[lsKey] = value;
+    }
+    return data;
+  }
+
+  function importLocalSettings(data) {
+    if (window.tellstoryAppStorage && window.tellstoryAppStorage.importSettings) {
+      window.tellstoryAppStorage.importSettings(data);
+    } else {
+      if (!data || data.app !== 'tellstory-ui' || !data.localStorage) throw new Error('Not a TellStory settings backup');
+      var keys = Object.keys(data.localStorage);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf(LS_PREFIX) === 0) localStorage.setItem(keys[i], String(data.localStorage[keys[i]]));
+      }
+    }
+    loadCache();
+    return cache;
+  }
+
+  function downloadJson(filename, data) {
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function refreshStorageList() {
+    if (!modalEl) return;
+    var list = modalEl.querySelector('#settings-storage-list');
+    if (list) list.innerHTML = buildStorageRows();
+  }
+
+  function selectedStorageBucket() {
+    if (!modalEl) return '';
+    var selected = modalEl.querySelector('input[name="settings-storage-bucket"]:checked');
+    return selected ? selected.value : '';
   }
 
   // ── Modal interaction ─────────────────────────────────────
@@ -772,27 +866,86 @@
       });
     }
 
-    // --- Cloud section ---
-    var syncNowBtn = modalEl.querySelector('#settings-cloud-sync-now');
-    if (syncNowBtn) {
-      syncNowBtn.addEventListener('click', function () {
-        var statusEl = modalEl.querySelector('#settings-cloud-sync-status');
-        if (!window.cloudSync) {
-          if (statusEl) statusEl.textContent = 'Cloud sync not available';
-          return;
+    var exportBtn = modalEl.querySelector('#settings-export-local');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', function () {
+        try {
+          downloadJson('tellstory-settings-backup.json', exportLocalSettings());
+          var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+          if (statusEl) statusEl.textContent = 'Settings backup downloaded';
+        } catch (err) {
+          var statusEl2 = modalEl.querySelector('#settings-assetlibrary-status');
+          if (statusEl2) statusEl2.textContent = 'Export failed: ' + err.message;
         }
-        if (statusEl) statusEl.textContent = 'Syncing...';
-        syncNowBtn.disabled = true;
-        window.cloudSync.syncStory().then(function () {
-          if (statusEl) statusEl.textContent = 'Synced!';
-          syncNowBtn.disabled = false;
-          setTimeout(function () { if (statusEl) statusEl.textContent = ''; }, 3000);
+      });
+    }
+
+    var importBtn = modalEl.querySelector('#settings-import-local');
+    var importFile = modalEl.querySelector('#settings-import-local-file');
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', function () { importFile.click(); });
+      importFile.addEventListener('change', function () {
+        var file = importFile.files && importFile.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+          try {
+            importLocalSettings(JSON.parse(String(reader.result || '{}')));
+            if (statusEl) statusEl.textContent = 'Settings imported. Reopen settings to see refreshed fields.';
+            if (window.TSCore) window.TSCore.emit('settings:changed', { key: '*', value: cache });
+          } catch (err) {
+            if (statusEl) statusEl.textContent = 'Import failed: ' + err.message;
+          }
+          importFile.value = '';
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    // --- Storage section ---
+    var storageRefreshBtn = modalEl.querySelector('#settings-storage-refresh');
+    if (storageRefreshBtn) storageRefreshBtn.addEventListener('click', refreshStorageList);
+
+    var storageClearBtn = modalEl.querySelector('#settings-storage-clear');
+    if (storageClearBtn) {
+      storageClearBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-storage-status');
+        var bucket = selectedStorageBucket();
+        if (!bucket || !window.tellstoryAppStorage) return;
+        if (!window.confirm('Clear the selected TellStory local storage bucket in this browser?')) return;
+        storageClearBtn.disabled = true;
+        window.tellstoryAppStorage.clearBucket(bucket).then(function () {
+          if (statusEl) statusEl.textContent = 'Bucket cleared';
+          storageClearBtn.disabled = false;
+          loadCache();
+          refreshStorageList();
         }).catch(function (err) {
-          if (statusEl) statusEl.textContent = 'Error: ' + err.message;
-          syncNowBtn.disabled = false;
+          if (statusEl) statusEl.textContent = 'Clear failed: ' + err.message;
+          storageClearBtn.disabled = false;
         });
       });
     }
+
+    var storageResetBtn = modalEl.querySelector('#settings-storage-reset');
+    if (storageResetBtn) {
+      storageResetBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-storage-status');
+        if (!window.tellstoryAppStorage) return;
+        if (!window.confirm('Reset all local TellStory data in this browser? This does not delete exported files or self-hosted stories.')) return;
+        storageResetBtn.disabled = true;
+        window.tellstoryAppStorage.resetAll().then(function () {
+          if (statusEl) statusEl.textContent = 'Local data reset. Reload TellStory when ready.';
+          storageResetBtn.disabled = false;
+          loadCache();
+          refreshStorageList();
+        }).catch(function (err) {
+          if (statusEl) statusEl.textContent = 'Reset failed: ' + err.message;
+          storageResetBtn.disabled = false;
+        });
+      });
+    }
+
     // Populate storage breakdown
     _populateStorageBreakdown();
 
@@ -801,7 +954,7 @@
     if (manageBtn) {
       manageBtn.addEventListener('click', function () {
         if (window.workspace && window.workspace.switchTo) window.workspace.switchTo('assets');
-        closeSettings();
+        closeModal();
       });
     }
   }
@@ -1228,121 +1381,15 @@
     }
   }
 
-  // ── Cloud Settings Sync ────────────────────────────────────
-
-  var _cloudSyncTimer = null;
-  var CLOUD_SYNC_DEBOUNCE = 5000; // 5s debounce
+  // ── Hosted Settings Sync ─────────────────────────────────
 
   function syncSettingsToCloud() {
-    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) return;
-    clearTimeout(_cloudSyncTimer);
-    _cloudSyncTimer = setTimeout(function () {
-      var data = {};
-      // General/editor settings
-      var keys = Object.keys(DEFAULTS);
-      for (var i = 0; i < keys.length; i++) {
-        if (keys[i] === 'assetLibraryToken') continue;
-        data[keys[i]] = cache[keys[i]];
-      }
-      // AI settings (provider, API keys, model, system prompt)
-      if (aiSettings) {
-        data.ai = {
-          provider: aiSettings.provider || 'anthropic',
-          providers: aiSettings.providers || {},
-          model: aiSettings.model || '',
-          systemPrompt: aiSettings.systemPrompt || '',
-          customSystemPrompt: aiSettings.customSystemPrompt || '',
-          temperature: aiSettings.temperature,
-          maxTokens: aiSettings.maxTokens
-        };
-      }
-      window.firebaseDB.saveSettings(data).then(function () {
-        console.log('[Settings] Synced to cloud');
-      }).catch(function (err) {
-        console.warn('[Settings] Cloud sync failed:', err.message);
-      });
-    }, CLOUD_SYNC_DEBOUNCE);
+    // Firebase/hosted cloud sync has been removed. Settings remain browser-local
+    // until the self-hosted story/settings backend is implemented.
   }
 
   function loadSettingsFromCloud() {
-    if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) return;
-    window.firebaseDB.loadSettings().then(function (cloudData) {
-      if (!cloudData) return;
-      console.log('[Settings] Loaded from cloud');
-
-      // Merge general/editor settings
-      var changed = false;
-      var keys = Object.keys(DEFAULTS);
-      for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        if (cloudData[k] !== undefined && cloudData[k] !== cache[k]) {
-          cache[k] = cloudData[k];
-          changed = true;
-        }
-      }
-
-      if (changed) {
-        // Persist to localStorage
-        var keys2 = Object.keys(cache);
-        for (var j = 0; j < keys2.length; j++) {
-          var k2 = keys2[j];
-          var lsKey = k2.replace(/([A-Z])/g, function (m) { return '_' + m.toLowerCase(); });
-          if (typeof cache[k2] === 'boolean') {
-            lsSet(lsKey, cache[k2] ? '1' : '0');
-          } else if (typeof cache[k2] === 'object' && cache[k2] !== null) {
-            lsSet(lsKey, JSON.stringify(cache[k2]));
-          } else if (cache[k2] !== null && cache[k2] !== undefined) {
-            lsSet(lsKey, String(cache[k2]));
-          }
-        }
-        // Apply visual settings
-        applyTheme(cache.theme);
-        applyFontSize(cache.fontSize);
-        applyMinimap(cache.showMinimap);
-        applyTypeFilters(cache.typeFilters);
-      }
-
-      // Merge AI settings (provider, API keys, model)
-      if (cloudData.ai && window.aiStore) {
-        var cloudAI = cloudData.ai;
-        // Load current local AI settings, merge cloud on top
-        window.aiStore.getSettings().then(function (localAI) {
-          var merged = localAI || {};
-          if (cloudAI.provider) merged.provider = cloudAI.provider;
-          if (cloudAI.model) merged.model = cloudAI.model;
-          if (cloudAI.systemPrompt !== undefined) merged.systemPrompt = cloudAI.systemPrompt;
-          if (cloudAI.customSystemPrompt !== undefined) merged.customSystemPrompt = cloudAI.customSystemPrompt;
-          if (cloudAI.temperature !== undefined) merged.temperature = cloudAI.temperature;
-          if (cloudAI.maxTokens !== undefined) merged.maxTokens = cloudAI.maxTokens;
-          // Merge provider API keys (don't overwrite local keys with empty cloud keys)
-          if (cloudAI.providers) {
-            if (!merged.providers) merged.providers = {};
-            var providerIds = Object.keys(cloudAI.providers);
-            for (var p = 0; p < providerIds.length; p++) {
-              var pid = providerIds[p];
-              if (!merged.providers[pid]) merged.providers[pid] = {};
-              var cloudProv = cloudAI.providers[pid];
-              var provKeys = Object.keys(cloudProv);
-              for (var pk = 0; pk < provKeys.length; pk++) {
-                // Only overwrite if cloud value is non-empty
-                if (cloudProv[provKeys[pk]]) {
-                  merged.providers[pid][provKeys[pk]] = cloudProv[provKeys[pk]];
-                }
-              }
-            }
-          }
-          // Save merged settings locally
-          aiSettings = merged;
-          window.aiStore.saveSettings(merged);
-          // Notify AI panel to refresh
-          if (window.TSCore) window.TSCore.emit('settings:synced', cache);
-        });
-      } else if (changed) {
-        if (window.TSCore) window.TSCore.emit('settings:synced', cache);
-      }
-    }).catch(function (err) {
-      console.warn('[Settings] Cloud load failed:', err.message);
-    });
+    return Promise.resolve();
   }
 
   // ── Init ──────────────────────────────────────────────────
@@ -1352,19 +1399,12 @@
     applyMinimap(cache.showMinimap);
     applyTypeFilters(cache.typeFilters);
 
-    // Load settings from cloud on sign-in
-    if (window.TSCore) {
-      window.TSCore.on('auth:changed', function (data) {
-        var user = data && data.user;
-        if (user && user.uid) {
-          loadSettingsFromCloud();
-        }
-      });
-    }
 
-    // Also check if already signed in (auth may have resolved before init)
-    if (window.firebaseAuth && window.firebaseAuth.isAuthenticated()) {
-      loadSettingsFromCloud();
+    if (window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.ready) {
+      window.tellstoryRuntimeConfig.ready.then(function () {
+        loadCache();
+        if (window.TSCore) window.TSCore.emit('settings:runtime-loaded', cache);
+      });
     }
 
     console.log('[TellStory] settings.js loaded');
@@ -1385,7 +1425,11 @@
     setAISettings: setAISettings,
     getLore: getLore,
     setLore: setLore,
-    setCurrentStoryName: setCurrentStoryName
+    setCurrentStoryName: setCurrentStoryName,
+    getSource: getSource,
+    exportLocalSettings: exportLocalSettings,
+    importLocalSettings: importLocalSettings,
+    loadSettingsFromCloud: loadSettingsFromCloud
   };
 
   // Auto-init cache on load

@@ -894,8 +894,9 @@ renderCharacters = function () {
 
     html += '<div class="character-card' + (isHeatmapTarget ? ' heatmap-active' : '') + '" data-char-idx="' + actualIdx + '">';
     html += '<div class="character-card-header">';
-    // Portrait thumbnail — supports asset refs, data URLs, and file paths
-    var defaultPortrait = ch.portraits && ch.portraits['default'];
+    // Portrait thumbnail - prefer Character Studio visual packs, then legacy portraits.
+    var packedImage = window.characterStudioData && window.characterStudioData.resolveCharacterImage ? window.characterStudioData.resolveCharacterImage(ch.key || ch.name, 'default') : null;
+    var defaultPortrait = (packedImage && packedImage.assetRef) || (ch.portraits && ch.portraits['default']);
     if (defaultPortrait) {
       var thumbSrc = portraitSrc(defaultPortrait);
       html += '<img class="character-card-portrait" data-char-idx="' + actualIdx + '" src="' + escapeHtml(thumbSrc) + '" alt="" onerror="this.style.display=\'none\'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:2px solid ' + (ch.color || '#4A90D9') + ';flex-shrink:0">';
@@ -927,7 +928,8 @@ renderCharacters = function () {
   // Resolve #asset: portrait refs async for character cards
   if (window.assetStore) {
     state.characters.forEach(function (ch, idx) {
-      var portrait = ch.portraits && ch.portraits['default'];
+      var packedImage = window.characterStudioData && window.characterStudioData.resolveCharacterImage ? window.characterStudioData.resolveCharacterImage(ch.key || ch.name, 'default') : null;
+      var portrait = (packedImage && packedImage.assetRef) || (ch.portraits && ch.portraits['default']);
       if (!portrait || portrait.indexOf('#asset:') !== 0) return;
       window.assetStore.resolve(portrait, function (err, src) {
         if (!src) return;

@@ -1,18 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 const ROOT = join(import.meta.dirname, '../..');
 
-function loadModules(files = []) {
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+function loadModules(files = [], body = '') {
+  const dom = new JSDOM('<!doctype html><html><body>' + body + '</body></html>', {
     url: 'http://tellstory.local/',
     runScripts: 'outside-only'
   });
   dom.window.console = console;
   for (const file of [
     'src/core/core.js',
+    'src/core/tellstory-metadata.js',
     'src/core/parser.js',
     'src/designer/designer-data.js',
     'src/editor/character-studio-data.js',
@@ -262,6 +263,143 @@ describe('characterStudioData', () => {
     expect(variant.displayName).toBe('Haunted Heir Variant');
     expect(variant.template).toBe(true);
     expect(variant.copiedFromGlobalId).toBe(template.id);
+  });
+
+  it('migrates worksheets with visual pack image groups and keeps linked assets synchronized', () => {
+    const win = loadModules();
+    const api = win.characterStudioData;
+    const worksheet = api.createWorksheet('Mara Vale');
+    delete worksheet.assets.imageGroups;
+
+    const migrated = api.migrateWorksheet(worksheet);
+    expect(Object.keys(migrated.assets.imageGroups)).toEqual(expect.arrayContaining(['profile', 'emotion', 'action', 'outfit', 'reference']));
+
+    api.putWorksheet(migrated);
+    api.addCharacterImage('Mara Vale', { assetRef: '#asset:portrait_1', name: 'Neutral portrait' }, { group: 'profile', mood: 'neutral', isDefault: true });
+    api.addCharacterImage('Mara Vale', { assetRef: '#asset:angry_1', name: 'Angry face' }, { group: 'emotion', mood: 'angry' });
+
+    const saved = api.getWorksheet('Mara Vale');
+    expect(saved.assets.linkedAssetIds).toEqual(expect.arrayContaining(['portrait_1', 'angry_1']));
+    expect(api.resolveCharacterImage('Mara Vale', 'angry').assetRef).toBe('#asset:angry_1');
+    expect(api.resolveCharacterImage('Mara Vale', 'happy').assetRef).toBe('#asset:portrait_1');
+    expect(api.getCharacterImageMoods('Mara Vale')).toEqual(expect.arrayContaining(['neutral', 'angry']));
+  });
+
+  it('updates and unlinks character images without deleting the underlying asset reference model', () => {
+    const win = loadModules();
+    const api = win.characterStudioData;
+    api.putWorksheet(api.createWorksheet('Mara Vale'));
+    let worksheet = api.addCharacterImage('Mara Vale', { assetRef: '#asset:pose_1', name: 'Action pose' }, { group: 'action', tags: ['running'] });
+    const entry = api.allImageEntries(worksheet)[0];
+
+    worksheet = api.updateCharacterImage('Mara Vale', entry.id, { group: 'emotion', mood: 'scared', label: 'Scared turn', tags: 'fear, closeup' });
+    const updated = api.allImageEntries(worksheet)[0];
+    expect(updated.group).toBe('emotion');
+    expect(updated.mood).toBe('scared');
+    expect(updated.tags).toEqual(['fear', 'closeup']);
+
+    worksheet = api.unlinkCharacterImage('Mara Vale', entry.id);
+    expect(api.allImageEntries(worksheet)).toEqual([]);
+    expect(worksheet.assets.linkedAssetIds).toContain('pose_1');
+  });
+
+  it('lets Designer character resolution prefer visual packs over legacy portraits and expose pack moods', () => {
+    const win = loadModules(['src/designer/designer-characters.js']);
+    loadStory(win);
+    const api = win.characterStudioData;
+    api.putWorksheet(api.createWorksheet('Mara Vale'));
+    api.addCharacterImage('Mara Vale', { assetRef: '#asset:pack_angry', name: 'Pack angry' }, { group: 'emotion', mood: 'angry' });
+    win.TSCore.state.characters = [{ key: 'mara_vale', name: 'Mara Vale', portraits: { angry: '#asset:legacy_angry' } }];
+
+    expect(win.designerCharacters.resolvePortrait('Mara Vale', 'angry')).toBe('#asset:pack_angry');
+    expect(win.designerCharacters.getMoodsForCharacter('Mara Vale')).toContain('angry');
+    expect(win.designerCharacters.getCharacterList().map((ch) => ch.key)).toContain('mara_vale');
+  });
+
+  it('round-trips enriched worksheets through TellStory Ink metadata without polluting parsed Ink', () => {
+    const win = loadModules();
+    loadStory(win);
+    const api = win.characterStudioData;
+    const worksheet = api.putWorksheet(api.createWorksheet('Mara Vale'));
+    api.setField(worksheet, 'voice.summary', 'Dry, precise, and impossible to rush.', 'manual');
+    api.putWorksheet(worksheet);
+
+    const exported = win.tellstoryMetadata.append(win.editor.state.rawSource);
+    expect(exported).toContain(win.tellstoryMetadata.START);
+
+    const stripped = win.tellstoryMetadata.strip(exported);
+    expect(stripped.metadata.sceneData.characterWorksheets.characters.mara_vale).toBeTruthy();
+    expect(stripped.source).not.toContain(win.tellstoryMetadata.START);
+    expect(win.parseInk(stripped.source).knots.start).toBeTruthy();
+
+    const fresh = loadModules();
+    expect(fresh.characterStudioData.getWorksheet('Mara Vale')).toBeNull();
+    expect(fresh.tellstoryMetadata.restore(stripped.metadata)).toBe(true);
+    expect(fresh.characterStudioData.getWorksheet('Mara Vale').voice.summary.value).toContain('impossible to rush');
+  });
+
+  it('keeps plain Ink free of TellStory metadata when using the plain export path', () => {
+    const source = readFileSync(join(ROOT, 'src/editor/export.js'), 'utf8');
+    expect(source).toContain('function doExportPlainInk');
+    expect(source).toContain("exportFile(source, getFileName(), { plain: true })");
+  });
+
+  it('creates a basic worksheet when selecting a discovered plain-Ink character with no saved worksheet', () => {
+    const body = '<div id="character-studio-container"></div>';
+    const win = loadModules(['src/editor/character-studio.js'], body);
+    loadStory(win);
+    win.characterStudio.init();
+    expect(win.characterStudioData.getWorksheet('Mara Vale')).toBeTruthy();
+    expect(win.document.getElementById('cs-empty').hidden).toBe(true);
+    expect(win.document.getElementById('cs-title').textContent).toBe('Mara Vale');
+  });
+
+
+  it('keeps AI Worksheet status visible after dismissing the animated pipeline overlay', async () => {
+    vi.useFakeTimers();
+    try {
+      const body = '<div id="character-studio-container"></div><div id="ai-pipeline-overlay-host" class="ai-pipeline-host" hidden></div>';
+      const win = loadModules(['src/ai/ai-pipeline.js', 'src/editor/character-studio.js'], body);
+      loadStory(win);
+      win.editor.showToast = () => {};
+      win.aiStore = { getSettings: () => Promise.resolve({ provider: 'ollama', providers: { ollama: {} } }) };
+      let finish;
+      win.aiCharacterEnricher = {
+        enrichCharacters(opts, callbacks) {
+          callbacks.onStart({ count: 1 });
+          callbacks.onDraftStart({ count: 1 });
+          return new Promise((resolve) => {
+            finish = () => {
+              callbacks.onMergeStart({ count: 1 });
+              callbacks.onDone({ ok: true, enriched: 1 });
+              resolve({ ok: true, enriched: 1 });
+            };
+          });
+        }
+      };
+
+      win.characterStudio.init();
+      win.document.getElementById('cs-ai-profile').click();
+      await Promise.resolve();
+
+      const host = win.document.getElementById('ai-pipeline-overlay-host');
+      const status = win.document.getElementById('cs-ai-status');
+      expect(host.hidden).toBe(false);
+      expect(status.hidden).toBe(false);
+      expect(status.textContent).toContain('AI Worksheet running');
+
+      host.querySelector('[data-ai-pipeline-dismiss]').click();
+      expect(host.hidden).toBe(true);
+      expect(status.hidden).toBe(false);
+      expect(status.textContent).toContain('AI Worksheet running');
+
+      finish();
+      await Promise.resolve();
+      expect(status.hidden).toBe(false);
+      expect(status.textContent).toContain('Worksheet enriched');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

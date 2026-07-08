@@ -1,6 +1,6 @@
 # Interface Overview
 
-TellStory is organized around workspaces. The top toolbar holds story-level menus, the current story name, workspace status, layout controls, sync status, sign-in, and the AI assistant toggle.
+TellStory is organized around workspaces. The top toolbar holds story-level menus, the current story name, workspace status, layout controls, local save status, and the AI assistant toggle.
 
 ## Top Toolbar
 
@@ -8,14 +8,14 @@ Use the menu bar for broad actions:
 
 | Menu | What It Contains |
 | --- | --- |
-| **File** | Load `.ink`, create a new story, export, version history, and cloud saves. |
+| **File** | Load `.ink`, create a new story, export, and version history. |
 | **Edit** | Undo, redo, add knots, open the Patterns Library, and Settings. |
 | **View** | View modes, graph layout, zoom, font size, word wrap, tips, and the output panel. |
 | **Story** | Validation, story stats, and Lore. |
 | **Workspace** | Switch between Graph, Writer, Designer, Characters, Assets, and Play. |
 | **Help** | Documentation, the AssetLibrary guide, and Quick Start. |
 
-The right side of the toolbar includes panel toggles, theme controls, storage and sync indicators, account controls, and the AI button.
+The right side of the toolbar includes panel toggles, theme controls, storage/local save indicators, and the AI button.
 
 ## Workspaces
 

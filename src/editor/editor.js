@@ -2311,29 +2311,30 @@ console.log('[TellStory] editor.js v4 loaded');
     }
   }
 
+  function setLocalSaveStatus(savedAt) {
+    var status = document.getElementById('sync-status');
+    var label = document.getElementById('sync-label');
+    var ago = document.getElementById('sync-ago');
+    if (!status || !label) return;
+    status.className = 'sync-status sync-local-saved';
+    status.title = 'Saved locally in this browser';
+    label.textContent = 'Saved locally';
+    if (ago) ago.textContent = savedAt ? '· just now' : '';
+  }
+
   function autoSave() {
     if (!state.rawSource) return;
+    var savedAt = Date.now();
     try {
       localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({
         fileName: state.fileName,
         rawSource: state.rawSource,
-        savedAt: Date.now()
+        savedAt: savedAt
       }));
     } catch (e) {
       // localStorage full or unavailable — silently ignore
     }
-    // Cloud auto-save (debounced in firebase-db.js)
-    if (window.firebaseDB && window.firebaseDB.isAuthenticated()) {
-      if (isDirty && window.firebaseSaveMenu) window.firebaseSaveMenu.setSyncStatus('unsaved');
-      var metadata = {
-        wordCount: (state.parsedData && state.parsedData.stats) ? state.parsedData.stats.totalWords : 0,
-        knotCount: (state.parsedData && state.parsedData.knots) ? Object.keys(state.parsedData.knots).length : 0
-      };
-      window.firebaseDB.autoSaveToCloud(state.fileName, state.rawSource, metadata);
-    } else if (window.firebaseSaveMenu && window.firebaseSaveMenu.setLocalSaved) {
-      // Local-only user: show "Saved locally · Xs ago" in sync indicator
-      window.firebaseSaveMenu.setLocalSaved(Date.now());
-    }
+    setLocalSaveStatus(savedAt);
   }
 
   function clearAutoSave() {
@@ -2567,7 +2568,6 @@ console.log('[TellStory] editor.js v4 loaded');
     initStencilTray();
     initInspectorCollapse();
     if (window.aiPanel && window.aiPanel.init) window.aiPanel.init();
-    if (window.firebaseSaveMenu && window.firebaseSaveMenu.init) window.firebaseSaveMenu.init();
     if (window.designerPanel && window.designerPanel.init) window.designerPanel.init();
     initModalFullscreen();
     initStorageIndicator();
@@ -3088,64 +3088,6 @@ console.log('[TellStory] editor.js v4 loaded');
       });
     }
 
-    // Refresh from cloud button
-    var btnRefresh = document.getElementById('btn-refresh');
-    if (btnRefresh) {
-      btnRefresh.addEventListener('click', function () {
-        if (!state.fileName) {
-          showToast('No story loaded');
-          return;
-        }
-        if (!window.firebaseDB || !window.firebaseDB.isAuthenticated()) {
-          showToast('Sign in to refresh from cloud');
-          return;
-        }
-        var docId = state.fileName.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 100);
-        showToast('Refreshing from cloud...');
-        btnRefresh.disabled = true;
-        window.firebaseDB.loadStory(docId).then(function (data) {
-          if (!data || !data.rawSource) {
-            showToast('No cloud version found');
-            btnRefresh.disabled = false;
-            return;
-          }
-          state.fileName = data.fileName || state.fileName;
-          processSource(data.rawSource);
-
-          // Refresh all UI: graph, knot list, validation, characters
-          if (window.storyGraph) window.storyGraph.render(state.parsedData, state.validationResults);
-          renderKnotList();
-          renderValidation();
-          renderCharacters();
-
-          if (window.cloudSync) {
-            window.cloudSync.loadStory(docId).then(function () {
-              // Refresh designer if active
-              if (state.designerMode && window.designerPanel) {
-                if (window.designerSceneStrip) window.designerSceneStrip.render();
-                var currentKnot = window.designerPanel._currentKnot;
-                if (currentKnot) window.designerPanel.loadKnotScene(currentKnot);
-              }
-              // Refresh asset browsers
-              if (window.designerAssetBrowser) window.designerAssetBrowser.render();
-              if (window.designerAssetManager) window.designerAssetManager.refresh();
-              btnRefresh.disabled = false;
-              showToast('Refreshed from cloud');
-            }).catch(function () {
-              btnRefresh.disabled = false;
-              showToast('Story refreshed (scene data unavailable)');
-            });
-          } else {
-            btnRefresh.disabled = false;
-            showToast('Refreshed story from cloud');
-          }
-        }).catch(function (err) {
-          btnRefresh.disabled = false;
-          showToast('Refresh failed: ' + err.message);
-        });
-      });
-    }
-
     var previewClose = document.getElementById('preview-close');
     if (previewClose) {
       previewClose.addEventListener('click', closePreview);
@@ -3352,6 +3294,13 @@ console.log('[TellStory] editor.js v4 loaded');
   }
 
   function processSource(source, isGameStory) {
+    var tellstoryBundle = null;
+    if (window.tellstoryMetadata && window.tellstoryMetadata.strip) {
+      var stripped = window.tellstoryMetadata.strip(source);
+      source = stripped.source;
+      tellstoryBundle = stripped.metadata;
+    }
+
     // Ensure top-level divert exists if story has knots but no entry divert.
     // Detect which knot to target: look for a top-level -> divert or default to first knot.
     var hasTopDivert = /^\s*->\s*\w+/m.test(source);
@@ -3452,6 +3401,13 @@ console.log('[TellStory] editor.js v4 loaded');
     if (window.TSCore) window.TSCore.emit('story:loaded');
     if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
     if (window.designerData && window.designerData.onStoryLoaded) window.designerData.onStoryLoaded();
+    if (tellstoryBundle && window.tellstoryMetadata && window.tellstoryMetadata.restore) {
+      var restored = window.tellstoryMetadata.restore(tellstoryBundle);
+      if (restored) {
+        if (window.editor && window.editor.showToast) window.editor.showToast('Restored Character Studio worksheets from TellStory metadata.');
+        if (window.characterStudio && window.characterStudio.refresh) window.characterStudio.refresh();
+      }
+    }
   }
 
   // --- Fallback minimal parser (if parser.js not loaded) ---
@@ -3807,10 +3763,6 @@ console.log('[TellStory] editor.js v4 loaded');
   var SNAPSHOTS_KEY = 'tellstory_snapshots';
   var MAX_SNAPSHOTS = 20;
 
-  function useCloudSnapshots() {
-    return window.firebaseDB && window.firebaseDB.isAuthenticated() && state.fileName;
-  }
-
   function getLocalSnapshots() {
     try {
       var data = localStorage.getItem(SNAPSHOTS_KEY);
@@ -3822,29 +3774,23 @@ console.log('[TellStory] editor.js v4 loaded');
     if (!state.rawSource) return;
     var snapName = name || 'Snapshot ' + new Date().toLocaleDateString();
 
-    if (useCloudSnapshots()) {
-      window.firebaseDB.saveCloudSnapshot(state.fileName, snapName, state.rawSource)
-        .then(function () { showToast('Snapshot saved: "' + snapName + '"'); })
-        .catch(function (err) { showToast('Snapshot failed: ' + err.message); });
-    } else {
-      try {
-        var snapshots = getLocalSnapshots();
-        snapshots.unshift({
-          name: snapName,
-          fileName: state.fileName,
-          source: state.rawSource,
-          savedAt: Date.now()
-        });
-        if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
-        localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
-        showToast('Snapshot saved: "' + snapName + '"');
-      } catch (e) {
-        showToast('Could not save snapshot (storage full?)');
-      }
+    try {
+      var snapshots = getLocalSnapshots();
+      snapshots.unshift({
+        name: snapName,
+        fileName: state.fileName,
+        source: state.rawSource,
+        savedAt: Date.now()
+      });
+      if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
+      showToast('Snapshot saved: "' + snapName + '"');
+    } catch (e) {
+      showToast('Could not save snapshot (storage full?)');
     }
   }
 
-  function renderSnapshotList(modal, list, snapshots, isCloud) {
+  function renderSnapshotList(modal, list, snapshots) {
     if (snapshots.length === 0) {
       list.innerHTML = '<p style="color:var(--text-muted);font-size:12px">No snapshots yet. Click "Save Snapshot" to create one.</p>';
     } else {
@@ -3852,8 +3798,7 @@ console.log('[TellStory] editor.js v4 loaded');
         var ts = s.savedAt;
         var date = ts && ts.toDate ? ts.toDate() : new Date(ts || 0);
         var dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        var idAttr = isCloud ? ' data-cloud-id="' + escapeHtml(s.id || '') + '"' : ' data-idx="' + idx + '"';
-        return '<div class="version-item"' + idAttr + '>' +
+        return '<div class="version-item" data-idx="' + idx + '">' +
           '<div class="version-item-name">' + escapeHtml(s.name) + '</div>' +
           '<div class="version-item-meta">' + escapeHtml(s.fileName || '') + ' &middot; ' + dateStr + '</div>' +
           '<button class="btn btn-small btn-secondary version-restore">Restore</button>' +
@@ -3864,13 +3809,7 @@ console.log('[TellStory] editor.js v4 loaded');
       list.querySelectorAll('.version-restore').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var parent = btn.parentElement;
-          var snap;
-          if (isCloud) {
-            var cloudId = parent.getAttribute('data-cloud-id');
-            snap = snapshots.filter(function (s) { return s.id === cloudId; })[0];
-          } else {
-            snap = snapshots[parseInt(parent.getAttribute('data-idx'), 10)];
-          }
+          var snap = snapshots[parseInt(parent.getAttribute('data-idx'), 10)];
           if (snap) {
             pushUndo('restore snapshot "' + snap.name + '"');
             state.fileName = snap.fileName || 'restored.ink';
@@ -3884,17 +3823,10 @@ console.log('[TellStory] editor.js v4 loaded');
       list.querySelectorAll('.version-delete').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var parent = btn.parentElement;
-          if (isCloud) {
-            var cloudId = parent.getAttribute('data-cloud-id');
-            window.firebaseDB.deleteCloudSnapshot(state.fileName, cloudId)
-              .then(function () { showVersionHistory(); })
-              .catch(function (err) { showToast('Delete failed: ' + err.message); });
-          } else {
-            var idx = parseInt(parent.getAttribute('data-idx'), 10);
-            snapshots.splice(idx, 1);
-            try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
-            showVersionHistory();
-          }
+          var idx = parseInt(parent.getAttribute('data-idx'), 10);
+          snapshots.splice(idx, 1);
+          try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
+          showVersionHistory();
         });
       });
     }
@@ -3907,18 +3839,7 @@ console.log('[TellStory] editor.js v4 loaded');
 
     modal.hidden = false;
 
-    if (useCloudSnapshots()) {
-      list.innerHTML = '<p style="color:var(--text-muted);font-size:12px">Loading snapshots...</p>';
-      window.firebaseDB.listCloudSnapshots(state.fileName)
-        .then(function (snapshots) {
-          renderSnapshotList(modal, list, snapshots, true);
-        })
-        .catch(function (err) {
-          list.innerHTML = '<p style="color:var(--error);font-size:12px">Failed to load: ' + escapeHtml(err.message) + '</p>';
-        });
-    } else {
-      renderSnapshotList(modal, list, getLocalSnapshots(), false);
-    }
+    renderSnapshotList(modal, list, getLocalSnapshots());
   }
 
   // ============================================================
@@ -4330,7 +4251,8 @@ console.log('[TellStory] editor.js v4 loaded');
       return;
     }
 
-    var blob = new Blob([state.rawSource], { type: 'text/plain' });
+    var exportSource = window.tellstoryMetadata ? window.tellstoryMetadata.append(state.rawSource) : state.rawSource;
+    var blob = new Blob([exportSource], { type: 'text/plain' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;

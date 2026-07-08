@@ -19,7 +19,6 @@ TellStory is built with the following open-source libraries and services:
 | [Cytoscape.js](https://js.cytoscape.org/) | MIT | Story graph visualization |
 | [cytoscape-dagre](https://github.com/cytoscape/cytoscape.js-dagre) | MIT | Directed graph layout |
 | [cytoscape-svg](https://github.com/kinimesi/cytoscape-svg) | MIT | SVG graph export |
-| [Firebase](https://firebase.google.com/) | Apache 2.0 | Authentication, Firestore database |
 | [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) | MIT | Documentation framework |
 
 ## Asset Storage

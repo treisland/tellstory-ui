@@ -32,13 +32,16 @@
   // ── Resolve Character Portrait ─────────────────────────────
 
   function resolvePortrait(characterKey, mood) {
+    if (window.characterStudioData && window.characterStudioData.resolveCharacterImage) {
+      var packed = window.characterStudioData.resolveCharacterImage(characterKey, mood || 'default');
+      if (packed && packed.assetRef) return packed.assetRef;
+    }
     var characters = window.TSCore.state.characters || [];
     for (var i = 0; i < characters.length; i++) {
       var ch = characters[i];
       var key = (ch.key || ch.name || '').toLowerCase();
       if (key === (characterKey || '').toLowerCase()) {
         var portraits = ch.portraits || {};
-        // Try requested mood, fall back to default
         return portraits[mood] || portraits['default'] || null;
       }
     }
@@ -48,27 +51,37 @@
   // ── Get Character List ─────────────────────────────────────
 
   function getCharacterList() {
+    var map = {};
+    if (window.characterStudioData) {
+      var discovered = window.characterStudioData.discoverCharacters ? window.characterStudioData.discoverCharacters() : [];
+      var worksheets = window.characterStudioData.getWorksheets ? window.characterStudioData.getWorksheets() : {};
+      discovered.forEach(function (ch) { map[ch.id] = { key: ch.id, name: ch.displayName, moods: getMoodsForCharacter(ch.id) }; });
+      Object.keys(worksheets).forEach(function (id) { map[id] = { key: id, name: worksheets[id].displayName || id, moods: getMoodsForCharacter(id) }; });
+    }
     var characters = window.TSCore.state.characters || [];
-    return characters.map(function (ch) {
-      return {
-        key: (ch.key || ch.name || '').toLowerCase(),
-        name: ch.name || ch.key || 'Unknown',
-        moods: Object.keys(ch.portraits || { 'default': null })
-      };
+    characters.forEach(function (ch) {
+      var key = (ch.key || ch.name || '').toLowerCase();
+      if (!map[key]) map[key] = { key: key, name: ch.name || ch.key || 'Unknown', moods: Object.keys(ch.portraits || { 'default': null }) };
     });
+    return Object.keys(map).map(function (key) { return map[key]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
 
   // ── Get Available Moods for Character ──────────────────────
 
   function getMoodsForCharacter(characterKey) {
+    var moodMap = {};
+    DEFAULT_MOODS.forEach(function (m) { moodMap[m] = true; });
+    if (window.characterStudioData && window.characterStudioData.getCharacterImageMoods) {
+      window.characterStudioData.getCharacterImageMoods(characterKey).forEach(function (m) { moodMap[m] = true; });
+    }
     var characters = window.TSCore.state.characters || [];
     for (var i = 0; i < characters.length; i++) {
       var key = (characters[i].key || characters[i].name || '').toLowerCase();
       if (key === (characterKey || '').toLowerCase()) {
-        return Object.keys(characters[i].portraits || { 'default': null });
+        Object.keys(characters[i].portraits || { 'default': null }).forEach(function (m) { moodMap[m] = true; });
       }
     }
-    return ['default'];
+    return Object.keys(moodMap);
   }
 
   // ── Render Character/Sprite Property Panel ─────────────────
@@ -113,18 +126,50 @@
     });
     html += '</div></div>';
 
-    // Portrait preview
     if (currentKey) {
-      var src = resolvePortrait(currentKey, currentMood);
-      if (src) {
-        html += '<div class="ds-prop-group"><div class="ds-prop-group-title">Preview</div>';
-        html += '<div class="ds-portrait-preview"><img src="' + TSCore.escapeHtml(src) + '" class="ds-portrait-preview-img"></div>';
-        html += '</div>';
-      }
+      html += renderVisualPackTray(currentKey, currentMood);
     }
 
     container.innerHTML = html;
+    resolveTrayThumbs(container);
     bindSpriteEvents(container, widget, knotName, onPropertyChange);
+  }
+
+  function characterImages(characterKey) {
+    if (!window.characterStudioData || !window.characterStudioData.getWorksheet || !window.characterStudioData.allImageEntries) return [];
+    var ws = window.characterStudioData.getWorksheet(characterKey);
+    return ws ? window.characterStudioData.allImageEntries(ws) : [];
+  }
+
+  function renderVisualPackTray(characterKey, currentMood) {
+    var images = characterImages(characterKey);
+    var suggested = [];
+    var rest = [];
+    images.forEach(function (img) {
+      if ((currentMood && img.mood === currentMood) || img.isDefault) suggested.push(img);
+      else rest.push(img);
+    });
+    images = suggested.concat(rest).slice(0, 12);
+    var html = '<div class="ds-prop-group"><div class="ds-prop-group-title">Character Images</div>';
+    if (!images.length) return html + '<div class="ds-prop-row"><span class="ds-prop-hint">Add images in Character Studio.</span></div></div>';
+    html += '<div class="ds-character-image-tray">';
+    images.forEach(function (img) {
+      html += '<button type="button" class="ds-character-image-choice" data-character-image-ref="' + TSCore.escapeHtml(img.assetRef) + '" data-character-image-mood="' + TSCore.escapeHtml(img.mood || '') + '" title="' + TSCore.escapeHtml(img.label || img.assetRef) + '">' +
+        '<span><img data-character-image-thumb="' + TSCore.escapeHtml(img.assetRef) + '" alt=""></span>' +
+        '<em>' + TSCore.escapeHtml(img.mood || img.group || 'image') + '</em></button>';
+    });
+    html += '</div><div class="ds-prop-hint">Click an image to use it for this sprite.</div></div>';
+    return html;
+  }
+
+  function resolveTrayThumbs(container) {
+    if (!window.assetStore) return;
+    var thumbs = container.querySelectorAll('[data-character-image-thumb]');
+    for (var i = 0; i < thumbs.length; i++) {
+      (function (img) {
+        window.assetStore.resolve(img.getAttribute('data-character-image-thumb'), function (err, src) { if (src) img.src = src; });
+      })(thumbs[i]);
+    }
   }
 
   function bindSpriteEvents(container, widget, knotName, onPropertyChange) {
@@ -146,6 +191,17 @@
     if (flipCheck) {
       flipCheck.addEventListener('change', function () {
         onPropertyChange(widget.id, 'props.flipX', this.checked);
+      });
+    }
+
+    var imageBtns = container.querySelectorAll('[data-character-image-ref]');
+    for (var b = 0; b < imageBtns.length; b++) {
+      imageBtns[b].addEventListener('click', function () {
+        var ref = this.getAttribute('data-character-image-ref');
+        var mood = this.getAttribute('data-character-image-mood');
+        if (mood) onPropertyChange(widget.id, 'props.mood', mood);
+        onPropertyChange(widget.id, 'props.assetRef', ref);
+        if (window.designerPanel) window.designerPanel.refreshPreview();
       });
     }
 

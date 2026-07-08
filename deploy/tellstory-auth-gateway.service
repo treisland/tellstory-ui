@@ -1,0 +1,21 @@
+[Unit]
+Description=TellStory Authentik OIDC gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/tellstory-auth-gateway.env
+ExecStart=/usr/bin/python3 /opt/tellstory-auth-gateway/tellstory_auth_gateway.py
+Restart=on-failure
+RestartSec=3
+User=www-data
+Group=www-data
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/tmp
+
+[Install]
+WantedBy=multi-user.target

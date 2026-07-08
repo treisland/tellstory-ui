@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/editor.css?v=43">
   <link rel="stylesheet" href="css/designer.css?v=17">
@@ -83,9 +84,6 @@
           <button class="menu-action" id="btn-export">Export</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-version-history">Version History</button>
-          <div class="menu-separator"></div>
-          <button class="menu-action" id="btn-cloud-save" disabled>Save to Cloud</button>
-          <button class="menu-action" id="btn-cloud-saves" disabled>My Cloud Saves</button>
         </div>
       </div>
       <!-- EDIT MENU -->
@@ -207,11 +205,6 @@
     <div class="toolbar-actions">
     </div>
     <div class="toolbar-right">
-      <button class="btn btn-icon btn-small" id="btn-refresh" title="Refresh from cloud">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M13.65 2.35A7.96 7.96 0 008 0C3.58 0 .01 3.58.01 8S3.58 16 8 16c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 018 14 6 6 0 012 8a6 6 0 016-6c1.66 0 3.14.69 4.22 1.78L9 7h7V0l-2.35 2.35z"/>
-        </svg>
-      </button>
       <div id="storage-indicator" class="storage-indicator" title="Asset storage usage">
         <svg class="storage-indicator-icon" width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
           <path d="M3 2a1 1 0 00-1 1v2a1 1 0 001 1h10a1 1 0 001-1V3a1 1 0 00-1-1H3zm0 5a1 1 0 00-1 1v2a1 1 0 001 1h10a1 1 0 001-1V8a1 1 0 00-1-1H3zm0 5a1 1 0 00-1 1v1a1 1 0 001 1h10a1 1 0 001-1v-1a1 1 0 00-1-1H3z"/>
@@ -222,16 +215,6 @@
         <span id="sync-dot" class="sync-dot"></span>
         <span id="sync-label" class="sync-label">Local</span>
         <span id="sync-ago" class="sync-ago"></span>
-      </div>
-      <div id="auth-status" class="auth-status">
-        <button class="btn btn-secondary btn-small" id="btn-login" title="Sign in">Sign In</button>
-        <div id="user-badge" class="user-badge" hidden>
-          <img id="user-avatar" class="user-avatar" src="" alt="" hidden>
-          <span id="user-name" class="user-name"></span>
-          <button class="btn btn-icon btn-small" id="btn-logout" title="Sign out">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A1.5 1.5 0 013.5 1h5A1.5 1.5 0 0110 2.5v1a.5.5 0 01-1 0v-1a.5.5 0 00-.5-.5h-5a.5.5 0 00-.5.5v11a.5.5 0 00.5.5h5a.5.5 0 00.5-.5v-1a.5.5 0 011 0v1A1.5 1.5 0 018.5 15h-5A1.5 1.5 0 012 13.5v-11zm10.146 3.146a.5.5 0 01.708 0l2.5 2.5a.5.5 0 010 .708l-2.5 2.5a.5.5 0 01-.708-.708L13.793 8.5H5.5a.5.5 0 010-1h8.293l-1.647-1.646a.5.5 0 010-.708z"/></svg>
-          </button>
-        </div>
       </div>
       <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
@@ -388,7 +371,6 @@
               <button class="btn btn-secondary" id="btn-empty-new">New Story</button>
             </div>
             <div id="recent-files-list" class="recent-files" hidden></div>
-            <div id="cloud-files-list" class="recent-files" hidden></div>
             <p class="empty-hint">You can also drag and drop an .ink file here</p>
           </div>
         </main>
@@ -1381,18 +1363,13 @@
 
   <!-- Scripts -->
   <!-- Core -->
+  <script src="src/core/runtime-config.js?v=1"></script>
+  <script src="src/core/app-storage.js?v=1"></script>
   <script src="src/core/core.js?v=20"></script>
   <script src="src/core/asset-store.js?v=4"></script>
   <script src="src/core/assetlibrary-client.js?v=3"></script>
+  <script src="src/core/tellstory-metadata.js?v=1"></script>
   <script src="src/core/workspace.js?v=4"></script>
-  <!-- Firebase SDK (compat for ES5) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="src/firebase/firebase-config.js?v=1"></script>
-  <script src="src/firebase/firebase-auth.js?v=1"></script>
-  <script src="src/firebase/firebase-db.js?v=2"></script>
-  <script src="src/firebase/firebase-cloud-sync.js?v=1"></script>
   <!-- Vendor -->
   <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
@@ -1404,7 +1381,6 @@
   <script src="src/editor/graph.js?v=23"></script>
   <script src="src/editor/patterns.js?v=19"></script>
   <script src="src/editor/editor.js?v=42"></script>
-  <script src="src/firebase/firebase-save-menu.js?v=2"></script>
   <script src="src/editor/inspector.js?v=19"></script>
   <script src="src/editor/preview.js?v=18"></script>
   <script src="src/editor/writer.js?v=16"></script>
@@ -1505,22 +1481,6 @@
     </div>
   </div>
 
-  <!-- Cloud Saves Modal -->
-  <div id="cloud-saves-modal" class="node-editor-modal" hidden>
-    <div class="node-editor-backdrop"></div>
-    <div class="node-editor-dialog" style="max-width:560px">
-      <div class="node-editor-header">
-        <h3>My Cloud Saves</h3>
-        <button class="btn btn-icon node-editor-close" id="cloud-saves-close">&times;</button>
-      </div>
-      <div class="node-editor-body" style="padding:16px">
-        <div style="display:flex;gap:8px;margin-bottom:12px">
-          <button class="btn btn-small btn-primary" id="btn-modal-cloud-save">Save Current Story</button>
-        </div>
-        <div id="cloud-saves-list"></div>
-      </div>
-    </div>
-  </div>
 
   <!-- Export Format Modal -->
   <div id="export-modal" class="node-editor-modal" hidden>

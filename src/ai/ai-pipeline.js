@@ -69,6 +69,19 @@
       title: 'Reviewing story production',
       doneTitle: 'Production review ready',
       failTitle: 'Review needs attention'
+    },
+    character: {
+      steps: ['context', 'draft', 'repair', 'merge', 'result'],
+      labels: {
+        context: 'Gather Evidence',
+        draft: 'Draft Worksheet',
+        repair: 'Repair JSON',
+        merge: 'Apply Suggestions',
+        result: 'Refresh Studio'
+      },
+      title: 'Enriching character worksheet',
+      doneTitle: 'Worksheet enriched',
+      failTitle: 'Worksheet needs review'
     }
   };
 

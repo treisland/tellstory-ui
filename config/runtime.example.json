@@ -1,0 +1,8 @@
+{
+  "assetLibrary": {
+    "enabled": true,
+    "baseUrl": "https://assets.example.test"
+  },
+  "docsUrl": "",
+  "authMode": "single"
+}

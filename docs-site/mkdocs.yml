@@ -80,6 +80,8 @@ nav:
   - Getting Started:
     - Quick Start: getting-started/quick-start.md
     - Interface Overview: getting-started/interface-overview.md
+    - Storage And Auth: getting-started/storage-and-auth.md
+    - Authentik Protected Route: getting-started/authentik-protected-route.md
   - Writing Stories:
     - Knots & Choices: writing/knots-and-choices.md
     - Chapters: writing/chapters.md
@@ -111,7 +113,7 @@ nav:
     - Asset Library: assets/asset-library.md
     - Linked Asset Removal Plan: assets/linked-asset-removal-plan.md
     - Asset Library Organization Plan: assets/asset-library-organization-plan.md
-    - Cloud Sync: assets/cloud-sync.md
+    - Self-Hosted Storage: assets/cloud-sync.md
   - AI Assistant:
     - Setup: ai/setup.md
     - Commands: ai/commands.md

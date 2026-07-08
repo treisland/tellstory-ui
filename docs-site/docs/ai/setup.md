@@ -28,7 +28,7 @@ TellStory's AI assistant uses a Bring Your Own Key (BYOK) model — you provide 
 ## API Key Security
 
 - Keys are stored in your browser's localStorage
-- Keys sync via Firebase settings (encrypted in transit) when signed in
+- Keys are stored in browser-local settings. Export a local backup before clearing browser storage.
 - Keys are **never** sent to TellStory's servers — they go directly to the AI provider's API
 - You can clear keys at any time from Settings
 

@@ -396,8 +396,13 @@
     var props = widget.props || {};
     var src = '';
 
+    // Explicit widget images win; character binding fills in when no direct image is set.
+    if (props.assetRef) {
+      src = resolveAssetSrc(props.assetRef);
+    }
+
     // Try to resolve from character portraits with mood support
-    if (widget.binding && widget.binding.source === 'character') {
+    if (!src && widget.binding && widget.binding.source === 'character') {
       var charKey = widget.binding.characterKey;
       // Auto-detect character from Ink tags if no key set
       if (!charKey && content && content.tagInfo && content.tagInfo.speaker) {
@@ -424,10 +429,6 @@
         }
       }
       if (portraitRef) src = resolveAssetSrc(portraitRef);
-    }
-
-    if (!src && props.assetRef) {
-      src = resolveAssetSrc(props.assetRef);
     }
 
     if (src) {

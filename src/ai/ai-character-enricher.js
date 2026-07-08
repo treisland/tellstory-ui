@@ -137,13 +137,17 @@
     });
   }
 
-  function parseWithRepair(rawText, settings, repairAttempts) {
+  function parseWithRepair(rawText, settings, repairAttempts, callbacks) {
+    callbacks = callbacks || {};
     try {
       return Promise.resolve({ suggestions: normalizeSuggestions(extractJson(rawText)), repaired: false, rawText: rawText });
     } catch (err) {
       if (repairAttempts <= 0) return Promise.reject(err);
+      if (callbacks.onRepairStart) callbacks.onRepairStart({ error: err.message, rawText: rawText });
       return streamText(buildRepairPrompt(rawText, err.message), settings, 0.1).then(function (fixed) {
-        return { suggestions: normalizeSuggestions(extractJson(fixed)), repaired: true, rawText: fixed };
+        var parsed = { suggestions: normalizeSuggestions(extractJson(fixed)), repaired: true, rawText: fixed };
+        if (callbacks.onRepairDone) callbacks.onRepairDone(parsed);
+        return parsed;
       });
     }
   }
@@ -177,11 +181,13 @@
     }
 
     var settings = getSettings(opts);
+    if (callbacks.onDraftStart) callbacks.onDraftStart({ count: discovered.length, worksheets: baseWorksheets });
     return streamText(buildPrompt({ wizardState: opts.wizardState || {}, worksheets: worksheetMap(baseWorksheets) }), settings, 0.35)
-      .then(function (rawText) { return parseWithRepair(rawText, settings, 1); })
+      .then(function (rawText) { return parseWithRepair(rawText, settings, 1, callbacks); })
       .then(function (parsed) {
         var enriched = 0;
         var suggestions = parsed.suggestions || [];
+        if (callbacks.onMergeStart) callbacks.onMergeStart({ count: suggestions.length, repaired: !!parsed.repaired });
         for (var i = 0; i < suggestions.length; i++) {
           var result = data.mergeWorksheetSuggestion(suggestions[i].id || suggestions[i].displayName, suggestions[i], { confidence: suggestions[i].confidence || 'medium' });
           if (result && result.changed > 0) enriched++;

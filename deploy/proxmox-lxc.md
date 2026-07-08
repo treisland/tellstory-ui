@@ -94,6 +94,8 @@ The deploy script packages only:
 
 ```text
 index.html
+favicon.png
+favicon.svg
 ink-full.js
 systems.js
 css/
@@ -194,16 +196,55 @@ sudo systemctl reload nginx
 
 Never run `mkcert` as root without `CAROOT=/home/hal9000/mkcert-ca`; that creates a different CA and breaks client trust.
 
-## Cloud Sync Compatibility
+## Authentik Protected Route
 
-Add `tellstory-ui.home.lan` to Firebase Auth authorized domains.
+Both public app hostnames are protected by the TellStory OIDC gateway on the TellStory LXC:
 
-The current Worker config uses `CORS_ORIGIN="*"`. If that is tightened later, allow both:
+```text
+https://tellstory-ui.lan      -> 10.0.10.105:8120 -> /var/www/tellstory-ui
+https://tellstory-ui.home.lan -> 10.0.10.105:8120 -> /var/www/tellstory-ui
+```
+
+The native nginx static root on LXC 120 remains available only as the internal web root behind the gateway.
+
+Runtime files on LXC 120:
+
+```text
+/opt/tellstory-auth-gateway/tellstory_auth_gateway.py
+/etc/tellstory-auth-gateway.env
+/etc/systemd/system/tellstory-auth-gateway.service
+```
+
+The Authentik OIDC application should use:
+
+```text
+Application slug: tellstory-ui
+Issuer: https://authentik.lan/application/o/tellstory-ui/
+Redirect URIs:
+  - https://tellstory-ui.lan/auth/callback
+  - https://tellstory-ui.home.lan/auth/callback
+```
+
+Install requirements inside LXC 120:
+
+```bash
+apt-get install -y python3-authlib ca-certificates
+update-ca-certificates
+systemctl enable --now tellstory-auth-gateway.service
+```
+
+Use `deploy/tellstory-auth-gateway.env.example` and `deploy/tellstory-auth-gateway.service` as templates. Never commit the real OIDC client secret or session secret.
+
+## Self-Hosted Auth And Storage
+
+The Firebase/Google/GitHub OAuth cloud-sync path has been removed. Use Authentik browser access control on both app hostnames:
 
 ```text
 https://tellstory-ui.lan
 https://tellstory-ui.home.lan
 ```
+
+Story storage is currently local-first in browser storage and portable TellStory Ink exports. A future self-hosted backend/BFF should own user-scoped story records, autosaves, versions, and settings while AssetLibrary remains the shared media source.
 
 ## Smoke Tests
 
@@ -218,8 +259,8 @@ Browser checks:
 - Create a new story.
 - Load an `.ink` file.
 - Open Editor, Designer, Play, and Assets.
-- Confirm Firebase login works on both hostnames.
-- Confirm asset upload/download works through the Cloudflare Worker.
+- Confirm `tellstory-ui.home.lan` redirects to Authentik when unauthenticated.
+- Confirm local imports and AssetLibrary-linked remote assets still render.
 
 ## Cutover And Cleanup
 

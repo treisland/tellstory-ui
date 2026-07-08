@@ -323,15 +323,6 @@
         localStorage.setItem('tellstory_autosave_name', state.fileName);
       }
     } catch (e) { /* quota exceeded — ignore */ }
-
-    // Trigger cloud auto-save
-    if (window.firebaseDB && window.firebaseDB.isAuthenticated()) {
-      var metadata = {
-        wordCount: (state.parsedData && state.parsedData.metadata) ? state.parsedData.metadata.totalWords : 0,
-        knotCount: (state.parsedData && state.parsedData.metadata) ? state.parsedData.metadata.totalKnots : 0
-      };
-      window.firebaseDB.autoSaveToCloud(state.fileName, state.rawSource, metadata);
-    }
   }
 
   // ── TOC (Table of Contents) ───────────────────────────────

@@ -20,7 +20,8 @@
   // ============================================================
 
   var EXPORT_FORMATS = [
-    { id: 'ink',       icon: '\u{1F4DD}', title: 'Ink Source (.ink)',         desc: 'Raw Ink source code for use in any Ink-compatible editor or engine.' },
+    { id: 'ink',       icon: '\u{1F4DD}', title: 'TellStory Ink (.ink)',      desc: 'Ink source plus TellStory metadata for worksheets, Designer scenes, and asset references.', badge: 'Recommended' },
+    { id: 'ink_plain', icon: '\u{1F4C4}', title: 'Plain Ink (.ink)',          desc: 'Raw Ink source only, for external Ink editors and engines.' },
     { id: 'json',      icon: '\u{1F4E6}', title: 'Compiled JSON (.json)',     desc: 'Compiled Ink JSON for game engines (Unity, Godot, web runtimes).',     badge: 'Game Engines' },
     { id: 'html',      icon: '\u{1F30D}', title: 'HTML Game (Text)',          desc: 'Self-contained playable HTML with text-only reader UI.' },
     { id: 'html_designed', icon: '\u{1F3AE}', title: 'HTML Game (Designed)',  desc: 'Full visual game with designer layouts, backgrounds, and widgets.',    badge: 'Premium' },
@@ -188,8 +189,10 @@
   // Export: .ink source
   // ============================================================
 
-  function exportFile(source, filename) {
-    var blob = new Blob([source], { type: 'text/plain' });
+  function exportFile(source, filename, opts) {
+    opts = opts || {};
+    var out = (!opts.plain && window.tellstoryMetadata) ? window.tellstoryMetadata.append(source) : source;
+    var blob = new Blob([out], { type: 'text/plain' });
     downloadBlob(blob, filename || 'story.ink');
   }
 
@@ -200,7 +203,17 @@
       return;
     }
     exportFile(source, getFileName());
-    toast('Exported ' + getFileName());
+    toast('Exported TellStory Ink with worksheets.');
+  }
+
+  function doExportPlainInk() {
+    var source = getRawSource();
+    if (!source) {
+      alert('No story loaded.');
+      return;
+    }
+    exportFile(source, getFileName(), { plain: true });
+    toast('Exported plain Ink source.');
   }
 
   // ============================================================
@@ -1917,6 +1930,7 @@
 
     switch (id) {
       case 'ink':           hideExportModal(); doExportInk(); break;
+      case 'ink_plain':     hideExportModal(); doExportPlainInk(); break;
       case 'json':          hideExportModal(); doExportJson(); break;
       case 'html':          hideExportModal(); doExportHtml(); break;
       case 'html_designed': showDesignedExportReadiness(); break;
@@ -2075,6 +2089,7 @@
 
     // Individual exports
     doExportInk: doExportInk,
+    doExportPlainInk: doExportPlainInk,
     doExportJson: doExportJson,
     doExportHtml: doExportHtml,
     doExportHtmlDesigned: doExportHtmlDesigned,

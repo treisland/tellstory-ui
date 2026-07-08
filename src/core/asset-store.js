@@ -1405,10 +1405,6 @@
 
   function fetchPlatformCatalog(workerUrl, callback) {
     if (!workerUrl) {
-      // Try to get from firebase config
-      workerUrl = window.firebaseConfig && window.firebaseConfig.workerUrl;
-    }
-    if (!workerUrl) {
       callback(null, _platformCatalog || []);
       return;
     }

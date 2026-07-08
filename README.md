@@ -1,6 +1,6 @@
 # TellStory UI
 
-Visual editor for [Ink](https://www.inklestudios.com/ink/) interactive fiction stories. Load any `.ink` file and get a full graph-based editing environment with AI-assisted writing, scene design, character management, cloud sync, and live preview.
+Visual editor for [Ink](https://www.inklestudios.com/ink/) interactive fiction stories. Load any `.ink` file and get a full graph-based editing environment with AI-assisted writing, scene design, character management, self-hosted asset linking, and live preview.
 
 ## Quick Start
 
@@ -12,19 +12,11 @@ npx serve .
 
 Open `http://localhost:3000`, then click **New Story** to pick a template or **Load .ink** to open an existing file. No build step, no npm install — all vendor libraries load from CDN.
 
-### Cloud Sync Setup (optional)
+### Storage And Auth
 
-Cloud sync requires Firebase (already configured in `src/firebase/firebase-config.js`) and a Cloudflare Worker for asset binary storage:
+TellStory is local-first by default. Browser storage keeps editor autosaves, settings, scene data, Character Studio worksheets, and local assets on the current origin. The protected homelab route can use Authentik through the optional TellStory auth gateway.
 
-```bash
-cd worker
-npm install -g wrangler
-wrangler login
-wrangler r2 bucket create tellstory-assets
-wrangler deploy
-```
-
-Update the Worker URL in `src/firebase/firebase-config.js` with your deployed Worker URL. See `worker/README.md` for full details.
+The former Firebase/Google/GitHub OAuth cloud sync path has been removed. The next self-hosted storage slice will add a TellStory backend for user-owned stories while continuing to reference shared media through AssetLibrary.
 
 ## Features
 
@@ -108,21 +100,17 @@ Visual scene authoring layer built from 29 modules (`src/designer/`).
 - **Cloud fallback** — If a binary is missing locally but a `cloudUrl` exists, it fetches from R2 and caches automatically.
 - **Drag-and-drop** — Drag assets onto the canvas to create image widgets. Drop files from desktop.
 
-### Cloud Sync
+### Local And Self-Hosted Storage
 
-- **Cross-device** — Sign in, save a story with assets on one device, load it on another. Everything syncs.
-- **Ink source** — Saved to Firestore on every manual save.
-- **Scene data** — Designer layouts and widgets sync via Firestore subcollections, chunked at 800KB for large stories.
-- **Asset binaries** — Upload to Cloudflare R2 on save; lazy-download on other devices via content-addressed URLs.
-- **Settings** — Theme, font size, AI provider keys sync automatically (5s debounce).
-- **Sync status** — Indicator shows saving/saved/synced/error states. Asset cards show cloud badges.
-- **Refresh** — Pull latest from cloud with one click (Ink source + scenes + assets).
-
-All sync is Firebase auth-gated. Asset binaries go to Cloudflare R2; metadata goes to Firestore.
+- **Local-first editing** — Stories, scene data, worksheets, AI settings, and local assets remain available in browser storage.
+- **Portable exports** — TellStory Ink export can carry app metadata such as Character Studio worksheets and designer scene data.
+- **AssetLibrary links** — Shared images, audio, and video can be linked from a self-hosted AssetLibrary while TellStory scenes keep local `#asset:id` references.
+- **Self-hosted route** — `tellstory-ui.home.lan` can be protected by Authentik through the TellStory auth gateway.
+- **Backend-ready** — Firebase cloud sync has been removed; user-owned story storage is planned as a self-hosted backend/BFF slice.
 
 ### AI Assistant
 
-**Provider setup** — Bring your own API key (BYOK). Supported providers: Anthropic, OpenAI, Gemini, Ollama (local), OpenRouter. Keys stored locally and optionally synced to Firestore.
+**Provider setup** — Bring your own API key (BYOK). Supported providers: Anthropic, OpenAI, Gemini, Ollama (local), OpenRouter. Keys are stored locally in this browser.
 
 **Commands** — Available via slash menu (`/`), right-click context menu, validation panel fix buttons, and inline suggestion chips. Commands are organized into four categories:
 
@@ -233,8 +221,6 @@ src/
   ai/         → ai-store.js, ai-providers.js, ai-ink.js, ai-prompts.js,
                 ai-context.js, ai.js, ai-orchestrator.js, ai-prompt-loader.js,
                 ai-markdown.js, ai-panel.js, settings.js
-  firebase/   → firebase-config.js, firebase-auth.js, firebase-db.js,
-                firebase-save-menu.js, firebase-cloud-sync.js
 css/
   editor.css  → Base styles, themes, editor UI (~7500 lines)
   designer.css → Designer/canvas/director/asset manager styles (~4500 lines)
@@ -253,8 +239,6 @@ examples/     → Example .ink stories with chapter structure
 - [Cytoscape.js](https://js.cytoscape.org/) — graph rendering
 - [Dagre](https://github.com/dagrejs/dagre) — directed graph layout
 - [ink.js](https://github.com/inkle/ink-js) — story compilation and preview
-- [Firebase](https://firebase.google.com/) — authentication and Firestore
-- [Cloudflare Workers + R2](https://developers.cloudflare.com/r2/) — asset cloud storage
 
 ## Contributing
 

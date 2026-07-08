@@ -8,6 +8,8 @@
 
   var WORKSHEET_VERSION = 1;
   var GLOBAL_LIBRARY_KEY = 'tellstory_global_character_library_v1';
+  var IMAGE_GROUPS = ['profile', 'emotion', 'action', 'outfit', 'reference'];
+  var DEFAULT_MOODS = ['default', 'neutral', 'happy', 'sad', 'angry', 'scared', 'surprised', 'thinking'];
 
   var ROLE_OPTIONS = {
     narrative: ['protagonist', 'antagonist', 'deuteragonist', 'mentor', 'love interest', 'rival', 'foil', 'confidant', 'trickster', 'narrator'],
@@ -32,6 +34,10 @@
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj || {}));
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
   }
 
   function uniqueId(base, existsFn) {
@@ -69,22 +75,26 @@
   }
 
   function getWorksheets() {
-    return ensureStore().characters;
+    var chars = ensureStore().characters;
+    Object.keys(chars).forEach(function (id) { migrateWorksheet(chars[id]); });
+    return chars;
   }
 
   function getWorksheet(idOrName) {
     var id = slugify(idOrName);
-    return getWorksheets()[id] || null;
+    var ws = getWorksheets()[id] || null;
+    return ws ? migrateWorksheet(ws) : null;
   }
 
   function putWorksheet(worksheet) {
     if (!worksheet) return null;
+    worksheet = migrateWorksheet(worksheet);
     var id = worksheet.id || slugify(worksheet.displayName || worksheet.name);
     worksheet.id = id;
     worksheet.scope = 'story';
     worksheet.template = false;
     if (!worksheet.source) worksheet.source = 'manual';
-    worksheet.updatedAt = new Date().toISOString();
+    worksheet.updatedAt = nowIso();
     getWorksheets()[id] = worksheet;
     saveStore();
     if (window.TSCore) window.TSCore.emit('character:worksheet-updated', { id: id, worksheet: worksheet });
@@ -124,22 +134,26 @@
   }
 
   function getGlobalCharacters() {
-    return getGlobalStore().characters || {};
+    var chars = getGlobalStore().characters || {};
+    Object.keys(chars).forEach(function (id) { migrateWorksheet(chars[id]); });
+    return chars;
   }
 
   function getGlobalCharacter(idOrName) {
     var id = slugify(idOrName);
-    return getGlobalCharacters()[id] || null;
+    var ws = getGlobalCharacters()[id] || null;
+    return ws ? migrateWorksheet(ws) : null;
   }
 
   function putGlobalCharacter(character) {
     if (!character) return null;
+    character = migrateWorksheet(character);
     var store = getGlobalStore();
     var id = character.id || slugify(character.displayName || character.name);
     character.id = id;
     character.scope = character.template ? 'template' : 'global';
     character.source = character.source || 'manual';
-    character.updatedAt = new Date().toISOString();
+    character.updatedAt = nowIso();
     store.characters[id] = character;
     saveGlobalStore(store);
     return character;
@@ -172,6 +186,85 @@
       status: status || 'draft',
       locked: false
     };
+  }
+
+  function emptyImageGroups() {
+    var groups = {};
+    for (var i = 0; i < IMAGE_GROUPS.length; i++) groups[IMAGE_GROUPS[i]] = [];
+    return groups;
+  }
+
+  function normalizeImageGroup(group) {
+    group = slugify(group || 'reference');
+    if (IMAGE_GROUPS.indexOf(group) !== -1) return group;
+    return group || 'reference';
+  }
+
+  function imageEntryId(assetRef) {
+    return 'img_' + slugify(assetRef || 'asset') + '_' + Date.now().toString(36);
+  }
+
+  function allImageEntries(worksheet) {
+    worksheet = migrateWorksheet(worksheet || {});
+    var groups = worksheet.assets.imageGroups || {};
+    var out = [];
+    Object.keys(groups).forEach(function (group) {
+      (groups[group] || []).forEach(function (entry) {
+        if (!entry.group) entry.group = group;
+        out.push(entry);
+      });
+    });
+    return out;
+  }
+
+  function syncLinkedAssets(worksheet) {
+    worksheet.assets = worksheet.assets || {};
+    worksheet.assets.imageGroups = worksheet.assets.imageGroups || emptyImageGroups();
+    var map = {};
+    (worksheet.assets.linkedAssetIds || []).forEach(function (id) { if (id) map[id] = true; });
+    Object.keys(worksheet.assets.imageGroups).forEach(function (group) {
+      (worksheet.assets.imageGroups[group] || []).forEach(function (entry) {
+        if (!entry || !entry.assetRef) return;
+        map[String(entry.assetRef).replace(/^#asset:/, '')] = true;
+      });
+    });
+    worksheet.assets.linkedAssetIds = Object.keys(map);
+    return worksheet;
+  }
+
+  function migrateWorksheet(worksheet) {
+    if (!worksheet) return worksheet;
+    worksheet.assets = worksheet.assets || {};
+    worksheet.assets.linkedAssetIds = worksheet.assets.linkedAssetIds || [];
+    worksheet.assets.neededAssets = worksheet.assets.neededAssets || [];
+    worksheet.assets.imageGroups = worksheet.assets.imageGroups || emptyImageGroups();
+    for (var i = 0; i < IMAGE_GROUPS.length; i++) {
+      if (!worksheet.assets.imageGroups[IMAGE_GROUPS[i]]) worksheet.assets.imageGroups[IMAGE_GROUPS[i]] = [];
+    }
+    Object.keys(worksheet.assets.imageGroups).forEach(function (group) {
+      var normalized = normalizeImageGroup(group);
+      if (normalized !== group) {
+        worksheet.assets.imageGroups[normalized] = (worksheet.assets.imageGroups[normalized] || []).concat(worksheet.assets.imageGroups[group] || []);
+        delete worksheet.assets.imageGroups[group];
+      }
+    });
+    Object.keys(worksheet.assets.imageGroups).forEach(function (group) {
+      worksheet.assets.imageGroups[group] = (worksheet.assets.imageGroups[group] || []).map(function (entry) {
+        entry = entry || {};
+        entry.group = normalizeImageGroup(entry.group || group);
+        entry.id = entry.id || imageEntryId(entry.assetRef || entry.label || group);
+        entry.assetRef = entry.assetRef || '';
+        entry.label = entry.label || entry.mood || entry.group || 'Character image';
+        entry.mood = entry.mood ? slugify(entry.mood) : '';
+        entry.tags = Array.isArray(entry.tags) ? entry.tags : [];
+        entry.prompt = entry.prompt || '';
+        entry.negativePrompt = entry.negativePrompt || '';
+        entry.createdAt = entry.createdAt || nowIso();
+        entry.isDefault = !!entry.isDefault;
+        return entry;
+      }).filter(function (entry) { return !!entry.assetRef; });
+    });
+    return syncLinkedAssets(worksheet);
   }
 
   function getParsedData() {
@@ -577,6 +670,112 @@
     return out;
   }
 
+  function addCharacterImage(idOrName, image, opts) {
+    opts = opts || {};
+    var worksheet = getWorksheet(idOrName) || createWorksheet(idOrName);
+    worksheet = migrateWorksheet(worksheet);
+    var group = normalizeImageGroup(opts.group || image.group || 'profile');
+    if (!worksheet.assets.imageGroups[group]) worksheet.assets.imageGroups[group] = [];
+    var assetRef = image.assetRef || (image.id ? '#asset:' + image.id : '');
+    if (!assetRef) return null;
+    var entry = {
+      id: image.id && String(image.id).indexOf('img_') === 0 ? image.id : imageEntryId(assetRef),
+      assetRef: assetRef,
+      group: group,
+      label: opts.label || image.label || image.name || image.displayName || group + ' image',
+      mood: opts.mood ? slugify(opts.mood) : (image.mood ? slugify(image.mood) : ''),
+      tags: opts.tags || image.tags || [],
+      prompt: opts.prompt || image.prompt || '',
+      negativePrompt: opts.negativePrompt || image.negativePrompt || '',
+      isDefault: !!(opts.isDefault || image.isDefault),
+      createdAt: nowIso()
+    };
+    if (entry.isDefault) clearDefaultImage(worksheet, entry.group);
+    worksheet.assets.imageGroups[group].push(entry);
+    syncLinkedAssets(worksheet);
+    return putWorksheet(worksheet);
+  }
+
+  function updateCharacterImage(idOrName, imageId, patch) {
+    var worksheet = getWorksheet(idOrName);
+    if (!worksheet) return null;
+    worksheet = migrateWorksheet(worksheet);
+    patch = patch || {};
+    var entries = allImageEntries(worksheet);
+    var found = null;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].id === imageId) { found = entries[i]; break; }
+    }
+    if (!found) return null;
+    var oldGroup = found.group;
+    if (patch.group && normalizeImageGroup(patch.group) !== oldGroup) {
+      var nextGroup = normalizeImageGroup(patch.group);
+      worksheet.assets.imageGroups[oldGroup] = (worksheet.assets.imageGroups[oldGroup] || []).filter(function (entry) { return entry.id !== imageId; });
+      found.group = nextGroup;
+      if (!worksheet.assets.imageGroups[nextGroup]) worksheet.assets.imageGroups[nextGroup] = [];
+      worksheet.assets.imageGroups[nextGroup].push(found);
+    }
+    if (patch.label !== undefined) found.label = patch.label;
+    if (patch.mood !== undefined) found.mood = patch.mood ? slugify(patch.mood) : '';
+    if (patch.tags !== undefined) found.tags = Array.isArray(patch.tags) ? patch.tags : String(patch.tags || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+    if (patch.prompt !== undefined) found.prompt = patch.prompt;
+    if (patch.negativePrompt !== undefined) found.negativePrompt = patch.negativePrompt;
+    if (patch.isDefault !== undefined) {
+      if (patch.isDefault) clearDefaultImage(worksheet, found.group);
+      found.isDefault = !!patch.isDefault;
+    }
+    syncLinkedAssets(worksheet);
+    return putWorksheet(worksheet);
+  }
+
+  function clearDefaultImage(worksheet, group) {
+    worksheet = migrateWorksheet(worksheet || {});
+    var groups = worksheet.assets.imageGroups || {};
+    Object.keys(groups).forEach(function (g) {
+      (groups[g] || []).forEach(function (entry) {
+        if (!group || g === group || group === 'all') entry.isDefault = false;
+      });
+    });
+  }
+
+  function unlinkCharacterImage(idOrName, imageId) {
+    var worksheet = getWorksheet(idOrName);
+    if (!worksheet) return null;
+    worksheet = migrateWorksheet(worksheet);
+    Object.keys(worksheet.assets.imageGroups).forEach(function (group) {
+      worksheet.assets.imageGroups[group] = (worksheet.assets.imageGroups[group] || []).filter(function (entry) { return entry.id !== imageId; });
+    });
+    syncLinkedAssets(worksheet);
+    return putWorksheet(worksheet);
+  }
+
+  function resolveCharacterImage(characterKey, mood) {
+    var worksheet = getWorksheet(characterKey);
+    if (!worksheet) return null;
+    var entries = allImageEntries(worksheet);
+    var targetMood = mood ? slugify(mood) : 'default';
+    var exact = null;
+    var neutral = null;
+    var defaultEntry = null;
+    var profile = null;
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (targetMood && e.mood === targetMood) exact = exact || e;
+      if ((e.mood === 'neutral' || e.mood === 'default') && (e.group === 'emotion' || e.group === 'profile')) neutral = neutral || e;
+      if (e.isDefault) defaultEntry = defaultEntry || e;
+      if (e.group === 'profile') profile = profile || e;
+    }
+    return exact || defaultEntry || neutral || profile || entries[0] || null;
+  }
+
+  function getCharacterImageMoods(characterKey) {
+    var worksheet = getWorksheet(characterKey);
+    if (!worksheet) return [];
+    var moods = {};
+    allImageEntries(worksheet).forEach(function (entry) { if (entry.mood) moods[entry.mood] = true; });
+    return Object.keys(moods);
+  }
+
   function canMergeField(target) {
     if (!target) return false;
     if (target.locked) return false;
@@ -737,6 +936,9 @@
 
   function readinessScore(worksheet) {
     if (!worksheet) return 0;
+    worksheet = migrateWorksheet(worksheet);
+    var images = allImageEntries(worksheet);
+    var moods = getCharacterImageMoods(worksheet.id);
     var checks = [
       textValue(worksheet.identity.ageRange),
       textValue(worksheet.identity.occupation),
@@ -747,7 +949,10 @@
       textValue(worksheet.visual.visualAnchor),
       listValue(worksheet.visual.mustInclude).length,
       textValue(worksheet.prompts.portrait),
-      (worksheet.assets && worksheet.assets.neededAssets && worksheet.assets.neededAssets.length)
+      (worksheet.assets && worksheet.assets.neededAssets && worksheet.assets.neededAssets.length),
+      resolveCharacterImage(worksheet.id, 'default'),
+      moods.length >= 2,
+      images.some(function (img) { return img.group === 'action' || img.group === 'reference'; })
     ];
     var hit = checks.filter(Boolean).length;
     return Math.round((hit / checks.length) * 100);
@@ -806,6 +1011,8 @@
 
   window.characterStudioData = {
     ROLE_OPTIONS: ROLE_OPTIONS,
+    IMAGE_GROUPS: IMAGE_GROUPS,
+    DEFAULT_MOODS: DEFAULT_MOODS,
     slugify: slugify,
     discoverCharacters: discoverCharacters,
     buildEvidence: buildEvidence,
@@ -817,6 +1024,13 @@
     putWorksheet: putWorksheet,
     deleteWorksheet: deleteWorksheet,
     ensureStoryWorksheets: ensureStoryWorksheets,
+    migrateWorksheet: migrateWorksheet,
+    addCharacterImage: addCharacterImage,
+    updateCharacterImage: updateCharacterImage,
+    unlinkCharacterImage: unlinkCharacterImage,
+    allImageEntries: allImageEntries,
+    resolveCharacterImage: resolveCharacterImage,
+    getCharacterImageMoods: getCharacterImageMoods,
     mergeWorksheetSuggestion: mergeWorksheetSuggestion,
     getGlobalCharacters: getGlobalCharacters,
     getGlobalCharacter: getGlobalCharacter,

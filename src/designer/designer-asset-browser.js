@@ -428,10 +428,6 @@
         window.assetStore.remove(assetId, function () {
           // Remove from designerData for backward compat
           if (window.designerData) window.designerData.removeAsset(assetId);
-          // Remove from cloud (Firestore metadata + R2 binary)
-          if (window.cloudSync && meta) {
-            window.cloudSync.deleteAssetFromCloud(assetId, meta);
-          }
           if (window.editor && window.editor.showToast) {
             window.editor.showToast(removal ? removal.removalToast(meta) : 'Deleted asset from TellStory.');
           }

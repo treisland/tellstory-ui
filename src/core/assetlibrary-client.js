@@ -16,10 +16,24 @@
     try { return localStorage.getItem(LS_PREFIX + key); } catch (e) { return null; }
   }
 
+  function hasLocal(key) {
+    return lsGet(key) !== null;
+  }
+
+  function getRuntimeAssetDefaults() {
+    if (window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults) {
+      return window.tellstoryRuntimeConfig.getAssetLibraryDefaults() || {};
+    }
+    return {};
+  }
+
   function getSettings() {
+    var runtime = getRuntimeAssetDefaults();
+    var enabled = hasLocal('asset_library_enabled') ? lsGet('asset_library_enabled') === '1' : runtime.enabled === true;
+    var baseUrl = hasLocal('asset_library_base_url') ? lsGet('asset_library_base_url') : (runtime.baseUrl || '');
     return {
-      enabled: lsGet('asset_library_enabled') === '1',
-      baseUrl: (lsGet('asset_library_base_url') || '').replace(/\/+$/, ''),
+      enabled: enabled,
+      baseUrl: (baseUrl || '').replace(/\/+$/, ''),
       token: lsGet('asset_library_token') || ''
     };
   }

@@ -1,7 +1,7 @@
 /* ============================================================
    TellStory Designer — Scene Data Model & Persistence
    CRUD for scenes, widgets, director steps.
-   Persists to localStorage, syncs to Firestore when authenticated.
+   Persists to localStorage and TellStory metadata exports.
    Exposes: window.designerData
    ============================================================ */
 (function () {
@@ -479,10 +479,6 @@
       localStorage.setItem(key, json);
     } catch (e) {
       console.warn('[TellStory Designer] localStorage save failed:', e.message);
-    }
-    // Trigger cloud sync if authenticated
-    if (window.cloudSync && window.firebaseAuth && window.firebaseAuth.isAuthenticated()) {
-      window.cloudSync.saveSceneDataDebounced();
     }
   }
 

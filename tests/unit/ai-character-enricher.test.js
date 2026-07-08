@@ -124,6 +124,27 @@ describe('aiCharacterEnricher', () => {
     expect(win.characterStudioData.getWorksheet('Carlos').voice.summary.value).toBe('Corrected voice.');
   });
 
+  it('emits stage callbacks while drafting, repairing, and merging worksheet suggestions', async () => {
+    const fixed = JSON.stringify({ characters: [{ id: 'carlos', displayName: 'Carlos', voice: { summary: 'Callback voice.' } }] });
+    const { win } = loadModules(['not json', fixed]);
+    loadStory(win);
+    const events = [];
+
+    const result = await win.aiCharacterEnricher.enrichCharacters(
+      { settings: { provider: 'ollama', providers: { ollama: {} } } },
+      {
+        onStart(info) { events.push('start:' + info.count); },
+        onDraftStart(info) { events.push('draft:' + info.count); },
+        onRepairStart() { events.push('repair-start'); },
+        onRepairDone() { events.push('repair-done'); },
+        onMergeStart(info) { events.push('merge:' + info.count); }
+      }
+    );
+
+    expect(result.ok).toBe(true);
+    expect(events).toEqual(['start:1', 'draft:1', 'repair-start', 'repair-done', 'merge:1']);
+  });
+
   it('leaves basic worksheets intact when enrichment repeatedly fails', async () => {
     const { win } = loadModules(['not json', 'still not json']);
     loadStory(win);

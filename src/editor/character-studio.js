@@ -10,6 +10,10 @@
   var activeRef = null;
   var activeTab = 'profile';
   var activeFilter = 'story';
+  var assetLibraryResults = [];
+  var characterPipeline = null;
+  var enrichmentJobs = {};
+  var statusTimer = null;
 
   function esc(value) {
     return window.TSCore && window.TSCore.escapeHtml ? window.TSCore.escapeHtml(value) : String(value || '');
@@ -77,6 +81,7 @@
                 '<button class="btn btn-small" id="cs-refresh">Refresh From Story</button>' +
                 '<button class="btn btn-small btn-primary" id="cs-prompts">Generate Prompts</button>' +
                 '<button class="btn btn-small" id="cs-ai-profile">AI Worksheet</button>' +
+                '<span class="cs-ai-status" id="cs-ai-status" hidden></span>' +
                 '<button class="btn btn-small" id="cs-copy-global">Copy To Global</button>' +
                 '<button class="btn btn-small" id="cs-import-story">Import To Story</button>' +
                 '<button class="btn btn-small" id="cs-variant">Duplicate Variant</button>' +
@@ -88,6 +93,7 @@
               '<button data-cs-tab="profile">Profile</button>' +
               '<button data-cs-tab="voice">Voice</button>' +
               '<button data-cs-tab="visual">Visual</button>' +
+              '<button data-cs-tab="images">Images</button>' +
               '<button data-cs-tab="prompts">Prompts</button>' +
               '<button data-cs-tab="evidence">Evidence</button>' +
             '</div>' +
@@ -147,6 +153,7 @@
     dom.score = document.getElementById('cs-score');
     dom.scoreCopy = document.getElementById('cs-score-copy');
     dom.assets = document.getElementById('cs-asset-checklist');
+    dom.aiStatus = document.getElementById('cs-ai-status');
     dom.filters = document.getElementById('cs-filter-tabs');
     dom.wizard = document.getElementById('cs-wizard');
   }
@@ -181,12 +188,23 @@
       var copyBtn = target.closest && target.closest('[data-cs-copy]');
       if (copyBtn) {
         copyPrompt(copyBtn.getAttribute('data-cs-copy'), copyBtn);
+        return;
+      }
+      var imageAction = target.closest && target.closest('[data-cs-image-action]');
+      if (imageAction) {
+        handleImageAction(imageAction);
+        return;
       }
     });
 
     dom.root.addEventListener('input', function (e) {
       var target = e.target;
-      if (!target || !target.getAttribute || !target.getAttribute('data-cs-field')) return;
+      if (!target || !target.getAttribute) return;
+      if (target.getAttribute('data-cs-image-field')) {
+        saveImageField(target);
+        return;
+      }
+      if (!target.getAttribute('data-cs-field')) return;
       saveField(target.getAttribute('data-cs-field'), target.value, target.getAttribute('data-cs-list') === '1');
     });
 
@@ -350,6 +368,9 @@
       renderSideEmpty();
       return;
     }
+    if (!ws && ref.scope === 'story' && discovered && data.createWorksheet && data.putWorksheet) {
+      ws = data.putWorksheet(data.createWorksheet(discovered.displayName || ref.id));
+    }
     if (!ws) {
       dom.empty.hidden = false;
       dom.detail.hidden = true;
@@ -363,6 +384,7 @@
     dom.subtitle.textContent = subtitleFor(ws, ref);
     dom.badges.innerHTML = renderBadges(ws, ref);
     updateActionVisibility(ref, ws);
+    updateAiStatusPill(ref);
 
     var score = data.readinessScore(ws);
     dom.score.textContent = score + '%';
@@ -377,6 +399,7 @@
     if (activeTab === 'profile') dom.body.innerHTML = renderProfile(ws);
     if (activeTab === 'voice') dom.body.innerHTML = renderVoice(ws);
     if (activeTab === 'visual') dom.body.innerHTML = renderVisual(ws);
+    if (activeTab === 'images') { dom.body.innerHTML = renderImages(ws); resolveImageThumbs(); }
     if (activeTab === 'prompts') dom.body.innerHTML = renderPrompts(ws);
     if (activeTab === 'evidence') dom.body.innerHTML = renderEvidence(ws);
   }
@@ -412,12 +435,111 @@
     dom.score.textContent = '0%';
     dom.scoreCopy.textContent = 'Create or select a character to start.';
     dom.assets.innerHTML = '<p class="cs-muted">No asset needs listed.</p>';
+    if (dom.aiStatus) dom.aiStatus.hidden = true;
+  }
+
+  function ensureCharacterPipeline() {
+    if (characterPipeline || !window.aiPipeline || !window.aiPipeline.create) return characterPipeline;
+    var host = document.getElementById('ai-pipeline-overlay-host');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'ai-pipeline-overlay-host';
+      host.className = 'ai-pipeline-host';
+      host.hidden = true;
+      document.body.appendChild(host);
+    }
+    characterPipeline = window.aiPipeline.create(host, { placement: 'overlay', autoDismissMs: 4500 });
+    return characterPipeline;
+  }
+
+  function jobKeyForRef(ref) {
+    return ref && ref.scope === 'story' && ref.id ? ref.id : '__all__';
+  }
+
+  function jobForRef(ref) {
+    if (!ref || ref.scope !== 'story') return null;
+    return enrichmentJobs[ref.id] || enrichmentJobs.__all__ || null;
+  }
+
+  function elapsedText(job) {
+    if (!job || !job.startedAt) return '';
+    var end = job.finishedAt || Date.now();
+    var sec = Math.max(0, Math.floor((end - job.startedAt) / 1000));
+    return Math.floor(sec / 60) + ':' + String(sec % 60).replace(/^(\d)$/, '0$1');
+  }
+
+  function refreshStatusTimer() {
+    var running = Object.keys(enrichmentJobs).some(function (key) { return enrichmentJobs[key].state === 'running'; });
+    if (running && !statusTimer) {
+      statusTimer = setInterval(function () { updateAiStatusPill(parseRef(activeRef)); }, 1000);
+    } else if (!running && statusTimer) {
+      clearInterval(statusTimer);
+      statusTimer = null;
+    }
+  }
+
+  function updateAiStatusPill(ref) {
+    if (!dom.aiStatus) return;
+    var job = jobForRef(ref);
+    if (!job) { dom.aiStatus.hidden = true; return; }
+    dom.aiStatus.hidden = false;
+    dom.aiStatus.className = 'cs-ai-status ' + esc(job.state || 'running');
+    var label = job.state === 'done' ? 'Worksheet enriched' : job.state === 'failed' ? 'Worksheet needs review' : 'AI Worksheet running...';
+    dom.aiStatus.textContent = label + (job.state === 'running' ? ' ' + elapsedText(job) : '');
+    dom.aiStatus.title = (job.characterName || 'Character') + ': ' + (job.detail || label);
+  }
+
+  function beginEnrichmentJob(ref, count) {
+    var key = jobKeyForRef(ref);
+    var displayName = ref && ref.id && data.getWorksheet ? (data.getWorksheet(ref.id) || {}).displayName : '';
+    var job = {
+      key: key,
+      characterName: displayName || (key === '__all__' ? 'All characters' : key),
+      state: 'running',
+      detail: 'Gathering story evidence and worksheet context.',
+      startedAt: Date.now(),
+      finishedAt: 0,
+      count: count || 0
+    };
+    enrichmentJobs[key] = job;
+    var pipeline = ensureCharacterPipeline();
+    if (pipeline) {
+      pipeline.begin('character', {
+        title: key === '__all__' ? 'Enriching character worksheets' : 'Enriching ' + job.characterName,
+        detail: job.detail
+      });
+      pipeline.setStep('context', 'running', job.detail);
+    }
+    refreshStatusTimer();
+    updateAiStatusPill(parseRef(activeRef));
+    return job;
+  }
+
+  function updateEnrichmentJob(ref, state, detail, summary) {
+    var key = jobKeyForRef(ref);
+    var job = enrichmentJobs[key] || beginEnrichmentJob(ref);
+    job.state = state || job.state;
+    if (detail) job.detail = detail;
+    if (state === 'done' || state === 'failed') job.finishedAt = Date.now();
+    var pipeline = ensureCharacterPipeline();
+    if (pipeline && summary && summary.step) pipeline.setStep(summary.step, summary.status || 'running', detail, summary.summary);
+    updateAiStatusPill(parseRef(activeRef));
+    refreshStatusTimer();
+    return job;
   }
 
   function renderAssetChecklist(ws) {
     var items = (ws.assets && ws.assets.neededAssets) || [];
-    if (!items.length) return '<p class="cs-muted">No asset needs listed.</p>';
-    return items.map(function (item) { return '<label><input type="checkbox" disabled> ' + esc(item) + '</label>'; }).join('');
+    var images = data.allImageEntries ? data.allImageEntries(ws) : [];
+    var moodCount = data.getCharacterImageMoods ? data.getCharacterImageMoods(ws.id).length : 0;
+    var checks = [
+      { label: 'Default/profile image', done: !!(data.resolveCharacterImage && data.resolveCharacterImage(ws.id, 'default')) },
+      { label: 'Emotion variants', done: moodCount >= 2 },
+      { label: 'Action or reference image', done: images.some(function (img) { return img.group === 'action' || img.group === 'reference'; }) }
+    ];
+    items.forEach(function (item) { checks.push({ label: item, done: false }); });
+    if (!checks.length) return '<p class="cs-muted">No asset needs listed.</p>';
+    return checks.map(function (item) { return '<label><input type="checkbox" disabled' + (item.done ? ' checked' : '') + '> ' + esc(item.label) + '</label>'; }).join('');
   }
 
   function meta(field) {
@@ -499,6 +621,63 @@
       '<button class="btn btn-small" data-cs-copy="' + esc(path) + '">Copy</button></div>';
   }
 
+  function renderImages(ws) {
+    var groups = (data.IMAGE_GROUPS || ['profile', 'emotion', 'action', 'outfit', 'reference']).slice();
+    var imageGroups = (data.migrateWorksheet ? data.migrateWorksheet(ws) : ws).assets.imageGroups || {};
+    Object.keys(imageGroups).forEach(function (group) { if (groups.indexOf(group) === -1) groups.push(group); });
+    var libHtml = assetLibraryResults.length ? '<div class="cs-image-library-results">' + assetLibraryResults.map(renderLibraryAsset).join('') + '</div>' : '';
+    return '<div class="cs-images-panel">' +
+      '<div class="cs-images-toolbar">' +
+        '<button class="btn btn-small btn-primary" data-cs-image-action="upload">Upload Images</button>' +
+        '<button class="btn btn-small" data-cs-image-action="assetlibrary">Choose from AssetLibrary</button>' +
+        '<select class="form-input cs-image-upload-group" id="cs-image-upload-group">' + groups.map(function (g) { return '<option value="' + esc(g) + '">' + esc(groupLabel(g)) + '</option>'; }).join('') + '</select>' +
+      '</div>' + libHtml +
+      groups.map(function (group) { return renderImageGroup(ws, group, imageGroups[group] || []); }).join('') +
+    '</div>';
+  }
+
+  function groupLabel(group) {
+    return String(group || '').replace(/_/g, ' ').replace(/\b\w/g, function (m) { return m.toUpperCase(); });
+  }
+
+  function renderImageGroup(ws, group, entries) {
+    return '<section class="cs-image-group"><div class="cs-image-group-head"><h3>' + esc(groupLabel(group)) + '</h3><span>' + entries.length + ' image' + (entries.length === 1 ? '' : 's') + '</span></div>' +
+      (entries.length ? '<div class="cs-image-grid">' + entries.map(function (entry) { return renderImageCard(ws, entry); }).join('') + '</div>' : '<p class="cs-muted">No ' + esc(groupLabel(group).toLowerCase()) + ' images yet.</p>') +
+    '</section>';
+  }
+
+  function renderImageCard(ws, entry) {
+    var groups = data.IMAGE_GROUPS || ['profile', 'emotion', 'action', 'outfit', 'reference'];
+    return '<article class="cs-image-card" data-cs-image-id="' + esc(entry.id) + '">' +
+      '<div class="cs-image-thumb"><img data-cs-image-thumb="' + esc(entry.assetRef) + '" alt=""></div>' +
+      '<div class="cs-image-card-body">' +
+        '<input class="form-input" data-cs-image-field="label" data-cs-image-id="' + esc(entry.id) + '" value="' + esc(entry.label || '') + '" placeholder="Label">' +
+        '<div class="cs-image-row"><select class="form-input" data-cs-image-field="group" data-cs-image-id="' + esc(entry.id) + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '"' + (entry.group === g ? ' selected' : '') + '>' + esc(groupLabel(g)) + '</option>'; }).join('') + '</select>' +
+        '<input class="form-input" data-cs-image-field="mood" data-cs-image-id="' + esc(entry.id) + '" value="' + esc(entry.mood || '') + '" placeholder="mood"></div>' +
+        '<input class="form-input" data-cs-image-field="tags" data-cs-image-id="' + esc(entry.id) + '" value="' + esc((entry.tags || []).join(', ')) + '" placeholder="tags">' +
+        '<textarea class="form-input" rows="2" data-cs-image-field="prompt" data-cs-image-id="' + esc(entry.id) + '" placeholder="Prompt lineage">' + esc(entry.prompt || '') + '</textarea>' +
+        '<div class="cs-image-actions"><button class="btn btn-small" data-cs-image-action="default" data-cs-image-id="' + esc(entry.id) + '">' + (entry.isDefault ? 'Default' : 'Set Default') + '</button>' +
+        '<button class="btn btn-small btn-danger" data-cs-image-action="unlink" data-cs-image-id="' + esc(entry.id) + '">Unlink</button></div>' +
+      '</div></article>';
+  }
+
+  function renderLibraryAsset(asset, idx) {
+    return '<button type="button" class="cs-library-result" data-cs-image-action="import-library" data-cs-lib-index="' + idx + '">' +
+      '<span class="cs-library-thumb">' + (asset.thumbnail_url || asset.file_url ? '<img src="' + esc(asset.thumbnail_url || asset.file_url) + '" alt="">' : '') + '</span>' +
+      '<span>' + esc(asset.name || asset.display_name || 'AssetLibrary image') + '</span></button>';
+  }
+
+  function resolveImageThumbs() {
+    if (!window.assetStore || !dom.body) return;
+    var imgs = dom.body.querySelectorAll('[data-cs-image-thumb]');
+    for (var i = 0; i < imgs.length; i++) {
+      (function (img) {
+        var ref = img.getAttribute('data-cs-image-thumb');
+        window.assetStore.resolve(ref, function (err, src) { if (src) img.src = src; });
+      })(imgs[i]);
+    }
+  }
+
   function renderPrompts(ws) {
     return '<div class="cs-prompt-grid">' +
       promptBox('Canonical Identity Prompt', 'prompts.canonical', ws.prompts.canonical) +
@@ -519,6 +698,75 @@
       '<div class="cs-evidence-card"><h3>Dialogue Samples</h3>' + (samples.length ? samples.map(function (s) { return '<blockquote>' + esc(s) + '</blockquote>'; }).join('') : '<p class="cs-muted">No dialogue samples found yet.</p>') + '</div>' +
       '<div class="cs-evidence-card"><h3>Source Notes</h3>' + ((ev.sourceLines || []).length ? '<pre>' + esc((ev.sourceLines || []).join('\n')) + '</pre>' : '<p class="cs-muted">No source notes yet.</p>') + '</div>' +
     '</div>';
+  }
+
+  function activeUploadGroup() {
+    var el = document.getElementById('cs-image-upload-group');
+    return el ? el.value : 'profile';
+  }
+
+  function handleImageAction(btn) {
+    var action = btn.getAttribute('data-cs-image-action');
+    if (action === 'upload') { uploadCharacterImages(); return; }
+    if (action === 'assetlibrary') { loadAssetLibraryImages(); return; }
+    if (action === 'import-library') { importLibraryImage(parseInt(btn.getAttribute('data-cs-lib-index'), 10)); return; }
+    var imageId = btn.getAttribute('data-cs-image-id');
+    var ref = parseRef(activeRef);
+    if (!imageId || ref.scope !== 'story') return;
+    if (action === 'default') data.updateCharacterImage(ref.id, imageId, { isDefault: true });
+    if (action === 'unlink' && window.confirm('Unlink this image from the character? The asset itself will remain in the Asset Manager.')) data.unlinkCharacterImage(ref.id, imageId);
+    render();
+  }
+
+  function saveImageField(input) {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'story') return;
+    var field = input.getAttribute('data-cs-image-field');
+    var imageId = input.getAttribute('data-cs-image-id');
+    var patch = {};
+    patch[field] = input.value;
+    data.updateCharacterImage(ref.id, imageId, patch);
+    if (field === 'group') render();
+  }
+
+  function uploadCharacterImages() {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'story' || !window.designerAssets || !window.designerAssets.openFilePicker) return;
+    window.designerAssets.openFilePicker('image/*', function (err, entries) {
+      if (err) { toast(err.message); return; }
+      (entries || []).forEach(function (entry) {
+        data.addCharacterImage(ref.id, { id: entry.id, assetRef: '#asset:' + entry.id, name: entry.name }, { group: activeUploadGroup(), isDefault: !(data.resolveCharacterImage && data.resolveCharacterImage(ref.id, 'default')) });
+      });
+      activeTab = 'images';
+      render();
+      toast((entries || []).length + ' image' + ((entries || []).length === 1 ? '' : 's') + ' added to character.');
+    });
+  }
+
+  function loadAssetLibraryImages() {
+    if (!window.assetLibraryClient || !window.assetLibraryClient.isEnabled || !window.assetLibraryClient.isEnabled()) {
+      toast('Enable AssetLibrary in Settings to choose shared images.');
+      return;
+    }
+    window.assetLibraryClient.listAssets({ kind: 'image' }).then(function (assets) {
+      assetLibraryResults = (assets || []).slice(0, 24);
+      renderDetail();
+      toast(assetLibraryResults.length ? 'Choose an AssetLibrary image to attach.' : 'No AssetLibrary images found.');
+    });
+  }
+
+  function importLibraryImage(index) {
+    var ref = parseRef(activeRef);
+    var asset = assetLibraryResults[index];
+    if (ref.scope !== 'story' || !asset || !window.designerAssets || !window.designerAssets.importFromAssetLibrary) return;
+    window.designerAssets.importFromAssetLibrary(asset, function (err, entry) {
+      if (err) { toast(err.message); return; }
+      data.addCharacterImage(ref.id, { id: entry.id, assetRef: '#asset:' + entry.id, name: entry.name }, { group: activeUploadGroup(), isDefault: !(data.resolveCharacterImage && data.resolveCharacterImage(ref.id, 'default')) });
+      assetLibraryResults = [];
+      activeTab = 'images';
+      render();
+      toast('AssetLibrary image linked to character.');
+    });
   }
 
   function saveField(path, rawValue, isList) {
@@ -558,7 +806,7 @@
     if (!activeRef && worksheets[0]) activeRef = makeRef('story', worksheets[0].id);
     activeFilter = 'story';
     render();
-    enrichStoryCharacters('Generated basic worksheets for discovered characters.');
+    enrichStoryCharacters('Generated basic worksheets for discovered characters.', { ref: parseRef(activeRef) });
   }
 
   function getAISettings(callback) {
@@ -569,23 +817,55 @@
     }
   }
 
-  function enrichStoryCharacters(startMessage) {
+  function enrichStoryCharacters(startMessage, opts) {
+    opts = opts || {};
+    var jobRef = opts.ref || parseRef(activeRef);
     if (!window.aiCharacterEnricher || !window.aiCharacterEnricher.enrichCharacters) {
+      beginEnrichmentJob(jobRef, 0);
+      updateEnrichmentJob(jobRef, 'failed', 'Character enrichment is not available.', { step: 'context', status: 'fail' });
+      var missingPipeline = ensureCharacterPipeline();
+      if (missingPipeline) missingPipeline.fail('Character enrichment is not available.');
       toast(startMessage || 'Generated basic character worksheets.');
       return;
     }
+    beginEnrichmentJob(jobRef, 0);
     getAISettings(function (settings) {
       window.aiCharacterEnricher.enrichCharacters({ settings: settings }, {
         onStart: function (info) {
-          toast(info && info.count ? 'Enriching ' + info.count + ' character worksheet' + (info.count === 1 ? '' : 's') + '...' : (startMessage || 'Generated basic character worksheets.'));
+          var count = info && info.count || 0;
+          updateEnrichmentJob(jobRef, 'running', count ? 'Gathered evidence for ' + count + ' character worksheet' + (count === 1 ? '' : 's') + '.' : 'No discovered characters found yet.', { step: 'context', status: count ? 'complete' : 'warn' });
+          toast(count ? 'Enriching ' + count + ' character worksheet' + (count === 1 ? '' : 's') + '...' : (startMessage || 'Generated basic character worksheets.'));
+        },
+        onDraftStart: function () {
+          updateEnrichmentJob(jobRef, 'running', 'Drafting structured worksheet suggestions.', { step: 'draft', status: 'running' });
+        },
+        onRepairStart: function () {
+          updateEnrichmentJob(jobRef, 'running', 'Repairing worksheet JSON before applying it.', { step: 'repair', status: 'running' });
+        },
+        onRepairDone: function () {
+          updateEnrichmentJob(jobRef, 'running', 'Worksheet JSON repaired.', { step: 'repair', status: 'complete' });
+        },
+        onMergeStart: function (info) {
+          updateEnrichmentJob(jobRef, 'running', 'Applying ' + ((info && info.count) || 0) + ' worksheet suggestion' + ((info && info.count) === 1 ? '' : 's') + '.', { step: 'merge', status: 'running' });
         },
         onDone: function (result) {
+          var pipeline = ensureCharacterPipeline();
           render();
-          if (result && result.skipped) toast('No discovered characters to enrich.');
-          else toast('Character worksheets enriched.');
+          if (result && result.skipped) {
+            updateEnrichmentJob(jobRef, 'done', 'No discovered characters to enrich.', { step: 'result', status: 'warn' });
+            if (pipeline) pipeline.complete('No discovered characters to enrich.', { Characters: '0' });
+            toast('No discovered characters to enrich.');
+          } else {
+            updateEnrichmentJob(jobRef, 'done', 'Character worksheets enriched.', { step: 'result', status: 'complete' });
+            if (pipeline) pipeline.complete('Character worksheets enriched.', { Characters: String(result && result.enriched || 0) });
+            toast('Character worksheets enriched.');
+          }
         },
-        onFail: function () {
+        onFail: function (result) {
+          var pipeline = ensureCharacterPipeline();
           render();
+          updateEnrichmentJob(jobRef, 'failed', result && result.error || 'AI enrichment needs review.', { step: 'result', status: 'fail' });
+          if (pipeline) pipeline.fail('Basic character worksheets created; AI enrichment needs review.');
           toast('Basic character worksheets created; AI enrichment needs review.');
         }
       });
@@ -596,7 +876,7 @@
     var ref = parseRef(activeRef);
     if (ref.scope !== 'story') { triggerAi('character_generate_worksheet'); return; }
     if (!data.getWorksheet(ref.id) && data.createWorksheet) data.putWorksheet(data.createWorksheet(ref.id));
-    enrichStoryCharacters('Enriching character worksheet...');
+    enrichStoryCharacters('Enriching character worksheet...', { ref: ref });
   }
 
   function refreshActiveFromStory() {
@@ -787,7 +1067,12 @@
   window.characterStudio = {
     init: init,
     refresh: refresh,
-    openCharacter: openCharacter
+    openCharacter: openCharacter,
+    _test: {
+      getEnrichmentJobs: function () { return enrichmentJobs; },
+      getCharacterPipeline: function () { return characterPipeline; },
+      updateAiStatusPill: updateAiStatusPill
+    }
   };
 
   console.log('[TellStory] character-studio.js loaded');
