@@ -266,6 +266,13 @@
     return prompt;
   }
 
+  function getProductionContext(ctx) {
+    if (window.aiProductionContext && window.aiProductionContext.buildMarkdown) {
+      return window.aiProductionContext.buildMarkdown(ctx);
+    }
+    return '--- TellStory Production Diagnostics ---\nProduction diagnostics are unavailable in this session.';
+  }
+
   // ── Command Registry ──────────────────────────────────────
   // Each command defines: label, icon, slug (for /commands),
   // mode, requirements, outputMode, and a buildPrompt function.
@@ -286,7 +293,8 @@
     create:    { label: 'Create',    order: 1 },
     write:     { label: 'Write',     order: 2 },
     edit:      { label: 'Edit',      order: 3 },
-    structure: { label: 'Structure', order: 4 }
+    structure: { label: 'Structure', order: 4 },
+    production:{ label: 'Production',order: 5 }
   };
 
   var COMMANDS = {
@@ -676,6 +684,148 @@
       },
       suggestWhen: function (state) {
         return state.hasContinuityResult ? 0.5 : 0;
+      }
+    },
+
+    // ── Story production assistant commands ─────────────────
+
+    production_review: {
+      label: 'Production Review',
+      icon: '\uD83C\uDFAC',
+      slug: '/production-review',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.3,
+      buildPrompt: function (ctx) {
+        return 'Act as a story production lead reviewing a TellStory project for a simple game or visual novel export.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Return a concise production review with these exact sections:\n' +
+          '1. Story Health\n' +
+          '2. Choice Quality\n' +
+          '3. Continuity Risks\n' +
+          '4. Visual Staging\n' +
+          '5. Asset Gaps\n' +
+          '6. Export Readiness\n' +
+          '7. Recommended Next Steps\n\n' +
+          'Be practical and specific. Do not rewrite Ink. Prioritize fixes that help this become playable.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.35 : 0.15;
+      }
+    },
+
+    scene_doctor: {
+      label: 'Scene Doctor',
+      icon: '\uD83E\uDE7A',
+      slug: '/scene-doctor',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.35,
+      buildPrompt: function (ctx) {
+        return 'Review the selected TellStory scene as a playable visual-novel/game beat.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Focus only on the selected scene. Cover pacing, player clarity, choice intent, required visuals/audio, missing metadata, and what should be staged in Designer. Give short actionable bullets. Do not output Ink unless you are showing a tiny example line.';
+      },
+      suggestWhen: function (state) {
+        return state.hasKnot ? 0.28 : 0;
+      }
+    },
+
+    choice_review: {
+      label: 'Choice Review',
+      icon: '\uD83D\uDD00',
+      slug: '/choice-review',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.25,
+      buildPrompt: function (ctx) {
+        return 'Audit this TellStory project for player choice quality.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Look for thin choices, fake choices, choice overload, missing exits, unclear consequences, repeated labels, and places where a game/visual novel would benefit from better branching. Return prioritized bullets with scene names when available.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.25 : 0;
+      }
+    },
+
+    continuity_guard: {
+      label: 'Continuity Check',
+      icon: '\uD83E\uDDED',
+      slug: '/continuity-check',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.2,
+      buildPrompt: function (ctx) {
+        return 'Review this TellStory project for narrative and production continuity.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Check structure, metadata inheritance, character/location/mood consistency, scene-to-scene flow, and visual/audio continuity. Separate hard blockers from polish issues. Do not provide broad writing advice unless it connects to continuity.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 4 ? 0.22 : 0;
+      }
+    },
+
+    asset_gap_review: {
+      label: 'Asset Gaps',
+      icon: '\uD83D\uDDBC',
+      slug: '/asset-gaps',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.25,
+      buildPrompt: function (ctx) {
+        return 'Review this TellStory project for visual, audio, and AssetLibrary gaps.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Suggest what backgrounds, characters, props, music, and sound effects should be searched for or created. Call out missing scene metadata that would improve AssetLibrary search. Mention linked, remote-only, missing, or pending-sync assets when present.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 2 ? 0.2 : 0;
+      }
+    },
+
+    export_readiness_ai: {
+      label: 'Export Readiness',
+      icon: '\uD83D\uDE80',
+      slug: '/export-readiness',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.2,
+      buildPrompt: function (ctx) {
+        return 'Assess this TellStory project for export readiness as a playable visual novel/game prototype.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Return: Blockers, Warnings, Nice-to-have polish, and a 5-step release checklist. Include linked AssetLibrary risks and missing Designer scenes if present. Keep it practical for someone about to export and test.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.18 : 0;
       }
     },
 
@@ -1170,7 +1320,13 @@
     proofread:         ['expand_scene', 'continue_story'],
     summarize:         ['expand_scene', 'improve', 'check_continuity'],
     add_character:     ['write_dialogue', 'expand_scene'],
-    wizard_generate:   ['expand_scene', 'add_choices', 'check_continuity']
+    wizard_generate:   ['expand_scene', 'add_choices', 'check_continuity'],
+    production_review: ['scene_doctor', 'asset_gap_review', 'export_readiness_ai'],
+    scene_doctor:      ['choice_review', 'asset_gap_review', 'production_review'],
+    choice_review:     ['continuity_guard', 'production_review'],
+    continuity_guard:  ['asset_gap_review', 'export_readiness_ai'],
+    asset_gap_review:  ['export_readiness_ai', 'production_review'],
+    export_readiness_ai: ['asset_gap_review', 'production_review']
   };
 
   function getFollowUps(commandId) {
@@ -1215,7 +1371,7 @@
     };
 
     if (state.knotCount === 0) return ['generate_story'];
-    if (!state.hasKnot) return ['generate_story', 'check_continuity'];
+    if (!state.hasKnot) return ['production_review', 'check_continuity', 'asset_gap_review'];
 
     var scores = {};
     for (var id in COMMANDS) {

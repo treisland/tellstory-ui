@@ -56,6 +56,19 @@
       title: 'Drafting full story',
       doneTitle: 'Story ready',
       failTitle: 'Story needs attention'
+    },
+    production: {
+      steps: ['context', 'structure', 'scenes', 'assets', 'review'],
+      labels: {
+        context: 'Gather Project',
+        structure: 'Scan Structure',
+        scenes: 'Inspect Scenes',
+        assets: 'Check Assets',
+        review: 'Prepare Review'
+      },
+      title: 'Reviewing story production',
+      doneTitle: 'Production review ready',
+      failTitle: 'Review needs attention'
     }
   };
 

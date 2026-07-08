@@ -92,6 +92,7 @@
 
   function commandPipelineKind(actionId) {
     var command = window.aiPrompts && window.aiPrompts.getCommand ? window.aiPrompts.getCommand(actionId) : null;
+    if (command && command.pipelineKind) return command.pipelineKind;
     return command && command.outputMode === 'ink' ? 'ink' : 'action';
   }
 
@@ -101,17 +102,29 @@
       title: title || 'Preparing AI draft',
       detail: detail || 'Gathering the story, selection, lore, and validation context.'
     });
-    panelPipeline.setStep('plan', 'running', 'Sketching the response shape before drafting.');
+    if (kind === 'production') {
+      panelPipeline.setStep('structure', 'running', 'Scanning story structure, scene metadata, and validation signals.');
+    } else {
+      panelPipeline.setStep('plan', 'running', 'Sketching the response shape before drafting.');
+    }
   }
 
   function panelPipelineDraft(kind, detail) {
     if (!panelPipeline) return;
-    panelPipeline.setStep('draft', 'running', detail || (kind === 'ink' ? 'Drafting Ink content.' : 'Drafting the response.'));
+    if (kind === 'production') {
+      panelPipeline.setStep('scenes', 'running', detail || 'Inspecting scene design, choice intent, and production gaps.');
+    } else {
+      panelPipeline.setStep('draft', 'running', detail || (kind === 'ink' ? 'Drafting Ink content.' : 'Drafting the response.'));
+    }
   }
 
   function panelPipelineCheck(kind, detail) {
     if (!panelPipeline) return;
-    panelPipeline.setStep('check', 'running', detail || (kind === 'ink' ? 'Checking generated Ink before showing actions.' : 'Reviewing the generated result.'));
+    if (kind === 'production') {
+      panelPipeline.setStep('assets', 'running', detail || 'Checking linked assets, Designer coverage, and export readiness.');
+    } else {
+      panelPipeline.setStep('check', 'running', detail || (kind === 'ink' ? 'Checking generated Ink before showing actions.' : 'Reviewing the generated result.'));
+    }
   }
 
   function usageSummary(result, extra) {
@@ -129,6 +142,9 @@
 
   function completePanelPipeline(kind, result, detail, extra) {
     if (!panelPipeline) return;
+    if (kind === 'production') {
+      panelPipeline.setStep('review', 'running', detail || 'Preparing the production review.');
+    }
     panelPipeline.complete(detail || (kind === 'ink' ? 'Ink draft is ready to review.' : 'AI result is ready to review.'), usageSummary(result, extra));
   }
 
@@ -607,6 +623,7 @@
         }
         cmdsHtml +=
           '<button class="ai-welcome-action" data-action="check_continuity">\uD83D\uDD0E Continuity</button>' +
+          '<button class="ai-welcome-action" data-action="production_review">\uD83C\uDFAC Production Review</button>' +
           '</div></div>';
       }
 
@@ -761,7 +778,13 @@
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
     var actionDraftStarted = false;
-    beginPanelPipeline(pipelineKind, actionLabel, 'Gathering story context, selected scene, lore, and validation notes.');
+    beginPanelPipeline(
+      pipelineKind,
+      actionLabel,
+      pipelineKind === 'production'
+        ? 'Gathering project structure, Designer scenes, assets, and validation notes.'
+        : 'Gathering story context, selected scene, lore, and validation notes.'
+    );
 
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-action-id', actionId || '');
@@ -774,16 +797,32 @@
         if (chunk.type === 'text') {
           if (!actionDraftStarted) {
             actionDraftStarted = true;
-            panelPipelineDraft(pipelineKind, pipelineKind === 'ink' ? 'Drafting Ink changes.' : 'Drafting the response.');
+            panelPipelineDraft(
+              pipelineKind,
+              pipelineKind === 'production'
+                ? 'Reviewing scenes, choices, metadata, and visual production needs.'
+                : pipelineKind === 'ink' ? 'Drafting Ink changes.' : 'Drafting the response.'
+            );
           }
           updateStreamingMessage(msgEl, chunk.content);
         }
       },
       onDone: function (result) {
-        panelPipelineCheck(pipelineKind, pipelineKind === 'ink' ? 'Checking Ink and preparing review actions.' : 'Reviewing the AI result.');
+        panelPipelineCheck(
+          pipelineKind,
+          pipelineKind === 'production'
+            ? 'Checking assets, export risks, and recommended next steps.'
+            : pipelineKind === 'ink' ? 'Checking Ink and preparing review actions.' : 'Reviewing the AI result.'
+        );
         var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
         if (!retrying) {
-          completePanelPipeline(pipelineKind, result, pipelineKind === 'ink' ? 'Ink draft is ready to review or apply.' : 'Response is ready to review.');
+          completePanelPipeline(
+            pipelineKind,
+            result,
+            pipelineKind === 'production'
+              ? 'Production review is ready.'
+              : pipelineKind === 'ink' ? 'Ink draft is ready to review or apply.' : 'Response is ready to review.'
+          );
           setStreaming(false);
         }
         // After continuity check, store result and show fix button
