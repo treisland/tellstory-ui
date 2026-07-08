@@ -81,7 +81,7 @@
     '',
     '### Entry Point',
     'Every story MUST have a knot named "start" as its entry point.',
-    'The file must begin with -> start before the first === header.',
+    'After any VAR declarations, the file must include -> start before the first === header.',
     'The start knot should use # TYPE: intro.',
     '',
     '# TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge | chapter',
@@ -148,7 +148,7 @@
     '8. Every choice must have a valid divert target that exists.',
     '9. Never put content after a -> divert on the same line.',
     '10. Wrap all Ink output in ```ink code blocks.',
-    '11. The first knot MUST be named "start". The file must begin with -> start.'
+    '11. The first knot MUST be named "start". After any VAR declarations, include -> start before the first === header.'
   ].join('\n');
 
   // ── Tone Presets ───────────────────────────────────────────
@@ -266,6 +266,13 @@
     return prompt;
   }
 
+  function getProductionContext(ctx) {
+    if (window.aiProductionContext && window.aiProductionContext.buildMarkdown) {
+      return window.aiProductionContext.buildMarkdown(ctx);
+    }
+    return '--- TellStory Production Diagnostics ---\nProduction diagnostics are unavailable in this session.';
+  }
+
   // ── Command Registry ──────────────────────────────────────
   // Each command defines: label, icon, slug (for /commands),
   // mode, requirements, outputMode, and a buildPrompt function.
@@ -286,7 +293,8 @@
     create:    { label: 'Create',    order: 1 },
     write:     { label: 'Write',     order: 2 },
     edit:      { label: 'Edit',      order: 3 },
-    structure: { label: 'Structure', order: 4 }
+    structure: { label: 'Structure', order: 4 },
+    production:{ label: 'Production',order: 5 }
   };
 
   var COMMANDS = {
@@ -303,7 +311,7 @@
       buildPrompt: function (ctx) {
         var ext = tryExternalPrompt('generate_story', ctx);
         if (ext) return ext;
-        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. The file must begin with -> start. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
+        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. After any VAR declarations, include -> start before the first === header. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
       },
       suggestWhen: function (state) {
         return state.knotCount === 0 ? 1.0 : 0.1;
@@ -679,6 +687,304 @@
       }
     },
 
+    // ── Story production assistant commands ─────────────────
+
+    production_review: {
+      label: 'Production Review',
+      icon: '\uD83C\uDFAC',
+      slug: '/production-review',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.3,
+      buildPrompt: function (ctx) {
+        return 'Act as a story production lead reviewing a TellStory project for a simple game or visual novel export.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Return a concise production review with these exact sections:\n' +
+          '1. Story Health\n' +
+          '2. Choice Quality\n' +
+          '3. Continuity Risks\n' +
+          '4. Visual Staging\n' +
+          '5. Asset Gaps\n' +
+          '6. Export Readiness\n' +
+          '7. Recommended Next Steps\n\n' +
+          'Be practical and specific. Do not rewrite Ink. Prioritize fixes that help this become playable.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.35 : 0.15;
+      }
+    },
+
+    scene_doctor: {
+      label: 'Scene Doctor',
+      icon: '\uD83E\uDE7A',
+      slug: '/scene-doctor',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: true,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.35,
+      buildPrompt: function (ctx) {
+        return 'Review the selected TellStory scene as a playable visual-novel/game beat.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Focus only on the selected scene. Cover pacing, player clarity, choice intent, required visuals/audio, missing metadata, and what should be staged in Designer. Give short actionable bullets. Do not output Ink unless you are showing a tiny example line.';
+      },
+      suggestWhen: function (state) {
+        return state.hasKnot ? 0.28 : 0;
+      }
+    },
+
+    character_generate_worksheet: {
+      label: 'Character Worksheet',
+      icon: '\uD83D\uDCDD',
+      slug: '/character-worksheet',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.35,
+      buildPrompt: function (ctx) {
+        return 'Act as a casting director and story editor. Build or improve a living character worksheet for the active TellStory character.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || 'No saved worksheet exists yet.') + '\n\n' +
+          'Story evidence:\n' + getProductionContext(ctx) + '\n\n' +
+          'Return concise sections: Identity, Roles, Wants/Fears, Voice Rules, Visual Identity, Secrets/Reveals, Continuity Rules, Asset Needs, and Image Prompt Anchors. Separate confirmed story evidence from suggested additions. Do not output Ink.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 1 ? 0.18 : 0;
+      }
+    },
+
+    character_wizard_brief: {
+      label: 'Character Wizard Brief',
+      icon: '\u2728',
+      slug: '/character-wizard',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.45,
+      buildPrompt: function (ctx) {
+        return 'Act as a character development partner for an interactive fiction writer. Expand the active Character Studio wizard idea into a practical living worksheet draft.\n\n' +
+          (ctx.activeCharacterWorksheet || 'No worksheet has been saved yet. Use the visible wizard fields and current project tone if available.') + '\n\n' +
+          'Return concise sections: Core Spark, Story Function, Narrative Role, Gameplay Role, Want/Fear, Voice Rules, Visual Anchor, Reuse Notes, Asset Checklist, Portrait Prompt, Full-Body Prompt, Expression Sheet Prompt, and Negative Prompt. Keep canon clearly separate from optional suggestions.';
+      },
+      suggestWhen: function () {
+        return 0;
+      }
+    },
+
+    character_template_expand: {
+      label: 'Expand Character Template',
+      icon: '\uD83E\uDDE9',
+      slug: '/character-template',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.4,
+      buildPrompt: function (ctx) {
+        return 'Turn the active Character Studio template into a reusable archetype that writers can adapt across stories.\n\n' +
+          (ctx.activeCharacterWorksheet || 'No active template context is available.') + '\n\n' +
+          'Return: Template Promise, Best Genres, Role Variations, Changeable Details, Locked Identity Cues, Relationship Hooks, Voice Knobs, Visual Knobs, Reuse Warnings, and three variant seeds. Do not write story prose.';
+      },
+      suggestWhen: function () {
+        return 0;
+      }
+    },
+
+    character_variant: {
+      label: 'Character Variant',
+      icon: '\uD83D\uDD01',
+      slug: '/character-variant',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.42,
+      buildPrompt: function (ctx) {
+        return 'Create useful variants of the active Character Studio character while preserving the strongest reusable identity cues.\n\n' +
+          (ctx.activeCharacterWorksheet || 'No active character worksheet is available.') + '\n\n' +
+          'Return three variants. For each include: Variant Name, Changed Premise, Preserved Core, Role Shift, Voice Shift, Visual Shift, Prompt Additions, Negative Prompt Additions, and what kind of story this variant fits best.';
+      },
+      suggestWhen: function () {
+        return 0;
+      }
+    },
+
+    character_voice: {
+      label: 'Character Voice',
+      icon: '\uD83D\uDDE3',
+      slug: '/character-voice',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.3,
+      buildPrompt: function (ctx) {
+        return 'Extract practical voice rules for the active character. Use worksheet context and story evidence.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || '') + '\n\n' +
+          'Return: Voice Summary, Speech Patterns, Words/Phrases They Use, Things They Avoid Saying, 5 Sample Lines, 3 Anti-Examples, and Continuity Notes. Do not rewrite the whole story.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 1 ? 0.12 : 0;
+      }
+    },
+
+    character_visual_prompt: {
+      label: 'Character Visual Prompt',
+      icon: '\uD83C\uDFA8',
+      slug: '/character-visual',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.35,
+      buildPrompt: function (ctx) {
+        return 'Create production-ready external image generation prompts for the active character.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || '') + '\n\n' +
+          'Return these exact sections: Canonical Identity Prompt, Visual Novel Portrait Prompt, Full-Body Sprite Prompt, Expression Sheet Prompt, Negative Prompt, and Locked Visual Details. Keep identity separate from art style where possible.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 1 ? 0.12 : 0;
+      }
+    },
+
+    character_consistency: {
+      label: 'Character Consistency',
+      icon: '\uD83E\uDDED',
+      slug: '/character-consistency',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.25,
+      buildPrompt: function (ctx) {
+        return 'Review the active character for worksheet/story consistency.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || '') + '\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Return: Confirmed Strengths, Contradictions, Missing Canon, Spoiler/Reveals Risks, Role Gaps, Asset/Prompt Gaps, and Suggested Worksheet Updates. Do not silently change canon.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.12 : 0;
+      }
+    },
+
+    choice_review: {
+      label: 'Choice Review',
+      icon: '\uD83D\uDD00',
+      slug: '/choice-review',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.25,
+      buildPrompt: function (ctx) {
+        return 'Audit this TellStory project for player choice quality.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Look for thin choices, fake choices, choice overload, missing exits, unclear consequences, repeated labels, and places where a game/visual novel would benefit from better branching. Return prioritized bullets with scene names when available.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.25 : 0;
+      }
+    },
+
+    continuity_guard: {
+      label: 'Continuity Check',
+      icon: '\uD83E\uDDED',
+      slug: '/continuity-check',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.2,
+      buildPrompt: function (ctx) {
+        return 'Review this TellStory project for narrative and production continuity.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Check structure, metadata inheritance, character/location/mood consistency, scene-to-scene flow, and visual/audio continuity. Separate hard blockers from polish issues. Do not provide broad writing advice unless it connects to continuity.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 4 ? 0.22 : 0;
+      }
+    },
+
+    asset_gap_review: {
+      label: 'Asset Gaps',
+      icon: '\uD83D\uDDBC',
+      slug: '/asset-gaps',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.25,
+      buildPrompt: function (ctx) {
+        return 'Review this TellStory project for visual, audio, and AssetLibrary gaps.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Suggest what backgrounds, characters, props, music, and sound effects should be searched for or created. Call out missing scene metadata that would improve AssetLibrary search. Mention linked, remote-only, missing, or pending-sync assets when present.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 2 ? 0.2 : 0;
+      }
+    },
+
+    export_readiness_ai: {
+      label: 'Export Readiness',
+      icon: '\uD83D\uDE80',
+      slug: '/export-readiness',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.2,
+      buildPrompt: function (ctx) {
+        return 'Assess this TellStory project for export readiness as a playable visual novel/game prototype.\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Return: Blockers, Warnings, Nice-to-have polish, and a 5-step release checklist. Include linked AssetLibrary risks and missing Designer scenes if present. Keep it practical for someone about to export and test.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.18 : 0;
+      }
+    },
+
     // ── Fix commands (from inspector/output panel) ──────────
 
     fix_issue: {
@@ -1035,7 +1341,9 @@
           '',
           'Here is an example of CORRECT Ink syntax. Study the formatting carefully:',
           '',
-          '=== tavern ===',
+          '-> start',
+          '',
+          '=== start ===',
           '# TYPE: decision',
           '',
           'The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.',
@@ -1069,6 +1377,7 @@
           '11. NEVER leave a scene without either choices or a divert at the end.',
           '12. Do NOT embed -> knot_name inside prose. Diverts go on their own line.',
           '13. Declare tracking variables at the very top with VAR name = value.',
+          '14. Full stories MUST include -> start before the first === header, after any VAR declarations.',
           '',
           'Output ONLY the raw Ink source code. No markdown fences, no explanations, no commentary.'
         ];
@@ -1170,7 +1479,13 @@
     proofread:         ['expand_scene', 'continue_story'],
     summarize:         ['expand_scene', 'improve', 'check_continuity'],
     add_character:     ['write_dialogue', 'expand_scene'],
-    wizard_generate:   ['expand_scene', 'add_choices', 'check_continuity']
+    wizard_generate:   ['expand_scene', 'add_choices', 'check_continuity'],
+    production_review: ['scene_doctor', 'asset_gap_review', 'export_readiness_ai'],
+    scene_doctor:      ['choice_review', 'asset_gap_review', 'production_review'],
+    choice_review:     ['continuity_guard', 'production_review'],
+    continuity_guard:  ['asset_gap_review', 'export_readiness_ai'],
+    asset_gap_review:  ['export_readiness_ai', 'production_review'],
+    export_readiness_ai: ['asset_gap_review', 'production_review']
   };
 
   function getFollowUps(commandId) {
@@ -1215,7 +1530,7 @@
     };
 
     if (state.knotCount === 0) return ['generate_story'];
-    if (!state.hasKnot) return ['generate_story', 'check_continuity'];
+    if (!state.hasKnot) return ['production_review', 'check_continuity', 'asset_gap_review'];
 
     var scores = {};
     for (var id in COMMANDS) {

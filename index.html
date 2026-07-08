@@ -5,8 +5,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=41">
+  <link rel="stylesheet" href="css/editor.css?v=43">
   <link rel="stylesheet" href="css/designer.css?v=17">
+  <script>
+    (function () {
+      'use strict';
+
+      function cleanBase(url) {
+        return String(url || '').replace(/\/+$/, '');
+      }
+
+      function isLocalHost(hostname) {
+        return hostname === 'localhost' ||
+          hostname === '127.0.0.1' ||
+          hostname === '0.0.0.0' ||
+          hostname.indexOf('192.168.') === 0 ||
+          hostname.indexOf('10.') === 0 ||
+          hostname.indexOf('172.16.') === 0;
+      }
+
+      function getDocsBaseUrl() {
+        if (window.TELLSTORY_DOCS_URL) return cleanBase(window.TELLSTORY_DOCS_URL);
+        if (!window.location || window.location.protocol === 'file:') return '/docs';
+
+        var protocol = window.location.protocol || 'https:';
+        var hostname = window.location.hostname || '';
+        var port = window.location.port ? ':' + window.location.port : '';
+        if (!hostname || isLocalHost(hostname)) return '/docs';
+        if (hostname.indexOf('docs.') === 0) return protocol + '//' + hostname + port;
+        return protocol + '//docs.' + hostname + port;
+      }
+
+      function resolveDocsUrl(path) {
+        var base = getDocsBaseUrl();
+        path = String(path || '').replace(/^\/+/, '');
+        return cleanBase(base) + (path ? '/' + path : '/');
+      }
+
+      function hydrateDocsLinks() {
+        var links = document.querySelectorAll('[data-docs-path]');
+        for (var i = 0; i < links.length; i++) {
+          links[i].setAttribute('href', resolveDocsUrl(links[i].getAttribute('data-docs-path')));
+        }
+      }
+
+      window.TellStoryDocs = {
+        getBaseUrl: getDocsBaseUrl,
+        resolve: resolveDocsUrl
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', hydrateDocsLinks);
+      } else {
+        hydrateDocsLinks();
+      }
+    })();
+  </script>
 </head>
 <body>
   <div id="app-layout">
@@ -104,9 +158,19 @@
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor"></span> Graph</button>
           <button class="menu-action ws-menu-item" data-ws-switch="writer"><span class="menu-check ws-menu-check" data-ws-active="writer"></span> Writer</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="characters"><span class="menu-check ws-menu-check" data-ws-active="characters"></span> Characters</button>
           <button class="menu-action ws-menu-item" data-ws-switch="assets"><span class="menu-check ws-menu-check" data-ws-active="assets"></span> Assets</button>
           <div class="menu-separator"></div>
           <button class="menu-action ws-menu-item" data-ws-switch="preview"><span class="menu-check ws-menu-check" data-ws-active="preview"></span> Play</button>
+        </div>
+      </div>
+      <!-- HELP MENU -->
+      <div class="menu-item" data-menu="help">
+        <button class="menu-trigger">Help</button>
+        <div class="menu-dropdown">
+          <a class="menu-action" data-docs-path="" href="/docs/" target="_blank" rel="noopener">Documentation</a>
+          <a class="menu-action" data-docs-path="assets/asset-library/" href="/docs/assets/asset-library/" target="_blank" rel="noopener">AssetLibrary Guide</a>
+          <a class="menu-action" data-docs-path="getting-started/quick-start/" href="/docs/getting-started/quick-start/" target="_blank" rel="noopener">Quick Start</a>
         </div>
       </div>
     </nav>
@@ -401,6 +465,10 @@
 
       <!-- Assets Center: Full-screen asset manager -->
       <div data-ws="assets" data-ws-slot="center" id="asset-manager-container" class="asset-manager-container" style="display:none">
+      </div>
+
+      <!-- Characters Center: Living character worksheet workspace -->
+      <div data-ws="characters" data-ws-slot="center" id="character-studio-container" class="character-studio-container" style="display:none">
       </div>
 
       <!-- Output Panel (VS Code-style bottom panel, shared by Writer + Graph) -->
@@ -1316,7 +1384,7 @@
   <script src="src/core/core.js?v=20"></script>
   <script src="src/core/asset-store.js?v=4"></script>
   <script src="src/core/assetlibrary-client.js?v=3"></script>
-  <script src="src/core/workspace.js?v=3"></script>
+  <script src="src/core/workspace.js?v=4"></script>
   <!-- Firebase SDK (compat for ES5) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1341,14 +1409,16 @@
   <script src="src/editor/preview.js?v=18"></script>
   <script src="src/editor/writer.js?v=16"></script>
   <script src="src/editor/viewmodes.js?v=18"></script>
-  <script src="src/editor/characters.js?v=19"></script>
+  <script src="src/editor/characters.js?v=20"></script>
+  <script src="src/editor/character-studio-data.js?v=2"></script>
+  <script src="src/editor/character-studio.js?v=2"></script>
   <script src="src/editor/conditions.js?v=18"></script>
   <script src="src/editor/events.js?v=18"></script>
   <script src="src/editor/export.js?v=23"></script>
   <script src="ink-full.js?v=18"></script>
   <!-- Designer -->
   <script src="src/designer/designer-plugins.js?v=2"></script>
-  <script src="src/designer/designer-data.js?v=7"></script>
+  <script src="src/designer/designer-data.js?v=8"></script>
   <script src="src/designer/designer-assets.js?v=4"></script>
   <script src="src/designer/designer-renderer.js?v=7"></script>
   <script src="src/designer/designer-canvas.js?v=3"></script>
@@ -1382,17 +1452,21 @@
   <script src="src/ai/ai-store.js?v=19"></script>
   <script src="src/ai/settings.js?v=21"></script>
   <script src="src/ai/ai-providers.js?v=18"></script>
-  <script src="src/ai/ai-ink.js?v=18"></script>
+  <script src="src/ai/ai-ink.js?v=19"></script>
+  <script src="src/ai/ai-story-healer.js?v=1"></script>
+  <script src="src/ai/ai-character-enricher.js?v=1"></script>
   <script src="src/ai/ai-prompt-loader.js?v=1"></script>
-  <script src="src/ai/ai-prompts.js?v=22"></script>
-  <script src="src/ai/ai-context.js?v=19"></script>
-  <script src="src/ai/ai.js?v=19"></script>
+  <script src="src/ai/ai-production-context.js?v=1"></script>
+  <script src="src/ai/ai-prompts.js?v=26"></script>
+  <script src="src/ai/ai-context.js?v=21"></script>
+  <script src="src/ai/ai-chat-router.js?v=1"></script>
+  <script src="src/ai/ai.js?v=20"></script>
   <script src="src/ai/ai-orchestrator.js?v=18"></script>
   <script src="src/ai/ai-markdown.js?v=18"></script>
   <div id="ai-pipeline-overlay-host" class="ai-pipeline-host" hidden></div>
 
-  <script src="src/ai/ai-pipeline.js?v=3"></script>
-  <script src="src/ai/ai-panel.js?v=23"></script>
+  <script src="src/ai/ai-pipeline.js?v=4"></script>
+  <script src="src/ai/ai-panel.js?v=25"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>
@@ -1400,12 +1474,14 @@
       document.addEventListener('DOMContentLoaded', function () {
         if (window.aiPromptLoader) window.aiPromptLoader.loadAll();
         if (window.workspace) window.workspace.init();
+        if (window.characterStudio) window.characterStudio.init();
         if (window._editorInit) window._editorInit();
         if (window.writerPanel) window.writerPanel.init();
       });
     } else {
       if (window.aiPromptLoader) window.aiPromptLoader.loadAll();
       if (window.workspace) window.workspace.init();
+      if (window.characterStudio) window.characterStudio.init();
       if (window._editorInit) window._editorInit();
       if (window.writerPanel) window.writerPanel.init();
     }

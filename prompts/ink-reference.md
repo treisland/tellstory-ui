@@ -70,7 +70,7 @@ NEVER nest { } inside { } on the same line:
 
 ### Entry Point
 Every story MUST have a knot named "start" as its entry point.
-The file must begin with -> start before the first === header.
+After any VAR declarations, the file must include -> start before the first === header.
 The start knot should use # TYPE: intro.
 
 # TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge | chapter
@@ -137,4 +137,4 @@ Chapter knots group scenes and cascade LOCATION, DAY, MOOD, MUSIC to children.
 8. Every choice must have a valid divert target that exists.
 9. Never put content after a -> divert on the same line.
 10. Wrap all Ink output in ```ink code blocks.
-11. The first knot MUST be named "start". The file must begin with -> start.
+11. The first knot MUST be named "start". After any VAR declarations, include -> start before the first === header.

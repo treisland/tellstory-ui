@@ -104,6 +104,15 @@
     return issues.length > 0 ? issues.join('\n') : '';
   }
 
+  // ── Character Worksheet Context ───────────────────────────
+
+  function getCharacterWorksheetContext(knotName) {
+    if (!window.characterStudioData) return '';
+    var sceneContext = knotName ? window.characterStudioData.buildContextForScene(knotName) : '';
+    if (sceneContext) return sceneContext;
+    return window.characterStudioData.buildAllContext(6) || '';
+  }
+
   // ── Multi-hop Knot Context (BFS) ────────────────────────
 
   function getSelectedKnotContext(maxDepth) {
@@ -327,6 +336,7 @@
         neighborParts.push({ text: '--- ' + label + ': ' + n.name + ' ---\n' + n.source, depth: n.depth });
       }
     }
+    var characterCtx = getCharacterWorksheetContext(knotCtx && knotCtx.knotName) || '';
 
     var summaryText = conv.summary || '';
     var recentMessages = conv.messages.slice(-10);
@@ -337,6 +347,7 @@
         estimateTokens(graphMap ? '--- Story Structure ---\n' + graphMap : '') +
         estimateTokens(varCtx ? '--- Story Variables ---\n' + varCtx : '') +
         estimateTokens(valCtx ? '--- Validation Issues ---\n' + valCtx : '') +
+        estimateTokens(characterCtx ? '--- Character Worksheets ---\n' + characterCtx : '') +
         estimateTokens(knotPart) + estimateTokens(summaryText);
       for (var i = 0; i < neighborParts.length; i++) total += estimateTokens(neighborParts[i].text);
       for (var j = 0; j < recentMessages.length; j++) total += estimateTokens(recentMessages[j].content);
@@ -382,6 +393,7 @@
     if (graphMap) contextParts.push('--- Story Structure ---\n' + graphMap);
     if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);
     if (valCtx) contextParts.push('--- Validation Issues ---\n' + valCtx);
+    if (characterCtx) contextParts.push('--- Character Worksheets ---\n' + characterCtx);
     if (knotPart) contextParts.push(knotPart);
     if (neighborParts.length > 0) {
       contextParts.push(neighborParts.map(function (p) { return p.text; }).join('\n'));
@@ -505,6 +517,18 @@
     if (knotCtx && editor && editor.state && editor.state.parsedData && editor.state.parsedData._chapterMap) {
       chapterName = editor.state.parsedData._chapterMap[(knotCtx && knotCtx.knotName) || ''] || '';
     }
+    var characterWorksheetContext = getCharacterWorksheetContext((knotCtx && knotCtx.knotName) || opts.knotName || '');
+
+    var activeCharacterWorksheet = '';
+    if (window.characterStudioData && window.characterStudioActiveId) {
+      var activeWorksheet = null;
+      if (window.characterStudioActiveScope === 'global' && window.characterStudioData.getGlobalCharacter) {
+        activeWorksheet = window.characterStudioData.getGlobalCharacter(window.characterStudioActiveGlobalId || window.characterStudioActiveId);
+      } else if (window.characterStudioData.getWorksheet) {
+        activeWorksheet = window.characterStudioData.getWorksheet(window.characterStudioActiveId);
+      }
+      activeCharacterWorksheet = activeWorksheet ? window.characterStudioData.summarizeWorksheet(activeWorksheet) : '';
+    }
 
     return {
       knotName: (knotCtx && knotCtx.knotName) || opts.knotName || '',
@@ -533,6 +557,8 @@
       lastContinuityResult: (window.ai && window.ai.getContinuityResult) ? window.ai.getContinuityResult(opts.storyName || '') : null,
       selectedText: selectedText,
       characters: characterList.join(', '),
+      characterWorksheetContext: characterWorksheetContext,
+      activeCharacterWorksheet: activeCharacterWorksheet,
       chapterName: chapterName
     };
   }
@@ -542,6 +568,7 @@
   window.aiContext = {
     getVariableContext: getVariableContext,
     getValidationContext: getValidationContext,
+    getCharacterWorksheetContext: getCharacterWorksheetContext,
     getSelectedKnotContext: getSelectedKnotContext,
     getStoryOverview: getStoryOverview,
     getStoryGraphMap: getStoryGraphMap,

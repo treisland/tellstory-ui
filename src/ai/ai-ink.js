@@ -41,6 +41,31 @@
 
   // ── Post-process AI-generated Ink ──────────────────────────
 
+  function ensureStartEntryDivert(source) {
+    var firstHeaderMatch = source.match(/^===\s*(\w+)\s*===/m);
+    if (!firstHeaderMatch) return source;
+
+    var preamble = source.substring(0, firstHeaderMatch.index);
+    var body = source.substring(firstHeaderMatch.index);
+    var lines = preamble.split('\n');
+    var kept = [];
+    var lastVarIdx = -1;
+
+    for (var i = 0; i < lines.length; i++) {
+      if (/^\s*->\s*\w+\s*$/.test(lines[i])) continue;
+      kept.push(lines[i]);
+      if (/^\s*VAR\s+\w+\s*=/.test(lines[i])) lastVarIdx = kept.length - 1;
+    }
+
+    while (kept.length > 0 && kept[kept.length - 1].trim() === '') kept.pop();
+
+    var insertIdx = lastVarIdx > -1 ? lastVarIdx + 1 : kept.length;
+    while (insertIdx < kept.length && kept[insertIdx].trim() === '') insertIdx++;
+    kept.splice(insertIdx, 0, '-> start');
+
+    return kept.join('\n') + '\n\n' + body;
+  }
+
   function postProcessInk(source, opts) {
     opts = opts || {};
     // Normalize smart/curly quotes to straight quotes
@@ -147,7 +172,7 @@
     }
     } // end auto-declare block (skipped for fragments)
 
-    // For full stories (not fragments): ensure first knot is named "start" and has a top divert
+    // For full stories (not fragments): ensure first knot is named "start" and has -> start before the first knot.
     if (!opts.isFragment) {
       // If no knot named "start" exists, rename the first knot to "start"
       var hasStartKnot = /^===\s*start\s*===/m.test(source);
@@ -161,14 +186,7 @@
           source = source.replace(new RegExp('->\\s*' + oldName + '\\b', 'g'), '-> start');
         }
       }
-      // Ensure top-level -> start divert exists
-      var hasTopDivert = /^\s*->\s*\w+/m.test(source);
-      if (!hasTopDivert) {
-        var firstHeaderMatch = source.match(/^===\s*(\w+)\s*===/m);
-        if (firstHeaderMatch) {
-          source = source.substring(0, firstHeaderMatch.index) + '-> ' + firstHeaderMatch[1] + '\n\n' + source.substring(firstHeaderMatch.index);
-        }
-      }
+      source = ensureStartEntryDivert(source);
     }
 
     // Ensure blank line before each === header (except the first)

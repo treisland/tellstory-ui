@@ -7,6 +7,7 @@ TellStory is a visual interactive fiction editor that lets you write, design, an
 | :material-rocket-launch: **[Getting Started](getting-started/quick-start.md)** | Create your first interactive story in minutes. |
 | :material-pencil: **[Writing Stories](writing/knots-and-choices.md)** | Learn about knots, choices, chapters, and characters. |
 | :material-palette: **[Scene Designer](designer/scenes.md)** | Add visuals, layouts, animations, and presentation templates to your scenes. |
+| :material-image-multiple: **[Asset Library](assets/asset-library.md)** | Link shared media from AssetLibrary or import local assets for your scenes. |
 | :material-export: **[Exporting](export/formats.md)** | Publish as HTML, PDF, or embeddable games. |
 
 ## What Can You Build?
@@ -25,6 +26,7 @@ TellStory combines a **text editor** for writing branching narratives with a **v
 | **Ink Language** | Industry-standard interactive fiction format by Inkle Studios |
 | **Visual Graph** | See your story's branching structure at a glance |
 | **Scene Designer** | Drag-and-drop canvas with widgets, zones, and style presets |
+| **AssetLibrary Integration** | Link shared images, audio, and video from a self-hosted AssetLibrary without copying files into every story |
 | **15 Knot Types** | Plot, dialogue, decision, gate, hub, chapter, and more |
 | **AI Assistant** | BYOK support for Anthropic, OpenAI, Gemini, Ollama, and OpenRouter |
 | **Cloud Sync** | Save and sync stories across devices with Firebase |

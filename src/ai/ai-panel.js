@@ -92,6 +92,7 @@
 
   function commandPipelineKind(actionId) {
     var command = window.aiPrompts && window.aiPrompts.getCommand ? window.aiPrompts.getCommand(actionId) : null;
+    if (command && command.pipelineKind) return command.pipelineKind;
     return command && command.outputMode === 'ink' ? 'ink' : 'action';
   }
 
@@ -101,17 +102,29 @@
       title: title || 'Preparing AI draft',
       detail: detail || 'Gathering the story, selection, lore, and validation context.'
     });
-    panelPipeline.setStep('plan', 'running', 'Sketching the response shape before drafting.');
+    if (kind === 'production') {
+      panelPipeline.setStep('structure', 'running', 'Scanning story structure, scene metadata, and validation signals.');
+    } else {
+      panelPipeline.setStep('plan', 'running', 'Sketching the response shape before drafting.');
+    }
   }
 
   function panelPipelineDraft(kind, detail) {
     if (!panelPipeline) return;
-    panelPipeline.setStep('draft', 'running', detail || (kind === 'ink' ? 'Drafting Ink content.' : 'Drafting the response.'));
+    if (kind === 'production') {
+      panelPipeline.setStep('scenes', 'running', detail || 'Inspecting scene design, choice intent, and production gaps.');
+    } else {
+      panelPipeline.setStep('draft', 'running', detail || (kind === 'ink' ? 'Drafting Ink content.' : 'Drafting the response.'));
+    }
   }
 
   function panelPipelineCheck(kind, detail) {
     if (!panelPipeline) return;
-    panelPipeline.setStep('check', 'running', detail || (kind === 'ink' ? 'Checking generated Ink before showing actions.' : 'Reviewing the generated result.'));
+    if (kind === 'production') {
+      panelPipeline.setStep('assets', 'running', detail || 'Checking linked assets, Designer coverage, and export readiness.');
+    } else {
+      panelPipeline.setStep('check', 'running', detail || (kind === 'ink' ? 'Checking generated Ink before showing actions.' : 'Reviewing the generated result.'));
+    }
   }
 
   function usageSummary(result, extra) {
@@ -129,6 +142,9 @@
 
   function completePanelPipeline(kind, result, detail, extra) {
     if (!panelPipeline) return;
+    if (kind === 'production') {
+      panelPipeline.setStep('review', 'running', detail || 'Preparing the production review.');
+    }
     panelPipeline.complete(detail || (kind === 'ink' ? 'Ink draft is ready to review.' : 'AI result is ready to review.'), usageSummary(result, extra));
   }
 
@@ -607,6 +623,7 @@
         }
         cmdsHtml +=
           '<button class="ai-welcome-action" data-action="check_continuity">\uD83D\uDD0E Continuity</button>' +
+          '<button class="ai-welcome-action" data-action="production_review">\uD83C\uDFAC Production Review</button>' +
           '</div></div>';
       }
 
@@ -761,7 +778,13 @@
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
     var actionDraftStarted = false;
-    beginPanelPipeline(pipelineKind, actionLabel, 'Gathering story context, selected scene, lore, and validation notes.');
+    beginPanelPipeline(
+      pipelineKind,
+      actionLabel,
+      pipelineKind === 'production'
+        ? 'Gathering project structure, Designer scenes, assets, and validation notes.'
+        : 'Gathering story context, selected scene, lore, and validation notes.'
+    );
 
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-action-id', actionId || '');
@@ -774,16 +797,32 @@
         if (chunk.type === 'text') {
           if (!actionDraftStarted) {
             actionDraftStarted = true;
-            panelPipelineDraft(pipelineKind, pipelineKind === 'ink' ? 'Drafting Ink changes.' : 'Drafting the response.');
+            panelPipelineDraft(
+              pipelineKind,
+              pipelineKind === 'production'
+                ? 'Reviewing scenes, choices, metadata, and visual production needs.'
+                : pipelineKind === 'ink' ? 'Drafting Ink changes.' : 'Drafting the response.'
+            );
           }
           updateStreamingMessage(msgEl, chunk.content);
         }
       },
       onDone: function (result) {
-        panelPipelineCheck(pipelineKind, pipelineKind === 'ink' ? 'Checking Ink and preparing review actions.' : 'Reviewing the AI result.');
+        panelPipelineCheck(
+          pipelineKind,
+          pipelineKind === 'production'
+            ? 'Checking assets, export risks, and recommended next steps.'
+            : pipelineKind === 'ink' ? 'Checking Ink and preparing review actions.' : 'Reviewing the AI result.'
+        );
         var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
         if (!retrying) {
-          completePanelPipeline(pipelineKind, result, pipelineKind === 'ink' ? 'Ink draft is ready to review or apply.' : 'Response is ready to review.');
+          completePanelPipeline(
+            pipelineKind,
+            result,
+            pipelineKind === 'production'
+              ? 'Production review is ready.'
+              : pipelineKind === 'ink' ? 'Ink draft is ready to review or apply.' : 'Response is ready to review.'
+          );
           setStreaming(false);
         }
         // After continuity check, store result and show fix button
@@ -975,7 +1014,8 @@
     // Determine if this is a fragment (modifying existing story) or a full story (replacing)
     // Full story actions like generate_story should always get -> start and auto-declare VARs
     var actionId = el.getAttribute('data-action-id') || '';
-    var isFullStory = actionId === 'generate_story' || actionId === 'wizard_generate';
+    var looksLikeFullStory = inkCode && /^===\s*start\s*===/m.test(inkCode);
+    var isFullStory = actionId === 'generate_story' || actionId === 'wizard_generate' || looksLikeFullStory;
     var hasExistingStory = !isFullStory && window.editor && window.editor.state && window.editor.state.parsedData &&
       Object.keys(window.editor.state.parsedData.knots).length > 0;
     if (inkCode) inkCode = window.aiInk.postProcessInk(inkCode, { isFragment: hasExistingStory });
@@ -2339,34 +2379,24 @@
     appendMessage('user', text);
     setStreaming(true);
     var msgEl = appendMessage('assistant', '', true);
-    var chatDraftStarted = false;
-    beginPanelPipeline('action', 'Answering chat request', 'Gathering conversation and story context.');
+    var chatClass = window.aiChatRouter && window.aiChatRouter.classify ? window.aiChatRouter.classify(text) : 'general_chat';
 
     // Store prompt metadata for regeneration
     msgEl.setAttribute('data-prompt', text);
 
     window.ai.sendChat(currentStoryName, text, cachedSettings, cachedLore, {
+      requestKind: 'plain_chat',
+      chatClass: chatClass,
       onChunk: function (chunk) {
-        if (chunk.type === 'text') {
-          if (!chatDraftStarted) {
-            chatDraftStarted = true;
-            panelPipelineDraft('action', 'Drafting the chat response.');
-          }
-          updateStreamingMessage(msgEl, chunk.content);
-        }
+        if (chunk.type === 'text') updateStreamingMessage(msgEl, chunk.content);
       },
       onDone: function (result) {
-        panelPipelineCheck('action', 'Reviewing the response before showing follow-up actions.');
         var retrying = finalizeStreamingMessage(msgEl, result.text, result.usage);
-        if (!retrying) {
-          completePanelPipeline('action', result, 'Response is ready.');
-          setStreaming(false);
-        }
+        if (!retrying) setStreaming(false);
       },
       onError: function (err) {
         finalizeStreamingMessage(msgEl, '');
         appendSystemMessage('Error: ' + err.message);
-        failPanelPipeline(err.message);
         setStreaming(false);
       }
     });
@@ -2659,6 +2689,41 @@
     return '10-15';
   }
 
+
+  function enrichGeneratedStoryCharacters(inkSource) {
+    if (!window.aiCharacterEnricher || !window.aiCharacterEnricher.enrichCharacters) {
+      if (window.characterStudioData && window.characterStudioData.ensureStoryWorksheets) {
+        window.characterStudioData.ensureStoryWorksheets({ refresh: true });
+        if (window.characterStudio && window.characterStudio.refresh) window.characterStudio.refresh();
+      }
+      return;
+    }
+    var wizardSnapshot = JSON.parse(JSON.stringify(wizardState || {}));
+    window.aiCharacterEnricher.enrichCharacters({
+      inkSource: inkSource,
+      wizardState: wizardSnapshot,
+      settings: cachedSettings || {}
+    }, {
+      onStart: function (info) {
+        if (info && info.count && window.editor && window.editor.showToast) {
+          window.editor.showToast('Enriching ' + info.count + ' character worksheet' + (info.count === 1 ? '' : 's') + '...');
+        }
+      },
+      onDone: function (result) {
+        if (window.characterStudio && window.characterStudio.refresh) window.characterStudio.refresh();
+        if (window.editor && window.editor.showToast && result && !result.skipped) {
+          window.editor.showToast('Character worksheets enriched.');
+        }
+      },
+      onFail: function () {
+        if (window.characterStudio && window.characterStudio.refresh) window.characterStudio.refresh();
+        if (window.editor && window.editor.showToast) {
+          window.editor.showToast('Basic character worksheets created; AI enrichment needs review.');
+        }
+      }
+    });
+  }
+
   function wizardGenerate() {
     saveWizardStep();
     var outline = dom.wizOutlineText ? dom.wizOutlineText.value.trim() : '';
@@ -2711,44 +2776,93 @@
         }
       },
       function onDone(result) {
-        if (wizardPipeline) wizardPipeline.setStep('check', 'running', 'Extracting and checking the generated Ink.');
-        // Extract just the Ink code from the response
-        var inkSource = extractInkFromResponse(result.text);
-        if (!inkSource) {
+        if (wizardPipeline) wizardPipeline.setStep('check', 'running', 'Checking generated Ink.');
+        if (!window.aiStoryHealer || !window.aiStoryHealer.healGeneratedInk) {
           if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;
           if (dom.wizGenerate) dom.wizGenerate.disabled = false;
-          if (wizardPipeline) wizardPipeline.fail('No valid Ink source could be extracted from the response.');
-          alert('Failed to extract valid Ink source from the response.');
+          if (wizardPipeline) wizardPipeline.fail('Self-healing module is not available. Story was not loaded.');
+          alert('Self-healing module is not available. Story was not loaded.');
           return;
         }
 
-        // Post-process to fix common AI formatting issues
-        inkSource = window.aiInk.postProcessInk(inkSource);
+        window.aiStoryHealer.healGeneratedInk({
+          rawText: result.text || fullSource,
+          settings: cachedSettings,
+          mode: 'full_story',
+          maxAttempts: 2
+        }, {
+          onCheck: function (info) {
+            if (dom.wizStatusText) {
+              dom.wizStatusText.textContent = info.errors && info.errors.length
+                ? 'Checking generated Ink... found ' + info.errors.length + ' issue(s).'
+                : 'Checking generated Ink...';
+            }
+          },
+          onRepairStart: function (info) {
+            if (wizardPipeline) wizardPipeline.setStep('check', 'warn', 'Self-healing Ink issues (attempt ' + info.attempt + '/2).');
+            if (dom.wizStatusText) dom.wizStatusText.textContent = 'Self-healing Ink issues (attempt ' + info.attempt + '/2)...';
+          },
+          onRepairDone: function (info) {
+            if (dom.wizStatusText) dom.wizStatusText.textContent = info.ok
+              ? 'Rechecking repaired Ink...'
+              : 'Self-healing could not produce usable Ink.';
+          },
+          onFail: function (healed) {
+            wizardState.generatedDraft = healed.inkSource || '';
+          }
+        }).then(function (healed) {
+          if (!healed.ok) {
+            if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
+            if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+            var latestErrors = healed.errors || [];
+            if (dom.wizStatusText) {
+              dom.wizStatusText.textContent = 'Draft needs review. TellStory could not repair ' + latestErrors.length + ' compile issue(s) automatically.';
+            }
+            if (wizardPipeline) wizardPipeline.fail('Draft needs review. Self-healing could not repair generated Ink.');
+            if (healed.inkSource) openSourceViewer(healed.inkSource);
+            alert('Draft needs review. TellStory could not repair ' + latestErrors.length + ' compile issue(s) automatically. The draft source is available for review.');
+            return;
+          }
 
-        // Load into editor
-        dom.wizardModal.hidden = true;
-        if (window.editor && window.editor.state) {
-          if (wizardPipeline) wizardPipeline.setStep('load', 'running', 'Loading the generated story into the editor.');
-          window.editor.state.fileName = 'generated-story.ink';
-          window.editor.processSource(inkSource);
-          if (window.editor.showToast) window.editor.showToast('Story generated! ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes created.');
-        }
+          var inkSource = healed.inkSource;
+          wizardState.generatedDraft = inkSource;
+          dom.wizardModal.hidden = true;
+          if (window.editor && window.editor.state) {
+            if (wizardPipeline) wizardPipeline.setStep('load', 'running', 'Loading compile-safe story into the editor.');
+            window.editor.state.fileName = 'generated-story.ink';
+            window.editor.processSource(inkSource);
+            enrichGeneratedStoryCharacters(inkSource);
+            if (window.editor.showToast) {
+              var toastText = healed.attempts > 0
+                ? 'Story generated. Self-healing fixed Ink compile issues and loaded ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes.'
+                : 'Story generated and checked. ' + (inkSource.match(/^===\s*\w+\s*===/gm) || []).length + ' scenes loaded.';
+              window.editor.showToast(toastText);
+            }
+          }
 
-        // Log generation
-        var sceneCount = (inkSource.match(/^===\s*\w+\s*===/gm) || []).length;
-        if (wizardPipeline) {
-          wizardPipeline.complete('Generated story is loaded and ready to edit.', usageSummary(result, { Scenes: sceneCount }));
-        }
-        if (window.aiStore) {
-          window.aiStore.addDecisionLog({
-            storyName: 'generated-story.ink',
-            type: 'generate',
-            summary: 'Generated full story with ' + sceneCount + ' scenes via wizard'
-          }).catch(function () {});
-        }
+          var sceneCount = (inkSource.match(/^===\s*\w+\s*===/gm) || []).length;
+          if (wizardPipeline) {
+            var detail = healed.attempts > 0
+              ? 'Generated story was self-healed and loaded.'
+              : 'Generated story passed compile checks and loaded.';
+            wizardPipeline.complete(detail, usageSummary(result, { Scenes: sceneCount, Repairs: healed.attempts || 0 }));
+          }
+          if (window.aiStore) {
+            window.aiStore.addDecisionLog({
+              storyName: 'generated-story.ink',
+              type: 'generate',
+              summary: 'Generated full story with ' + sceneCount + ' scenes via wizard' + (healed.attempts > 0 ? ' after ' + healed.attempts + ' self-heal repair(s)' : '')
+            }).catch(function () {});
+          }
 
-        // Auto-extract story lore for the new story
-        if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
+          if (window.aiPanel && window.aiPanel.onStoryLoaded) window.aiPanel.onStoryLoaded();
+        }).catch(function (err) {
+          if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = false;
+          if (dom.wizGenerate) dom.wizGenerate.disabled = false;
+          if (wizardPipeline) wizardPipeline.fail(err.message || 'Self-healing failed.');
+          if (dom.wizStatusText) dom.wizStatusText.textContent = 'Self-healing failed. Story was not loaded.';
+          alert('Self-healing failed: ' + (err.message || err));
+        });
       },
       function onError(err) {
         if (dom.wizOutlineStatus) dom.wizOutlineStatus.hidden = true;

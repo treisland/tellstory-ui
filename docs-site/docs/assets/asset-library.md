@@ -1,25 +1,28 @@
 # Asset Library
 
-TellStory can connect to the self-hosted AssetLibrary app as a shared media shelf for stories, visual novels, training scenarios, and game prototypes.
+TellStory can connect to a self-hosted AssetLibrary instance as a shared media shelf for stories, visual novels, training scenarios, and game prototypes.
 
-## Enable The Integration
+AssetLibrary is optional. When it is disabled or unreachable, local file import, URL import, cloud sync, Designer playback, and export continue to work.
 
-1. Open **Settings**.
-2. Enable **AssetLibrary integration**.
-3. Enter the AssetLibrary base URL.
-4. Add an API token if your AssetLibrary requires one for usage references.
-5. Use **Test Connection**.
+## Setup
 
-AssetLibrary is optional. Local file import, URL import, cloud sync, Designer playback, and export remain available when it is disabled or unreachable.
+1. Open **Edit > Settings**.
+2. Go to the asset settings section.
+3. Enable **AssetLibrary integration**.
+4. Enter the AssetLibrary base URL, such as `https://assetlibrary.example.test`.
+5. Add an API token if your AssetLibrary requires one for usage references.
+6. Click **Test Connection**.
 
-## Native Asset Drawer
+TellStory stores AssetLibrary settings in the browser for the current installation. Static self-hosted deployments should only use browser-stored tokens in trusted environments.
 
-In Designer, use the Asset panel actions:
+## Choosing Shared Assets
 
-- **Find Scene Assets** searches for media that fits the current scene.
-- **Choose Background** searches image assets and applies the selected item as the scene background.
+Use AssetLibrary from either place:
 
-The drawer reads story metadata from the selected knot and its chapter:
+- **Designer asset drawer** for scene-aware suggestions and quick background selection.
+- **Assets workspace** for browsing the shared library, searching, filtering, and adding assets to the story.
+
+The Designer drawer can use scene metadata to improve searches:
 
 ```ink
 # LOCATION: basement
@@ -29,43 +32,48 @@ The drawer reads story metadata from the selected knot and its chapter:
 # SFX: door-knock
 ```
 
-Results are grouped into TellStory-oriented sections such as **Scene Matches**, **Backgrounds**, **Characters**, **Props**, and **Audio**. You can still open the full AssetLibrary picker from the drawer.
+The Assets workspace and drawer can search by text, media type, tags, and collections when those fields are available from AssetLibrary.
 
-## Search
+## Linked Remote Assets
 
-The drawer and Assets workspace search AssetLibrary by:
+When you choose an AssetLibrary item, TellStory creates a local linked asset record. The story still uses a normal TellStory reference such as `#asset:abc123`.
 
-- text query
-- media type: image, audio, video
-- tags and collections stored in AssetLibrary
-- scene metadata such as location, character, mood, music, and sound cues
+TellStory stores:
 
-The native drawer and the **Shared Library** tab both expose tag and collection filters. These controls are read-only against AssetLibrary organization: TellStory can search by existing tags and collections, but it does not create, rename, or delete shared library tags or collections.
+- the AssetLibrary asset ID
+- remote file and thumbnail URLs
+- provider metadata
+- usage reference IDs
+- pending sync state, if reference updates need retrying
 
-## Linked Assets
+TellStory does not copy the original AssetLibrary binary into IndexedDB in the linked-asset workflow.
 
-When you choose a shared asset, TellStory stores a remote reference instead of copying the binary into the story immediately. Linked assets show badges:
+## Badges And Sync State
+
+Linked assets can show status badges:
 
 | Badge | Meaning |
 | --- | --- |
 | **Linked** | The asset comes from AssetLibrary. |
 | **Pending Sync** | TellStory has not finished updating AssetLibrary usage references. |
-| **Missing** | The linked asset is missing a usable file URL. |
+| **Missing** | The linked asset does not currently have a usable file URL. |
 
-Usage references sync automatically when scenes change. The **Sync References** action in the Assets workspace can retry pending updates.
+Usage references sync automatically after scene changes. Use **Sync References** in the Assets workspace to retry pending creates or deletes.
 
-## Removing Linked Assets
+## Removing Links
 
-AssetLibrary owns the original shared media. TellStory owns only the local linked reference it imported into the story or asset workspace.
+AssetLibrary owns the original shared media. TellStory owns only the local link and its usage reference.
 
-For linked assets, TellStory uses removal language:
+For linked assets, TellStory uses remove-link language:
 
 - **Remove Link** removes the linked asset from TellStory.
 - **Remove from TellStory** appears on compact asset controls.
 - Bulk actions use **Remove Links** when every selected asset is linked.
 
-Removing a linked asset does not delete the original AssetLibrary asset. TellStory may remove its local browser record, TellStory cloud copy, and usage reference, but it does not call AssetLibrary's asset deletion endpoint.
+Removing a linked asset may remove TellStory's local browser record, cloud copy, and usage reference. It does not call AssetLibrary's asset deletion endpoint.
 
 ## Export Notes
 
-Designed HTML export warns when linked AssetLibrary assets may not embed into a single-file HTML game. For distribution, test the exported game while the AssetLibrary URLs are reachable, or use local imports for assets that must be fully embedded.
+Designed HTML export warns when linked AssetLibrary assets may not embed into a single-file HTML game.
+
+For browser-played stories, make sure the exported game can reach the AssetLibrary file URLs. For offline distribution or long-term archives, import required media locally instead of linking it remotely.
