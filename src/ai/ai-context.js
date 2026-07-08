@@ -519,6 +519,17 @@
     }
     var characterWorksheetContext = getCharacterWorksheetContext((knotCtx && knotCtx.knotName) || opts.knotName || '');
 
+    var activeCharacterWorksheet = '';
+    if (window.characterStudioData && window.characterStudioActiveId) {
+      var activeWorksheet = null;
+      if (window.characterStudioActiveScope === 'global' && window.characterStudioData.getGlobalCharacter) {
+        activeWorksheet = window.characterStudioData.getGlobalCharacter(window.characterStudioActiveGlobalId || window.characterStudioActiveId);
+      } else if (window.characterStudioData.getWorksheet) {
+        activeWorksheet = window.characterStudioData.getWorksheet(window.characterStudioActiveId);
+      }
+      activeCharacterWorksheet = activeWorksheet ? window.characterStudioData.summarizeWorksheet(activeWorksheet) : '';
+    }
+
     return {
       knotName: (knotCtx && knotCtx.knotName) || opts.knotName || '',
       knotSource: (knotCtx && knotCtx.knotSource) || (opts.knotName && editor && editor.getKnotSource ? editor.getKnotSource(opts.knotName) : '') || '',
@@ -547,9 +558,7 @@
       selectedText: selectedText,
       characters: characterList.join(', '),
       characterWorksheetContext: characterWorksheetContext,
-      activeCharacterWorksheet: (window.characterStudioData && window.characterStudioActiveId)
-        ? window.characterStudioData.summarizeWorksheet(window.characterStudioData.getWorksheet(window.characterStudioActiveId))
-        : '',
+      activeCharacterWorksheet: activeCharacterWorksheet,
       chapterName: chapterName
     };
   }

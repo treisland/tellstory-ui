@@ -764,6 +764,72 @@
       }
     },
 
+    character_wizard_brief: {
+      label: 'Character Wizard Brief',
+      icon: '\u2728',
+      slug: '/character-wizard',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.45,
+      buildPrompt: function (ctx) {
+        return 'Act as a character development partner for an interactive fiction writer. Expand the active Character Studio wizard idea into a practical living worksheet draft.\n\n' +
+          (ctx.activeCharacterWorksheet || 'No worksheet has been saved yet. Use the visible wizard fields and current project tone if available.') + '\n\n' +
+          'Return concise sections: Core Spark, Story Function, Narrative Role, Gameplay Role, Want/Fear, Voice Rules, Visual Anchor, Reuse Notes, Asset Checklist, Portrait Prompt, Full-Body Prompt, Expression Sheet Prompt, and Negative Prompt. Keep canon clearly separate from optional suggestions.';
+      },
+      suggestWhen: function () {
+        return 0;
+      }
+    },
+
+    character_template_expand: {
+      label: 'Expand Character Template',
+      icon: '\uD83E\uDDE9',
+      slug: '/character-template',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.4,
+      buildPrompt: function (ctx) {
+        return 'Turn the active Character Studio template into a reusable archetype that writers can adapt across stories.\n\n' +
+          (ctx.activeCharacterWorksheet || 'No active template context is available.') + '\n\n' +
+          'Return: Template Promise, Best Genres, Role Variations, Changeable Details, Locked Identity Cues, Relationship Hooks, Voice Knobs, Visual Knobs, Reuse Warnings, and three variant seeds. Do not write story prose.';
+      },
+      suggestWhen: function () {
+        return 0;
+      }
+    },
+
+    character_variant: {
+      label: 'Character Variant',
+      icon: '\uD83D\uDD01',
+      slug: '/character-variant',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: false,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.42,
+      buildPrompt: function (ctx) {
+        return 'Create useful variants of the active Character Studio character while preserving the strongest reusable identity cues.\n\n' +
+          (ctx.activeCharacterWorksheet || 'No active character worksheet is available.') + '\n\n' +
+          'Return three variants. For each include: Variant Name, Changed Premise, Preserved Core, Role Shift, Voice Shift, Visual Shift, Prompt Additions, Negative Prompt Additions, and what kind of story this variant fits best.';
+      },
+      suggestWhen: function () {
+        return 0;
+      }
+    },
+
     character_voice: {
       label: 'Character Voice',
       icon: '\uD83D\uDDE3',

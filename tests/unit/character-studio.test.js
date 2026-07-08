@@ -106,6 +106,112 @@ describe('characterStudioData', () => {
     expect(api.buildContextForScene('start')).toContain('Character: Mara Vale');
     expect(api.buildContextForScene('start')).toContain('Visual:');
   });
+
+  it('saves, loads, and deletes global library characters', () => {
+    const win = loadModules();
+    const api = win.characterStudioData;
+    win.localStorage.clear();
+
+    const worksheet = api.putGlobalCharacter(api.createWizardWorksheet({
+      scope: 'global',
+      displayName: 'Orin Glass',
+      purpose: 'mentor',
+      spark: 'A retired navigator who lies only when telling the truth would hurt more.'
+    }));
+
+    expect(api.getGlobalCharacter('Orin Glass').displayName).toBe('Orin Glass');
+    expect(api.getGlobalCharacters()[worksheet.id].scope).toBe('global');
+    expect(api.deleteGlobalCharacter(worksheet.id)).toBe(true);
+    expect(api.getGlobalCharacter(worksheet.id)).toBeNull();
+  });
+
+  it('creates wizard worksheets without story evidence', () => {
+    const win = loadModules();
+    const api = win.characterStudioData;
+
+    const worksheet = api.createWizardWorksheet({
+      scope: 'template',
+      displayName: 'Clockwork Rival',
+      purpose: 'antagonist',
+      depth: 'visual-first',
+      genre: 'gaslamp fantasy',
+      spark: 'A charming rival who treats every apology like a chess move.',
+      visual: 'sharp emerald coat, silver cane, immaculate gloves',
+      mustInclude: 'silver cane, emerald coat',
+      neverInclude: 'armor'
+    });
+
+    expect(worksheet.scope).toBe('template');
+    expect(worksheet.template).toBe(true);
+    expect(worksheet.evidence.taggedKnots).toEqual([]);
+    expect(worksheet.roles.narrative.value).toContain('antagonist');
+    expect(worksheet.assets.neededAssets).toContain('character turnaround');
+    expect(worksheet.prompts.portrait.value).toContain('silver cane');
+  });
+
+  it('copies global and template characters into a story with provenance', () => {
+    const win = loadModules();
+    loadStory(win);
+    const api = win.characterStudioData;
+    win.localStorage.clear();
+
+    const global = api.putGlobalCharacter(api.createWizardWorksheet({
+      scope: 'global',
+      displayName: 'Lena Torch',
+      purpose: 'supporting ally',
+      spark: 'An investigator who remembers places by their shadows.'
+    }));
+    const copy = api.copyToStory(global.id);
+
+    expect(copy.scope).toBe('story');
+    expect(copy.template).toBe(false);
+    expect(copy.source).toBe('global_copy');
+    expect(copy.copiedFromGlobalId).toBe(global.id);
+    expect(copy.copiedFromName).toBe('Lena Torch');
+    expect(copy.evidence.sourceLines[0]).toContain('Copied from global character');
+  });
+
+  it('keeps imported story copies independent from global characters after edit', () => {
+    const win = loadModules();
+    loadStory(win);
+    const api = win.characterStudioData;
+    win.localStorage.clear();
+
+    const global = api.putGlobalCharacter(api.createWizardWorksheet({
+      scope: 'global',
+      displayName: 'Rune Bell',
+      spark: 'A courier with an impossible route.'
+    }));
+    const copy = api.copyToStory(global.id);
+    api.setField(copy, 'voice.summary', 'Soft-spoken, evasive, and exact.', 'manual');
+    api.putWorksheet(copy);
+
+    expect(api.getWorksheet(copy.id).voice.summary.value).toContain('Soft-spoken');
+    expect(api.getGlobalCharacter(global.id).voice.summary.value).not.toContain('Soft-spoken');
+  });
+
+  it('duplicates templates as new variants with new ids and names', () => {
+    const win = loadModules();
+    const api = win.characterStudioData;
+    win.localStorage.clear();
+
+    const template = api.putGlobalCharacter(api.createWizardWorksheet({
+      scope: 'template',
+      displayName: 'Haunted Heir',
+      purpose: 'protagonist',
+      spark: 'A noble heir trying to prove the family curse is a political invention.'
+    }));
+    const variant = api.duplicateAsVariant(template.id, {
+      sourceScope: 'global',
+      scope: 'template',
+      displayName: 'Haunted Heir Variant'
+    });
+
+    expect(variant.id).not.toBe(template.id);
+    expect(variant.displayName).toBe('Haunted Heir Variant');
+    expect(variant.template).toBe(true);
+    expect(variant.copiedFromGlobalId).toBe(template.id);
+  });
 });
 
 describe('aiContext character worksheets', () => {
@@ -122,5 +228,28 @@ describe('aiContext character worksheets', () => {
 
     expect(combined).toContain('--- Character Worksheets ---');
     expect(combined).toContain('Dry, precise');
+  });
+
+  it('excludes global-only characters from story context until imported', () => {
+    const win = loadModules(['src/ai/ai-context.js']);
+    loadStory(win);
+    const api = win.characterStudioData;
+    win.localStorage.clear();
+
+    const global = api.putGlobalCharacter(api.createWizardWorksheet({
+      scope: 'global',
+      displayName: 'Cass Ember',
+      purpose: 'rival',
+      spark: 'A duelist who names every debt.'
+    }));
+
+    let messages = win.aiContext.buildContextMessages('harbor.ink', 'Continue.', null, { model: 'gpt-4o' });
+    let combined = messages.map((m) => m.content).join('\n');
+    expect(combined).not.toContain('Cass Ember');
+
+    api.copyToStory(global.id);
+    messages = win.aiContext.buildContextMessages('harbor.ink', 'Continue.', null, { model: 'gpt-4o' });
+    combined = messages.map((m) => m.content).join('\n');
+    expect(combined).toContain('Cass Ember');
   });
 });

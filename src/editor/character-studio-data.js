@@ -7,6 +7,7 @@
   'use strict';
 
   var WORKSHEET_VERSION = 1;
+  var GLOBAL_LIBRARY_KEY = 'tellstory_global_character_library_v1';
 
   var ROLE_OPTIONS = {
     narrative: ['protagonist', 'antagonist', 'deuteragonist', 'mentor', 'love interest', 'rival', 'foil', 'confidant', 'trickster', 'narrator'],
@@ -31,6 +32,17 @@
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj || {}));
+  }
+
+  function uniqueId(base, existsFn) {
+    var root = slugify(base);
+    var id = root;
+    var i = 2;
+    while (existsFn(id)) {
+      id = root + '_' + i;
+      i++;
+    }
+    return id;
   }
 
   function getSceneFile() {
@@ -69,11 +81,67 @@
     if (!worksheet) return null;
     var id = worksheet.id || slugify(worksheet.displayName || worksheet.name);
     worksheet.id = id;
+    worksheet.scope = 'story';
+    worksheet.template = false;
+    if (!worksheet.source) worksheet.source = 'manual';
     worksheet.updatedAt = new Date().toISOString();
     getWorksheets()[id] = worksheet;
     saveStore();
     if (window.TSCore) window.TSCore.emit('character:worksheet-updated', { id: id, worksheet: worksheet });
     return worksheet;
+  }
+
+  function getGlobalStore() {
+    try {
+      var raw = localStorage.getItem(GLOBAL_LIBRARY_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.characters) return parsed;
+      }
+    } catch (e) {
+      console.warn('[Character Studio] global library load failed:', e.message);
+    }
+    return { version: WORKSHEET_VERSION, characters: {} };
+  }
+
+  function saveGlobalStore(store) {
+    try {
+      localStorage.setItem(GLOBAL_LIBRARY_KEY, JSON.stringify(store || { version: WORKSHEET_VERSION, characters: {} }));
+    } catch (e) {
+      console.warn('[Character Studio] global library save failed:', e.message);
+    }
+    if (window.TSCore) window.TSCore.emit('character:global-library-updated', {});
+  }
+
+  function getGlobalCharacters() {
+    return getGlobalStore().characters || {};
+  }
+
+  function getGlobalCharacter(idOrName) {
+    var id = slugify(idOrName);
+    return getGlobalCharacters()[id] || null;
+  }
+
+  function putGlobalCharacter(character) {
+    if (!character) return null;
+    var store = getGlobalStore();
+    var id = character.id || slugify(character.displayName || character.name);
+    character.id = id;
+    character.scope = character.template ? 'template' : 'global';
+    character.source = character.source || 'manual';
+    character.updatedAt = new Date().toISOString();
+    store.characters[id] = character;
+    saveGlobalStore(store);
+    return character;
+  }
+
+  function deleteGlobalCharacter(idOrName) {
+    var store = getGlobalStore();
+    var id = slugify(idOrName);
+    if (!store.characters[id]) return false;
+    delete store.characters[id];
+    saveGlobalStore(store);
+    return true;
   }
 
   function field(value, source, confidence, status) {
@@ -219,7 +287,22 @@
     return evidence;
   }
 
-  function createWorksheet(characterIdOrName) {
+  function applyWorksheetMetadata(worksheet, opts) {
+    opts = opts || {};
+    worksheet.scope = opts.scope || worksheet.scope || 'story';
+    worksheet.template = !!(opts.template || worksheet.template);
+    if (worksheet.template) worksheet.scope = 'template';
+    worksheet.source = opts.source || worksheet.source || 'story';
+    worksheet.seriesName = opts.seriesName || worksheet.seriesName || '';
+    worksheet.reuseNotes = opts.reuseNotes || worksheet.reuseNotes || '';
+    worksheet.copiedFromGlobalId = opts.copiedFromGlobalId || worksheet.copiedFromGlobalId || '';
+    worksheet.copiedFromName = opts.copiedFromName || worksheet.copiedFromName || '';
+    worksheet.copiedAt = opts.copiedAt || worksheet.copiedAt || '';
+    return worksheet;
+  }
+
+  function createWorksheet(characterIdOrName, opts) {
+    opts = opts || {};
     var evidence = buildEvidence(characterIdOrName);
     var id = evidence.id || slugify(characterIdOrName);
     var name = evidence.displayName || titleCase(id);
@@ -229,7 +312,7 @@
       : 'Voice not established yet; add dialogue samples or generate suggestions with AI.';
     var roleGuess = evidence.taggedKnots.length ? ['supporting character'] : [];
 
-    return {
+    var worksheet = {
       version: WORKSHEET_VERSION,
       id: id,
       displayName: name,
@@ -293,6 +376,80 @@
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
+    return applyWorksheetMetadata(worksheet, opts);
+  }
+
+  function firstNonEmpty() {
+    for (var i = 0; i < arguments.length; i++) {
+      if (arguments[i]) return arguments[i];
+    }
+    return '';
+  }
+
+  function rolePreset(input) {
+    var purpose = String((input && input.purpose) || '').toLowerCase();
+    if (purpose.indexOf('antagonist') !== -1) return ['antagonist'];
+    if (purpose.indexOf('love') !== -1) return ['love interest'];
+    if (purpose.indexOf('mentor') !== -1) return ['mentor'];
+    if (purpose.indexOf('suspect') !== -1) return ['suspect'];
+    if (purpose.indexOf('protagonist') !== -1 || purpose.indexOf('main') !== -1) return ['protagonist'];
+    if (purpose.indexOf('template') !== -1) return ['archetype'];
+    return purpose ? [purpose] : ['supporting character'];
+  }
+
+  function createWizardWorksheet(input) {
+    input = input || {};
+    var displayName = input.displayName || input.name || titleCase(slugify(input.spark || input.purpose || 'New Character'));
+    var scope = input.scope || 'story';
+    var isTemplate = scope === 'template' || !!input.template;
+    var id = uniqueId(displayName, function (candidate) {
+      if (scope === 'story') return !!getWorksheets()[candidate];
+      return !!getGlobalCharacters()[candidate];
+    });
+    var worksheet = createWorksheet(displayName, {
+      scope: isTemplate ? 'template' : scope,
+      template: isTemplate,
+      source: 'wizard',
+      seriesName: input.seriesName || '',
+      reuseNotes: input.reuseNotes || ''
+    });
+    worksheet.id = id;
+    worksheet.displayName = displayName;
+    worksheet.evidence = {
+      id: id,
+      displayName: displayName,
+      taggedKnots: [],
+      mentionedKnots: [],
+      knots: [],
+      dialogueSamples: [],
+      locations: [],
+      moods: [],
+      sourceLines: input.spark ? ['Wizard spark: ' + input.spark] : []
+    };
+
+    worksheet.roles.narrative.value = rolePreset(input);
+    worksheet.roles.narrative.source = 'manual';
+    worksheet.roles.narrative.confidence = 'high';
+    worksheet.identity.publicFace.value = input.spark || '';
+    worksheet.identity.publicFace.source = 'manual';
+    worksheet.identity.publicFace.confidence = input.spark ? 'high' : 'low';
+    worksheet.identity.occupation.value = input.occupation || '';
+    worksheet.personality.wants.value = input.want || ('Create pressure in a ' + (input.genre || 'story') + ' scene.');
+    worksheet.personality.fears.value = input.fear || '';
+    worksheet.voice.summary.value = input.voice || (input.depth === 'voice' || input.depth === 'voice-first' ? 'Voice-first character; define speech rhythm and anti-examples before drafting scenes.' : 'Voice starter created by Character Wizard; refine with sample dialogue.');
+    worksheet.voice.summary.source = 'manual';
+    worksheet.visual.visualAnchor.value = firstNonEmpty(input.visual, input.spark, displayName + ', ' + (input.genre || 'interactive fiction') + ' character');
+    worksheet.visual.visualAnchor.source = 'manual';
+    worksheet.visual.mustInclude.value = input.mustInclude ? input.mustInclude.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+    worksheet.visual.neverInclude.value = input.neverInclude ? input.neverInclude.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+    worksheet.assets.neededAssets = input.depth === 'quick'
+      ? ['neutral portrait']
+      : ['neutral portrait', 'expression set', 'full-body sprite'];
+    if (input.depth === 'visual' || input.depth === 'visual-first') worksheet.assets.neededAssets.push('character turnaround');
+    if (input.depth === 'gameplay' || input.depth === 'gameplay-first') worksheet.assets.neededAssets.push('role-specific UI/icon');
+    worksheet.continuityRules.value = input.lockedDetail ? [input.lockedDetail] : [];
+    worksheet = updatePromptFields(worksheet);
+    return worksheet;
   }
 
   function refreshWorksheet(idOrName) {
@@ -305,6 +462,15 @@
       worksheet.voice.sampleLines.confidence = 'medium';
     }
     return putWorksheet(worksheet);
+  }
+
+  function updatePromptFields(worksheet) {
+    if (!worksheet.prompts.canonical.locked) worksheet.prompts.canonical.value = generatePrompt(worksheet, 'canonical');
+    if (!worksheet.prompts.portrait.locked) worksheet.prompts.portrait.value = generatePrompt(worksheet, 'portrait');
+    if (!worksheet.prompts.fullBody.locked) worksheet.prompts.fullBody.value = generatePrompt(worksheet, 'fullBody');
+    if (!worksheet.prompts.expressionSheet.locked) worksheet.prompts.expressionSheet.value = generatePrompt(worksheet, 'expressionSheet');
+    if (!worksheet.prompts.negative.locked) worksheet.prompts.negative.value = generateNegativePrompt(worksheet);
+    return worksheet;
   }
 
   function fieldPath(worksheet, path) {
@@ -384,12 +550,77 @@
 
   function updateGeneratedPrompts(idOrName) {
     var worksheet = getWorksheet(idOrName) || createWorksheet(idOrName);
-    if (!worksheet.prompts.canonical.locked) worksheet.prompts.canonical.value = generatePrompt(worksheet, 'canonical');
-    if (!worksheet.prompts.portrait.locked) worksheet.prompts.portrait.value = generatePrompt(worksheet, 'portrait');
-    if (!worksheet.prompts.fullBody.locked) worksheet.prompts.fullBody.value = generatePrompt(worksheet, 'fullBody');
-    if (!worksheet.prompts.expressionSheet.locked) worksheet.prompts.expressionSheet.value = generatePrompt(worksheet, 'expressionSheet');
-    if (!worksheet.prompts.negative.locked) worksheet.prompts.negative.value = generateNegativePrompt(worksheet);
+    updatePromptFields(worksheet);
     return putWorksheet(worksheet);
+  }
+
+  function copyToStory(globalId, options) {
+    options = options || {};
+    var source = getGlobalCharacter(globalId);
+    if (!source) return null;
+    var copy = clone(source);
+    var newName = options.displayName || source.displayName;
+    copy.id = uniqueId(newName, function (candidate) { return !!getWorksheets()[candidate]; });
+    copy.displayName = newName;
+    copy.scope = 'story';
+    copy.template = false;
+    copy.source = source.template ? 'template_copy' : 'global_copy';
+    copy.copiedFromGlobalId = source.id;
+    copy.copiedFromName = source.displayName;
+    copy.copiedAt = new Date().toISOString();
+    copy.evidence = {
+      id: copy.id,
+      displayName: copy.displayName,
+      taggedKnots: [],
+      mentionedKnots: [],
+      knots: [],
+      dialogueSamples: [],
+      locations: [],
+      moods: [],
+      sourceLines: ['Copied from ' + (source.template ? 'template' : 'global character') + ': ' + source.displayName]
+    };
+    return putWorksheet(copy);
+  }
+
+  function copyStoryToGlobal(storyId, options) {
+    options = options || {};
+    var source = getWorksheet(storyId);
+    if (!source) return null;
+    var copy = clone(source);
+    copy.id = uniqueId(options.displayName || source.displayName, function (candidate) { return !!getGlobalCharacters()[candidate]; });
+    copy.displayName = options.displayName || source.displayName;
+    copy.scope = options.template ? 'template' : 'global';
+    copy.template = !!options.template;
+    copy.source = 'story_copy';
+    copy.copiedFromGlobalId = '';
+    copy.copiedFromName = source.displayName;
+    copy.copiedAt = new Date().toISOString();
+    copy.seriesName = options.seriesName || copy.seriesName || '';
+    copy.reuseNotes = options.reuseNotes || copy.reuseNotes || '';
+    return putGlobalCharacter(copy);
+  }
+
+  function duplicateAsVariant(idOrName, options) {
+    options = options || {};
+    var source = options.sourceScope === 'global' ? getGlobalCharacter(idOrName) : getWorksheet(idOrName);
+    if (!source && options.sourceScope !== 'global') source = getGlobalCharacter(idOrName);
+    if (!source) return null;
+    var targetScope = options.scope || source.scope || 'story';
+    var variant = clone(source);
+    var variantName = options.displayName || (source.displayName + ' Variant');
+    var existsFn = targetScope === 'story'
+      ? function (candidate) { return !!getWorksheets()[candidate]; }
+      : function (candidate) { return !!getGlobalCharacters()[candidate]; };
+    variant.id = uniqueId(variantName, existsFn);
+    variant.displayName = variantName;
+    variant.source = 'variant';
+    variant.scope = targetScope === 'template' ? 'template' : targetScope;
+    variant.template = targetScope === 'template';
+    variant.copiedFromGlobalId = source.id;
+    variant.copiedFromName = source.displayName;
+    variant.copiedAt = new Date().toISOString();
+    if (variant.scope === 'story') return putWorksheet(variant);
+    return putGlobalCharacter(variant);
   }
 
   function readinessScore(worksheet) {
@@ -419,6 +650,7 @@
     var locked = worksheet.lockedFields || [];
     return [
       'Character: ' + worksheet.displayName,
+      worksheet.scope ? 'Scope: ' + worksheet.scope + (worksheet.copiedFromName ? ' (copied from ' + worksheet.copiedFromName + ')' : '') : '',
       roles.length ? 'Roles: ' + roles.join(', ') : '',
       textValue(worksheet.voice && worksheet.voice.summary) ? 'Voice: ' + textValue(worksheet.voice.summary) : '',
       textValue(worksheet.visual && worksheet.visual.visualAnchor) ? 'Visual: ' + textValue(worksheet.visual.visualAnchor) : '',
@@ -466,12 +698,21 @@
     discoverCharacters: discoverCharacters,
     buildEvidence: buildEvidence,
     createWorksheet: createWorksheet,
+    createWizardWorksheet: createWizardWorksheet,
     refreshWorksheet: refreshWorksheet,
     getWorksheets: getWorksheets,
     getWorksheet: getWorksheet,
     putWorksheet: putWorksheet,
+    getGlobalCharacters: getGlobalCharacters,
+    getGlobalCharacter: getGlobalCharacter,
+    putGlobalCharacter: putGlobalCharacter,
+    deleteGlobalCharacter: deleteGlobalCharacter,
+    copyToStory: copyToStory,
+    copyStoryToGlobal: copyStoryToGlobal,
+    duplicateAsVariant: duplicateAsVariant,
     setField: setField,
     lockField: lockField,
+    updatePromptFields: updatePromptFields,
     updateGeneratedPrompts: updateGeneratedPrompts,
     generatePrompt: generatePrompt,
     generateNegativePrompt: generateNegativePrompt,

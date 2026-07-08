@@ -8660,6 +8660,12 @@ body.mode-fullscreen .ai-panel {
   gap: 12px;
 }
 
+.cs-rail-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .cs-rail-head h2,
 .cs-hero h1,
 .cs-side-card h3,
@@ -8685,6 +8691,31 @@ body.mode-fullscreen .ai-panel {
   padding: 8px;
   display: grid;
   gap: 6px;
+}
+
+.cs-filter-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-filter-tabs button {
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(255,255,255,0.035);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cs-filter-tabs button.active {
+  color: var(--text);
+  border-color: rgba(232,168,56,0.35);
+  background: rgba(232,168,56,0.13);
 }
 
 .cs-character-row {
@@ -8723,6 +8754,55 @@ body.mode-fullscreen .ai-panel {
   color: var(--text-muted);
   font-style: normal;
   font-size: 12px;
+}
+
+.cs-row-badges,
+.cs-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cs-row-badges {
+  margin-top: 6px;
+}
+
+.cs-badges {
+  margin-top: 8px;
+}
+
+.cs-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.055);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.cs-badge.story {
+  border-color: rgba(74,144,217,0.38);
+  color: #8fc1f4;
+}
+
+.cs-badge.global {
+  border-color: rgba(80,200,120,0.34);
+  color: #8de6aa;
+}
+
+.cs-badge.template {
+  border-color: rgba(232,168,56,0.4);
+  color: #f0c56f;
+}
+
+.cs-badge.copied {
+  border-color: rgba(215,130,255,0.35);
+  color: #d9a2ff;
 }
 
 .cs-avatar {
@@ -8782,6 +8862,7 @@ body.mode-fullscreen .ai-panel {
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  max-width: 420px;
 }
 
 .cs-tabs {
@@ -8955,6 +9036,104 @@ body.mode-fullscreen .ai-panel {
   color: var(--text-muted);
 }
 
+.cs-wizard {
+  position: fixed;
+  inset: 0;
+  z-index: 820;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(5,7,10,0.72);
+}
+
+.cs-wizard[hidden] {
+  display: none;
+}
+
+.cs-wizard-panel {
+  width: min(860px, 100%);
+  max-height: min(760px, calc(100vh - 48px));
+  overflow: auto;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg);
+}
+
+.cs-wizard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cs-wizard-head h2 {
+  margin: 2px 0 0;
+  font-size: 22px;
+}
+
+.cs-wizard-close {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(255,255,255,0.04);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cs-wizard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.cs-wizard-grid label {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.cs-wizard-grid textarea {
+  resize: vertical;
+}
+
+.cs-wizard-wide {
+  grid-column: 1 / -1;
+}
+
+.cs-wizard-review {
+  margin: 0 20px 18px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(255,255,255,0.035);
+  color: var(--text-secondary);
+}
+
+.cs-wizard-review strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.cs-wizard-review p {
+  margin: 4px 0 0;
+}
+
+.cs-wizard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--border);
+}
+
 .character-studio-link {
   margin-left: auto;
   flex-shrink: 0;
@@ -8989,5 +9168,13 @@ body.mode-fullscreen .ai-panel {
   .cs-hero {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .cs-wizard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cs-wizard {
+    padding: 12px;
   }
 }

@@ -1,5 +1,5 @@
 /* ============================================================
-   TellStory Character Studio — Living Worksheet Workspace
+   TellStory Character Studio - Living Worksheet Workspace
    Exposes: window.characterStudio
    ============================================================ */
 (function () {
@@ -7,11 +7,24 @@
 
   var data = null;
   var dom = {};
-  var activeId = null;
+  var activeRef = null;
   var activeTab = 'profile';
+  var activeFilter = 'story';
 
   function esc(value) {
     return window.TSCore && window.TSCore.escapeHtml ? window.TSCore.escapeHtml(value) : String(value || '');
+  }
+
+  function makeRef(scope, id) {
+    return (scope === 'story' ? 'story' : 'global') + ':' + id;
+  }
+
+  function parseRef(ref) {
+    var parts = String(ref || '').split(':');
+    return {
+      scope: parts[0] === 'global' ? 'global' : 'story',
+      id: parts.slice(1).join(':') || parts[0] || ''
+    };
   }
 
   function init() {
@@ -39,20 +52,35 @@
       '<section class="cs-shell">' +
         '<aside class="cs-rail">' +
           '<div class="cs-rail-head">' +
-            '<div><h2>Character Studio</h2><p>Living worksheets for cast, voice, visuals, and prompts.</p></div>' +
-            '<button class="btn btn-small btn-primary" id="cs-generate-all">Generate All</button>' +
+            '<div><h2>Character Studio</h2><p>Living worksheets for cast, voice, visuals, and reusable character templates.</p></div>' +
+            '<div class="cs-rail-actions">' +
+              '<button class="btn btn-small btn-primary" id="cs-new-character">New Character</button>' +
+              '<button class="btn btn-small" id="cs-global-library">Global Library</button>' +
+              '<button class="btn btn-small" id="cs-use-template">Use Template</button>' +
+              '<button class="btn btn-small" id="cs-generate-all">Generate All</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cs-filter-tabs" id="cs-filter-tabs">' +
+            '<button data-cs-filter="story">This Story</button>' +
+            '<button data-cs-filter="global">Global Library</button>' +
+            '<button data-cs-filter="templates">Templates</button>' +
+            '<button data-cs-filter="all">All</button>' +
           '</div>' +
           '<div id="cs-character-list" class="cs-character-list"></div>' +
         '</aside>' +
         '<main class="cs-main">' +
-          '<div id="cs-empty" class="cs-empty"><h2>No characters yet</h2><p>Add # CHARACTER: tags to scenes, then return here to create living worksheets.</p></div>' +
+          '<div id="cs-empty" class="cs-empty"><h2>No characters yet</h2><p>Create a character from scratch, import a reusable character, or add # CHARACTER: tags to scenes.</p></div>' +
           '<div id="cs-detail" class="cs-detail" hidden>' +
             '<div class="cs-hero">' +
-              '<div><p class="cs-kicker">Living Worksheet</p><h1 id="cs-title"></h1><p id="cs-subtitle"></p></div>' +
+              '<div><p class="cs-kicker">Living Worksheet</p><h1 id="cs-title"></h1><p id="cs-subtitle"></p><div id="cs-badges" class="cs-badges"></div></div>' +
               '<div class="cs-hero-actions">' +
                 '<button class="btn btn-small" id="cs-refresh">Refresh From Story</button>' +
                 '<button class="btn btn-small btn-primary" id="cs-prompts">Generate Prompts</button>' +
                 '<button class="btn btn-small" id="cs-ai-profile">AI Worksheet</button>' +
+                '<button class="btn btn-small" id="cs-copy-global">Copy To Global</button>' +
+                '<button class="btn btn-small" id="cs-import-story">Import To Story</button>' +
+                '<button class="btn btn-small" id="cs-variant">Duplicate Variant</button>' +
+                '<button class="btn btn-small btn-danger" id="cs-delete-global">Delete Global</button>' +
               '</div>' +
             '</div>' +
             '<div id="cs-tabs" class="cs-tabs">' +
@@ -82,17 +110,44 @@
             '<div id="cs-asset-checklist" class="cs-asset-checklist"></div>' +
           '</div>' +
         '</aside>' +
-      '</section>';
+      '</section>' +
+      '<div id="cs-wizard" class="cs-wizard" hidden>' +
+        '<div class="cs-wizard-panel" role="dialog" aria-modal="true" aria-labelledby="cs-wizard-title">' +
+          '<div class="cs-wizard-head"><div><p class="cs-kicker">Create Character</p><h2 id="cs-wizard-title">New living worksheet</h2></div><button type="button" class="cs-wizard-close" id="cs-wizard-close" aria-label="Close">x</button></div>' +
+          '<div class="cs-wizard-grid">' +
+            '<label><span>Scope</span><select class="form-input" id="cs-wiz-scope"><option value="story">Story Character</option><option value="global">Global Character</option><option value="template">Template</option></select></label>' +
+            '<label><span>Name</span><input class="form-input" id="cs-wiz-name" placeholder="Mara Vale"></label>' +
+            '<label><span>Purpose</span><select class="form-input" id="cs-wiz-purpose"><option value="protagonist">Protagonist</option><option value="antagonist">Antagonist</option><option value="love interest">Love Interest</option><option value="mentor">Mentor</option><option value="rival">Rival</option><option value="supporting ally">Supporting Ally</option><option value="mystery figure">Mystery Figure</option></select></label>' +
+            '<label><span>Depth</span><select class="form-input" id="cs-wiz-depth"><option value="full">Full</option><option value="quick">Quick</option><option value="visual-first">Visual First</option><option value="voice-first">Voice First</option><option value="gameplay-first">Gameplay First</option></select></label>' +
+            '<label><span>Genre</span><input class="form-input" id="cs-wiz-genre" placeholder="cozy mystery, dark fantasy, sci-fi romance"></label>' +
+            '<label><span>Series</span><input class="form-input" id="cs-wiz-series" placeholder="Optional reusable world or series"></label>' +
+            '<label class="cs-wizard-wide"><span>Core Spark</span><textarea class="form-input" rows="4" id="cs-wiz-spark" placeholder="The one thing that makes this character interesting on the page."></textarea></label>' +
+            '<label class="cs-wizard-wide"><span>Visual Direction</span><textarea class="form-input" rows="3" id="cs-wiz-visual" placeholder="Silhouette, wardrobe, face, palette, props, image model constraints."></textarea></label>' +
+            '<label><span>Must Include</span><input class="form-input" id="cs-wiz-must" placeholder="scar, brass keyring, green coat"></label>' +
+            '<label><span>Never Include</span><input class="form-input" id="cs-wiz-never" placeholder="modern techwear, glowing eyes"></label>' +
+            '<label class="cs-wizard-wide"><span>Reuse Notes</span><textarea class="form-input" rows="3" id="cs-wiz-reuse" placeholder="How this character can be reused, remixed, or adapted later."></textarea></label>' +
+          '</div>' +
+          '<div class="cs-wizard-review" id="cs-wizard-review"></div>' +
+          '<div class="cs-wizard-actions">' +
+            '<button class="btn btn-small" id="cs-wizard-ai">AI Brief</button>' +
+            '<button class="btn btn-small" id="cs-wizard-cancel">Cancel</button>' +
+            '<button class="btn btn-small btn-primary" id="cs-wizard-save">Save Character</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
     dom.list = document.getElementById('cs-character-list');
     dom.empty = document.getElementById('cs-empty');
     dom.detail = document.getElementById('cs-detail');
     dom.title = document.getElementById('cs-title');
     dom.subtitle = document.getElementById('cs-subtitle');
+    dom.badges = document.getElementById('cs-badges');
     dom.tabs = document.getElementById('cs-tabs');
     dom.body = document.getElementById('cs-tab-body');
     dom.score = document.getElementById('cs-score');
     dom.scoreCopy = document.getElementById('cs-score-copy');
     dom.assets = document.getElementById('cs-asset-checklist');
+    dom.filters = document.getElementById('cs-filter-tabs');
+    dom.wizard = document.getElementById('cs-wizard');
   }
 
   function bindEvents() {
@@ -100,7 +155,14 @@
       var target = e.target;
       var charBtn = target.closest && target.closest('[data-cs-character]');
       if (charBtn) {
-        activeId = charBtn.getAttribute('data-cs-character');
+        activeRef = charBtn.getAttribute('data-cs-character');
+        render();
+        return;
+      }
+      var filterBtn = target.closest && target.closest('[data-cs-filter]');
+      if (filterBtn) {
+        activeFilter = filterBtn.getAttribute('data-cs-filter');
+        activeRef = null;
         render();
         return;
       }
@@ -118,7 +180,6 @@
       var copyBtn = target.closest && target.closest('[data-cs-copy]');
       if (copyBtn) {
         copyPrompt(copyBtn.getAttribute('data-cs-copy'), copyBtn);
-        return;
       }
     });
 
@@ -129,12 +190,36 @@
     });
 
     document.getElementById('cs-generate-all').addEventListener('click', generateAll);
-    document.getElementById('cs-refresh').addEventListener('click', function () { if (activeId) { data.refreshWorksheet(activeId); render(); toast('Worksheet refreshed from story evidence.'); } });
-    document.getElementById('cs-prompts').addEventListener('click', function () { if (activeId) { data.updateGeneratedPrompts(activeId); activeTab = 'prompts'; render(); toast('Image prompts generated.'); } });
+    document.getElementById('cs-new-character').addEventListener('click', function () { openWizard('story'); });
+    document.getElementById('cs-global-library').addEventListener('click', function () {
+      activeFilter = 'global';
+      activeRef = null;
+      render();
+    });
+    document.getElementById('cs-use-template').addEventListener('click', function () {
+      activeFilter = 'templates';
+      activeRef = null;
+      render();
+      var hasTemplates = getCharactersWithWorksheets().some(function (row) { return row.scope === 'template'; });
+      if (!hasTemplates) openWizard('template');
+    });
+    document.getElementById('cs-refresh').addEventListener('click', refreshActiveFromStory);
+    document.getElementById('cs-prompts').addEventListener('click', generateActivePrompts);
     document.getElementById('cs-ai-profile').addEventListener('click', function () { triggerAi('character_generate_worksheet'); });
     document.getElementById('cs-ai-voice').addEventListener('click', function () { triggerAi('character_voice'); });
     document.getElementById('cs-ai-visual').addEventListener('click', function () { triggerAi('character_visual_prompt'); });
     document.getElementById('cs-ai-consistency').addEventListener('click', function () { triggerAi('character_consistency'); });
+    document.getElementById('cs-copy-global').addEventListener('click', function () { copyActiveToGlobal(false); });
+    document.getElementById('cs-import-story').addEventListener('click', importActiveToStory);
+    document.getElementById('cs-variant').addEventListener('click', duplicateActiveVariant);
+    document.getElementById('cs-delete-global').addEventListener('click', deleteActiveGlobal);
+
+    document.getElementById('cs-wizard-close').addEventListener('click', closeWizard);
+    document.getElementById('cs-wizard-cancel').addEventListener('click', closeWizard);
+    document.getElementById('cs-wizard-save').addEventListener('click', saveWizard);
+    document.getElementById('cs-wizard-ai').addEventListener('click', function () { triggerAi('character_wizard_brief'); });
+    dom.wizard.addEventListener('input', renderWizardPreview);
+    dom.wizard.addEventListener('change', renderWizardPreview);
   }
 
   function refresh() {
@@ -145,64 +230,133 @@
   function getCharactersWithWorksheets() {
     var discovered = data.discoverCharacters();
     var worksheets = data.getWorksheets();
+    var globalRaw = data.getGlobalCharacters ? data.getGlobalCharacters() : [];
+    var globalChars = Array.isArray(globalRaw) ? globalRaw : Object.keys(globalRaw).map(function (id) { return globalRaw[id]; });
     var map = {};
-    discovered.forEach(function (ch) { map[ch.id] = ch; });
+    discovered.forEach(function (ch) {
+      map[ch.id] = {
+        ref: makeRef('story', ch.id),
+        id: ch.id,
+        scope: 'story',
+        displayName: ch.displayName,
+        taggedKnots: ch.taggedKnots,
+        mentionedKnots: ch.mentionedKnots,
+        knots: ch.knots,
+        sceneCount: ch.sceneCount || 0,
+        worksheet: worksheets[ch.id] || null
+      };
+    });
     Object.keys(worksheets).forEach(function (id) {
       if (!map[id]) {
         map[id] = {
+          ref: makeRef('story', id),
           id: id,
+          scope: 'story',
           displayName: worksheets[id].displayName || id,
           taggedKnots: [],
           mentionedKnots: [],
           knots: [],
-          sceneCount: 0
+          sceneCount: 0,
+          worksheet: worksheets[id]
         };
       }
     });
-    return Object.keys(map).map(function (id) { return map[id]; }).sort(function (a, b) { return a.displayName.localeCompare(b.displayName); });
+    var storyRows = Object.keys(map).map(function (id) { return map[id]; });
+    var globalRows = globalChars.map(function (ws) {
+      return {
+        ref: makeRef('global', ws.id),
+        id: ws.id,
+        scope: ws.template || ws.scope === 'template' ? 'template' : 'global',
+        displayName: ws.displayName || ws.id,
+        sceneCount: 0,
+        worksheet: ws
+      };
+    });
+    return storyRows.concat(globalRows).filter(function (row) {
+      if (activeFilter === 'all') return true;
+      if (activeFilter === 'story') return row.scope === 'story';
+      if (activeFilter === 'global') return row.scope === 'global';
+      if (activeFilter === 'templates') return row.scope === 'template';
+      return true;
+    }).sort(function (a, b) {
+      return a.displayName.localeCompare(b.displayName);
+    });
+  }
+
+  function getActiveWorksheet() {
+    if (!activeRef) return null;
+    var ref = parseRef(activeRef);
+    if (ref.scope === 'global') return data.getGlobalCharacter ? data.getGlobalCharacter(ref.id) : null;
+    return data.getWorksheet(ref.id);
+  }
+
+  function saveActiveWorksheet(ws) {
+    if (!ws || !activeRef) return null;
+    var ref = parseRef(activeRef);
+    if (ref.scope === 'global' && data.putGlobalCharacter) return data.putGlobalCharacter(ws);
+    return data.putWorksheet(ws);
   }
 
   function render() {
     var chars = getCharactersWithWorksheets();
-    if (!activeId && chars.length) activeId = chars[0].id;
+    if (!activeRef && chars.length) activeRef = chars[0].ref;
+    if (activeRef && !chars.some(function (ch) { return ch.ref === activeRef; })) activeRef = chars[0] ? chars[0].ref : null;
+    renderFilters();
     renderList(chars);
     renderDetail();
   }
 
+  function renderFilters() {
+    var buttons = dom.filters.querySelectorAll('button');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].classList.toggle('active', buttons[i].getAttribute('data-cs-filter') === activeFilter);
+    }
+  }
+
+  function badge(label, tone) {
+    return '<span class="cs-badge ' + esc(tone || '') + '">' + esc(label) + '</span>';
+  }
+
   function renderList(chars) {
     if (!chars.length) {
-      dom.list.innerHTML = '<div class="cs-list-empty">No tagged characters found.</div>';
+      dom.list.innerHTML = '<div class="cs-list-empty">No characters in this view.</div>';
       dom.empty.hidden = false;
       dom.detail.hidden = true;
+      renderSideEmpty();
       return;
     }
-    var worksheets = data.getWorksheets();
     dom.list.innerHTML = chars.map(function (ch) {
-      var ws = worksheets[ch.id];
+      var ws = ch.worksheet;
       var score = ws ? data.readinessScore(ws) : 0;
       var status = ws ? score + '% ready' : 'No worksheet';
-      return '<button class="cs-character-row' + (ch.id === activeId ? ' active' : '') + '" data-cs-character="' + esc(ch.id) + '">' +
+      var badges = badge(ch.scope === 'template' ? 'Template' : ch.scope === 'global' ? 'Global' : 'Story', ch.scope);
+      if (ws && ws.copiedFromGlobalId) badges += badge('Copied', 'copied');
+      return '<button class="cs-character-row' + (ch.ref === activeRef ? ' active' : '') + '" data-cs-character="' + esc(ch.ref) + '">' +
         '<span class="cs-avatar">' + esc((ch.displayName || '?').charAt(0).toUpperCase()) + '</span>' +
-        '<span><strong>' + esc(ch.displayName) + '</strong><em>' + esc(status) + ' / ' + (ch.sceneCount || 0) + ' scenes</em></span>' +
+        '<span><strong>' + esc(ch.displayName) + '</strong><em>' + esc(status) + ' / ' + (ch.sceneCount || 0) + ' scenes</em><span class="cs-row-badges">' + badges + '</span></span>' +
       '</button>';
     }).join('');
   }
 
   function renderDetail() {
-    var ws = activeId ? data.getWorksheet(activeId) : null;
-    var discovered = data.discoverCharacters().filter(function (c) { return c.id === activeId; })[0];
-    if (!activeId) {
+    var ref = parseRef(activeRef);
+    var ws = getActiveWorksheet();
+    var discovered = data.discoverCharacters().filter(function (c) { return c.id === ref.id; })[0];
+    if (!activeRef) {
       dom.empty.hidden = false;
       dom.detail.hidden = true;
+      renderSideEmpty();
       return;
     }
-    if (!ws && discovered) ws = data.putWorksheet(data.createWorksheet(discovered.displayName));
+    if (!ws && ref.scope === 'story' && discovered) ws = data.putWorksheet(data.createWorksheet(discovered.displayName));
     if (!ws) return;
 
     dom.empty.hidden = true;
     dom.detail.hidden = false;
     dom.title.textContent = ws.displayName;
-    dom.subtitle.textContent = 'Canon, voice, visuals, secrets, prompts, and evidence in one editable worksheet.';
+    dom.subtitle.textContent = subtitleFor(ws, ref);
+    dom.badges.innerHTML = renderBadges(ws, ref);
+    updateActionVisibility(ref, ws);
 
     var score = data.readinessScore(ws);
     dom.score.textContent = score + '%';
@@ -219,6 +373,38 @@
     if (activeTab === 'visual') dom.body.innerHTML = renderVisual(ws);
     if (activeTab === 'prompts') dom.body.innerHTML = renderPrompts(ws);
     if (activeTab === 'evidence') dom.body.innerHTML = renderEvidence(ws);
+  }
+
+  function subtitleFor(ws, ref) {
+    if (ref.scope === 'global') {
+      if (ws.template || ws.scope === 'template') return 'Reusable archetype for starting new cast members and variants.';
+      return 'Reusable library character. Importing creates an independent story copy.';
+    }
+    if (ws.copiedFromName) return 'Story copy imported from ' + ws.copiedFromName + '. Edits here do not change the original.';
+    return 'Canon, voice, visuals, secrets, prompts, and evidence in one editable worksheet.';
+  }
+
+  function renderBadges(ws, ref) {
+    var out = '';
+    if (ref.scope === 'story') out += badge('Story', 'story');
+    else out += badge(ws.template || ws.scope === 'template' ? 'Template' : 'Global', ws.template || ws.scope === 'template' ? 'template' : 'global');
+    if (ws.source) out += badge(ws.source.replace(/_/g, ' '), 'source');
+    if (ws.copiedFromGlobalId) out += badge('Copied', 'copied');
+    return out;
+  }
+
+  function updateActionVisibility(ref, ws) {
+    document.getElementById('cs-refresh').hidden = ref.scope !== 'story';
+    document.getElementById('cs-copy-global').hidden = ref.scope !== 'story';
+    document.getElementById('cs-import-story').hidden = ref.scope !== 'global';
+    document.getElementById('cs-delete-global').hidden = ref.scope !== 'global';
+    document.getElementById('cs-ai-profile').textContent = ref.scope === 'global' && (ws.template || ws.scope === 'template') ? 'AI Template' : 'AI Worksheet';
+  }
+
+  function renderSideEmpty() {
+    dom.score.textContent = '0%';
+    dom.scoreCopy.textContent = 'Create or select a character to start.';
+    dom.assets.innerHTML = '<p class="cs-muted">No asset needs listed.</p>';
   }
 
   function renderAssetChecklist(ws) {
@@ -271,6 +457,8 @@
       textArea('Fears', 'personality.fears', ws.personality.fears, 'What pressure exposes them.') +
       listInput('Secrets', 'personality.secrets', ws.personality.secrets, 'spoiler-protected facts') +
       listInput('Continuity Rules', 'continuityRules', ws.continuityRules, 'never uses contractions, carries keyring') +
+      textInput('Series Name', 'seriesName', { value: ws.seriesName || '', source: 'manual', confidence: 'medium', status: 'draft' }, 'Optional reusable world or series') +
+      textArea('Reuse Notes', 'reuseNotes', { value: ws.reuseNotes || '', source: 'manual', confidence: 'medium', status: 'draft' }, 'How to reuse or adapt this character later.') +
     '</div>';
   }
 
@@ -317,7 +505,9 @@
   function renderEvidence(ws) {
     var ev = ws.evidence || {};
     var samples = ev.dialogueSamples || [];
+    var provenance = ws.copiedFromName ? '<div class="cs-evidence-card"><h3>Provenance</h3><p>Copied from ' + esc(ws.copiedFromName) + (ws.copiedAt ? ' on ' + esc(ws.copiedAt) : '') + '.</p></div>' : '';
     return '<div class="cs-evidence">' +
+      provenance +
       '<div class="cs-evidence-card"><h3>Appearances</h3><p>Tagged scenes: ' + esc((ev.taggedKnots || []).join(', ') || 'none') + '</p><p>Mentions: ' + esc((ev.mentionedKnots || []).join(', ') || 'none') + '</p></div>' +
       '<div class="cs-evidence-card"><h3>Dialogue Samples</h3>' + (samples.length ? samples.map(function (s) { return '<blockquote>' + esc(s) + '</blockquote>'; }).join('') : '<p class="cs-muted">No dialogue samples found yet.</p>') + '</div>' +
       '<div class="cs-evidence-card"><h3>Source Notes</h3>' + ((ev.sourceLines || []).length ? '<pre>' + esc((ev.sourceLines || []).join('\n')) + '</pre>' : '<p class="cs-muted">No source notes yet.</p>') + '</div>' +
@@ -325,23 +515,28 @@
   }
 
   function saveField(path, rawValue, isList) {
-    var ws = data.getWorksheet(activeId);
+    var ws = getActiveWorksheet();
     if (!ws) return;
     var value = isList ? rawValue.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : rawValue;
-    if (data.setField(ws, path, value, 'manual')) data.putWorksheet(ws);
+    if (path === 'seriesName' || path === 'reuseNotes') {
+      ws[path] = rawValue;
+      saveActiveWorksheet(ws);
+      return;
+    }
+    if (data.setField(ws, path, value, 'manual')) saveActiveWorksheet(ws);
   }
 
   function toggleLock(path) {
-    var ws = data.getWorksheet(activeId);
+    var ws = getActiveWorksheet();
     if (!ws) return;
     var target = path.split('.').reduce(function (cur, key) { return cur && cur[key]; }, ws);
     data.lockField(ws, path, !(target && target.locked));
-    data.putWorksheet(ws);
+    saveActiveWorksheet(ws);
     renderDetail();
   }
 
   function copyPrompt(path, btn) {
-    var ws = data.getWorksheet(activeId);
+    var ws = getActiveWorksheet();
     var target = path.split('.').reduce(function (cur, key) { return cur && cur[key]; }, ws);
     var text = data.textValue(target);
     if (!text) return;
@@ -356,19 +551,162 @@
     for (var i = 0; i < chars.length; i++) {
       if (!data.getWorksheet(chars[i].id)) data.putWorksheet(data.createWorksheet(chars[i].displayName));
     }
-    if (!activeId && chars[0]) activeId = chars[0].id;
+    if (!activeRef && chars[0]) activeRef = makeRef('story', chars[0].id);
+    activeFilter = 'story';
     render();
     toast('Generated worksheets for discovered characters.');
   }
 
+  function refreshActiveFromStory() {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'story' || !ref.id) return;
+    data.refreshWorksheet(ref.id);
+    render();
+    toast('Worksheet refreshed from story evidence.');
+  }
+
+  function generateActivePrompts() {
+    var ref = parseRef(activeRef);
+    var ws = getActiveWorksheet();
+    if (!ws) return;
+    if (ref.scope === 'story') ws = data.updateGeneratedPrompts(ref.id);
+    else {
+      data.updatePromptFields(ws);
+      ws = data.putGlobalCharacter(ws);
+    }
+    activeTab = 'prompts';
+    render();
+    toast('Image prompts generated.');
+  }
+
+  function openWizard(scope) {
+    dom.wizard.hidden = false;
+    document.getElementById('cs-wiz-scope').value = scope || 'story';
+    document.getElementById('cs-wiz-name').value = '';
+    document.getElementById('cs-wiz-purpose').value = 'protagonist';
+    document.getElementById('cs-wiz-depth').value = 'full';
+    document.getElementById('cs-wiz-genre').value = '';
+    document.getElementById('cs-wiz-series').value = '';
+    document.getElementById('cs-wiz-spark').value = '';
+    document.getElementById('cs-wiz-visual').value = '';
+    document.getElementById('cs-wiz-must').value = '';
+    document.getElementById('cs-wiz-never').value = '';
+    document.getElementById('cs-wiz-reuse').value = '';
+    renderWizardPreview();
+    document.getElementById('cs-wiz-name').focus();
+  }
+
+  function closeWizard() {
+    dom.wizard.hidden = true;
+  }
+
+  function wizardInput() {
+    return {
+      scope: document.getElementById('cs-wiz-scope').value,
+      displayName: document.getElementById('cs-wiz-name').value,
+      purpose: document.getElementById('cs-wiz-purpose').value,
+      depth: document.getElementById('cs-wiz-depth').value,
+      genre: document.getElementById('cs-wiz-genre').value,
+      seriesName: document.getElementById('cs-wiz-series').value,
+      spark: document.getElementById('cs-wiz-spark').value,
+      visual: document.getElementById('cs-wiz-visual').value,
+      mustInclude: document.getElementById('cs-wiz-must').value,
+      neverInclude: document.getElementById('cs-wiz-never').value,
+      reuseNotes: document.getElementById('cs-wiz-reuse').value,
+      template: document.getElementById('cs-wiz-scope').value === 'template'
+    };
+  }
+
+  function renderWizardPreview() {
+    var input = wizardInput();
+    var scopeLabel = input.scope === 'template' ? 'Template' : input.scope === 'global' ? 'Global Library' : 'This Story';
+    document.getElementById('cs-wizard-review').innerHTML =
+      '<strong>' + esc(input.displayName || 'Unnamed character') + '</strong>' +
+      '<p>' + esc(scopeLabel) + ' / ' + esc(input.purpose || 'role') + ' / ' + esc(input.depth || 'full') + '</p>' +
+      '<p>' + esc(input.spark || 'Add a spark to shape the worksheet draft.') + '</p>';
+  }
+
+  function saveWizard() {
+    var input = wizardInput();
+    if (!input.displayName.trim()) {
+      toast('Give the character a name first.');
+      return;
+    }
+    var ws = data.createWizardWorksheet(input);
+    if (input.scope === 'story') {
+      ws = data.putWorksheet(ws);
+      activeFilter = 'story';
+      activeRef = makeRef('story', ws.id);
+    } else {
+      ws = data.putGlobalCharacter(ws);
+      activeFilter = input.scope === 'template' ? 'templates' : 'global';
+      activeRef = makeRef('global', ws.id);
+    }
+    closeWizard();
+    activeTab = 'profile';
+    render();
+    toast('Character worksheet created.');
+  }
+
+  function copyActiveToGlobal(asTemplate) {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'story') return;
+    var ws = data.copyStoryToGlobal(ref.id, { template: !!asTemplate });
+    if (!ws) return;
+    activeFilter = ws.template ? 'templates' : 'global';
+    activeRef = makeRef('global', ws.id);
+    render();
+    toast('Copied to the global character library.');
+  }
+
+  function importActiveToStory() {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'global') return;
+    var ws = data.copyToStory(ref.id, {});
+    if (!ws) return;
+    activeFilter = 'story';
+    activeRef = makeRef('story', ws.id);
+    activeTab = 'profile';
+    render();
+    toast('Imported as an independent story copy.');
+  }
+
+  function duplicateActiveVariant() {
+    var ref = parseRef(activeRef);
+    var source = getActiveWorksheet();
+    if (!source) return;
+    var targetScope = ref.scope === 'story' ? 'story' : (source.template || source.scope === 'template' ? 'template' : 'global');
+    var ws = data.duplicateAsVariant(ref.id, { sourceScope: ref.scope, scope: targetScope, displayName: source.displayName + ' Variant' });
+    if (!ws) return;
+    activeFilter = targetScope === 'story' ? 'story' : targetScope === 'template' ? 'templates' : 'global';
+    activeRef = makeRef(targetScope === 'story' ? 'story' : 'global', ws.id);
+    activeTab = 'profile';
+    render();
+    toast('Variant created.');
+  }
+
+  function deleteActiveGlobal() {
+    var ref = parseRef(activeRef);
+    var ws = getActiveWorksheet();
+    if (ref.scope !== 'global' || !ws) return;
+    if (!window.confirm('Delete "' + ws.displayName + '" from the global library? Story copies will remain.')) return;
+    data.deleteGlobalCharacter(ref.id);
+    activeRef = null;
+    render();
+    toast('Global character deleted.');
+  }
+
   function triggerAi(actionId) {
-    if (!activeId || !window.aiPanel || !window.aiPanel.triggerAction) {
+    if (!window.aiPanel || !window.aiPanel.triggerAction) {
       toast('Open the AI panel settings before using AI actions.');
       return;
     }
-    var ws = data.getWorksheet(activeId);
-    window.characterStudioActiveId = activeId;
-    if (ws && window.editor && window.editor.state && ws.evidence && ws.evidence.knots && ws.evidence.knots[0]) {
+    var ref = parseRef(activeRef);
+    var ws = getActiveWorksheet();
+    window.characterStudioActiveId = ws ? ws.id : '';
+    window.characterStudioActiveScope = ref.scope;
+    window.characterStudioActiveGlobalId = ref.scope === 'global' ? ref.id : '';
+    if (ws && ref.scope === 'story' && window.editor && window.editor.state && ws.evidence && ws.evidence.knots && ws.evidence.knots[0]) {
       window.aiPanel.triggerAction(actionId, ws.evidence.knots[0]);
     } else {
       window.aiPanel.triggerAction(actionId);
@@ -376,7 +714,8 @@
   }
 
   function openCharacter(idOrName) {
-    activeId = data.slugify(idOrName);
+    activeFilter = 'story';
+    activeRef = makeRef('story', data.slugify(idOrName));
     if (window.workspace) window.workspace.switchTo('characters');
     render();
   }
