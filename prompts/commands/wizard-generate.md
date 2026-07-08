@@ -5,7 +5,9 @@ Outline:
 
 Here is an example of CORRECT Ink syntax. Study the formatting carefully:
 
-=== tavern ===
+-> start
+
+=== start ===
 # TYPE: decision
 
 The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.
@@ -39,5 +41,6 @@ CRITICAL FORMATTING RULES — violating ANY of these will break the story:
 11. NEVER leave a scene without either choices or a divert at the end.
 12. Do NOT embed -> knot_name inside prose. Diverts go on their own line.
 13. Declare tracking variables at the very top with VAR name = value.
+14. Full stories MUST include -> start before the first === header, after any VAR declarations.
 
 Output ONLY the raw Ink source code. No markdown fences, no explanations, no commentary.

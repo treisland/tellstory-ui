@@ -81,7 +81,7 @@
     '',
     '### Entry Point',
     'Every story MUST have a knot named "start" as its entry point.',
-    'The file must begin with -> start before the first === header.',
+    'After any VAR declarations, the file must include -> start before the first === header.',
     'The start knot should use # TYPE: intro.',
     '',
     '# TYPE: plot | decision | character | hub | ending | gate | exploration | combat | intro | subplot | flashback | utility | transition | merge | chapter',
@@ -148,7 +148,7 @@
     '8. Every choice must have a valid divert target that exists.',
     '9. Never put content after a -> divert on the same line.',
     '10. Wrap all Ink output in ```ink code blocks.',
-    '11. The first knot MUST be named "start". The file must begin with -> start.'
+    '11. The first knot MUST be named "start". After any VAR declarations, include -> start before the first === header.'
   ].join('\n');
 
   // ── Tone Presets ───────────────────────────────────────────
@@ -311,7 +311,7 @@
       buildPrompt: function (ctx) {
         var ext = tryExternalPrompt('generate_story', ctx);
         if (ext) return ext;
-        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. The file must begin with -> start. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
+        return 'Generate a complete interactive fiction story in Ink format based on a premise I will describe. The first knot MUST be named "start" with # TYPE: intro. After any VAR declarations, include -> start before the first === header. Include multiple knots with choices, at least 2 endings, and proper Ink syntax with TYPE tags.';
       },
       suggestWhen: function (state) {
         return state.knotCount === 0 ? 1.0 : 0.1;
@@ -1185,7 +1185,9 @@
           '',
           'Here is an example of CORRECT Ink syntax. Study the formatting carefully:',
           '',
-          '=== tavern ===',
+          '-> start',
+          '',
+          '=== start ===',
           '# TYPE: decision',
           '',
           'The tavern is dimly lit. A bard plays in the corner while a hooded figure watches from the shadows.',
@@ -1219,6 +1221,7 @@
           '11. NEVER leave a scene without either choices or a divert at the end.',
           '12. Do NOT embed -> knot_name inside prose. Diverts go on their own line.',
           '13. Declare tracking variables at the very top with VAR name = value.',
+          '14. Full stories MUST include -> start before the first === header, after any VAR declarations.',
           '',
           'Output ONLY the raw Ink source code. No markdown fences, no explanations, no commentary.'
         ];
