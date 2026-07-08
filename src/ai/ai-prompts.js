@@ -741,6 +741,96 @@
       }
     },
 
+    character_generate_worksheet: {
+      label: 'Character Worksheet',
+      icon: '\uD83D\uDCDD',
+      slug: '/character-worksheet',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.35,
+      buildPrompt: function (ctx) {
+        return 'Act as a casting director and story editor. Build or improve a living character worksheet for the active TellStory character.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || 'No saved worksheet exists yet.') + '\n\n' +
+          'Story evidence:\n' + getProductionContext(ctx) + '\n\n' +
+          'Return concise sections: Identity, Roles, Wants/Fears, Voice Rules, Visual Identity, Secrets/Reveals, Continuity Rules, Asset Needs, and Image Prompt Anchors. Separate confirmed story evidence from suggested additions. Do not output Ink.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 1 ? 0.18 : 0;
+      }
+    },
+
+    character_voice: {
+      label: 'Character Voice',
+      icon: '\uD83D\uDDE3',
+      slug: '/character-voice',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.3,
+      buildPrompt: function (ctx) {
+        return 'Extract practical voice rules for the active character. Use worksheet context and story evidence.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || '') + '\n\n' +
+          'Return: Voice Summary, Speech Patterns, Words/Phrases They Use, Things They Avoid Saying, 5 Sample Lines, 3 Anti-Examples, and Continuity Notes. Do not rewrite the whole story.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 1 ? 0.12 : 0;
+      }
+    },
+
+    character_visual_prompt: {
+      label: 'Character Visual Prompt',
+      icon: '\uD83C\uDFA8',
+      slug: '/character-visual',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.35,
+      buildPrompt: function (ctx) {
+        return 'Create production-ready external image generation prompts for the active character.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || '') + '\n\n' +
+          'Return these exact sections: Canonical Identity Prompt, Visual Novel Portrait Prompt, Full-Body Sprite Prompt, Expression Sheet Prompt, Negative Prompt, and Locked Visual Details. Keep identity separate from art style where possible.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 1 ? 0.12 : 0;
+      }
+    },
+
+    character_consistency: {
+      label: 'Character Consistency',
+      icon: '\uD83E\uDDED',
+      slug: '/character-consistency',
+      category: 'production',
+      mode: 'action',
+      requiresKnot: false,
+      requiresStory: true,
+      outputMode: 'text',
+      pipelineKind: 'production',
+      maxRetries: 0,
+      temperature: 0.25,
+      buildPrompt: function (ctx) {
+        return 'Review the active character for worksheet/story consistency.\n\n' +
+          (ctx.activeCharacterWorksheet || ctx.characterWorksheetContext || '') + '\n\n' +
+          getProductionContext(ctx) + '\n\n' +
+          'Return: Confirmed Strengths, Contradictions, Missing Canon, Spoiler/Reveals Risks, Role Gaps, Asset/Prompt Gaps, and Suggested Worksheet Updates. Do not silently change canon.';
+      },
+      suggestWhen: function (state) {
+        return state.knotCount >= 3 ? 0.12 : 0;
+      }
+    },
+
     choice_review: {
       label: 'Choice Review',
       icon: '\uD83D\uDD00',

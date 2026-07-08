@@ -16,6 +16,7 @@
     editor: 'Graph',
     writer: 'Writer',
     designer: 'Designer',
+    characters: 'Characters',
     assets: 'Assets',
     preview: 'Play'
   };

@@ -20,6 +20,7 @@
       storyId: 'story_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8),
       defaultTemplate: 'visual-novel',
       assets: {},
+      characterWorksheets: { version: 1, characters: {} },
       scenes: {}
     };
   }

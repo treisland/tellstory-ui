@@ -174,6 +174,7 @@ function renderCharacters() {
       var relVal = typeof char.relationship === 'object' ? char.relationship.initial : char.relationship;
       html += '<span class="character-relationship">rel: ' + relVal + '</span>';
     }
+    html += '<button class="btn btn-small character-studio-link" data-character-studio="' + escapeHtml(char.name) + '">Studio</button>';
     html += '</div>';
 
     if (char.knots.length > 0) {
@@ -199,6 +200,15 @@ function renderCharacters() {
     el.addEventListener('click', function () {
       var knotName = el.getAttribute('data-knot');
       if (knotName) window.editor.selectKnot(knotName);
+    });
+  });
+  dom.charactersList.querySelectorAll('.character-studio-link[data-character-studio]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var charName = el.getAttribute('data-character-studio');
+      if (charName && window.characterStudio && window.characterStudio.openCharacter) {
+        window.characterStudio.openCharacter(charName);
+      }
     });
   });
 }
