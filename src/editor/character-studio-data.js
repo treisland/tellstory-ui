@@ -91,6 +91,16 @@
     return worksheet;
   }
 
+  function deleteWorksheet(idOrName) {
+    var id = slugify(idOrName);
+    var store = ensureStore();
+    if (!store.characters[id]) return false;
+    delete store.characters[id];
+    saveStore();
+    if (window.TSCore) window.TSCore.emit('character:worksheet-updated', { id: id, removed: true });
+    return true;
+  }
+
   function getGlobalStore() {
     try {
       var raw = localStorage.getItem(GLOBAL_LIBRARY_KEY);
@@ -554,6 +564,108 @@
     return putWorksheet(worksheet);
   }
 
+  function ensureStoryWorksheets(opts) {
+    opts = opts || {};
+    var chars = discoverCharacters();
+    var out = [];
+    for (var i = 0; i < chars.length; i++) {
+      var ws = getWorksheet(chars[i].id);
+      if (ws && opts.refresh !== false) ws = refreshWorksheet(chars[i].id);
+      if (!ws) ws = putWorksheet(createWorksheet(chars[i].displayName));
+      out.push(ws);
+    }
+    return out;
+  }
+
+  function canMergeField(target) {
+    if (!target) return false;
+    if (target.locked) return false;
+    var current = target.value;
+    var hasValue = Array.isArray(current) ? current.filter(Boolean).length > 0 : !!String(current || '').trim();
+    if (!hasValue) return true;
+    if (target.source === 'ai_suggestion') return true;
+    if (target.confidence === 'low' && target.status === 'draft') return true;
+    return !(target.source === 'manual' && target.confidence === 'high');
+  }
+
+  function mergeFieldValue(target, rawValue, confidence) {
+    if (!target || rawValue === undefined || rawValue === null || !canMergeField(target)) return false;
+    var value = rawValue && rawValue.value !== undefined ? rawValue.value : rawValue;
+    if (Array.isArray(target.value)) {
+      if (typeof value === 'string') value = value.split(',').map(function (part) { return part.trim(); }).filter(Boolean);
+      if (!Array.isArray(value) || !value.length) return false;
+      target.value = value;
+    } else {
+      if (Array.isArray(value)) value = value.join(', ');
+      value = String(value || '').trim();
+      if (!value) return false;
+      target.value = value;
+    }
+    target.source = 'ai_suggestion';
+    target.confidence = confidence || (rawValue && rawValue.confidence) || 'medium';
+    target.status = 'draft';
+    return true;
+  }
+
+  function mergeSectionFields(section, suggestion, confidence, changed) {
+    if (!section || !suggestion) return changed;
+    var keys = Object.keys(suggestion);
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (section[key] && section[key].value !== undefined) {
+        if (mergeFieldValue(section[key], suggestion[key], confidence)) changed.count++;
+      } else if (section[key] && typeof section[key] === 'object' && suggestion[key] && typeof suggestion[key] === 'object') {
+        mergeSectionFields(section[key], suggestion[key], confidence, changed);
+      }
+    }
+    return changed;
+  }
+
+  function mergeList(target, values) {
+    if (!target || !values) return false;
+    if (typeof values === 'string') values = values.split(',').map(function (part) { return part.trim(); }).filter(Boolean);
+    if (!Array.isArray(values) || !values.length) return false;
+    var changed = false;
+    for (var i = 0; i < values.length; i++) {
+      if (target.indexOf(values[i]) === -1) { target.push(values[i]); changed = true; }
+    }
+    return changed;
+  }
+
+  function mergeWorksheetSuggestion(idOrName, suggestion, opts) {
+    opts = opts || {};
+    suggestion = suggestion || {};
+    var worksheet = getWorksheet(idOrName) || createWorksheet(suggestion.displayName || suggestion.name || idOrName);
+    var changed = { count: 0 };
+    var confidence = opts.confidence || suggestion.confidence || 'medium';
+
+    if (mergeFieldValue(worksheet.pronouns, suggestion.pronouns, confidence)) changed.count++;
+    mergeSectionFields(worksheet.roles, suggestion.roles, confidence, changed);
+    mergeSectionFields(worksheet.identity, suggestion.identity, confidence, changed);
+    mergeSectionFields(worksheet.personality, suggestion.personality, confidence, changed);
+    mergeSectionFields(worksheet.voice, suggestion.voice, confidence, changed);
+    mergeSectionFields(worksheet.visual, suggestion.visual, confidence, changed);
+    mergeSectionFields(worksheet.prompts, suggestion.prompts, confidence, changed);
+    if (mergeFieldValue(worksheet.continuityRules, suggestion.continuityRules || suggestion.continuity, confidence)) changed.count++;
+
+    if (suggestion.assets && suggestion.assets.neededAssets) {
+      if (!worksheet.assets) worksheet.assets = { linkedAssetIds: [], neededAssets: [] };
+      if (!worksheet.assets.neededAssets) worksheet.assets.neededAssets = [];
+      if (mergeList(worksheet.assets.neededAssets, suggestion.assets.neededAssets)) changed.count++;
+    }
+    if (suggestion.evidenceNotes) {
+      worksheet.evidence = worksheet.evidence || buildEvidence(worksheet.id);
+      worksheet.evidence.sourceLines = worksheet.evidence.sourceLines || [];
+      var note = 'AI worksheet suggestion: ' + suggestion.evidenceNotes;
+      if (worksheet.evidence.sourceLines.indexOf(note) === -1) worksheet.evidence.sourceLines.push(note);
+    }
+    updatePromptFields(worksheet);
+    worksheet.source = worksheet.source || 'story';
+    worksheet.updatedAt = new Date().toISOString();
+    worksheet = putWorksheet(worksheet);
+    return { worksheet: worksheet, changed: changed.count };
+  }
+
   function copyToStory(globalId, options) {
     options = options || {};
     var source = getGlobalCharacter(globalId);
@@ -703,6 +815,9 @@
     getWorksheets: getWorksheets,
     getWorksheet: getWorksheet,
     putWorksheet: putWorksheet,
+    deleteWorksheet: deleteWorksheet,
+    ensureStoryWorksheets: ensureStoryWorksheets,
+    mergeWorksheetSuggestion: mergeWorksheetSuggestion,
     getGlobalCharacters: getGlobalCharacters,
     getGlobalCharacter: getGlobalCharacter,
     putGlobalCharacter: putGlobalCharacter,

@@ -608,14 +608,26 @@
   }
 
   function sendChat(storyName, userMessage, settings, lore, callbacks) {
-    addMessage(storyName, 'user', userMessage);
+    callbacks = callbacks || {};
+    var requestKind = callbacks.requestKind || 'command';
+    var chatClass = callbacks.chatClass || (window.aiChatRouter && window.aiChatRouter.classify ? window.aiChatRouter.classify(userMessage) : 'general_chat');
+    var systemPrompt;
+    var messages;
 
-    var systemPrompt = window.aiPrompts.buildSystemPrompt(settings);
-    var messages = window.aiContext.buildContextMessages(storyName, userMessage, lore, settings);
+    if (requestKind === 'plain_chat' && window.aiChatRouter) {
+      systemPrompt = window.aiChatRouter.buildSystemPrompt(chatClass, settings);
+      messages = window.aiChatRouter.buildMessages(storyName, userMessage, lore, settings, chatClass);
+    } else {
+      addMessage(storyName, 'user', userMessage);
+      systemPrompt = window.aiPrompts.buildSystemPrompt(settings);
+      messages = window.aiContext.buildContextMessages(storyName, userMessage, lore, settings);
+    }
+
     var tokenEstimate = messages.tokenEstimate || 0;
-
     var providerName = settings.provider || 'anthropic';
     var providerSettings = settings.providers && settings.providers[providerName] || {};
+
+    if (requestKind === 'plain_chat') addMessage(storyName, 'user', userMessage);
 
     window.aiProviders.stream(
       {
@@ -631,6 +643,7 @@
       callbacks.onChunk,
       function (result) {
         result.tokenEstimate = tokenEstimate;
+        result.chatClass = requestKind === 'plain_chat' ? chatClass : null;
         addMessage(storyName, 'assistant', result.text);
         if (callbacks.onDone) callbacks.onDone(result);
       },

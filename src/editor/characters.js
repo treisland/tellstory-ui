@@ -221,8 +221,10 @@ function bindCharacterEvents() {
   var btnHeatmap = document.getElementById('btn-char-heatmap');
 
   if (btnAdd) {
+    btnAdd.textContent = 'Open Character Studio';
     btnAdd.addEventListener('click', function () {
-      openCharacterForm(-1);
+      if (window.workspace) window.workspace.switchTo('characters');
+      if (window.characterStudio && window.characterStudio.refresh) window.characterStudio.refresh();
     });
   }
 
@@ -906,8 +908,8 @@ renderCharacters = function () {
     }
     html += '<span class="character-knot-count">' + ch.knots.length + ' knots</span>';
     html += '<span class="character-card-actions">';
-    html += '<button class="btn btn-link char-edit-btn" data-idx="' + actualIdx + '" title="Edit">Edit</button>';
-    html += '<button class="btn btn-link char-delete-btn" data-idx="' + actualIdx + '" title="Delete" style="color:var(--error)">Del</button>';
+    html += '<button class="btn btn-link char-edit-btn" data-idx="' + actualIdx + '" title="Open in Character Studio">Studio</button>';
+    html += '<button class="btn btn-link char-delete-btn" data-idx="' + actualIdx + '" title="Remove from Character Studio" style="color:var(--error)">Remove</button>';
     html += '</span>';
     html += '</div>';
 
@@ -947,7 +949,7 @@ renderCharacters = function () {
     el.addEventListener('click', function (e) {
       e.stopPropagation();
       var idx = parseInt(el.getAttribute('data-idx'), 10);
-      openCharacterForm(idx);
+      openInCharacterStudio(idx);
     });
   });
 
@@ -955,7 +957,8 @@ renderCharacters = function () {
     el.addEventListener('click', function (e) {
       e.stopPropagation();
       var idx = parseInt(el.getAttribute('data-idx'), 10);
-      deleteCharacter(idx);
+      openInCharacterStudio(idx);
+      if (window.editor && window.editor.showToast) window.editor.showToast('Remove character worksheets from Character Studio. Story-tagged characters remain until # CHARACTER tags change.');
     });
   });
 
@@ -970,6 +973,16 @@ renderCharacters = function () {
     });
   }
 };
+
+function openInCharacterStudio(charIdx) {
+  var ch = state.characters && state.characters[charIdx];
+  if (!ch) return;
+  if (window.characterStudio && window.characterStudio.openCharacter) {
+    window.characterStudio.openCharacter(ch.name || ch.key);
+  } else if (window.workspace) {
+    window.workspace.switchTo('characters');
+  }
+}
 
 function activateHeatmap(charIdx) {
   if (!state.heatmapActive) return;

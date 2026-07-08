@@ -1,68 +1,83 @@
 # Importing Assets
 
-TellStory stores images in a local IndexedDB database and optionally syncs them to the cloud. All asset references use the `#asset:id` format.
+TellStory stores scene references as `#asset:id` values. The asset behind that ID can be a local browser file, a URL-backed asset, or a linked AssetLibrary item.
 
-## Importing Images
+## Asset Sources
 
-### From the Asset Manager
+| Source | Best For | What TellStory Stores |
+| --- | --- | --- |
+| **Local import** | Sprites, backgrounds, and files that should travel with the story workspace. | Metadata, binary data, and thumbnails in IndexedDB. |
+| **URL import** | Stable media already hosted elsewhere. | A TellStory asset record that resolves to the URL. |
+| **AssetLibrary link** | Shared self-hosted media reused across projects. | A TellStory asset record pointing at AssetLibrary file and thumbnail URLs. |
 
-1. Open the **Asset Manager** in the designer
-2. Click **Import** or drag and drop image files
-3. Images are processed and stored locally
+Local import, URL import, and AssetLibrary links all produce normal TellStory asset IDs. Scene data still uses `#asset:id`; raw URLs and AssetLibrary IDs are not written into scene definitions.
 
-### Supported Formats
+## Local Imports
 
-- **PNG** — Best for sprites and images with transparency
-- **JPEG** — Best for photographs and backgrounds
-- **GIF** — Animated images
-- **WebP** — Modern format with good compression
+1. Open the **Assets** workspace or the Designer asset controls.
+2. Click **Import** or drag files into the asset manager.
+3. TellStory stores the file locally in IndexedDB and creates a thumbnail.
 
-### Auto-Resizing
+Supported image formats include PNG, JPEG, GIF, and WebP. Large images are resized on import to keep browser storage manageable.
 
-Images larger than **1920x1080** are automatically resized on import to keep file sizes manageable. The original aspect ratio is preserved.
+## URL Imports
+
+Use URL import when a file already has a stable public or self-hosted URL.
+
+1. Choose the URL import action from the asset manager or asset picker.
+2. Paste the file URL.
+3. TellStory creates a URL-backed asset record.
+
+URL-backed assets depend on the remote URL staying reachable when you preview or export the story.
+
+## AssetLibrary Linked Assets
+
+When AssetLibrary is enabled in Settings, TellStory can browse shared assets from your self-hosted AssetLibrary instance.
+
+1. Open **Settings** and enable AssetLibrary.
+2. Enter the AssetLibrary base URL and optional API token.
+3. Use **Test Connection**.
+4. In the Assets workspace or Designer asset drawer, choose assets from the shared library.
+
+Linked assets are remote references. TellStory does not copy the original binary into IndexedDB in this mode. It stores provider metadata, thumbnail and file URLs, and usage-reference sync state.
+
+See [Asset Library](asset-library.md) for setup, badges, reference sync, and removal behavior.
 
 ## Asset Scoping
 
 Assets can be scoped to different levels:
 
 | Scope | Visibility |
-|-------|------------|
-| **Story** | Only available in the current story |
-| **Global** | Available across all your stories |
-| **Platform** | Shared catalog available to all users |
+| --- | --- |
+| **Story** | Available in the current story. |
+| **Global** | Available across local stories. |
+| **Library / Shared** | Available through the configured shared asset source when enabled. |
 
-## Using Assets in Scenes
+## Using Assets In Scenes
 
-Once imported, reference assets in widgets:
-
-1. Select a widget (image, sprite, or frame)
-2. In the properties panel, click the asset picker
-3. Select an image from your library
-4. The widget stores an `#asset:id` reference
+1. Select a scene background, image widget, sprite, audio field, or other media control.
+2. Open the asset picker.
+3. Choose a local, URL, or AssetLibrary-linked asset.
+4. TellStory stores an `#asset:id` reference in the scene.
 
 !!! info "Why `#asset:id`?"
-    TellStory never stores raw image data in scene definitions. Instead, it stores a short reference like `#asset:abc123`. At render time, the asset store resolves this to a usable URL. This keeps scene data small and allows assets to be stored, cached, and synced independently.
+    TellStory keeps scene data small and portable by storing short asset references instead of raw image data, raw URLs, or provider-specific IDs. At render time, the asset store resolves the ID to a usable local object URL, remote URL, or AssetLibrary URL.
 
 ## Managing Assets
 
-The Asset Manager provides:
+The Assets workspace provides:
 
-- **Thumbnail grid** — Visual browse of all imported assets
-- **Search** — Filter by name
-- **Usage tracking** — See which scenes use each asset
-- **Orphan detection** — Find unused assets for cleanup
-- **Delete** — Remove assets you no longer need
+- thumbnail browsing
+- search and filters
+- usage tracking
+- orphan detection
+- local delete or linked-asset removal
+- AssetLibrary reference sync when shared assets are enabled
 
-## Asset Storage
+Removing a linked AssetLibrary item removes TellStory's local link. It does not delete the original shared asset from AssetLibrary.
 
-Assets are stored in three IndexedDB object stores:
+## Cloud Sync And Export
 
-- **Metadata** — Name, content hash, scope, sync state
-- **Binaries** — The actual image data (ArrayBuffer)
-- **Thumbnails** — Small JPEG previews (240px)
+Signed-in users can sync TellStory asset metadata and supported local assets through cloud sync. Remote URL assets and AssetLibrary links still depend on their source URLs being available.
 
-Content hashing (SHA-256) prevents duplicate storage — importing the same image twice won't double your storage.
-
-## Cloud Sync
-
-When signed in, assets sync to the cloud. See [Cloud Sync](cloud-sync.md) for details.
+Designed HTML export warns when linked remote assets may not embed into a single-file game. For fully offline distribution, use local imports for required media.

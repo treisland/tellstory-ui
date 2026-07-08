@@ -80,6 +80,7 @@
                 '<button class="btn btn-small" id="cs-copy-global">Copy To Global</button>' +
                 '<button class="btn btn-small" id="cs-import-story">Import To Story</button>' +
                 '<button class="btn btn-small" id="cs-variant">Duplicate Variant</button>' +
+                '<button class="btn btn-small btn-danger" id="cs-remove-story">Remove Character</button>' +
                 '<button class="btn btn-small btn-danger" id="cs-delete-global">Delete Global</button>' +
               '</div>' +
             '</div>' +
@@ -205,13 +206,14 @@
     });
     document.getElementById('cs-refresh').addEventListener('click', refreshActiveFromStory);
     document.getElementById('cs-prompts').addEventListener('click', generateActivePrompts);
-    document.getElementById('cs-ai-profile').addEventListener('click', function () { triggerAi('character_generate_worksheet'); });
+    document.getElementById('cs-ai-profile').addEventListener('click', enrichActiveWorksheet);
     document.getElementById('cs-ai-voice').addEventListener('click', function () { triggerAi('character_voice'); });
     document.getElementById('cs-ai-visual').addEventListener('click', function () { triggerAi('character_visual_prompt'); });
     document.getElementById('cs-ai-consistency').addEventListener('click', function () { triggerAi('character_consistency'); });
     document.getElementById('cs-copy-global').addEventListener('click', function () { copyActiveToGlobal(false); });
     document.getElementById('cs-import-story').addEventListener('click', importActiveToStory);
     document.getElementById('cs-variant').addEventListener('click', duplicateActiveVariant);
+    document.getElementById('cs-remove-story').addEventListener('click', removeActiveStoryCharacter);
     document.getElementById('cs-delete-global').addEventListener('click', deleteActiveGlobal);
 
     document.getElementById('cs-wizard-close').addEventListener('click', closeWizard);
@@ -348,8 +350,12 @@
       renderSideEmpty();
       return;
     }
-    if (!ws && ref.scope === 'story' && discovered) ws = data.putWorksheet(data.createWorksheet(discovered.displayName));
-    if (!ws) return;
+    if (!ws) {
+      dom.empty.hidden = false;
+      dom.detail.hidden = true;
+      renderSideEmpty();
+      return;
+    }
 
     dom.empty.hidden = true;
     dom.detail.hidden = false;
@@ -395,6 +401,7 @@
 
   function updateActionVisibility(ref, ws) {
     document.getElementById('cs-refresh').hidden = ref.scope !== 'story';
+    document.getElementById('cs-remove-story').hidden = ref.scope !== 'story';
     document.getElementById('cs-copy-global').hidden = ref.scope !== 'story';
     document.getElementById('cs-import-story').hidden = ref.scope !== 'global';
     document.getElementById('cs-delete-global').hidden = ref.scope !== 'global';
@@ -547,14 +554,49 @@
   }
 
   function generateAll() {
-    var chars = data.discoverCharacters();
-    for (var i = 0; i < chars.length; i++) {
-      if (!data.getWorksheet(chars[i].id)) data.putWorksheet(data.createWorksheet(chars[i].displayName));
-    }
-    if (!activeRef && chars[0]) activeRef = makeRef('story', chars[0].id);
+    var worksheets = data.ensureStoryWorksheets ? data.ensureStoryWorksheets({ refresh: true }) : [];
+    if (!activeRef && worksheets[0]) activeRef = makeRef('story', worksheets[0].id);
     activeFilter = 'story';
     render();
-    toast('Generated worksheets for discovered characters.');
+    enrichStoryCharacters('Generated basic worksheets for discovered characters.');
+  }
+
+  function getAISettings(callback) {
+    if (window.aiStore && window.aiStore.getSettings) {
+      window.aiStore.getSettings().then(function (settings) { callback(settings || {}); }).catch(function () { callback({}); });
+    } else {
+      callback({});
+    }
+  }
+
+  function enrichStoryCharacters(startMessage) {
+    if (!window.aiCharacterEnricher || !window.aiCharacterEnricher.enrichCharacters) {
+      toast(startMessage || 'Generated basic character worksheets.');
+      return;
+    }
+    getAISettings(function (settings) {
+      window.aiCharacterEnricher.enrichCharacters({ settings: settings }, {
+        onStart: function (info) {
+          toast(info && info.count ? 'Enriching ' + info.count + ' character worksheet' + (info.count === 1 ? '' : 's') + '...' : (startMessage || 'Generated basic character worksheets.'));
+        },
+        onDone: function (result) {
+          render();
+          if (result && result.skipped) toast('No discovered characters to enrich.');
+          else toast('Character worksheets enriched.');
+        },
+        onFail: function () {
+          render();
+          toast('Basic character worksheets created; AI enrichment needs review.');
+        }
+      });
+    });
+  }
+
+  function enrichActiveWorksheet() {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'story') { triggerAi('character_generate_worksheet'); return; }
+    if (!data.getWorksheet(ref.id) && data.createWorksheet) data.putWorksheet(data.createWorksheet(ref.id));
+    enrichStoryCharacters('Enriching character worksheet...');
   }
 
   function refreshActiveFromStory() {
@@ -683,6 +725,23 @@
     activeTab = 'profile';
     render();
     toast('Variant created.');
+  }
+
+  function removeActiveStoryCharacter() {
+    var ref = parseRef(activeRef);
+    if (ref.scope !== 'story' || !ref.id || !data.deleteWorksheet) return;
+    var ws = getActiveWorksheet();
+    var name = ws && ws.displayName || ref.id;
+    var evidence = data.buildEvidence ? data.buildEvidence(ref.id) : { knots: [] };
+    var hasStoryTags = evidence && evidence.knots && evidence.knots.length > 0;
+    var message = hasStoryTags
+      ? 'Remove the worksheet for "' + name + '"? This character is still tagged in ' + evidence.knots.length + ' scene(s), so it will remain visible as a story character until those # CHARACTER tags are changed.'
+      : 'Remove character worksheet "' + name + '" from this story?';
+    if (!window.confirm(message)) return;
+    data.deleteWorksheet(ref.id);
+    activeRef = null;
+    render();
+    toast(hasStoryTags ? 'Removed worksheet. Story tags still reference "' + name + '".' : 'Removed character "' + name + '".');
   }
 
   function deleteActiveGlobal() {

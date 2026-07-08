@@ -190,6 +190,57 @@ describe('characterStudioData', () => {
     expect(api.getGlobalCharacter(global.id).voice.summary.value).not.toContain('Soft-spoken');
   });
 
+
+
+  it('merges AI worksheet suggestions into empty fields while preserving locked and manual canon fields', () => {
+    const win = loadModules();
+    loadStory(win);
+    const api = win.characterStudioData;
+    const worksheet = api.putWorksheet(api.createWorksheet('Mara Vale'));
+    api.setField(worksheet, 'identity.occupation', 'harbor archivist', 'manual');
+    api.lockField(worksheet, 'identity.occupation', true);
+    api.setField(worksheet, 'voice.summary', 'Dry, precise, and evasive under pressure.', 'manual');
+    api.putWorksheet(worksheet);
+
+    const result = api.mergeWorksheetSuggestion('Mara Vale', {
+      pronouns: 'she/her',
+      roles: { gameplay: ['clue provider'] },
+      identity: { occupation: 'AI should not replace this', ageRange: 'late 30s' },
+      personality: { coreTraits: ['guarded', 'precise'], wants: 'To keep dangerous records out of careless hands.' },
+      voice: { summary: 'AI should not replace this either', speechPatterns: ['short corrective sentences'] },
+      visual: { visualAnchor: 'storm-worn harbor archivist', mustInclude: ['brass keyring'] },
+      assets: { neededAssets: ['neutral portrait', 'voice reference'] },
+      evidenceNotes: 'Dialogue and archive scenes suggest guarded precision.'
+    }, { confidence: 'medium' });
+
+    const saved = api.getWorksheet('Mara Vale');
+    expect(result.changed).toBeGreaterThan(0);
+    expect(saved.pronouns.value).toBe('she/her');
+    expect(saved.identity.ageRange.value).toBe('late 30s');
+    expect(saved.identity.occupation.value).toBe('harbor archivist');
+    expect(saved.voice.summary.value).toBe('Dry, precise, and evasive under pressure.');
+    expect(saved.visual.visualAnchor.value).toContain('harbor archivist');
+    expect(saved.assets.neededAssets).toContain('voice reference');
+    expect(saved.evidence.sourceLines.join('\\n')).toContain('AI worksheet suggestion');
+  });
+
+  it('deletes worksheet-only characters while tag-discovered characters can be recreated from evidence', () => {
+    const win = loadModules();
+    loadStory(win);
+    const api = win.characterStudioData;
+
+    api.putWorksheet(api.createWorksheet('Manual Only'));
+    expect(api.getWorksheet('Manual Only')).toBeTruthy();
+    expect(api.deleteWorksheet('Manual Only')).toBe(true);
+    expect(api.getWorksheet('Manual Only')).toBeNull();
+
+    api.putWorksheet(api.createWorksheet('Mara Vale'));
+    expect(api.deleteWorksheet('Mara Vale')).toBe(true);
+    expect(api.getWorksheet('Mara Vale')).toBeNull();
+    const recreated = api.ensureStoryWorksheets({ refresh: true }).find((ws) => ws.id === 'mara_vale');
+    expect(recreated.displayName).toBe('Mara Vale');
+  });
+
   it('duplicates templates as new variants with new ids and names', () => {
     const win = loadModules();
     const api = win.characterStudioData;
@@ -251,5 +302,17 @@ describe('aiContext character worksheets', () => {
     messages = win.aiContext.buildContextMessages('harbor.ink', 'Continue.', null, { model: 'gpt-4o' });
     combined = messages.map((m) => m.content).join('\n');
     expect(combined).toContain('Cass Ember');
+  });
+});
+
+
+describe('legacy graph character tab routing', () => {
+  it('routes add/edit/remove affordances toward Character Studio instead of the legacy form/delete path', () => {
+    const source = readFileSync(join(ROOT, 'src/editor/characters.js'), 'utf8');
+
+    expect(source).toContain("btnAdd.textContent = 'Open Character Studio'");
+    expect(source).toContain('function openInCharacterStudio');
+    expect(source).toContain('Remove character worksheets from Character Studio');
+    expect(source).not.toMatch(/char-delete-btn[\s\S]{0,500}deleteCharacter\(idx\)/);
   });
 });
