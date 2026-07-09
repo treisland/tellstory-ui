@@ -7,7 +7,7 @@ PVE_HOST=${PVE_HOST:-hal9000@192.168.1.201}
 CTID=${CTID:-120}
 APP_ROOT=${APP_ROOT:-/var/www/tellstory-ui}
 TMP_ARCHIVE=${TMP_ARCHIVE:-/tmp/tellstory-ui-static.tar.gz}
-STATIC_ITEMS=(index.html favicon.png favicon.svg ink-full.js systems.js css src config plugins examples prompts)
+STATIC_ITEMS=(index.html favicon.png favicon.svg ink-full.js systems.js css src config plugins examples prompts server deploy/tellstory-auth-gateway.service)
 
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10 "$PVE_HOST")
 

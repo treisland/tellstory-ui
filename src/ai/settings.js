@@ -457,8 +457,8 @@
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">API Token <span class="form-hint">(' + esc(getSourceLabel('assetLibraryToken')) + ')</span></label>' +
-        '<input type="password" id="settings-assetlibrary-token" class="form-input" placeholder="Optional token for usage references" value="' + esc(cache.assetLibraryToken || '') + '">' +
-        '<p class="form-hint">Stored in this browser only. Needed when AssetLibrary protects mutating API calls.</p>' +
+        '<input type="password" id="settings-assetlibrary-token" class="form-input" placeholder="User-owned API key" value="' + esc(cache.assetLibraryToken || '') + '">' +
+        '<p class="form-hint">Stored in this browser only. Use a user-owned AssetLibrary API key from AssetLibrary > System > API Keys.</p>' +
       '</div>' +
       '<div class="form-group">' +
         '<p class="form-hint">Deployment defaults: ' + esc(runtimeSource) + '. Local browser settings win over deployment defaults and are not reset by cloud sync.</p>' +

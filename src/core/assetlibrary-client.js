@@ -11,6 +11,7 @@
   var LS_PREFIX = 'tellstory_';
   var _reconcileTimer = null;
   var _reconcileRunning = false;
+  var _lastError = null;
 
   function lsGet(key) {
     try { return localStorage.getItem(LS_PREFIX + key); } catch (e) { return null; }
@@ -34,6 +35,7 @@
     return {
       enabled: enabled,
       baseUrl: (baseUrl || '').replace(/\/+$/, ''),
+      proxyPath: (runtime.proxyPath || '').replace(/\/+$/, ''),
       token: lsGet('asset_library_token') || ''
     };
   }
@@ -103,6 +105,23 @@
     };
   }
 
+  function usesProxy() {
+    var s = getSettings();
+    return !!(s.proxyPath && !s.token);
+  }
+
+  function apiBaseUrl() {
+    var s = getSettings();
+    return (usesProxy() ? s.proxyPath : s.baseUrl || '').replace(/\/+$/, '');
+  }
+
+  function apiUrl(path) {
+    var base = apiBaseUrl();
+    if (!base) return path;
+    if (path.charAt(0) !== '/') path = '/' + path;
+    return base + path;
+  }
+
   function authHeaders() {
     var token = getSettings().token;
     var headers = { 'Accept': 'application/json' };
@@ -116,19 +135,42 @@
     return headers;
   }
 
+  function classifyErrorStatus(status) {
+    if (status === 401) return 'auth';
+    if (status === 403) return 'forbidden';
+    if (status === 0) return 'network';
+    return 'request';
+  }
+
+  function setLastError(err) {
+    _lastError = err || null;
+    return _lastError;
+  }
+
   function fetchJson(url, opts) {
     opts = opts || {};
     opts.headers = opts.headers || authHeaders();
+    if (usesProxy()) opts.credentials = opts.credentials || 'same-origin';
     return fetch(url, opts).then(function (resp) {
-      if (!resp.ok) throw new Error('AssetLibrary request failed: ' + resp.status);
+      if (!resp.ok) {
+        var err = new Error('AssetLibrary request failed: ' + resp.status);
+        err.status = resp.status;
+        err.kind = classifyErrorStatus(resp.status);
+        throw err;
+      }
+      setLastError(null);
       return resp.json();
+    }).catch(function (err) {
+      if (!err.kind) err.kind = err.status ? classifyErrorStatus(err.status) : 'network';
+      setLastError(err);
+      throw err;
     });
   }
 
   function testConnection() {
     var s = getSettings();
     if (!s.baseUrl) return Promise.reject(new Error('AssetLibrary URL is required'));
-    return fetchJson(s.baseUrl + '/api/v1/health');
+    return fetchJson(apiUrl('/api/v1/health'));
   }
 
   function listAssets(params) {
@@ -141,7 +183,7 @@
     if (params.tag) query.push('tag=' + encodeURIComponent(params.tag));
     if (params.collection) query.push('collection=' + encodeURIComponent(params.collection));
     query.push('state=' + encodeURIComponent(params.state || 'active'));
-    return fetchJson(s.baseUrl + '/api/v1/assets' + (query.length ? '?' + query.join('&') : '')).then(function (data) {
+    return fetchJson(apiUrl('/api/v1/assets') + (query.length ? '?' + query.join('&') : '')).then(function (data) {
       var assets = data.assets || data.items || (Array.isArray(data) ? data : []);
       return assets.map(function (asset) { return normalizeAsset(asset, s.baseUrl); });
     }).catch(function (err) {
@@ -153,7 +195,7 @@
   function listTags() {
     var s = getSettings();
     if (!isEnabled()) return Promise.resolve([]);
-    return fetchJson(s.baseUrl + '/api/v1/tags').then(function (data) {
+    return fetchJson(apiUrl('/api/v1/tags')).then(function (data) {
       var items = data.items || data.tags || (Array.isArray(data) ? data : []);
       return items.map(normalizeFacetItem).filter(function (item) { return item.name; });
     }).catch(function (err) {
@@ -165,7 +207,7 @@
   function listCollections() {
     var s = getSettings();
     if (!isEnabled()) return Promise.resolve([]);
-    return fetchJson(s.baseUrl + '/api/v1/collections').then(function (data) {
+    return fetchJson(apiUrl('/api/v1/collections')).then(function (data) {
       var items = data.items || data.collections || (Array.isArray(data) ? data : []);
       return items.map(normalizeFacetItem).filter(function (item) { return item.name; });
     }).catch(function (err) {
@@ -254,7 +296,7 @@
   function createReference(assetLibraryId, ref) {
     var s = getSettings();
     if (!isEnabled() || !assetLibraryId) return Promise.reject(new Error('AssetLibrary is not configured'));
-    return fetchJson(s.baseUrl + '/api/v1/assets/' + encodeURIComponent(assetLibraryId) + '/references', {
+    return fetchJson(apiUrl('/api/v1/assets/' + encodeURIComponent(assetLibraryId) + '/references'), {
       method: 'POST',
       headers: jsonHeaders(),
       body: JSON.stringify(buildReferencePayload(ref))
@@ -264,9 +306,10 @@
   function deleteReference(assetLibraryId, referenceId) {
     var s = getSettings();
     if (!isEnabled() || !assetLibraryId || !referenceId) return Promise.resolve();
-    return fetch(s.baseUrl + '/api/v1/assets/' + encodeURIComponent(assetLibraryId) + '/references/' + encodeURIComponent(referenceId), {
+    return fetch(apiUrl('/api/v1/assets/' + encodeURIComponent(assetLibraryId) + '/references/' + encodeURIComponent(referenceId)), {
       method: 'DELETE',
-      headers: authHeaders()
+      headers: authHeaders(),
+      credentials: usesProxy() ? 'same-origin' : 'same-origin'
     }).then(function (resp) {
       if (!resp.ok && resp.status !== 404) throw new Error('AssetLibrary reference delete failed: ' + resp.status);
     });
@@ -409,6 +452,8 @@
     normalizeAsset: normalizeAsset,
     buildPickerUrl: buildPickerUrl,
     testConnection: testConnection,
+    getLastError: function () { return _lastError; },
+    apiUrl: apiUrl,
     listAssets: listAssets,
     listTags: listTags,
     listCollections: listCollections,
@@ -424,7 +469,8 @@
       normalizeAsset: normalizeAsset,
       normalizeFacetItem: normalizeFacetItem,
       buildSceneSearchContext: buildSceneSearchContext,
-      buildReferencePayload: buildReferencePayload
+      buildReferencePayload: buildReferencePayload,
+      apiUrl: apiUrl
     }
   };
 

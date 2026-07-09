@@ -242,9 +242,20 @@
     // Grid
     if (filtered.length === 0) {
       html += '<div class="am-empty-grid">';
-      html += isLibrary ? '<p>No shared library assets match your filters.</p>' :
-        (_cachedAssets.length === 0 ? '<p>No assets yet. Click <strong>+ Import Files</strong> to get started.</p>' :
-        '<p>No assets match your filters.</p>');
+      if (isLibrary) {
+        var libraryError = window.assetLibraryClient && window.assetLibraryClient.getLastError ? window.assetLibraryClient.getLastError() : null;
+        if (libraryError && libraryError.kind === 'auth') {
+          html += '<p>AssetLibrary is configured, but this TellStory session is not authorized to read it.</p><p>Use Open Full Picker or reconnect AssetLibrary for this user.</p>';
+        } else if (libraryError && libraryError.kind === 'forbidden') {
+          html += '<p>AssetLibrary is reachable, but this user does not have access to the shared library.</p>';
+        } else if (libraryError) {
+          html += '<p>AssetLibrary could not be reached. Check the integration settings and try Refresh.</p>';
+        } else {
+          html += '<p>No shared library assets match your filters.</p>';
+        }
+      } else {
+        html += _cachedAssets.length === 0 ? '<p>No assets yet. Click <strong>+ Import Files</strong> to get started.</p>' : '<p>No assets match your filters.</p>';
+      }
       html += '</div>';
     } else {
       html += '<div class="am-grid">';

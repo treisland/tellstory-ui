@@ -9,7 +9,8 @@
   var DEFAULT_CONFIG = {
     assetLibrary: {
       enabled: null,
-      baseUrl: ''
+      baseUrl: '',
+      proxyPath: ''
     },
     docsUrl: '',
     authMode: 'single'
@@ -42,6 +43,12 @@
   function normalize(raw) {
     var next = merge(DEFAULT_CONFIG, raw || {});
     if (!next.assetLibrary) next.assetLibrary = clone(DEFAULT_CONFIG.assetLibrary);
+    if (next.assetLibrary.proxyPath) {
+      next.assetLibrary.proxyPath = String(next.assetLibrary.proxyPath).replace(/\/+$/, '');
+      if (next.assetLibrary.proxyPath.charAt(0) !== '/') next.assetLibrary.proxyPath = '/' + next.assetLibrary.proxyPath;
+    } else {
+      next.assetLibrary.proxyPath = '';
+    }
     if (next.assetLibrary.baseUrl) {
       next.assetLibrary.baseUrl = String(next.assetLibrary.baseUrl).replace(/\/+$/, '');
     } else {

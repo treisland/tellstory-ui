@@ -140,6 +140,70 @@ describe('assetLibraryClient', () => {
     expect(collections).toEqual([{ name: 'Mystery Story', count: 8 }]);
   });
 
+
+  it('routes API reads through a configured same-origin proxy while preserving AssetLibrary URLs', async () => {
+    const win = loadClient();
+    win.tellstoryRuntimeConfig = {
+      getAssetLibraryDefaults: () => ({ enabled: true, baseUrl: 'https://assets.local', proxyPath: '/api/assetlibrary' })
+    };
+
+    let requestedUrl = '';
+    let requestedOptions = null;
+    win.fetch = (url, options) => {
+      requestedUrl = url;
+      requestedOptions = options || {};
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ assets: [{ id: 5, display_name: 'Shared Cover', kind: 'image', file_url: '/file/5' }] })
+      });
+    };
+
+    const assets = await win.assetLibraryClient.listAssets({ kind: 'image' });
+
+    expect(requestedUrl).toBe('/api/assetlibrary/api/v1/assets?kind=image&state=active');
+    expect(requestedOptions.credentials).toBe('same-origin');
+    expect(assets[0].file_url).toBe('https://assets.local/file/5');
+  });
+
+  it('uses direct AssetLibrary API with bearer token when a user key is configured even if proxy exists', async () => {
+    const win = loadClient();
+    win.tellstoryRuntimeConfig = {
+      getAssetLibraryDefaults: () => ({ enabled: true, baseUrl: 'https://assets.local', proxyPath: '/api/assetlibrary' })
+    };
+    win.localStorage.setItem('tellstory_asset_library_token', 'user-key');
+
+    let requestedUrl = '';
+    let requestedOptions = null;
+    win.fetch = (url, options) => {
+      requestedUrl = url;
+      requestedOptions = options || {};
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ items: [] })
+      });
+    };
+
+    await win.assetLibraryClient.listAssets({ kind: 'image' });
+
+    expect(requestedUrl).toBe('https://assets.local/api/v1/assets?kind=image&state=active');
+    expect(requestedOptions.credentials).toBeUndefined();
+    expect(requestedOptions.headers.Authorization).toBe('Bearer user-key');
+  });
+
+  it('keeps auth failures available for the AssetLibrary empty state', async () => {
+    const win = loadClient();
+    win.tellstoryRuntimeConfig = {
+      getAssetLibraryDefaults: () => ({ enabled: true, baseUrl: 'https://assets.local', proxyPath: '/api/assetlibrary' })
+    };
+    win.fetch = () => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ error: 'Authentication required' }) });
+
+    const assets = await win.assetLibraryClient.listAssets();
+
+    expect(assets).toEqual([]);
+    expect(win.assetLibraryClient.getLastError().kind).toBe('auth');
+    expect(win.assetLibraryClient.getLastError().status).toBe(401);
+  });
+
   it('marks AssetLibrary reference sync pending when create fails', async () => {
     const win = loadClient();
     win.localStorage.setItem('tellstory_asset_library_enabled', '1');
