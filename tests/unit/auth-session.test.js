@@ -42,7 +42,7 @@ describe('tellstoryAuthSession', () => {
     const root = win.document.getElementById('auth-session');
     expect(root.hidden).toBe(false);
     expect(root.textContent).toContain('Alex Writer');
-    expect(root.textContent).toContain('Authentik');
+    expect(root.title).toContain('Signed in as Alex Writer');
     expect(win.document.getElementById('auth-session-logout')).toBeTruthy();
   });
 

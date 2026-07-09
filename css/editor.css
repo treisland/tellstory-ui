@@ -7928,7 +7928,7 @@ body.mode-fullscreen .ai-panel {
 .auth-session {
   display: flex;
   align-items: center;
-  margin-right: 8px;
+  margin-left: 2px;
 }
 
 .auth-session[hidden] {
@@ -7938,25 +7938,26 @@ body.mode-fullscreen .ai-panel {
 .auth-session-badge {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 3px 6px 3px 8px;
-  border: 1px solid rgba(80, 200, 120, 0.25);
+  gap: 5px;
+  height: 30px;
+  max-width: 170px;
+  padding: 0 4px 0 5px;
+  border: 1px solid rgba(120,145,190,0.22);
   border-radius: 6px;
-  background: var(--surface-2, rgba(255,255,255,0.06));
+  background: rgba(255,255,255,0.035);
 }
 
 .auth-session-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 23px;
-  height: 23px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   flex: 0 0 auto;
   background: linear-gradient(135deg, rgba(80, 200, 120, 0.9), rgba(72, 149, 239, 0.9));
   color: #061223;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
 }
 
@@ -7968,25 +7969,20 @@ body.mode-fullscreen .ai-panel {
 }
 
 .auth-session-name {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-primary);
-  max-width: 150px;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.auth-session-provider {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .auth-session-logout {
-  opacity: 0.78;
+  width: 26px;
+  height: 24px;
+  min-width: 26px;
+  padding: 0;
+  opacity: 0.72;
 }
 
 .auth-session-logout:hover {

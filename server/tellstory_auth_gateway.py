@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import html
 import http.server
 import json
 import mimetypes
@@ -77,6 +78,10 @@ def unsign_payload(value: str) -> dict | None:
         return json.loads(unb64url(body).decode("utf-8"))
     except Exception:
         return None
+
+
+def html_escape(value: str) -> str:
+    return html.escape(value or "", quote=True)
 
 
 def fetch_json(url: str, headers: dict | None = None, data: bytes | None = None) -> dict:
@@ -161,6 +166,28 @@ def exchange_code(code: str, redirect_uri: str) -> dict:
     }, body)
 
 
+def fetch_userinfo(access_token: str) -> dict:
+    endpoint = discovery().get("userinfo_endpoint")
+    if not endpoint or not access_token:
+        return {}
+    try:
+        return fetch_json(endpoint, {
+            "Authorization": "Bearer " + access_token,
+            "Accept": "application/json",
+        })
+    except Exception as exc:
+        print("OIDC userinfo lookup failed:", exc, flush=True)
+        return {}
+
+
+def display_name_from_claims(claims: dict) -> str:
+    for key in ("name", "preferred_username", "nickname", "email"):
+        value = claims.get(key)
+        if value and str(value).strip() and str(value).strip().lower() != "user":
+            return str(value).strip()
+    return "Signed in"
+
+
 class Gateway(http.server.SimpleHTTPRequestHandler):
     server_version = "TellStoryAuthGateway/1.0"
 
@@ -176,9 +203,58 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
     def redirect(self, location: str, cookies: list[str] | None = None) -> None:
         self.send_response(HTTPStatus.FOUND)
         self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Pragma", "no-cache")
         for c in cookies or []:
             self.send_header("Set-Cookie", c)
         self.end_headers()
+
+    def is_embedded_request(self) -> bool:
+        dest = (self.headers.get("Sec-Fetch-Dest") or "").lower()
+        if dest in ("iframe", "frame", "object", "embed"):
+            return True
+        return self.headers.get("X-TellStory-Embedded") == "1"
+
+    def wants_json(self) -> bool:
+        accept = (self.headers.get("Accept") or "").lower()
+        return "application/json" in accept or self.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+    def reject_unauthenticated(self, head_only: bool = False) -> None:
+        if self.wants_json():
+            body = b'{"authenticated":false}'
+            self.send_response(HTTPStatus.UNAUTHORIZED)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(body)
+            return
+        body = (
+            b'<!doctype html><meta charset="utf-8">'
+            b'<title>TellStory login required</title>'
+            b'<body style="font-family:sans-serif;background:#111827;color:#e5e7eb;padding:24px">'
+            b'<h1>Login required</h1>'
+            b'<p>Open TellStory in the main browser tab and sign in with Authentik.</p>'
+            b'</body>'
+        )
+        self.send_response(HTTPStatus.UNAUTHORIZED)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(body)
+
+    def require_session_or_redirect(self, parsed, head_only: bool = False) -> bool:
+        if self.current_session():
+            return True
+        if self.is_embedded_request() or self.wants_json():
+            self.reject_unauthenticated(head_only=head_only)
+            return False
+        next_url = self.path if self.path.startswith("/") else "/"
+        self.redirect("/auth/login?next=" + urllib.parse.quote(next_url) + "&gateway=2")
+        return False
 
     def request_redirect_uri(self) -> str:
         host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
@@ -205,16 +281,19 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
         if parsed.path in ("/favicon.svg", "/favicon.png"):
             return self.serve_static(parsed.path)
         if parsed.path == "/auth/login":
-            return self.handle_login(parsed)
+            return self.handle_login_page(parsed)
+        if parsed.path == "/auth/start":
+            if self.is_embedded_request():
+                return self.reject_unauthenticated()
+            return self.handle_login_start(parsed)
         if parsed.path == "/auth/callback":
             return self.handle_callback(parsed)
         if parsed.path == "/auth/logout":
             return self.handle_logout()
         if parsed.path == "/auth/me":
             return self.handle_me()
-        if not self.current_session():
-            next_url = self.path if self.path.startswith("/") else "/"
-            return self.redirect("/auth/login?next=" + urllib.parse.quote(next_url))
+        if not self.require_session_or_redirect(parsed):
+            return
         return self.serve_static(parsed.path)
 
     def do_HEAD(self) -> None:
@@ -230,16 +309,59 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             return
         if parsed.path in ("/favicon.svg", "/favicon.png"):
             return self.serve_static(parsed.path, head_only=True)
-        if not self.current_session():
-            next_url = self.path if self.path.startswith("/") else "/"
-            return self.redirect("/auth/login?next=" + urllib.parse.quote(next_url))
+        if not self.require_session_or_redirect(parsed, head_only=True):
+            return
         return self.serve_static(parsed.path, head_only=True)
 
-    def handle_login(self, parsed) -> None:
+    def login_next(self, parsed) -> str:
         query = urllib.parse.parse_qs(parsed.query)
         next_url = query.get("next", ["/"])[0]
-        if not next_url.startswith("/"):
+        if not next_url.startswith("/") or next_url.startswith("//"):
             next_url = "/"
+        return next_url
+
+    def handle_login_page(self, parsed) -> None:
+        next_url = self.login_next(parsed)
+        start_url = "/auth/start?next=" + urllib.parse.quote(next_url)
+        template = """
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in to TellStory</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#0f1425; color:#f5f7fb; font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif; }
+  main { width:min(420px, calc(100vw - 32px)); border:1px solid rgba(120,145,190,.28); border-radius:10px; background:#171d33; padding:28px; box-shadow:0 24px 60px rgba(0,0,0,.35); }
+  h1 { margin:0 0 8px; font-size:24px; }
+  p { margin:0 0 20px; color:#aab4cc; line-height:1.5; }
+  a { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:0 16px; border-radius:7px; background:#4a90d9; color:white; font-weight:700; text-decoration:none; }
+  small { display:block; margin-top:16px; color:#7d8aa8; }
+</style>
+<main>
+  <h1>Sign in to TellStory</h1>
+  <p>Continue with Authentik to open the protected TellStory workspace.</p>
+  <a id="login" href="__START_URL__" target="_top" rel="noopener">Sign in with Authentik</a>
+  <small>If this page is inside a preview frame, open TellStory in the main browser tab.</small>
+</main>
+<script>
+(function () {
+  var url = __START_JSON__;
+  try {
+    if (window.top === window.self) window.location.replace(url);
+  } catch (e) {}
+}());
+</script>
+"""
+        body = template.replace("__START_URL__", html_escape(start_url)).replace("__START_JSON__", json.dumps(start_url)).encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_login_start(self, parsed) -> None:
+        next_url = self.login_next(parsed)
         state = secrets.token_urlsafe(24)
         nonce = secrets.token_urlsafe(24)
         redirect_uri = self.request_redirect_uri()
@@ -275,11 +397,14 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
         except Exception as exc:
             self.send_error(HTTPStatus.UNAUTHORIZED, "OIDC callback failed: " + str(exc))
             return
+        userinfo = fetch_userinfo(tokens.get("access_token", ""))
+        merged_claims = dict(claims)
+        merged_claims.update({k: v for k, v in userinfo.items() if v})
         now = int(time.time())
         session = sign_payload({
-            "sub": claims.get("sub"),
-            "email": claims.get("email", ""),
-            "name": claims.get("name") or claims.get("preferred_username") or claims.get("email") or "User",
+            "sub": merged_claims.get("sub"),
+            "email": merged_claims.get("email", ""),
+            "name": display_name_from_claims(merged_claims),
             "iat": now,
             "exp": now + SESSION_TTL,
         })
@@ -305,7 +430,7 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
         payload = {
             "authenticated": True,
             "user": {
-                "name": session.get("name") or "User",
+                "name": display_name_from_claims(session),
                 "email": session.get("email") or "",
             },
             "provider": {

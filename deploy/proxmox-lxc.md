@@ -201,11 +201,11 @@ Never run `mkcert` as root without `CAROOT=/home/hal9000/mkcert-ca`; that create
 Both public app hostnames are protected by the TellStory OIDC gateway on the TellStory LXC:
 
 ```text
-https://tellstory-ui.lan      -> 10.0.10.105:8120 -> /var/www/tellstory-ui
-https://tellstory-ui.home.lan -> 10.0.10.105:8120 -> /var/www/tellstory-ui
+https://tellstory-ui.lan      -> nginx 107 -> 10.0.10.105:80 -> LXC nginx
+https://tellstory-ui.home.lan -> nginx 107 -> 10.0.10.105:80 -> LXC nginx
 ```
 
-The native nginx static root on LXC 120 remains available only as the internal web root behind the gateway.
+LXC 120 nginx serves cacheable static files directly. It proxies `/`, `/index.html`, `/auth/*`, and unknown app routes to the local OIDC gateway on port `8120`.
 
 Runtime files on LXC 120:
 

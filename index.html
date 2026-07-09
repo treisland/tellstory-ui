@@ -6,7 +6,7 @@
   <title>TellStory UI — Visual Ink Story Editor</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;700&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/editor.css?v=43">
+  <link rel="stylesheet" href="css/editor.css?v=44">
   <link rel="stylesheet" href="css/designer.css?v=17">
   <script>
     (function () {
@@ -216,13 +216,13 @@
         <span id="sync-label" class="sync-label">Local</span>
         <span id="sync-ago" class="sync-ago"></span>
       </div>
-      <div id="auth-session" class="auth-session" hidden></div>
       <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 2h12a1 1 0 011 1v8a1 1 0 01-1 1H6l-3 2.5V12H2a1 1 0 01-1-1V3a1 1 0 011-1zm2 3h8v1H4V5zm0 2.5h5v1H4v-1z"/>
         </svg>
         AI
       </button>
+      <div id="auth-session" class="auth-session" hidden></div>
     </div>
     <!-- Shared datalist for knot target comboboxes -->
     <datalist id="knot-targets-datalist"></datalist>
@@ -1366,7 +1366,7 @@
   <!-- Core -->
   <script src="src/core/runtime-config.js?v=1"></script>
   <script src="src/core/app-storage.js?v=1"></script>
-  <script src="src/core/auth-session.js?v=1"></script>
+  <script src="src/core/auth-session.js?v=2"></script>
   <script src="src/core/core.js?v=20"></script>
   <script src="src/core/asset-store.js?v=4"></script>
   <script src="src/core/assetlibrary-client.js?v=3"></script>

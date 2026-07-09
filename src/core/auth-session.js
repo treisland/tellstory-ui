@@ -43,17 +43,16 @@
       root.innerHTML = '';
       return;
     }
-    var name = data.user.name || data.user.email || 'Authenticated user';
+    var name = data.user.name || data.user.email || 'Signed in';
     var email = data.user.email || '';
     var title = email ? name + ' <' + email + '>' : name;
     root.hidden = false;
-    root.title = 'Signed in with Authentik';
+    root.title = title ? ('Signed in as ' + title) : 'Signed in with Authentik';
     root.innerHTML =
       '<div class="auth-session-badge">' +
         '<span class="auth-session-avatar" aria-hidden="true">' + escapeHtml(initials(name, email)) + '</span>' +
         '<span class="auth-session-text">' +
           '<span class="auth-session-name">' + escapeHtml(name) + '</span>' +
-          '<span class="auth-session-provider">Authentik</span>' +
         '</span>' +
         '<button class="btn btn-icon btn-small auth-session-logout" id="auth-session-logout" title="Log out" aria-label="Log out">' +
           '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A1.5 1.5 0 013.5 1h5A1.5 1.5 0 0110 2.5v1a.5.5 0 01-1 0v-1a.5.5 0 00-.5-.5h-5a.5.5 0 00-.5.5v11a.5.5 0 00.5.5h5a.5.5 0 00.5-.5v-1a.5.5 0 011 0v1A1.5 1.5 0 018.5 15h-5A1.5 1.5 0 012 13.5v-11zm10.146 3.146a.5.5 0 01.708 0l2 2a.5.5 0 010 .708l-2 2a.5.5 0 01-.708-.708L13.293 8.5H6.5a.5.5 0 010-1h6.793l-1.147-1.146a.5.5 0 010-.708z"/></svg>' +

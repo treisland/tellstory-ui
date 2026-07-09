@@ -14,17 +14,21 @@ TellStory can stay a static browser app while still requiring Authentik login on
 
 The gateway owns the browser session and serves the same static app after login. TellStory itself is still browser-local: stories, local assets, Character Studio data, and AI settings remain in the browser unless exported or synced through existing mechanisms.
 
+## Authentik Provider Requirements
+
+The TellStory OAuth2/OIDC provider must include the default Authentik scope mappings for `openid`, `profile`, and `email`. Without those mappings, the gateway can authenticate the browser but cannot display the signed-in user's name or email in the toolbar.
+
 ## Why This Is The First Slice
 
 TellStory is currently a static app. A full app-owned multi-user model would require a backend, user-owned story storage, server-side settings, and data migration. The OIDC gateway gives immediate access control without forcing that migration.
 
 ## Runtime Shape
 
-The gateway runs on the TellStory LXC and listens on port `8120`.
+The gateway runs on the TellStory LXC and listens on port `8120`. LXC nginx serves static assets directly and proxies app-shell/auth routes to the gateway.
 
 ```text
-nginx 107 -> tellstory-ui.lan      -> 10.0.10.105:8120 -> OIDC gateway -> /var/www/tellstory-ui
-nginx 107 -> tellstory-ui.home.lan -> 10.0.10.105:8120 -> OIDC gateway -> /var/www/tellstory-ui
+nginx 107 -> tellstory-ui.lan      -> 10.0.10.105:80 -> LXC nginx -> app shell/auth via OIDC gateway
+nginx 107 -> tellstory-ui.home.lan -> 10.0.10.105:80 -> LXC nginx -> app shell/auth via OIDC gateway
 ```
 
 Required files on the LXC:
