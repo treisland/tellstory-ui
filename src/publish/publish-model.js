@@ -7,7 +7,7 @@
   'use strict';
 
   var LS_PREFIX = 'tellstory_publish_';
-  var VERSION = 1;
+  var VERSION = 2;
 
   function slug(value) {
     return String(value || 'book')
@@ -70,15 +70,35 @@
         description: opts.description || '',
         copyright: opts.copyright || ''
       },
+      manuscriptMarkdown: opts.manuscriptMarkdown || '',
       frontMatter: opts.frontMatter || '',
-      chapters: opts.chapters || [],
-      backMatter: opts.backMatter || ''
+      backMatter: opts.backMatter || '',
+      chapterMeta: opts.chapterMeta || {},
+      chapters: opts.chapters || []
     };
+  }
+
+  function ensureHeading(md, title) {
+    md = String(md || '').trim();
+    title = title || 'Untitled Chapter';
+    if (!md) return '# ' + title;
+    if (!/^#\s+/m.test(md)) return '# ' + title + '\n\n' + md;
+    return md;
+  }
+
+  function legacyChaptersToManuscript(chapters) {
+    var parts = [];
+    (chapters || []).forEach(function (chapter) {
+      if (chapter.include === false) return;
+      parts.push(ensureHeading(chapter.bodyMarkdown, chapter.title));
+    });
+    return parts.join('\n\n').replace(/\n{4,}/g, '\n\n\n').trim();
   }
 
   function normalizeProject(project) {
     project = project || defaultProject();
-    project.version = project.version || VERSION;
+    var legacyChapters = project.chapters || [];
+    project.version = VERSION;
     project.metadata = project.metadata || {};
     var d = defaultProject().metadata;
     Object.keys(d).forEach(function (key) {
@@ -86,7 +106,12 @@
     });
     project.frontMatter = project.frontMatter || '';
     project.backMatter = project.backMatter || '';
-    project.chapters = (project.chapters || []).map(function (chapter) { return newChapter(chapter); });
+    project.chapterMeta = project.chapterMeta || {};
+    if (project.manuscriptMarkdown === undefined || project.manuscriptMarkdown === null || (!project.manuscriptMarkdown && legacyChapters.length)) {
+      project.manuscriptMarkdown = legacyChaptersToManuscript(legacyChapters);
+    }
+    project.manuscriptMarkdown = project.manuscriptMarkdown || '';
+    project.chapters = (legacyChapters || []).map(function (chapter) { return newChapter(chapter); });
     return project;
   }
 
@@ -161,10 +186,23 @@
     var selected = chapterOrder.length ? chapterOrder : knotNames.filter(function (name) { return parsedData.knots[name].type !== 'ending'; });
     if (!selected.length && knotNames.length) selected = knotNames;
 
-    project.chapters = selected.map(function (name, idx) {
+    var parts = [];
+    selected.forEach(function (name) {
       var title = chapterTitle(parsedData, name);
       var body = cleanInkToMarkdown(parsedData.knots[name]);
       if (!body) body = '<!-- Draft prose for ' + title + ' -->';
+      var headingId = slug(title);
+      project.chapterMeta[headingId] = {
+        status: 'draft',
+        include: true,
+        sourceType: 'knot',
+        sourceId: name
+      };
+      parts.push('# ' + title + '\n\n' + body);
+    });
+    project.manuscriptMarkdown = parts.join('\n\n').trim();
+    project.chapters = selected.map(function (name, idx) {
+      var title = chapterTitle(parsedData, name);
       return newChapter({
         id: 'chapter_' + slug(name) + '_' + (idx + 1),
         title: title,
@@ -172,7 +210,7 @@
         sourceId: name,
         include: true,
         status: 'draft',
-        bodyMarkdown: '# ' + title + '\n\n' + body
+        bodyMarkdown: '# ' + title + '\n\n' + cleanInkToMarkdown(parsedData.knots[name])
       });
     });
     return project;
@@ -188,18 +226,35 @@
     return clean ? clean.split(/\s+/).filter(Boolean).length : 0;
   }
 
+  function headingId(title, offset) {
+    return slug(title || 'heading') + '-' + offset;
+  }
+
   function extractOutline(project) {
     project = normalizeProject(project);
+    var markdown = project.manuscriptMarkdown || '';
+    var lines = markdown.split('\n');
     var items = [];
-    project.chapters.forEach(function (chapter, chapterIndex) {
-      if (chapter.include === false) return;
-      items.push({ type: 'chapter', chapterId: chapter.id, level: 1, title: chapter.title || ('Chapter ' + (chapterIndex + 1)) });
-      var lines = (chapter.bodyMarkdown || '').split('\n');
-      lines.forEach(function (line) {
-        var m = line.match(/^(#{2,4})\s+(.+)$/);
-        if (m) items.push({ type: 'heading', chapterId: chapter.id, level: m[1].length, title: m[2].trim() });
-      });
+    var offset = 0;
+    lines.forEach(function (line) {
+      var m = line.match(/^(#{1,4})\s+(.+)$/);
+      if (m) {
+        var title = m[2].trim();
+        items.push({
+          type: m[1].length === 1 ? 'chapter' : 'heading',
+          chapterId: headingId(title, offset),
+          id: headingId(title, offset),
+          level: m[1].length,
+          title: title,
+          startOffset: offset,
+          endOffset: markdown.length
+        });
+      }
+      offset += line.length + 1;
     });
+    for (var i = 0; i < items.length; i++) {
+      items[i].endOffset = i + 1 < items.length ? items[i + 1].startOffset : markdown.length;
+    }
     return items;
   }
 
@@ -236,6 +291,23 @@
     return html.join('\n');
   }
 
+  function exportManuscriptMarkdown(project) {
+    project = normalizeProject(project);
+    var markdown = project.manuscriptMarkdown || '';
+    var outline = extractOutline(project);
+    if (!outline.length) return markdown;
+    var parts = [];
+    var chapterItems = outline.filter(function (item) { return item.level === 1; });
+    for (var i = 0; i < chapterItems.length; i++) {
+      var item = chapterItems[i];
+      var next = chapterItems[i + 1];
+      var meta = project.chapterMeta && project.chapterMeta[slug(item.title)] || {};
+      if (meta.include === false) continue;
+      parts.push(markdown.substring(item.startOffset, next ? next.startOffset : markdown.length).trim());
+    }
+    if (!chapterItems.length) return markdown;
+    return parts.join('\n\n').trim();
+  }
   function renderHtml(project) {
     project = normalizeProject(project);
     var meta = project.metadata;
@@ -245,12 +317,8 @@
     if (meta.author) parts.push('<p class="book-author">' + esc(meta.author) + '</p>');
     parts.push('</section>');
     if (project.frontMatter) parts.push('<section class="book-front-matter">' + markdownToHtml(project.frontMatter) + '</section>');
-    project.chapters.forEach(function (chapter) {
-      if (chapter.include === false) return;
-      var md = chapter.bodyMarkdown || ('# ' + (chapter.title || 'Untitled Chapter'));
-      if (!/^#\s+/m.test(md)) md = '# ' + (chapter.title || 'Untitled Chapter') + '\n\n' + md;
-      parts.push('<section class="book-chapter" data-chapter-id="' + esc(chapter.id) + '">' + markdownToHtml(md) + '</section>');
-    });
+    var manuscript = exportManuscriptMarkdown(project);
+    if (manuscript) parts.push('<section class="book-manuscript">' + markdownToHtml(manuscript) + '</section>');
     if (project.backMatter) parts.push('<section class="book-back-matter">' + markdownToHtml(project.backMatter) + '</section>');
     parts.push('</article>');
     return parts.join('\n');
@@ -264,12 +332,8 @@
     if (meta.author) out.push('\nby ' + meta.author);
     if (meta.series || meta.volume) out.push('\n' + [meta.series, meta.volume].filter(Boolean).join(' - '));
     if (project.frontMatter) out.push('\n\n' + project.frontMatter.trim());
-    project.chapters.forEach(function (chapter) {
-      if (chapter.include === false) return;
-      var md = (chapter.bodyMarkdown || '').trim();
-      if (!/^#\s+/m.test(md)) md = '# ' + (chapter.title || 'Untitled Chapter') + '\n\n' + md;
-      out.push('\n\n' + md);
-    });
+    var manuscript = exportManuscriptMarkdown(project);
+    if (manuscript) out.push('\n\n' + manuscript.trim());
     if (project.backMatter) out.push('\n\n' + project.backMatter.trim());
     return out.join('').replace(/\n{4,}/g, '\n\n\n').trim() + '\n';
   }
@@ -442,12 +506,8 @@
     if (meta.subtitle) body.push(wordParagraph(meta.subtitle, 'Subtitle', { center: true }));
     if (meta.author) body.push(wordParagraph('by ' + meta.author, '', { center: true }));
     if (project.frontMatter) body.push(markdownToWordParagraphs(project.frontMatter, true));
-    project.chapters.forEach(function (chapter) {
-      if (chapter.include === false) return;
-      var md = chapter.bodyMarkdown || ('# ' + (chapter.title || 'Untitled Chapter'));
-      if (!/^#\s+/m.test(md)) md = '# ' + (chapter.title || 'Untitled Chapter') + '\n\n' + md;
-      body.push(markdownToWordParagraphs(md, true));
-    });
+    var manuscript = exportManuscriptMarkdown(project);
+    if (manuscript) body.push(markdownToWordParagraphs(manuscript, true));
     if (project.backMatter) body.push(markdownToWordParagraphs(project.backMatter, true));
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -479,13 +539,12 @@
 
   function stats(project) {
     project = normalizeProject(project);
-    var chapterCount = 0;
-    var words = wordCount(project.frontMatter) + wordCount(project.backMatter);
-    project.chapters.forEach(function (chapter) {
-      if (chapter.include === false) return;
-      chapterCount++;
-      words += wordCount(chapter.bodyMarkdown);
-    });
+    var outline = extractOutline(project);
+    var chapterCount = outline.filter(function (item) {
+      var meta = project.chapterMeta && project.chapterMeta[slug(item.title)] || {};
+      return item.level === 1 && meta.include !== false;
+    }).length;
+    var words = wordCount(project.frontMatter) + wordCount(project.backMatter) + wordCount(exportManuscriptMarkdown(project));
     return { words: words, chapters: chapterCount, kindlePages: Math.max(1, Math.ceil(words / 250)) };
   }
 
@@ -504,6 +563,7 @@
     extractOutline: extractOutline,
     markdownToHtml: markdownToHtml,
     renderHtml: renderHtml,
+    exportManuscriptMarkdown: exportManuscriptMarkdown,
     exportMarkdown: exportMarkdown,
     exportPlainText: exportPlainText,
     exportHtmlDocument: exportHtmlDocument,

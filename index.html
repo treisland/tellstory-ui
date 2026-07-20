@@ -395,7 +395,7 @@
           </div>
         </div>
         <div class="publish-chapter-toolbar">
-          <input id="publish-chapter-title" class="publish-chapter-title" type="text" placeholder="Chapter title">
+          <input id="publish-chapter-title" class="publish-chapter-title" type="text" placeholder="Heading title">
           <label class="publish-inline-toggle"><input id="publish-chapter-include" type="checkbox" checked> Include</label>
           <select id="publish-chapter-status" class="publish-status-select">
             <option value="draft">Draft</option>
@@ -406,14 +406,14 @@
         </div>
         <div id="publish-empty" class="publish-empty" hidden>
           <h2>Start your manuscript</h2>
-          <p>Import chapters from the loaded story, or begin with a blank chapter and shape the manuscript by hand.</p>
+          <p>Import chapters from the loaded story, or start a continuous markdown manuscript with # chapter headings.</p>
           <div class="publish-empty-actions">
             <button type="button" class="btn btn-small btn-accent" id="publish-empty-import">Import This Story</button>
             <button type="button" class="btn btn-small" id="publish-empty-add">Blank Chapter</button>
           </div>
         </div>
         <div class="publish-workbench">
-          <textarea id="publish-editor" class="publish-editor" spellcheck="true" placeholder="Start writing your manuscript markdown here."></textarea>
+          <textarea id="publish-editor" class="publish-editor" spellcheck="true" placeholder="Write your full manuscript markdown here. Use # headings for chapters and ## headings for sections."></textarea>
           <div id="publish-preview" class="publish-preview" role="region" aria-label="Book preview"></div>
         </div>
       </div>

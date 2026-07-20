@@ -9613,7 +9613,8 @@ body.mode-fullscreen .ai-panel {
 
 .publish-outline-item:hover,
 .publish-outline-subitem:hover { background: var(--bg-hover); }
-.publish-outline-item.active { background: var(--accent-muted); color: var(--accent); }
+.publish-outline-item.active,
+.publish-outline-subitem.active { background: var(--accent-muted); color: var(--accent); }
 .publish-outline-item.muted { opacity: .58; }
 .publish-outline-number {
   width: 22px;

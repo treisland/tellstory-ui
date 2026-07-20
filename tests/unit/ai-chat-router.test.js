@@ -76,7 +76,7 @@ describe('aiChatRouter', () => {
       getContextLimit: () => 32000,
       getStoryOverview: () => 'Story: Hub Book',
       getSelectedKnotContext: () => null,
-      getPublishManuscriptContext: () => '--- Publish Manuscript Context ---\nTitle: Hub Book\nCurrent chapter: Introduction'
+      getPublishManuscriptContext: () => '--- Publish Manuscript Context ---\nTitle: Hub Book\nCurrent heading: Introduction'
     };
     win.ai = { getConversationCache: () => ({ messages: [] }) };
 
@@ -89,7 +89,7 @@ describe('aiChatRouter', () => {
     expect(system).toContain('currently in Publish Mode');
     expect(system).toContain('book/manuscript');
     expect(joined).toContain('--- Publish Manuscript Context ---');
-    expect(joined).toContain('Current chapter: Introduction');
+    expect(joined).toContain('Current heading: Introduction');
   });
 
   it('keeps command-style system prompts Ink-aware outside plain chat', () => {

@@ -36,40 +36,34 @@ The letter was cold.
     const project = win.publishModel.buildFromStory(parsed, { title: 'Rain Station' });
 
     expect(project.metadata.title).toBe('Rain Station');
-    expect(project.chapters).toHaveLength(1);
-    expect(project.chapters[0].title).toBe('The Arrival');
-    expect(project.chapters[0].bodyMarkdown).toContain('# The Arrival');
-    expect(project.chapters[0].bodyMarkdown).toContain('Mara reached the station.');
-    expect(project.chapters[0].bodyMarkdown).not.toContain('->');
-    expect(project.chapters[0].bodyMarkdown).not.toContain('[Open the letter]');
+    expect(project.manuscriptMarkdown).toContain('# The Arrival');
+    expect(project.manuscriptMarkdown).toContain('Mara reached the station.');
+    expect(project.manuscriptMarkdown).not.toContain('->');
+    expect(project.manuscriptMarkdown).not.toContain('[Open the letter]');
+    expect(project.chapterMeta['the-arrival']).toMatchObject({ sourceType: 'knot', sourceId: 'chapter_one', status: 'draft' });
   });
 
   it('extracts nested headings for outline navigation', () => {
     const win = loadPublish();
     const project = win.publishModel.defaultProject({
-      chapters: [win.publishModel.newChapter({
-        id: 'c1',
-        title: 'Chapter One',
-        bodyMarkdown: '# Chapter One\n\n## Scene One\n\nText\n\n### Detail'
-      })]
+      manuscriptMarkdown: '# Chapter One\n\n## Scene One\n\nText\n\n### Detail'
     });
 
-    expect(win.publishModel.extractOutline(project)).toEqual([
-      { type: 'chapter', chapterId: 'c1', level: 1, title: 'Chapter One' },
-      { type: 'heading', chapterId: 'c1', level: 2, title: 'Scene One' },
-      { type: 'heading', chapterId: 'c1', level: 3, title: 'Detail' }
+    const outline = win.publishModel.extractOutline(project);
+    expect(outline.map((item) => ({ type: item.type, level: item.level, title: item.title }))).toEqual([
+      { type: 'chapter', level: 1, title: 'Chapter One' },
+      { type: 'heading', level: 2, title: 'Scene One' },
+      { type: 'heading', level: 3, title: 'Detail' }
     ]);
+    expect(outline[0].startOffset).toBe(0);
+    expect(outline[1].startOffset).toBeGreaterThan(outline[0].startOffset);
   });
 
   it('renders preview HTML and exports Markdown, HTML, and plain text', () => {
     const win = loadPublish();
     const project = win.publishModel.defaultProject({ title: 'The Glass Door', author: 'T. Island' });
     project.frontMatter = 'For the reader.';
-    project.chapters = [win.publishModel.newChapter({
-      id: 'c1',
-      title: 'Arrival',
-      bodyMarkdown: '# Arrival\n\nA **bright** room.\n\n---\n\nA second scene.'
-    })];
+    project.manuscriptMarkdown = '# Arrival\n\nA **bright** room.\n\n---\n\nA second scene.';
 
     const preview = win.publishModel.renderHtml(project);
     expect(preview).toContain('The Glass Door');
@@ -87,11 +81,7 @@ The letter was cold.
   it('exports a minimal DOCX package for Kindle Create handoff', () => {
     const win = loadPublish();
     const project = win.publishModel.defaultProject({ title: 'DOCX Door', author: 'T. Island' });
-    project.chapters = [win.publishModel.newChapter({
-      id: 'c1',
-      title: 'Opening',
-      bodyMarkdown: '# Opening\n\n## Scene One\n\nA clean manuscript paragraph.'
-    })];
+    project.manuscriptMarkdown = '# Opening\n\n## Scene One\n\nA clean manuscript paragraph.';
 
     const docx = win.publishModel.exportDocx(project);
     const bytes = Array.from(docx.slice(0, 4));
@@ -105,6 +95,23 @@ The letter was cold.
     expect(text).toContain('<w:pStyle w:val="Heading1"/>');
     expect(text).toContain('<w:pStyle w:val="Heading2"/>');
     expect(text).toContain('<w:b/><w:sz w:val="36"');
+  });
+
+  it('migrates legacy chapter projects into one manuscript markdown field', () => {
+    const win = loadPublish();
+    const project = win.publishModel.normalizeProject({
+      version: 1,
+      metadata: { title: 'Legacy Book' },
+      chapters: [
+        win.publishModel.newChapter({ title: 'First', bodyMarkdown: 'Opening text.' }),
+        win.publishModel.newChapter({ title: 'Second', bodyMarkdown: '# Custom Second\n\nMore text.' })
+      ]
+    });
+
+    expect(project.version).toBe(2);
+    expect(project.manuscriptMarkdown).toContain('# First\n\nOpening text.');
+    expect(project.manuscriptMarkdown).toContain('# Custom Second\n\nMore text.');
+    expect(win.publishModel.stats(project).chapters).toBe(2);
   });
 
   it("keys Publish drafts from the freshly loaded story instead of stale Designer state", () => {

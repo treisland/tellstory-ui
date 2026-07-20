@@ -306,12 +306,13 @@
     var project = window.publishWorkspace.getProject ? window.publishWorkspace.getProject() : null;
     if (!project) return '';
     project = window.publishModel.normalizeProject(project);
-    var chapter = window.publishWorkspace.getCurrentChapter ? window.publishWorkspace.getCurrentChapter() : null;
+    var heading = window.publishWorkspace.getCurrentChapter ? window.publishWorkspace.getCurrentChapter() : null;
     var meta = project.metadata || {};
     var stats = window.publishModel.stats(project);
+    var manuscript = project.manuscriptMarkdown || '';
     var lines = [
       '--- Publish Manuscript Context ---',
-      'The user is working in TellStory Publish Mode for a book/manuscript. Treat requests as book-writing, editing, export, or publishing workflow requests unless they clearly ask about Ink/Graph mode.',
+      'The user is working in TellStory Publish Mode for a continuous book/manuscript markdown document. Treat requests as book-writing, editing, export, or publishing workflow requests unless they clearly ask about Ink/Graph mode.',
       'Publish view: ' + (window.publishWorkspace.getPublishView ? window.publishWorkspace.getPublishView() : 'unknown'),
       'Title: ' + (meta.title || 'Untitled Book'),
       meta.author ? 'Author: ' + meta.author : '',
@@ -320,12 +321,11 @@
       'Stats: ' + stats.chapters + ' chapters, ' + stats.words + ' words, ~' + stats.kindlePages + ' Kindle pages'
     ];
     if (meta.description) lines.push('Description: ' + meta.description);
-    if (chapter) {
-      lines.push('Current chapter: ' + (chapter.title || 'Untitled Chapter') + ' (' + (chapter.status || 'draft') + ')');
-      lines.push('Current chapter words: ' + window.publishModel.wordCount(chapter.bodyMarkdown || ''));
-      var body = chapter.bodyMarkdown || '';
-      if (body.length > 3500) body = body.substring(0, 3500) + '\n...(chapter truncated)';
-      lines.push('Current chapter markdown:\n' + '```markdown' + '\n' + body + '\n' + '```');
+    if (heading) lines.push('Current heading: ' + (heading.title || 'Untitled Heading') + ' (level ' + heading.level + ')');
+    if (manuscript) {
+      var body = manuscript;
+      if (body.length > 5000) body = body.substring(0, 5000) + '\n...(manuscript truncated)';
+      lines.push('Manuscript markdown:\n' + '```markdown' + '\n' + body + '\n' + '```');
     }
     var editorEl = document.getElementById('publish-editor');
     if (editorEl && editorEl.selectionStart !== editorEl.selectionEnd) {

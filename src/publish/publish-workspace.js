@@ -8,6 +8,7 @@
 
   var project = null;
   var selectedId = null;
+  var outlineItems = [];
   var els = {};
   var initialized = false;
   var saveTimer = null;
@@ -23,7 +24,8 @@
     cacheEls();
     bindEvents();
     project = model().load();
-    selectedId = project.chapters.length ? project.chapters[0].id : null;
+    outlineItems = model().extractOutline(project);
+    selectedId = outlineItems.length ? outlineItems[0].id : null;
     publishView = loadPublishView();
     applyPublishView();
     if (window.workspace) {
@@ -81,41 +83,31 @@
     bindPanelCollapse('btn-collapse-publish-right', 'publish-settings-panel', 'right');
     if (els.outline) {
       els.outline.addEventListener('click', function (event) {
-        var btn = event.target.closest('[data-publish-chapter]');
+        var btn = event.target.closest('[data-publish-heading]');
         if (!btn) return;
-        selectChapter(btn.getAttribute('data-publish-chapter'));
+        selectHeading(btn.getAttribute('data-publish-heading'));
       });
     }
     if (els.editor) els.editor.addEventListener('input', function () {
-      var chapter = getSelectedChapter();
-      if (!chapter) return;
-      chapter.bodyMarkdown = els.editor.value;
+      project.manuscriptMarkdown = els.editor.value;
+      outlineItems = model().extractOutline(project);
+      selectedId = currentHeadingFromCursor() || (outlineItems.length ? outlineItems[0].id : null);
       scheduleSave();
       renderPreview();
       renderStats();
       renderOutline();
+      renderHeadingToolbar();
     });
-    if (els.chapterTitle) els.chapterTitle.addEventListener('input', function () {
-      var chapter = getSelectedChapter();
-      if (!chapter) return;
-      chapter.title = els.chapterTitle.value.trim() || 'Untitled Chapter';
-      scheduleSave();
-      renderOutline();
-      renderPreview();
+    if (els.editor) els.editor.addEventListener('click', updateCurrentHeadingFromCursor);
+    if (els.editor) els.editor.addEventListener('keyup', updateCurrentHeadingFromCursor);
+    if (els.chapterTitle) els.chapterTitle.addEventListener('change', function () {
+      renameCurrentHeading(els.chapterTitle.value.trim());
     });
     if (els.chapterInclude) els.chapterInclude.addEventListener('change', function () {
-      var chapter = getSelectedChapter();
-      if (!chapter) return;
-      chapter.include = !!els.chapterInclude.checked;
-      scheduleSave();
-      refresh(false);
+      setCurrentHeadingMeta({ include: !!els.chapterInclude.checked });
     });
     if (els.chapterStatus) els.chapterStatus.addEventListener('change', function () {
-      var chapter = getSelectedChapter();
-      if (!chapter) return;
-      chapter.status = els.chapterStatus.value;
-      scheduleSave();
-      renderOutline();
+      setCurrentHeadingMeta({ status: els.chapterStatus.value });
     });
     ['title','subtitle','author','series','volume','description','copyright'].forEach(function (key) {
       var el = els[key];
@@ -201,7 +193,8 @@
     clearTimeout(saveTimer);
     project = model().load();
     project = model().normalizeProject(project);
-    selectedId = project.chapters.length ? project.chapters[0].id : null;
+    outlineItems = model().extractOutline(project);
+    selectedId = outlineItems.length ? outlineItems[0].id : null;
     renderAll();
   }
 
@@ -209,17 +202,17 @@
     if (!model()) return;
     if (loadFresh || !project) {
       project = model().load();
-      selectedId = project.chapters.length ? project.chapters[0].id : null;
     }
     project = model().normalizeProject(project);
-    if (!selectedId && project.chapters.length) selectedId = project.chapters[0].id;
-    if (selectedId && !getSelectedChapter() && project.chapters.length) selectedId = project.chapters[0].id;
+    outlineItems = model().extractOutline(project);
+    if (selectedId && !getSelectedHeading()) selectedId = outlineItems.length ? outlineItems[0].id : null;
+    if (!selectedId && outlineItems.length) selectedId = outlineItems[0].id;
     renderAll();
   }
 
   function renderAll() {
     renderMetadata();
-    renderChapterEditor();
+    renderManuscriptEditor();
     renderOutline();
     renderPreview();
     renderStats();
@@ -236,47 +229,38 @@
 
   function renderOutline() {
     if (!els.outline) return;
-    if (!project.chapters.length) {
-      els.outline.innerHTML = '<li class="publish-outline-empty"><strong>No chapters yet.</strong><span>Use Import Story or Add Chapter to build the manuscript.</span></li>';
+    outlineItems = model().extractOutline(project);
+    if (!outlineItems.length) {
+      els.outline.innerHTML = '<li class="publish-outline-empty"><strong>No manuscript headings yet.</strong><span>Use Import Story, Add Chapter, or type a # heading in the manuscript.</span></li>';
       return;
     }
     var html = '';
-    project.chapters.forEach(function (chapter, idx) {
-      var active = chapter.id === selectedId ? ' active' : '';
-      var muted = chapter.include === false ? ' muted' : '';
-      html += '<li><button type="button" class="publish-outline-item' + active + muted + '" data-publish-chapter="' + esc(chapter.id) + '">' +
-        '<span class="publish-outline-number">' + (idx + 1) + '</span>' +
-        '<span class="publish-outline-title">' + esc(chapter.title) + '</span>' +
-        '<span class="publish-outline-meta">' + esc(chapter.status || 'draft') + '</span></button></li>';
-      var headings = model().extractOutline({ chapters: [chapter] }).filter(function (item) { return item.type === 'heading'; });
-      headings.slice(0, 5).forEach(function (item) {
-        html += '<li><button type="button" class="publish-outline-subitem" data-publish-chapter="' + esc(chapter.id) + '">' + esc(item.title) + '</button></li>';
-      });
+    var chapterIndex = 0;
+    outlineItems.forEach(function (item) {
+      var active = item.id === selectedId ? ' active' : '';
+      if (item.level === 1) {
+        chapterIndex++;
+        var meta = project.chapterMeta && project.chapterMeta[model().slug(item.title)] || {};
+        var muted = meta.include === false ? ' muted' : '';
+        html += '<li><button type="button" class="publish-outline-item' + active + muted + '" data-publish-heading="' + esc(item.id) + '">' +
+          '<span class="publish-outline-number">' + chapterIndex + '</span>' +
+          '<span class="publish-outline-title">' + esc(item.title) + '</span>' +
+          '<span class="publish-outline-meta">' + esc(meta.status || 'draft') + '</span></button></li>';
+      } else {
+        html += '<li><button type="button" class="publish-outline-subitem level-' + item.level + active + '" data-publish-heading="' + esc(item.id) + '">' + esc(item.title) + '</button></li>';
+      }
     });
     els.outline.innerHTML = html;
   }
 
-  function renderChapterEditor() {
-    var chapter = getSelectedChapter();
-    var has = !!chapter;
+  function renderManuscriptEditor() {
+    var has = !!(project.manuscriptMarkdown || '').trim();
     if (els.empty) els.empty.hidden = has;
     if (els.editor) {
-      els.editor.disabled = !has;
-      if (has && els.editor.value !== chapter.bodyMarkdown) els.editor.value = chapter.bodyMarkdown || '';
-      if (!has) els.editor.value = '';
+      els.editor.disabled = false;
+      if (els.editor.value !== (project.manuscriptMarkdown || '')) els.editor.value = project.manuscriptMarkdown || '';
     }
-    if (els.chapterTitle) {
-      els.chapterTitle.disabled = !has;
-      els.chapterTitle.value = has ? chapter.title : '';
-    }
-    if (els.chapterInclude) {
-      els.chapterInclude.disabled = !has;
-      els.chapterInclude.checked = has ? chapter.include !== false : false;
-    }
-    if (els.chapterStatus) {
-      els.chapterStatus.disabled = !has;
-      els.chapterStatus.value = has ? (chapter.status || 'draft') : 'draft';
-    }
+    renderHeadingToolbar();
   }
 
   function renderPreview() {
@@ -290,19 +274,105 @@
     els.stats.textContent = s.chapters + ' chapters  ·  ' + s.words.toLocaleString() + ' words  ·  ~' + s.kindlePages + ' Kindle pages';
   }
 
-  function getSelectedChapter() {
-    if (!project || !project.chapters) return null;
-    for (var i = 0; i < project.chapters.length; i++) {
-      if (project.chapters[i].id === selectedId) return project.chapters[i];
+  function getSelectedHeading() {
+    for (var i = 0; i < outlineItems.length; i++) {
+      if (outlineItems[i].id === selectedId) return outlineItems[i];
     }
     return null;
   }
 
-  function selectChapter(id) {
+  function currentHeadingFromCursor() {
+    if (!els.editor || !outlineItems.length) return null;
+    var pos = els.editor.selectionStart || 0;
+    var current = outlineItems[0];
+    for (var i = 0; i < outlineItems.length; i++) {
+      if (outlineItems[i].startOffset <= pos) current = outlineItems[i];
+      if (outlineItems[i].startOffset > pos) break;
+    }
+    return current ? current.id : null;
+  }
+
+  function selectHeading(id) {
     selectedId = id;
-    renderChapterEditor();
+    var item = getSelectedHeading();
     renderOutline();
-    if (els.editor) els.editor.focus();
+    renderHeadingToolbar();
+    if (els.editor && item) {
+      els.editor.focus();
+      els.editor.setSelectionRange(item.startOffset, item.startOffset);
+      var before = els.editor.value.substring(0, item.startOffset);
+      var line = before.split('\n').length - 1;
+      var lineHeight = parseFloat(getComputedStyle(els.editor).lineHeight) || 24;
+      els.editor.scrollTop = Math.max(0, (line * lineHeight) - 80);
+    }
+    scrollPreviewToHeading(item);
+  }
+
+  function scrollPreviewToHeading(item) {
+    if (!item || !els.preview) return;
+    var selector = item.level === 1 ? 'h1' : ('h' + item.level);
+    var headings = els.preview.querySelectorAll(selector);
+    var sameLevel = outlineItems.filter(function (x) { return x.level === item.level; });
+    var idx = sameLevel.map(function (x) { return x.id; }).indexOf(item.id);
+    if (headings[idx]) headings[idx].scrollIntoView({ block: 'start' });
+  }
+
+  function updateCurrentHeadingFromCursor() {
+    selectedId = currentHeadingFromCursor() || selectedId;
+    renderOutline();
+    renderHeadingToolbar();
+  }
+
+  function renderHeadingToolbar() {
+    var item = getSelectedHeading();
+    if (els.chapterTitle) {
+      els.chapterTitle.disabled = !item;
+      els.chapterTitle.value = item ? item.title : '';
+      els.chapterTitle.placeholder = item ? 'Heading title' : 'Add a # heading to create chapters';
+    }
+    var meta = item && project.chapterMeta ? project.chapterMeta[model().slug(item.title)] || {} : {};
+    if (els.chapterInclude) {
+      els.chapterInclude.disabled = !item || item.level !== 1;
+      els.chapterInclude.checked = item && item.level === 1 ? meta.include !== false : false;
+    }
+    if (els.chapterStatus) {
+      els.chapterStatus.disabled = !item || item.level !== 1;
+      els.chapterStatus.value = item && item.level === 1 ? (meta.status || 'draft') : 'draft';
+    }
+  }
+
+  function renameCurrentHeading(title) {
+    var item = getSelectedHeading();
+    if (!item || !title || !els.editor) return;
+    var lines = project.manuscriptMarkdown.split('\n');
+    var before = project.manuscriptMarkdown.substring(0, item.startOffset);
+    var lineIndex = before.split('\n').length - 1;
+    lines[lineIndex] = new Array(item.level + 1).join('#') + ' ' + title;
+    project.manuscriptMarkdown = lines.join('\n');
+    if (project.chapterMeta) {
+      var oldKey = model().slug(item.title);
+      var newKey = model().slug(title);
+      if (project.chapterMeta[oldKey] && !project.chapterMeta[newKey]) {
+        project.chapterMeta[newKey] = project.chapterMeta[oldKey];
+        delete project.chapterMeta[oldKey];
+      }
+    }
+    outlineItems = model().extractOutline(project);
+    var renamed = outlineItems.filter(function (x) { return x.startOffset === item.startOffset; })[0];
+    selectedId = renamed ? renamed.id : currentHeadingFromCursor();
+    scheduleSave();
+    renderAll();
+  }
+
+  function setCurrentHeadingMeta(patch) {
+    var item = getSelectedHeading();
+    if (!item || item.level !== 1) return;
+    var key = model().slug(item.title);
+    project.chapterMeta = project.chapterMeta || {};
+    project.chapterMeta[key] = project.chapterMeta[key] || {};
+    Object.keys(patch).forEach(function (k) { project.chapterMeta[key][k] = patch[k]; });
+    scheduleSave();
+    renderOutline();
   }
 
   function importFromStory() {
@@ -311,23 +381,28 @@
       toast('Load a story before importing chapters.');
       return;
     }
-    if (project && project.chapters && project.chapters.length) {
-      if (!confirm('Replace the current Publish Mode chapters with chapters from this story?')) return;
+    if (project && project.manuscriptMarkdown && project.manuscriptMarkdown.trim()) {
+      if (!confirm('Replace the current Publish Mode manuscript with chapters from this story?')) return;
     }
     project = model().buildFromStory(state.parsedData);
-    selectedId = project.chapters.length ? project.chapters[0].id : null;
+    outlineItems = model().extractOutline(project);
+    selectedId = outlineItems.length ? outlineItems[0].id : null;
     saveNow();
     renderAll();
-    toast('Imported ' + project.chapters.length + ' manuscript chapter(s).');
+    toast('Imported ' + outlineItems.filter(function (item) { return item.level === 1; }).length + ' manuscript chapter(s).');
   }
 
   function addChapter() {
-    var n = (project.chapters || []).length + 1;
-    var chapter = model().newChapter({ title: 'Chapter ' + n, bodyMarkdown: '# Chapter ' + n + '\n\nStart writing here.' });
-    project.chapters.push(chapter);
-    selectedId = chapter.id;
+    var count = model().extractOutline(project).filter(function (item) { return item.level === 1; }).length;
+    var n = count + 1;
+    var addition = '# Chapter ' + n + '\n\nStart writing here.';
+    var current = (project.manuscriptMarkdown || '').trim();
+    project.manuscriptMarkdown = current ? current + '\n\n' + addition : addition;
+    outlineItems = model().extractOutline(project);
+    selectedId = outlineItems.length ? outlineItems[outlineItems.length - 1].id : null;
     saveNow();
     renderAll();
+    if (els.editor) selectHeading(selectedId);
   }
 
   function scheduleSave() {
@@ -390,7 +465,7 @@
     getPublishView: function () { return publishView; },
     importFromStory: importFromStory,
     getProject: function () { return project; },
-    getCurrentChapter: getSelectedChapter,
+    getCurrentChapter: getSelectedHeading,
     save: saveNow
   };
 
