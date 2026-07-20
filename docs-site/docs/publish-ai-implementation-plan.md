@@ -6,24 +6,11 @@ Add a practical AI layer to Publish Mode that helps adapt TellStory material int
 
 ## Product Shape
 
-Publish AI lives inside the Publish workspace's Book Details panel. It is a focused writing assistant, not a general chatbot. The first version exposes five high-value actions:
-
-- Adapt chapter from TellStory/source context into linear book prose.
-- Rewrite selected manuscript text while preserving meaning.
-- Expand the current chapter with richer prose.
-- Review the full manuscript for Kindle-readiness issues.
-- Generate a book description from metadata and manuscript context.
+Publish AI uses the existing global TellStory AI chat instead of adding a second panel. When Publish Mode is active, the chat receives book metadata, current chapter markdown, selected manuscript text, publish view, and manuscript stats. The assistant should naturally shift from Ink/Graph help toward book-writing, prose editing, Kindle export, and publishing workflow guidance.
 
 ## Safety Model
 
-AI never silently overwrites manuscript text. Every result appears as a proposal first. The user may:
-
-- Replace selected text.
-- Insert at the current cursor/end of chapter.
-- Use a generated description as the Book Details description.
-- Copy the proposal.
-
-If no provider is configured, the panel should show a clear Settings-oriented error and leave the manuscript unchanged.
+The main AI chat should provide proposals and instructions. Manuscript changes still happen only through existing editor actions, copy/paste, or future explicit apply flows. No automatic manuscript replacement is part of this version.
 
 ## Implementation Steps
 
@@ -36,9 +23,10 @@ If no provider is configured, the panel should show a clear Settings-oriented er
    - Expose current chapter and a refresh hook so Publish AI can update editor state after explicit apply actions.
    - Keep Publish manuscript storage independent from Graph/Ink data.
 
-3. Add Publish AI UI.
-   - Add action buttons, optional instructions, Run button, proposal textarea, and apply/copy controls in Book Details.
-   - Use restrained writer-workbench styling and clear running/error states.
+3. Make the existing chat Publish-aware.
+   - Add Publish manuscript context to `ai-context.js`.
+   - Distinguish active Publish Mode in `ai-chat-router.js` system prompts.
+   - Avoid a second AI surface inside Book Details.
 
 4. Add tests.
    - Prompt includes title, author, current chapter, selected text, outline, and action instruction.

@@ -27,7 +27,7 @@
     test: true
   };
 
-  var STORY_RE = /\b(story|scene|scenes|knot|knots|chapter|character|characters|plot|choice|choices|branch|branches|ink|designer|asset|assets|background|sprite|audio|music|sfx|export|validation|validate|continuity|lore|location|mood|ending|endings|dialogue|rewrite|summarize|summary|improve|fix|review|check|current selection|selected scene)\b/i;
+  var STORY_RE = /\b(story|scene|scenes|knot|knots|chapter|chapters|book|manuscript|kindle|publishing|publish|author|description|blurb|docx|doc|character|characters|plot|choice|choices|branch|branches|ink|designer|asset|assets|background|sprite|audio|music|sfx|export|validation|validate|continuity|lore|location|mood|ending|endings|dialogue|rewrite|summarize|summary|improve|fix|review|check|current selection|selected scene)\b/i;
 
   function normalize(text) {
     return String(text || '')
@@ -55,6 +55,9 @@
 
     if (classification === 'story_chat') {
       prompt += '\n\nThe user is asking about their TellStory project. Use the compact context provided, but keep the reply conversational unless they ask for a detailed review.';
+    }
+    if (window.workspace && window.workspace.getActive && window.workspace.getActive() === 'publish') {
+      prompt += '\n\nThe user is currently in Publish Mode. Prefer book/manuscript, prose editing, Kindle export, and publishing workflow guidance. Do not assume they want Ink syntax unless they ask for Graph or story-source editing.';
     }
 
     if (settings && settings.customSystemPrompt) {
@@ -90,6 +93,10 @@
     }
     var selected = compactSelectedScene();
     if (selected) parts.push(selected);
+    if (window.aiContext && window.aiContext.getPublishManuscriptContext) {
+      var publish = window.aiContext.getPublishManuscriptContext();
+      if (publish) parts.push(publish);
+    }
     return parts.join('\n\n');
   }
 

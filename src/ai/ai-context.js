@@ -298,6 +298,43 @@
     return MODEL_CONTEXT_LIMITS[model] || 32000;
   }
 
+  // ── Publish Manuscript Context ───────────────────────────
+
+  function getPublishManuscriptContext() {
+    var isPublish = window.workspace && window.workspace.getActive && window.workspace.getActive() === 'publish';
+    if (!isPublish || !window.publishWorkspace || !window.publishModel) return '';
+    var project = window.publishWorkspace.getProject ? window.publishWorkspace.getProject() : null;
+    if (!project) return '';
+    project = window.publishModel.normalizeProject(project);
+    var chapter = window.publishWorkspace.getCurrentChapter ? window.publishWorkspace.getCurrentChapter() : null;
+    var meta = project.metadata || {};
+    var stats = window.publishModel.stats(project);
+    var lines = [
+      '--- Publish Manuscript Context ---',
+      'The user is working in TellStory Publish Mode for a book/manuscript. Treat requests as book-writing, editing, export, or publishing workflow requests unless they clearly ask about Ink/Graph mode.',
+      'Publish view: ' + (window.publishWorkspace.getPublishView ? window.publishWorkspace.getPublishView() : 'unknown'),
+      'Title: ' + (meta.title || 'Untitled Book'),
+      meta.author ? 'Author: ' + meta.author : '',
+      meta.subtitle ? 'Subtitle: ' + meta.subtitle : '',
+      meta.series || meta.volume ? 'Series: ' + [meta.series, meta.volume].filter(Boolean).join(' ') : '',
+      'Stats: ' + stats.chapters + ' chapters, ' + stats.words + ' words, ~' + stats.kindlePages + ' Kindle pages'
+    ];
+    if (meta.description) lines.push('Description: ' + meta.description);
+    if (chapter) {
+      lines.push('Current chapter: ' + (chapter.title || 'Untitled Chapter') + ' (' + (chapter.status || 'draft') + ')');
+      lines.push('Current chapter words: ' + window.publishModel.wordCount(chapter.bodyMarkdown || ''));
+      var body = chapter.bodyMarkdown || '';
+      if (body.length > 3500) body = body.substring(0, 3500) + '\n...(chapter truncated)';
+      lines.push('Current chapter markdown:\n' + '```markdown' + '\n' + body + '\n' + '```');
+    }
+    var editorEl = document.getElementById('publish-editor');
+    if (editorEl && editorEl.selectionStart !== editorEl.selectionEnd) {
+      var selected = editorEl.value.substring(editorEl.selectionStart || 0, editorEl.selectionEnd || 0);
+      if (selected) lines.push('Selected manuscript text:\n' + '```markdown' + '\n' + selected + '\n' + '```');
+    }
+    return lines.filter(Boolean).join('\n');
+  }
+
   // ── Build Context Messages ────────────────────────────────
 
   function buildContextMessages(storyName, userMessage, lore, settings) {
@@ -322,6 +359,7 @@
     var graphMap = getStoryGraphMap() || '';
     var varCtx = getVariableContext() || '';
     var valCtx = getValidationContext() || '';
+    var publishCtx = getPublishManuscriptContext() || '';
 
     var contextDepth = (settings && settings.contextDepth) || 2;
     var knotCtx = getSelectedKnotContext(contextDepth);
@@ -347,6 +385,7 @@
         estimateTokens(graphMap ? '--- Story Structure ---\n' + graphMap : '') +
         estimateTokens(varCtx ? '--- Story Variables ---\n' + varCtx : '') +
         estimateTokens(valCtx ? '--- Validation Issues ---\n' + valCtx : '') +
+        estimateTokens(publishCtx) +
         estimateTokens(characterCtx ? '--- Character Worksheets ---\n' + characterCtx : '') +
         estimateTokens(knotPart) + estimateTokens(summaryText);
       for (var i = 0; i < neighborParts.length; i++) total += estimateTokens(neighborParts[i].text);
@@ -393,6 +432,7 @@
     if (graphMap) contextParts.push('--- Story Structure ---\n' + graphMap);
     if (varCtx) contextParts.push('--- Story Variables ---\n' + varCtx);
     if (valCtx) contextParts.push('--- Validation Issues ---\n' + valCtx);
+    if (publishCtx) contextParts.push(publishCtx);
     if (characterCtx) contextParts.push('--- Character Worksheets ---\n' + characterCtx);
     if (knotPart) contextParts.push(knotPart);
     if (neighborParts.length > 0) {
@@ -498,6 +538,10 @@
     if (window.writerPanel && window.writerPanel.getSelectedText) {
       selectedText = window.writerPanel.getSelectedText();
     }
+    var publishEl = document.getElementById('publish-editor');
+    if ((!selectedText || !selectedText.trim()) && publishEl && publishEl.selectionStart !== publishEl.selectionEnd) {
+      selectedText = publishEl.value.substring(publishEl.selectionStart || 0, publishEl.selectionEnd || 0);
+    }
 
     // Get character list for template variable
     var characterList = [];
@@ -559,7 +603,8 @@
       characters: characterList.join(', '),
       characterWorksheetContext: characterWorksheetContext,
       activeCharacterWorksheet: activeCharacterWorksheet,
-      chapterName: chapterName
+      chapterName: chapterName,
+      publishManuscriptContext: getPublishManuscriptContext()
     };
   }
 
@@ -573,6 +618,7 @@
     getStoryOverview: getStoryOverview,
     getStoryGraphMap: getStoryGraphMap,
     getCompactVarList: getCompactVarList,
+    getPublishManuscriptContext: getPublishManuscriptContext,
     buildContextMessages: buildContextMessages,
     buildPromptContext: buildPromptContext,
     estimateTokens: estimateTokens,
