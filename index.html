@@ -380,6 +380,10 @@
             <div class="publish-kicker">Publish Mode</div>
             <h2>Book manuscript</h2>
           </div>
+          <div class="publish-view-toggle" role="group" aria-label="Publish view">
+            <button type="button" class="publish-view-btn active" id="publish-view-writing" data-publish-view="writing">Writing</button>
+            <button type="button" class="publish-view-btn" id="publish-view-publishing" data-publish-view="publishing">Publishing</button>
+          </div>
           <span class="publish-stats" id="publish-stats">0 chapters · 0 words</span>
           <div class="publish-topbar-actions">
             <button class="btn btn-small" id="publish-save">Save</button>
@@ -402,7 +406,11 @@
         </div>
         <div id="publish-empty" class="publish-empty" hidden>
           <h2>Start your manuscript</h2>
-          <p>Import story chapters from the current TellStory file, or add a blank chapter and begin drafting for Kindle.</p>
+          <p>Import chapters from the loaded story, or begin with a blank chapter and shape the manuscript by hand.</p>
+          <div class="publish-empty-actions">
+            <button type="button" class="btn btn-small btn-accent" id="publish-empty-import">Import This Story</button>
+            <button type="button" class="btn btn-small" id="publish-empty-add">Blank Chapter</button>
+          </div>
         </div>
         <div class="publish-workbench">
           <textarea id="publish-editor" class="publish-editor" spellcheck="true" placeholder="Start writing your manuscript markdown here."></textarea>
@@ -1539,7 +1547,7 @@
         if (window.characterStudio) window.characterStudio.init();
         if (window._editorInit) window._editorInit();
         if (window.writerPanel) window.writerPanel.init();
-      if (window.publishWorkspace) window.publishWorkspace.init();
+        if (window.publishWorkspace) window.publishWorkspace.init();
       });
     } else {
       if (window.aiPromptLoader) window.aiPromptLoader.loadAll();

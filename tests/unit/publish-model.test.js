@@ -106,4 +106,21 @@ The letter was cold.
     expect(text).toContain('<w:pStyle w:val="Heading2"/>');
     expect(text).toContain('<w:b/><w:sz w:val="36"');
   });
+
+  it("keys Publish drafts from the freshly loaded story instead of stale Designer state", () => {
+    const win = loadPublish();
+    win.designerData = { getStoryId: () => "stale-designer-story" };
+    win.TSCore.state.fileName = "first_story.ink";
+    win.TSCore.state.rawSource = "=== start ===\nFirst story text.";
+    const firstId = win.publishModel.storyId();
+
+    win.TSCore.state.fileName = "second_story.ink";
+    win.TSCore.state.rawSource = "=== start ===\nSecond story text.";
+    const secondId = win.publishModel.storyId();
+
+    expect(firstId).toContain("first-story");
+    expect(secondId).toContain("second-story");
+    expect(firstId).not.toBe(secondId);
+    expect(secondId).not.toBe("stale-designer-story");
+  });
 });

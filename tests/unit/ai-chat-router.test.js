@@ -68,6 +68,30 @@ describe('aiChatRouter', () => {
     expect(joined).toContain('A neon cabinet hums.');
   });
 
+  it('distinguishes Publish Mode in the existing chat surface', () => {
+    const win = loadRouter();
+    win.workspace = { getActive: () => 'publish' };
+    win.aiContext = {
+      estimateTokens: () => 120,
+      getContextLimit: () => 32000,
+      getStoryOverview: () => 'Story: Hub Book',
+      getSelectedKnotContext: () => null,
+      getPublishManuscriptContext: () => '--- Publish Manuscript Context ---\nTitle: Hub Book\nCurrent chapter: Introduction'
+    };
+    win.ai = { getConversationCache: () => ({ messages: [] }) };
+
+    expect(win.aiChatRouter.classify('rewrite this book description')).toBe('story_chat');
+
+    const system = win.aiChatRouter.buildSystemPrompt('story_chat', {});
+    const messages = win.aiChatRouter.buildMessages('demo', 'review this manuscript', {}, { model: 'gemma' }, 'story_chat');
+    const joined = JSON.stringify(messages);
+
+    expect(system).toContain('currently in Publish Mode');
+    expect(system).toContain('book/manuscript');
+    expect(joined).toContain('--- Publish Manuscript Context ---');
+    expect(joined).toContain('Current chapter: Introduction');
+  });
+
   it('keeps command-style system prompts Ink-aware outside plain chat', () => {
     const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only' });
     dom.window.console = console;
