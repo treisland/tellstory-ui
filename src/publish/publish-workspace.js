@@ -23,16 +23,14 @@
     cacheEls();
     bindEvents();
     project = model().load();
-    if (!project.chapters.length && window.TSCore && window.TSCore.state && window.TSCore.state.parsedData) {
-      project = model().buildFromStory(window.TSCore.state.parsedData);
-    }
-    if (project.chapters.length) selectedId = project.chapters[0].id;
+    selectedId = project.chapters.length ? project.chapters[0].id : null;
     publishView = loadPublishView();
     applyPublishView();
     if (window.workspace) {
       window.workspace.onActivate('publish', function () { applyPublishView(); refresh(true); });
     }
     if (window.TSCore && window.TSCore.on) {
+      window.TSCore.on('story:loaded', handleStoryLoaded);
       window.TSCore.on('scene:loaded', function () { refresh(false); });
     }
     refresh(true);
@@ -63,7 +61,9 @@
   function bindEvents() {
     var map = {
       'publish-import-story': importFromStory,
+      'publish-empty-import': importFromStory,
       'publish-add-chapter': addChapter,
+      'publish-empty-add': addChapter,
       'publish-save': saveNow,
       'publish-export-md': function () { download('markdown'); },
       'publish-export-html': function () { download('html'); },
@@ -197,9 +197,20 @@
     syncPanelArrows();
   }
 
+  function handleStoryLoaded() {
+    clearTimeout(saveTimer);
+    project = model().load();
+    project = model().normalizeProject(project);
+    selectedId = project.chapters.length ? project.chapters[0].id : null;
+    renderAll();
+  }
+
   function refresh(loadFresh) {
     if (!model()) return;
-    if (loadFresh || !project) project = model().load();
+    if (loadFresh || !project) {
+      project = model().load();
+      selectedId = project.chapters.length ? project.chapters[0].id : null;
+    }
     project = model().normalizeProject(project);
     if (!selectedId && project.chapters.length) selectedId = project.chapters[0].id;
     if (selectedId && !getSelectedChapter() && project.chapters.length) selectedId = project.chapters[0].id;

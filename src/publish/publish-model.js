@@ -27,7 +27,6 @@
   }
 
   function storyId() {
-    if (window.designerData && window.designerData.getStoryId) return window.designerData.getStoryId();
     var state = window.TSCore && window.TSCore.state ? window.TSCore.state : {};
     var fileName = state.fileName || 'untitled';
     var source = state.rawSource || '';

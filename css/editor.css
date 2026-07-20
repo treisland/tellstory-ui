@@ -9715,19 +9715,23 @@ body.mode-fullscreen .ai-panel {
 
 .publish-empty {
   position: absolute;
-  top: 150px;
-  left: 24px;
+  top: clamp(230px, 31vh, 320px);
+  left: 50%;
   z-index: 2;
-  width: min(520px, calc(50% - 48px));
+  width: min(620px, calc(100% - 72px));
   min-width: 280px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+  transform: translateX(-50%);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  background: color-mix(in srgb, var(--bg-primary) 94%, var(--accent) 6%);
   border-radius: 8px;
-  padding: 16px 18px;
-  box-shadow: var(--shadow-lg);
+  padding: 20px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .32);
 }
-.publish-empty h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.2; }
-.publish-empty p { margin: 0; color: var(--text-muted); line-height: 1.45; }
+.publish-empty h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.2; }
+.publish-empty p { margin: 0; color: var(--text-muted); line-height: 1.5; max-width: 48ch; }
+.publish-empty-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+#app-layout[data-workspace="publish"][data-publish-view="publishing"] .publish-empty { display: none; }
+.publish-editor:disabled::placeholder { color: transparent; }
 
 .book-preview-document {
   max-width: 720px;

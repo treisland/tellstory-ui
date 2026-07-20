@@ -406,7 +406,11 @@
         </div>
         <div id="publish-empty" class="publish-empty" hidden>
           <h2>Start your manuscript</h2>
-          <p>Import story chapters from the current TellStory file, or add a blank chapter and begin drafting for Kindle.</p>
+          <p>Import chapters from the loaded story, or begin with a blank chapter and shape the manuscript by hand.</p>
+          <div class="publish-empty-actions">
+            <button type="button" class="btn btn-small btn-accent" id="publish-empty-import">Import This Story</button>
+            <button type="button" class="btn btn-small" id="publish-empty-add">Blank Chapter</button>
+          </div>
         </div>
         <div class="publish-workbench">
           <textarea id="publish-editor" class="publish-editor" spellcheck="true" placeholder="Start writing your manuscript markdown here."></textarea>
