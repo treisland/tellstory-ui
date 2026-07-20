@@ -573,6 +573,32 @@
           <label>Front Matter<textarea id="publish-front-matter" class="form-textarea publish-matter" rows="5" placeholder="Dedication, note, or copyright page markdown"></textarea></label>
           <label>Back Matter<textarea id="publish-back-matter" class="form-textarea publish-matter" rows="5" placeholder="Author note, newsletter link, next book teaser"></textarea></label>
         </div>
+
+        <div class="publish-ai-panel" id="publish-ai-panel">
+          <div class="publish-ai-head">
+            <div>
+              <strong>Publish AI</strong>
+              <span>Draft proposals before applying changes.</span>
+            </div>
+            <span class="publish-ai-status" id="publish-ai-status">Ready</span>
+          </div>
+          <div class="publish-ai-actions" role="group" aria-label="Publish AI actions">
+            <button type="button" class="publish-ai-action active" data-publish-ai-action="adapt_chapter">Adapt</button>
+            <button type="button" class="publish-ai-action" data-publish-ai-action="rewrite_selection">Rewrite</button>
+            <button type="button" class="publish-ai-action" data-publish-ai-action="expand_chapter">Expand</button>
+            <button type="button" class="publish-ai-action" data-publish-ai-action="review_manuscript">Review</button>
+            <button type="button" class="publish-ai-action" data-publish-ai-action="book_description">Description</button>
+          </div>
+          <textarea id="publish-ai-instructions" class="form-textarea publish-ai-instructions" rows="3" placeholder="Optional instruction: tone, POV, target length, what to preserve..."></textarea>
+          <button type="button" class="btn btn-small btn-accent" id="publish-ai-run">Run</button>
+          <textarea id="publish-ai-result" class="form-textarea publish-ai-result" rows="8" placeholder="AI proposals appear here for review before you apply them."></textarea>
+          <div class="publish-ai-apply-row">
+            <button type="button" class="btn btn-small" id="publish-ai-replace">Replace Selection</button>
+            <button type="button" class="btn btn-small" id="publish-ai-insert">Insert</button>
+            <button type="button" class="btn btn-small" id="publish-ai-description">Use Description</button>
+            <button type="button" class="btn btn-small" id="publish-ai-copy">Copy</button>
+          </div>
+        </div>
         <div class="publish-export-note">
           <strong>Kindle path</strong>
           <span>Export Word .doc/.docx from TellStory, then finish layout and device preview in Kindle Create.</span>
@@ -1529,6 +1555,7 @@
 
   <script src="src/ai/ai-pipeline.js?v=4"></script>
   <script src="src/ai/ai-panel.js?v=25"></script>
+  <script src="src/publish/publish-ai.js?v=1"></script>
 
   <!-- Initialize after all modules are loaded -->
   <script>
@@ -1539,7 +1566,8 @@
         if (window.characterStudio) window.characterStudio.init();
         if (window._editorInit) window._editorInit();
         if (window.writerPanel) window.writerPanel.init();
-      if (window.publishWorkspace) window.publishWorkspace.init();
+        if (window.publishWorkspace) window.publishWorkspace.init();
+        if (window.publishAI) window.publishAI.init();
       });
     } else {
       if (window.aiPromptLoader) window.aiPromptLoader.loadAll();
@@ -1548,6 +1576,7 @@
       if (window._editorInit) window._editorInit();
       if (window.writerPanel) window.writerPanel.init();
       if (window.publishWorkspace) window.publishWorkspace.init();
+      if (window.publishAI) window.publishAI.init();
     }
   </script>
 

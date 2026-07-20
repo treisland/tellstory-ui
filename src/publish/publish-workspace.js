@@ -344,6 +344,7 @@
     syncPanelArrows: syncPanelArrows,
     importFromStory: importFromStory,
     getProject: function () { return project; },
+    getCurrentChapter: getSelectedChapter,
     save: saveNow
   };
 
