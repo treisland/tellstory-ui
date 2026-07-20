@@ -9454,6 +9454,75 @@ body.mode-fullscreen .ai-panel {
 #app-layout[data-workspace="publish"] #output-panel,
 #app-layout[data-workspace="publish"] #designer-scene-strip { display: none !important; }
 
+
+#app-layout[data-workspace="publish"] #ws-right {
+  flex: 0 0 clamp(320px, 31vw, 430px);
+  width: clamp(320px, 31vw, 430px);
+  max-width: clamp(320px, 31vw, 430px);
+  min-width: 0;
+  border-left: 1px solid var(--border);
+  position: relative;
+  z-index: 2;
+}
+
+#app-layout[data-workspace="publish"] #publish-settings-panel {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+}
+
+#app-layout[data-workspace="publish"] #ws-right:has(#publish-settings-panel.collapsed) {
+  flex: 0 0 32px;
+  width: 32px;
+  max-width: 32px;
+}
+
+#app-layout[data-workspace="publish"][data-publish-view="writing"] #ws-right,
+#app-layout[data-workspace="publish"][data-publish-view="writing"] #resize-right {
+  display: none !important;
+}
+
+#app-layout[data-workspace="publish"][data-publish-view="writing"] .publish-topbar-actions button:not(#publish-save) {
+  display: none;
+}
+
+#app-layout[data-workspace="publish"][data-publish-view="publishing"] .publish-workbench {
+  grid-template-columns: minmax(300px, .78fr) minmax(420px, 1.22fr);
+}
+
+#app-layout[data-workspace="publish"][data-publish-view="publishing"] .publish-preview {
+  padding: 32px;
+}
+
+.publish-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-secondary);
+  flex: 0 0 auto;
+}
+
+.publish-view-btn {
+  min-height: 28px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.publish-view-btn:hover { color: var(--text); }
+.publish-view-btn.active { background: var(--accent); color: #fff; }
+
+
+
 .publish-outline-panel,
 .publish-settings-panel { overflow: hidden; }
 

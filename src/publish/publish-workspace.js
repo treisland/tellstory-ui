@@ -11,6 +11,7 @@
   var els = {};
   var initialized = false;
   var saveTimer = null;
+  var publishView = 'writing';
 
   function $(id) { return document.getElementById(id); }
   function model() { return window.publishModel; }
@@ -26,8 +27,10 @@
       project = model().buildFromStory(window.TSCore.state.parsedData);
     }
     if (project.chapters.length) selectedId = project.chapters[0].id;
+    publishView = loadPublishView();
+    applyPublishView();
     if (window.workspace) {
-      window.workspace.onActivate('publish', function () { refresh(true); });
+      window.workspace.onActivate('publish', function () { applyPublishView(); refresh(true); });
     }
     if (window.TSCore && window.TSCore.on) {
       window.TSCore.on('scene:loaded', function () { refresh(false); });
@@ -54,6 +57,7 @@
     els.copyright = $('publish-book-copyright');
     els.frontMatter = $('publish-front-matter');
     els.backMatter = $('publish-back-matter');
+    els.container = $('publish-container');
   }
 
   function bindEvents() {
@@ -65,7 +69,9 @@
       'publish-export-html': function () { download('html'); },
       'publish-export-doc': function () { download('doc'); },
       'publish-export-docx': function () { download('docx'); },
-      'publish-export-text': function () { download('text'); }
+      'publish-export-text': function () { download('text'); },
+      'publish-view-writing': function () { setPublishView('writing'); },
+      'publish-view-publishing': function () { setPublishView('publishing'); }
     };
     Object.keys(map).forEach(function (id) {
       var el = $(id);
@@ -162,6 +168,33 @@
   function syncPanelArrows() {
     syncPanelArrow('btn-collapse-publish-left', 'publish-outline-panel', 'left');
     syncPanelArrow('btn-collapse-publish-right', 'publish-settings-panel', 'right');
+  }
+
+  function loadPublishView() {
+    try { return localStorage.getItem('tellstory_publish_view') || 'writing'; } catch (e) { return 'writing'; }
+  }
+
+  function savePublishView(view) {
+    try { localStorage.setItem('tellstory_publish_view', view); } catch (e) {}
+  }
+
+  function setPublishView(view) {
+    publishView = view === 'publishing' ? 'publishing' : 'writing';
+    savePublishView(publishView);
+    applyPublishView();
+  }
+
+  function applyPublishView() {
+    var app = document.getElementById('app-layout');
+    if (app) app.setAttribute('data-publish-view', publishView);
+    if (els.container) els.container.setAttribute('data-publish-view', publishView);
+    var buttons = document.querySelectorAll('[data-publish-view]');
+    for (var i = 0; i < buttons.length; i++) {
+      var val = buttons[i].getAttribute('data-publish-view');
+      buttons[i].classList.toggle('active', val === publishView);
+      buttons[i].setAttribute('aria-pressed', val === publishView ? 'true' : 'false');
+    }
+    syncPanelArrows();
   }
 
   function refresh(loadFresh) {
@@ -342,6 +375,8 @@
     init: init,
     refresh: refresh,
     syncPanelArrows: syncPanelArrows,
+    setPublishView: setPublishView,
+    getPublishView: function () { return publishView; },
     importFromStory: importFromStory,
     getProject: function () { return project; },
     getCurrentChapter: getSelectedChapter,
