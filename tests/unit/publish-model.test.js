@@ -24,8 +24,10 @@ describe('publishModel', () => {
 
 === chapter_one ===
 # CHAPTER: The Arrival
-Mara reached the station.
+Mara reached the station. ~ trust = trust + 1
 + [Open the letter] -> letter
+* ["I know about the journal."] -> confront_truth
+~ found_clue = true
 -> END
 
 === letter ===
@@ -40,7 +42,24 @@ The letter was cold.
     expect(project.manuscriptMarkdown).toContain('Mara reached the station.');
     expect(project.manuscriptMarkdown).not.toContain('->');
     expect(project.manuscriptMarkdown).not.toContain('[Open the letter]');
+    expect(project.manuscriptMarkdown).not.toContain('trust = trust + 1');
+    expect(project.manuscriptMarkdown).not.toContain('found_clue');
+    expect(project.manuscriptMarkdown).not.toContain('confront_truth');
+    expect(project.manuscriptMarkdown).not.toContain('I know about the journal');
     expect(project.chapterMeta['the-arrival']).toMatchObject({ sourceType: 'knot', sourceId: 'chapter_one', status: 'draft' });
+  });
+
+  it('strips inline Ink mechanics while preserving narrative prose', () => {
+    const win = loadPublish();
+    const markdown = win.publishModel.cleanInkToMarkdown({
+      rawSource: 'The last entry reads: "They will come for me tonight." ~ found_clue = true\nAlex relaxes. ~ trust = trust + 1\n* [Choice text] -> next\n~ private_score = 2'
+    });
+
+    expect(markdown).toContain('The last entry reads: "They will come for me tonight."');
+    expect(markdown).toContain('Alex relaxes.');
+    expect(markdown).not.toContain('found_clue');
+    expect(markdown).not.toContain('trust =');
+    expect(markdown).not.toContain('Choice text');
   });
 
   it('extracts nested headings for outline navigation', () => {

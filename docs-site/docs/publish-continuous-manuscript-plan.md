@@ -48,6 +48,10 @@ The legacy `chapters[]` array remains readable for migration but should no longe
 - Add Chapter appends a new `# Chapter N` section and jumps there.
 - Import Story replaces the current manuscript with generated heading sections after confirmation.
 
+## Prose-Only Import
+
+Story import is intentionally dedicated to book prose. The importer keeps narration, dialogue, and readable story text, but strips Ink mechanics such as choices, diverts, variable declarations, variable assignments, metadata tags, and inline commands. Interactive logic remains in Graph/Writer; Publish Mode receives the prose draft a reader would encounter.
+
 ## Export Behavior
 
 - Markdown export is the continuous manuscript plus title/front/back matter wrappers.

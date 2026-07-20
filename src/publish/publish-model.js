@@ -149,6 +149,18 @@
     return meta || titleFromKnotName(knotName);
   }
 
+  function stripInkMechanics(line) {
+    return String(line || '')
+      .replace(/<>/g, '')
+      .replace(/\{[^}]+\}/g, '')
+      .replace(/\s*~\s*[^\n\r]*/g, '')
+      .replace(/\s*->\s*[A-Za-z0-9_.$-]+\s*$/g, '')
+      .replace(/\s*<-\s*[A-Za-z0-9_.$-]+\s*$/g, '')
+      .replace(/\s*\[[^\]]*\]\s*$/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
   function cleanInkToMarkdown(knot) {
     var raw = (knot && knot.rawSource) || '';
     var lines = raw.split('\n');
@@ -161,14 +173,13 @@
       if (/^#\s*(TYPE|CHAPTER|GROUP|LOCATION|BACKGROUND|MUSIC|MOOD|DAY|CHARACTER|DISPLAY_NAME)\s*:/i.test(trimmed)) continue;
       if (/^#/.test(trimmed)) continue;
       if (/^VAR\s+/i.test(trimmed)) continue;
+      if (/^~\s*/.test(trimmed)) continue;
       if (/^->\s*/.test(trimmed)) continue;
-      if (/^\+\s*\[.*?\]\s*->/.test(trimmed)) continue;
-      if (/^\*\s*\[.*?\]\s*->/.test(trimmed)) continue;
-      line = line.replace(/^\+\s*\[(.*?)\](?:\s*->.*)?$/, '$1');
-      line = line.replace(/^\*\s*\[(.*?)\](?:\s*->.*)?$/, '$1');
-      line = line.replace(/\{[^}]+\}/g, '');
-      line = line.replace(/<>/g, '');
-      if (line.trim()) out.push(line.trim());
+      if (/^<-\s*/.test(trimmed)) continue;
+      if (/^[+*]\s*(?:\[[^\]]*\]|[^\-]+)\s*(?:->|\{)/.test(trimmed)) continue;
+      if (/^[+*]\s+/.test(trimmed)) continue;
+      line = stripInkMechanics(line);
+      if (line) out.push(line);
     }
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
@@ -571,7 +582,7 @@
     exportDocx: exportDocx,
     wordCount: wordCount,
     stats: stats,
-    _test: { titleFromKnotName: titleFromKnotName, chapterTitle: chapterTitle }
+    _test: { titleFromKnotName: titleFromKnotName, chapterTitle: chapterTitle, stripInkMechanics: stripInkMechanics }
   };
 
   console.log('[TellStory] publish-model.js loaded');
