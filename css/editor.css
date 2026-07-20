@@ -9764,6 +9764,17 @@ body.mode-fullscreen .ai-panel {
   min-height: 0;
 }
 .publish-field-stack label { display: flex; flex-direction: column; gap: 4px; color: var(--text-muted); font-size: 12px; font-weight: 700; }
+.publish-field-stack .form-textarea {
+  width: 100%;
+  background: var(--bg-secondary);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 9px 10px;
+  resize: vertical;
+}
+.publish-field-stack .form-textarea::placeholder { color: var(--text-muted); }
+.publish-field-stack .form-textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .publish-two-col { display: grid; grid-template-columns: 1fr 90px; gap: 8px; }
 .publish-matter { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
