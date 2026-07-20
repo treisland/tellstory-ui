@@ -5043,6 +5043,7 @@ console.log('[TellStory] editor.js v4 loaded');
         var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
         if (ws === 'designer') return document.getElementById('designer-left-panel');
         if (ws === 'writer') return document.getElementById('writer-toc-panel');
+        if (ws === 'publish') return document.getElementById('publish-outline-panel');
         return document.getElementById('knot-panel');
       }
 
@@ -5050,6 +5051,7 @@ console.log('[TellStory] editor.js v4 loaded');
         var ws = window.workspace && window.workspace.getActive ? window.workspace.getActive() : 'editor';
         if (ws === 'designer') return document.getElementById('designer-right-panel');
         if (ws === 'writer') return document.getElementById('writer-preview-panel');
+        if (ws === 'publish') return document.getElementById('publish-settings-panel');
         return document.getElementById('right-panel');
       }
 
@@ -5060,6 +5062,7 @@ console.log('[TellStory] editor.js v4 loaded');
         if (toggleLeft) toggleLeft.classList.toggle('active', left && !left.classList.contains('collapsed'));
         if (toggleRight) toggleRight.classList.toggle('active', right && !right.classList.contains('collapsed'));
         if (toggleBottom) toggleBottom.classList.toggle('active', bottom && !bottom.classList.contains('collapsed'));
+        if (window.publishWorkspace && window.publishWorkspace.syncPanelArrows) window.publishWorkspace.syncPanelArrows();
       }
 
       if (toggleLeft) {

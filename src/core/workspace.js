@@ -15,6 +15,7 @@
   var WS_DISPLAY_NAMES = {
     editor: 'Graph',
     writer: 'Writer',
+    publish: 'Publish',
     designer: 'Designer',
     characters: 'Characters',
     assets: 'Assets',

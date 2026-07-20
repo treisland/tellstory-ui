@@ -105,32 +105,42 @@
     };
   }
 
-  function usesProxy() {
-    var s = getSettings();
+  function normalizeSettings(settings) {
+    settings = settings || getSettings();
+    return {
+      enabled: settings.enabled === true,
+      baseUrl: (settings.baseUrl || '').replace(/\/+$/, ''),
+      proxyPath: (settings.proxyPath || '').replace(/\/+$/, ''),
+      token: settings.token || ''
+    };
+  }
+
+  function usesProxy(settings) {
+    var s = normalizeSettings(settings);
     return !!(s.proxyPath && !s.token);
   }
 
-  function apiBaseUrl() {
-    var s = getSettings();
-    return (usesProxy() ? s.proxyPath : s.baseUrl || '').replace(/\/+$/, '');
+  function apiBaseUrl(settings) {
+    var s = normalizeSettings(settings);
+    return (usesProxy(s) ? s.proxyPath : s.baseUrl || '').replace(/\/+$/, '');
   }
 
-  function apiUrl(path) {
-    var base = apiBaseUrl();
+  function apiUrl(path, settings) {
+    var base = apiBaseUrl(settings);
     if (!base) return path;
     if (path.charAt(0) !== '/') path = '/' + path;
     return base + path;
   }
 
-  function authHeaders() {
-    var token = getSettings().token;
+  function authHeaders(settings) {
+    var token = normalizeSettings(settings).token;
     var headers = { 'Accept': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
     return headers;
   }
 
-  function jsonHeaders() {
-    var headers = authHeaders();
+  function jsonHeaders(settings) {
+    var headers = authHeaders(settings);
     headers['Content-Type'] = 'application/json';
     return headers;
   }
@@ -147,10 +157,10 @@
     return _lastError;
   }
 
-  function fetchJson(url, opts) {
+  function fetchJson(url, opts, settings) {
     opts = opts || {};
-    opts.headers = opts.headers || authHeaders();
-    if (usesProxy()) opts.credentials = opts.credentials || 'same-origin';
+    opts.headers = opts.headers || authHeaders(settings);
+    if (usesProxy(settings)) opts.credentials = opts.credentials || 'same-origin';
     return fetch(url, opts).then(function (resp) {
       if (!resp.ok) {
         var err = new Error('AssetLibrary request failed: ' + resp.status);
@@ -167,10 +177,13 @@
     });
   }
 
-  function testConnection() {
-    var s = getSettings();
+  function testConnection(settings) {
+    var s = normalizeSettings(settings || getSettings());
     if (!s.baseUrl) return Promise.reject(new Error('AssetLibrary URL is required'));
-    return fetchJson(apiUrl('/api/v1/health'));
+    return fetchJson(apiUrl('/api/v1/assets?state=active', s), {}, s).then(function (data) {
+      var assets = data.assets || data.items || (Array.isArray(data) ? data : []);
+      return { ok: true, asset_count: assets.length };
+    });
   }
 
   function listAssets(params) {
@@ -470,7 +483,8 @@
       normalizeFacetItem: normalizeFacetItem,
       buildSceneSearchContext: buildSceneSearchContext,
       buildReferencePayload: buildReferencePayload,
-      apiUrl: apiUrl
+      apiUrl: apiUrl,
+      normalizeSettings: normalizeSettings
     }
   };
 

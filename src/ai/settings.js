@@ -850,14 +850,21 @@
         var enabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
         var baseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
         var tokenEl = modalEl.querySelector('#settings-assetlibrary-token');
-        set('assetLibraryEnabled', enabledEl ? enabledEl.checked : true);
-        set('assetLibraryBaseUrl', baseUrlEl ? baseUrlEl.value.trim() : '');
-        set('assetLibraryToken', tokenEl ? tokenEl.value.trim() : '');
         if (!window.assetLibraryClient) { if (statusEl) statusEl.textContent = 'AssetLibrary client not loaded'; return; }
+        var runtimeDefaults = window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults
+          ? window.tellstoryRuntimeConfig.getAssetLibraryDefaults()
+          : {};
+        var draftSettings = {
+          enabled: enabledEl ? enabledEl.checked : true,
+          baseUrl: baseUrlEl ? baseUrlEl.value.trim() : '',
+          proxyPath: runtimeDefaults.proxyPath || '',
+          token: tokenEl ? tokenEl.value.trim() : ''
+        };
         if (statusEl) statusEl.textContent = 'Checking...';
         assetLibraryTestBtn.disabled = true;
-        window.assetLibraryClient.testConnection().then(function (data) {
-          if (statusEl) statusEl.textContent = 'Connected' + (data && data.app_version ? ' (' + data.app_version + ')' : '');
+        window.assetLibraryClient.testConnection(draftSettings).then(function (data) {
+          var count = data && data.asset_count !== undefined ? ' (' + data.asset_count + ' assets readable)' : '';
+          if (statusEl) statusEl.textContent = 'Connected' + count;
           assetLibraryTestBtn.disabled = false;
         }).catch(function (err) {
           if (statusEl) statusEl.textContent = 'Error: ' + err.message;

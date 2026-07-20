@@ -57,6 +57,13 @@ say "Deploying archive into LXC $CTID"
   tar -xzf /tmp/tellstory-ui-static.tar.gz -C \"$APP_ROOT\"
   chown -R www-data:www-data \"$APP_ROOT\"
   rm -f /tmp/tellstory-ui-static.tar.gz
+  if [ -f "$APP_ROOT/server/tellstory_auth_gateway.py" ] && [ -d /opt/tellstory-auth-gateway ]; then
+    install -m 0755 "$APP_ROOT/server/tellstory_auth_gateway.py" /opt/tellstory-auth-gateway/tellstory_auth_gateway.py
+    python3 -m py_compile /opt/tellstory-auth-gateway/tellstory_auth_gateway.py
+    if systemctl is-active --quiet tellstory-auth-gateway.service; then
+      systemctl restart tellstory-auth-gateway.service
+    fi
+  fi
   nginx -t
   systemctl reload nginx
 '"
