@@ -155,6 +155,7 @@
         <div class="menu-dropdown">
           <button class="menu-action ws-menu-item" data-ws-switch="editor"><span class="menu-check ws-menu-check" data-ws-active="editor"></span> Graph</button>
           <button class="menu-action ws-menu-item" data-ws-switch="writer"><span class="menu-check ws-menu-check" data-ws-active="writer"></span> Writer</button>
+          <button class="menu-action ws-menu-item" data-ws-switch="publish"><span class="menu-check ws-menu-check" data-ws-active="publish"></span> Publish</button>
           <button class="menu-action ws-menu-item" data-ws-switch="designer"><span class="menu-check ws-menu-check" data-ws-active="designer"></span> Designer</button>
           <button class="menu-action ws-menu-item" data-ws-switch="characters"><span class="menu-check ws-menu-check" data-ws-active="characters"></span> Characters</button>
           <button class="menu-action ws-menu-item" data-ws-switch="assets"><span class="menu-check ws-menu-check" data-ws-active="assets"></span> Assets</button>
@@ -267,6 +268,21 @@
         </div>
         <ul id="writer-toc-list" class="knot-list" role="listbox" aria-label="Table of contents"></ul>
       </div>
+      <!-- Publish Left: Manuscript Outline -->
+      <div data-ws="publish" data-ws-slot="left" id="publish-outline-panel" class="panel publish-outline-panel" style="display:none" role="navigation" aria-label="Book outline">
+        <div class="panel-header">
+          <h3>Manuscript</h3>
+          <span class="badge" id="publish-outline-badge">Book</span>
+          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-publish-left" title="Collapse panel">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
+          </button>
+        </div>
+        <div class="publish-outline-actions">
+          <button class="btn btn-small" id="publish-import-story">Import Story</button>
+          <button class="btn btn-small" id="publish-add-chapter">Add Chapter</button>
+        </div>
+        <ul id="publish-outline-list" class="publish-outline-list" role="listbox" aria-label="Manuscript outline"></ul>
+      </div>
       <!-- Editor Left: Knot List -->
       <div data-ws="editor" data-ws-slot="left" id="knot-panel" class="panel" role="navigation" aria-label="Scene list">
         <div class="panel-tabs">
@@ -355,6 +371,42 @@
           <div class="writer-gutter" id="writer-gutter"></div>
           <textarea class="writer-textarea" id="writer-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
           <pre class="writer-highlight" id="writer-highlight" aria-hidden="true"></pre>
+        </div>
+      </div>
+      <!-- Publish Center: Markdown Manuscript + Preview -->
+      <div data-ws="publish" data-ws-slot="center" id="publish-container" class="publish-container" style="display:none">
+        <div class="publish-topbar">
+          <div>
+            <div class="publish-kicker">Publish Mode</div>
+            <h2>Book manuscript</h2>
+          </div>
+          <span class="publish-stats" id="publish-stats">0 chapters · 0 words</span>
+          <div class="publish-topbar-actions">
+            <button class="btn btn-small" id="publish-save">Save</button>
+            <button class="btn btn-small" id="publish-export-md">Markdown</button>
+            <button class="btn btn-small" id="publish-export-html">HTML</button>
+            <button class="btn btn-small" id="publish-export-doc">Word .doc</button>
+            <button class="btn btn-small" id="publish-export-docx">.docx</button>
+            <button class="btn btn-small" id="publish-export-text">Text</button>
+          </div>
+        </div>
+        <div class="publish-chapter-toolbar">
+          <input id="publish-chapter-title" class="publish-chapter-title" type="text" placeholder="Chapter title">
+          <label class="publish-inline-toggle"><input id="publish-chapter-include" type="checkbox" checked> Include</label>
+          <select id="publish-chapter-status" class="publish-status-select">
+            <option value="draft">Draft</option>
+            <option value="revise">Revise</option>
+            <option value="ready">Ready</option>
+            <option value="notes">Notes</option>
+          </select>
+        </div>
+        <div id="publish-empty" class="publish-empty" hidden>
+          <h2>Start your manuscript</h2>
+          <p>Import story chapters from the current TellStory file, or add a blank chapter and begin drafting for Kindle.</p>
+        </div>
+        <div class="publish-workbench">
+          <textarea id="publish-editor" class="publish-editor" spellcheck="true" placeholder="Start writing your manuscript markdown here."></textarea>
+          <div id="publish-preview" class="publish-preview" role="region" aria-label="Book preview"></div>
         </div>
       </div>
       <!-- Editor Center: Graph -->
@@ -499,6 +551,32 @@
           </button>
         </div>
         <iframe id="writer-preview-frame" class="writer-preview-frame" sandbox="allow-scripts" title="Story preview"></iframe>
+      </aside>
+      <!-- Publish Right: Book Metadata + Export Setup -->
+      <aside data-ws="publish" data-ws-slot="right" id="publish-settings-panel" class="panel publish-settings-panel" style="display:none" aria-label="Book metadata">
+        <div class="panel-header">
+          <h3>Book Details</h3>
+          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-publish-right" title="Collapse panel">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
+          </button>
+        </div>
+        <div class="publish-field-stack">
+          <label>Title<input id="publish-book-title" class="form-input" type="text" placeholder="Book title"></label>
+          <label>Subtitle<input id="publish-book-subtitle" class="form-input" type="text" placeholder="Optional subtitle"></label>
+          <label>Author<input id="publish-book-author" class="form-input" type="text" placeholder="Author or pen name"></label>
+          <div class="publish-two-col">
+            <label>Series<input id="publish-book-series" class="form-input" type="text"></label>
+            <label>Volume<input id="publish-book-volume" class="form-input" type="text"></label>
+          </div>
+          <label>Description<textarea id="publish-book-description" class="form-textarea" rows="4" placeholder="Back-cover style description"></textarea></label>
+          <label>Copyright<textarea id="publish-book-copyright" class="form-textarea" rows="2" placeholder="Copyright line"></textarea></label>
+          <label>Front Matter<textarea id="publish-front-matter" class="form-textarea publish-matter" rows="5" placeholder="Dedication, note, or copyright page markdown"></textarea></label>
+          <label>Back Matter<textarea id="publish-back-matter" class="form-textarea publish-matter" rows="5" placeholder="Author note, newsletter link, next book teaser"></textarea></label>
+        </div>
+        <div class="publish-export-note">
+          <strong>Kindle path</strong>
+          <span>Export Word .doc/.docx from TellStory, then finish layout and device preview in Kindle Create.</span>
+        </div>
       </aside>
       <!-- Editor Right: Inspector + Characters + Variables + Events -->
       <aside data-ws="editor" data-ws-slot="right" id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
@@ -1396,6 +1474,9 @@
   <script src="src/editor/conditions.js?v=18"></script>
   <script src="src/editor/events.js?v=18"></script>
   <script src="src/editor/export.js?v=23"></script>
+  <!-- Publish -->
+  <script src="src/publish/publish-model.js?v=1"></script>
+  <script src="src/publish/publish-workspace.js?v=1"></script>
   <script src="ink-full.js?v=18"></script>
   <!-- Designer -->
   <script src="src/designer/designer-plugins.js?v=2"></script>
@@ -1458,6 +1539,7 @@
         if (window.characterStudio) window.characterStudio.init();
         if (window._editorInit) window._editorInit();
         if (window.writerPanel) window.writerPanel.init();
+      if (window.publishWorkspace) window.publishWorkspace.init();
       });
     } else {
       if (window.aiPromptLoader) window.aiPromptLoader.loadAll();
@@ -1465,6 +1547,7 @@
       if (window.characterStudio) window.characterStudio.init();
       if (window._editorInit) window._editorInit();
       if (window.writerPanel) window.writerPanel.init();
+      if (window.publishWorkspace) window.publishWorkspace.init();
     }
   </script>
 

@@ -241,4 +241,48 @@ describe('assetLibraryClient', () => {
       changes: { assetlibraryPendingSync: true }
     });
   });
+
+  it('tests a draft AssetLibrary URL and token without saving them', async () => {
+    const win = loadClient();
+    win.localStorage.setItem('tellstory_asset_library_enabled', '1');
+    win.localStorage.setItem('tellstory_asset_library_base_url', 'https://saved.local');
+    win.localStorage.setItem('tellstory_asset_library_token', 'saved-token');
+
+    let requestedUrl = '';
+    let requestedOptions = null;
+    win.fetch = (url, options) => {
+      requestedUrl = url;
+      requestedOptions = options || {};
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ assets: [{ id: 1 }, { id: 2 }] })
+      });
+    };
+
+    const result = await win.assetLibraryClient.testConnection({
+      enabled: true,
+      baseUrl: 'https://draft.local/',
+      proxyPath: '/api/assetlibrary',
+      token: 'draft-token'
+    });
+
+    expect(requestedUrl).toBe('https://draft.local/api/v1/assets?state=active');
+    expect(requestedOptions.headers.Authorization).toBe('Bearer draft-token');
+    expect(result.asset_count).toBe(2);
+    expect(win.localStorage.getItem('tellstory_asset_library_base_url')).toBe('https://saved.local');
+    expect(win.localStorage.getItem('tellstory_asset_library_token')).toBe('saved-token');
+  });
+
+  it('reports auth failure when a draft AssetLibrary token cannot list assets', async () => {
+    const win = loadClient();
+    win.fetch = () => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ error: 'Authentication required' }) });
+
+    await expect(win.assetLibraryClient.testConnection({
+      enabled: true,
+      baseUrl: 'https://assets.local',
+      token: 'bad-token'
+    })).rejects.toMatchObject({ kind: 'auth', status: 401 });
+
+    expect(win.assetLibraryClient.getLastError().kind).toBe('auth');
+  });
 });
