@@ -298,7 +298,7 @@
     renderOutline();
     renderHeadingToolbar();
     if (els.editor && item) {
-      els.editor.focus();
+      try { els.editor.focus({ preventScroll: true }); } catch (e) { els.editor.focus(); }
       els.editor.setSelectionRange(item.startOffset, item.startOffset);
       var before = els.editor.value.substring(0, item.startOffset);
       var line = before.split('\n').length - 1;
@@ -314,7 +314,12 @@
     var headings = els.preview.querySelectorAll(selector);
     var sameLevel = outlineItems.filter(function (x) { return x.level === item.level; });
     var idx = sameLevel.map(function (x) { return x.id; }).indexOf(item.id);
-    if (headings[idx]) headings[idx].scrollIntoView({ block: 'start' });
+    var heading = headings[idx];
+    if (!heading) return;
+    var previewRect = els.preview.getBoundingClientRect();
+    var headingRect = heading.getBoundingClientRect();
+    var delta = headingRect.top - previewRect.top;
+    els.preview.scrollTop = Math.max(0, els.preview.scrollTop + delta - 24);
   }
 
   function updateCurrentHeadingFromCursor() {
