@@ -63,6 +63,13 @@
       dbName: 'tellstory-ai'
     },
     {
+      id: 'projects',
+      label: 'Projects, Scenes & Snapshots',
+      description: 'IndexedDB autosaves, snapshots, Designer scenes, Characters, and Publish drafts.',
+      type: 'indexedDB',
+      dbName: 'tellstory-projects'
+    },
+    {
       id: 'assets',
       label: 'Local Assets',
       description: 'IndexedDB asset metadata, thumbnails, and local binary blobs.',

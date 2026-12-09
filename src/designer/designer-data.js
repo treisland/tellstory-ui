@@ -15,9 +15,11 @@
   // ── Schema Defaults ────────────────────────────────────────
 
   function createSceneFile() {
+    var pid = (state && state.projectId) ||
+      (window.tellstoryProjectStore && window.tellstoryProjectStore.getProjectId ? window.tellstoryProjectStore.getProjectId() : null);
     return {
       version: 1,
-      storyId: 'story_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8),
+      storyId: pid || ('story_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8)),
       defaultTemplate: 'visual-novel',
       assets: {},
       characterWorksheets: { version: 1, characters: {} },
@@ -470,24 +472,43 @@
     }, 500);
   }
 
+  function getSceneStorageKey(storyFileName) {
+    if (state && state.projectId) return state.projectId;
+    return (storyFileName || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+  }
+
   function save() {
     var fileName = state.fileName;
-    if (!fileName) return;
-    var key = STORAGE_PREFIX + fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (!fileName && !(state && state.projectId)) return;
+    var key = getSceneStorageKey(fileName);
     try {
-      var json = JSON.stringify(state.sceneData);
-      localStorage.setItem(key, json);
+      if (window.tellstoryProjectStore) {
+        window.tellstoryProjectStore.setValue('scenes', key, state.sceneData);
+      } else {
+        localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(state.sceneData));
+      }
     } catch (e) {
-      console.warn('[TellStory Designer] localStorage save failed:', e.message);
+      console.warn('[TellStory Designer] save failed:', e.message);
     }
   }
 
   function load(storyFileName) {
-    var key = STORAGE_PREFIX + (storyFileName || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+    var key = getSceneStorageKey(storyFileName);
+    var legacyKey = (storyFileName || '').replace(/[^a-zA-Z0-9_-]/g, '_');
     try {
-      var raw = localStorage.getItem(key);
-      if (raw) {
-        state.sceneData = JSON.parse(raw);
+      var loaded = null;
+      if (window.tellstoryProjectStore) {
+        loaded = window.tellstoryProjectStore.getValue('scenes', key);
+        if (!loaded && legacyKey && legacyKey !== key) {
+          loaded = window.tellstoryProjectStore.getValue('scenes', legacyKey);
+          if (loaded) window.tellstoryProjectStore.setValue('scenes', key, loaded);
+        }
+      } else {
+        var raw = localStorage.getItem(STORAGE_PREFIX + key) || (legacyKey ? localStorage.getItem(STORAGE_PREFIX + legacyKey) : null);
+        loaded = raw ? JSON.parse(raw) : null;
+      }
+      if (loaded) {
+        state.sceneData = loaded;
 
         // Trigger legacy migration (data URLs -> IndexedDB)
         if (window.assetStore && state.sceneData.assets) {
@@ -510,7 +531,7 @@
         return state.sceneData;
       }
     } catch (e) {
-      console.warn('[TellStory Designer] localStorage load failed:', e.message);
+      console.warn('[TellStory Designer] load failed:', e.message);
     }
     state.sceneData = createSceneFile();
     return state.sceneData;

@@ -46,9 +46,12 @@
   }
 
   function makeBundle() {
+    var projectId = (window.TSCore && window.TSCore.state && window.TSCore.state.projectId) ||
+      (window.tellstoryProjectStore && window.tellstoryProjectStore.getProjectId ? window.tellstoryProjectStore.getProjectId() : null);
     return {
       version: VERSION,
       app: 'tellstory-ui',
+      projectId: projectId,
       exportedAt: new Date().toISOString(),
       sceneData: getSceneData()
     };

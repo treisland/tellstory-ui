@@ -28,6 +28,7 @@
 
   function storyId() {
     var state = window.TSCore && window.TSCore.state ? window.TSCore.state : {};
+    if (state.projectId) return state.projectId;
     var fileName = state.fileName || 'untitled';
     var source = state.rawSource || '';
     var hash = 0;
@@ -116,7 +117,12 @@
   }
 
   function load(id) {
+    var key = id || storyId();
     try {
+      if (window.tellstoryProjectStore) {
+        var stored = window.tellstoryProjectStore.getValue('publish', key);
+        if (stored) return normalizeProject(stored);
+      }
       var raw = localStorage.getItem(storageKey(id));
       if (raw) return normalizeProject(JSON.parse(raw));
     } catch (e) {
@@ -126,9 +132,14 @@
   }
 
   function save(project, id) {
+    var key = id || storyId();
     project = normalizeProject(project);
     project.updatedAt = new Date().toISOString();
-    localStorage.setItem(storageKey(id), JSON.stringify(project));
+    if (window.tellstoryProjectStore) {
+      window.tellstoryProjectStore.setValue('publish', key, project);
+    } else {
+      localStorage.setItem(storageKey(id), JSON.stringify(project));
+    }
     return project;
   }
 
