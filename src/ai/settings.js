@@ -22,11 +22,7 @@
     defaultKnotType:  '',
     showMinimap:      true,
     graphAnimation:   true,
-    typeFilters:      null,  // null = all types active
-    // AssetLibrary
-    assetLibraryEnabled: false,
-    assetLibraryBaseUrl: '',
-    assetLibraryToken: ''
+    typeFilters:      null   // null = all types active
   };
 
   var cache = {};
@@ -58,13 +54,6 @@
     sourceMap[settingKey] = source || 'default';
   }
 
-  function getRuntimeAssetDefaults() {
-    if (window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults) {
-      return window.tellstoryRuntimeConfig.getAssetLibraryDefaults() || {};
-    }
-    return {};
-  }
-
   // ── Cache management ──────────────────────────────────────
 
   function loadCache() {
@@ -78,32 +67,6 @@
     cache.defaultKnotType = lsGet('default_knot_type') || DEFAULTS.defaultKnotType;
     cache.showMinimap = lsGet('show_minimap') !== '0';
     cache.graphAnimation = lsGet('graph_animation') !== '0';
-
-    var runtimeAsset = getRuntimeAssetDefaults();
-    if (hasLocal('asset_library_enabled')) {
-      cache.assetLibraryEnabled = lsGet('asset_library_enabled') === '1';
-      markSource('assetLibraryEnabled', 'local');
-    } else if (runtimeAsset.enabled === true || runtimeAsset.enabled === false) {
-      cache.assetLibraryEnabled = runtimeAsset.enabled;
-      markSource('assetLibraryEnabled', 'runtime');
-    } else {
-      cache.assetLibraryEnabled = DEFAULTS.assetLibraryEnabled;
-      markSource('assetLibraryEnabled', 'default');
-    }
-
-    if (hasLocal('asset_library_base_url')) {
-      cache.assetLibraryBaseUrl = lsGet('asset_library_base_url') || '';
-      markSource('assetLibraryBaseUrl', 'local');
-    } else if (runtimeAsset.baseUrl) {
-      cache.assetLibraryBaseUrl = runtimeAsset.baseUrl;
-      markSource('assetLibraryBaseUrl', 'runtime');
-    } else {
-      cache.assetLibraryBaseUrl = DEFAULTS.assetLibraryBaseUrl;
-      markSource('assetLibraryBaseUrl', 'default');
-    }
-
-    cache.assetLibraryToken = lsGet('asset_library_token') || '';
-    markSource('assetLibraryToken', hasLocal('asset_library_token') ? 'local' : 'default');
 
     var savedFilters = lsGet('type_filters');
     if (savedFilters) {
@@ -196,7 +159,6 @@
     { id: 'editor',  label: 'Editor',       icon: '\u270E' },
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
     { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' },
-    { id: 'assets',  label: 'Assets',        icon: '\u25A3' },
     { id: 'storage', label: 'Storage',       icon: '\uD83D\uDCBE' }
   ];
 
@@ -443,36 +405,6 @@
     '</section>';
   }
 
-  function buildAssetsSection() {
-    var runtimeSource = window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getSource ? window.tellstoryRuntimeConfig.getSource() : 'default';
-    return '<section id="settings-assets" class="settings-section" hidden>' +
-      '<h4>AssetLibrary</h4>' +
-      '<div class="form-group">' +
-        '<label class="form-label-check"><input type="checkbox" id="settings-assetlibrary-enabled"' + (cache.assetLibraryEnabled ? ' checked' : '') + '> Enable AssetLibrary integration</label>' +
-        '<p class="form-hint">Browse and attach reusable remote assets while keeping TellStory scene data on #asset:id references.</p>' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<label class="form-label">AssetLibrary Base URL <span class="form-hint">(' + esc(getSourceLabel('assetLibraryBaseUrl')) + ')</span></label>' +
-        '<input type="text" id="settings-assetlibrary-base-url" class="form-input" placeholder="http://127.0.0.1:8080" value="' + esc(cache.assetLibraryBaseUrl || '') + '">' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<label class="form-label">API Token <span class="form-hint">(' + esc(getSourceLabel('assetLibraryToken')) + ')</span></label>' +
-        '<input type="password" id="settings-assetlibrary-token" class="form-input" placeholder="User-owned API key" value="' + esc(cache.assetLibraryToken || '') + '">' +
-        '<p class="form-hint">Stored in this browser only. Use a user-owned AssetLibrary API key from AssetLibrary > System > API Keys.</p>' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<p class="form-hint">Deployment defaults: ' + esc(runtimeSource) + '. Local browser settings win over deployment defaults and are not reset by cloud sync.</p>' +
-      '</div>' +
-      '<div class="form-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-        '<button class="btn btn-secondary btn-small" id="settings-assetlibrary-test">Test Connection</button>' +
-        '<button class="btn btn-secondary btn-small" id="settings-export-local">Export Settings</button>' +
-        '<button class="btn btn-secondary btn-small" id="settings-import-local">Import Settings</button>' +
-        '<input type="file" id="settings-import-local-file" accept="application/json" hidden>' +
-        '<span id="settings-assetlibrary-status" class="form-hint" style="margin:0"></span>' +
-      '</div>' +
-    '</section>';
-  }
-
   function formatBytes(bytes) {
     if (bytes === null || bytes === undefined) return 'browser database';
     if (bytes < 1024) return bytes + ' B';
@@ -505,9 +437,12 @@
         '<button class="btn btn-secondary btn-small" id="settings-storage-refresh">Refresh</button>' +
         '<button class="btn btn-secondary btn-small" id="settings-storage-clear">Clear Selected Bucket</button>' +
         '<button class="btn btn-danger btn-small" id="settings-storage-reset">Reset All Local TellStory Data</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-export-local">Export Settings</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-import-local">Import Settings</button>' +
+        '<input type="file" id="settings-import-local-file" accept="application/json" hidden>' +
         '<span id="settings-storage-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
-      '<p class="form-hint">Use Export Settings in Assets for a portable settings backup. IndexedDB asset binaries are not exported by that lightweight settings backup.</p>' +
+      '<p class="form-hint">Use Export Settings for a portable settings backup. IndexedDB asset binaries are not exported by that lightweight settings backup.</p>' +
     '</section>';
   }
 
@@ -538,7 +473,6 @@
             buildEditorSection() +
             buildAISection() +
             buildStorySection() +
-            buildAssetsSection() +
             buildStorageSection() +
           '</div>' +
         '</div>' +
@@ -842,46 +776,15 @@
       });
     }
 
-    // --- Assets section ---
-    var assetLibraryTestBtn = modalEl.querySelector('#settings-assetlibrary-test');
-    if (assetLibraryTestBtn) {
-      assetLibraryTestBtn.addEventListener('click', function () {
-        var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
-        var enabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
-        var baseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
-        var tokenEl = modalEl.querySelector('#settings-assetlibrary-token');
-        if (!window.assetLibraryClient) { if (statusEl) statusEl.textContent = 'AssetLibrary client not loaded'; return; }
-        var runtimeDefaults = window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults
-          ? window.tellstoryRuntimeConfig.getAssetLibraryDefaults()
-          : {};
-        var draftSettings = {
-          enabled: enabledEl ? enabledEl.checked : true,
-          baseUrl: baseUrlEl ? baseUrlEl.value.trim() : '',
-          proxyPath: runtimeDefaults.proxyPath || '',
-          token: tokenEl ? tokenEl.value.trim() : ''
-        };
-        if (statusEl) statusEl.textContent = 'Checking...';
-        assetLibraryTestBtn.disabled = true;
-        window.assetLibraryClient.testConnection(draftSettings).then(function (data) {
-          var count = data && data.asset_count !== undefined ? ' (' + data.asset_count + ' assets readable)' : '';
-          if (statusEl) statusEl.textContent = 'Connected' + count;
-          assetLibraryTestBtn.disabled = false;
-        }).catch(function (err) {
-          if (statusEl) statusEl.textContent = 'Error: ' + err.message;
-          assetLibraryTestBtn.disabled = false;
-        });
-      });
-    }
-
     var exportBtn = modalEl.querySelector('#settings-export-local');
     if (exportBtn) {
       exportBtn.addEventListener('click', function () {
         try {
           downloadJson('tellstory-settings-backup.json', exportLocalSettings());
-          var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+          var statusEl = modalEl.querySelector('#settings-storage-status');
           if (statusEl) statusEl.textContent = 'Settings backup downloaded';
         } catch (err) {
-          var statusEl2 = modalEl.querySelector('#settings-assetlibrary-status');
+          var statusEl2 = modalEl.querySelector('#settings-storage-status');
           if (statusEl2) statusEl2.textContent = 'Export failed: ' + err.message;
         }
       });
@@ -896,7 +799,7 @@
         if (!file) return;
         var reader = new FileReader();
         reader.onload = function () {
-          var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+          var statusEl = modalEl.querySelector('#settings-storage-status');
           try {
             importLocalSettings(JSON.parse(String(reader.result || '{}')));
             if (statusEl) statusEl.textContent = 'Settings imported. Reopen settings to see refreshed fields.';
@@ -1304,14 +1207,6 @@
     if (knotTypeEl) set('defaultKnotType', knotTypeEl.value);
     if (minimapEl) set('showMinimap', minimapEl.checked);
     if (animationEl) set('graphAnimation', animationEl.checked);
-
-    // ── AssetLibrary ──
-    var alEnabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
-    var alBaseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
-    var alTokenEl = modalEl.querySelector('#settings-assetlibrary-token');
-    if (alEnabledEl) set('assetLibraryEnabled', alEnabledEl.checked);
-    if (alBaseUrlEl) set('assetLibraryBaseUrl', alBaseUrlEl.value.trim());
-    if (alTokenEl) set('assetLibraryToken', alTokenEl.value.trim());
 
     // ── AI ──
     if (aiSettings) {

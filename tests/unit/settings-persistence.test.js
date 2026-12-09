@@ -27,43 +27,36 @@ function loadSettingsApp(options = {}) {
 }
 
 describe('settings persistence and runtime config', () => {
-  it('uses runtime AssetLibrary defaults for a fresh browser', () => {
+  it('loads runtime docsUrl and authMode defaults for a fresh browser', () => {
     const win = loadSettingsApp({
-      runtimeConfig: { assetLibrary: { enabled: true, baseUrl: 'https://assets.local/' } }
+      runtimeConfig: { docsUrl: 'https://docs.example/', authMode: 'oidc' }
     });
 
-    expect(win.settingsManager.get('assetLibraryEnabled')).toBe(true);
-    expect(win.settingsManager.get('assetLibraryBaseUrl')).toBe('https://assets.local');
-    expect(win.settingsManager.getSource('assetLibraryBaseUrl')).toBe('runtime');
+    expect(win.tellstoryRuntimeConfig.getDocsUrl()).toBe('https://docs.example');
+    expect(win.tellstoryRuntimeConfig.getAuthMode()).toBe('oidc');
   });
 
-  it('keeps local AssetLibrary settings ahead of runtime defaults', () => {
+  it('persists local editor settings in localStorage', () => {
     const win = loadSettingsApp({
-      runtimeConfig: { assetLibrary: { enabled: true, baseUrl: 'https://assets.local' } },
       beforeSettings(win) {
-        win.localStorage.setItem('tellstory_asset_library_enabled', '0');
-        win.localStorage.setItem('tellstory_asset_library_base_url', 'https://custom.local');
+        win.localStorage.setItem('tellstory_theme', 'light');
+        win.localStorage.setItem('tellstory_font_size', '16');
       }
     });
 
-    expect(win.settingsManager.get('assetLibraryEnabled')).toBe(false);
-    expect(win.settingsManager.get('assetLibraryBaseUrl')).toBe('https://custom.local');
-    expect(win.settingsManager.getSource('assetLibraryBaseUrl')).toBe('local');
+    expect(win.settingsManager.get('theme')).toBe('light');
+    expect(win.settingsManager.get('fontSize')).toBe(16);
+    expect(win.settingsManager.getSource('theme')).toBe('default');
   });
 
   it('ignores legacy hosted cloud settings after Firebase removal', async () => {
     const win = loadSettingsApp({
       beforeSettings(win) {
-        win.localStorage.setItem('tellstory_asset_library_enabled', '1');
-        win.localStorage.setItem('tellstory_asset_library_base_url', 'https://local-assets.test');
-        win.localStorage.setItem('tellstory_asset_library_token', 'local-token');
+        win.localStorage.setItem('tellstory_theme', 'dark');
         win.firebaseDB = {
           isAuthenticated: () => true,
           loadSettings: () => Promise.resolve({
-            theme: 'light',
-            assetLibraryEnabled: false,
-            assetLibraryBaseUrl: '',
-            assetLibraryToken: 'cloud-token'
+            theme: 'light'
           })
         };
       }
@@ -72,10 +65,7 @@ describe('settings persistence and runtime config', () => {
     await win.settingsManager.loadSettingsFromCloud();
     await Promise.resolve();
 
-    expect(win.settingsManager.get('theme')).not.toBe('light');
-    expect(win.settingsManager.get('assetLibraryEnabled')).toBe(true);
-    expect(win.settingsManager.get('assetLibraryBaseUrl')).toBe('https://local-assets.test');
-    expect(win.settingsManager.get('assetLibraryToken')).toBe('local-token');
+    expect(win.settingsManager.get('theme')).toBe('dark');
   });
 
   it('does not save settings to hosted cloud after Firebase removal', async () => {
@@ -96,22 +86,22 @@ describe('settings persistence and runtime config', () => {
     expect(saved).toBeNull();
   });
 
-  it('exports and imports browser-local settings including AssetLibrary values', () => {
+  it('exports and imports browser-local settings', () => {
     const win = loadSettingsApp();
-    win.settingsManager.set('assetLibraryEnabled', true);
-    win.settingsManager.set('assetLibraryBaseUrl', 'https://assets.example');
-    win.settingsManager.set('assetLibraryToken', 'secret');
+    win.settingsManager.set('theme', 'light');
+    win.settingsManager.set('fontSize', 15);
+    win.settingsManager.set('layout', 'breadthfirst');
 
     const backup = win.settingsManager.exportLocalSettings();
-    expect(backup.localStorage.tellstory_asset_library_enabled).toBe('1');
-    expect(backup.localStorage.tellstory_asset_library_base_url).toBe('https://assets.example');
-    expect(backup.localStorage.tellstory_asset_library_token).toBe('secret');
+    expect(backup.localStorage.tellstory_theme).toBe('light');
+    expect(backup.localStorage.tellstory_font_size).toBe('15');
+    expect(backup.localStorage.tellstory_layout).toBe('breadthfirst');
 
     const fresh = loadSettingsApp();
     fresh.settingsManager.importLocalSettings(backup);
-    expect(fresh.settingsManager.get('assetLibraryEnabled')).toBe(true);
-    expect(fresh.settingsManager.get('assetLibraryBaseUrl')).toBe('https://assets.example');
-    expect(fresh.settingsManager.get('assetLibraryToken')).toBe('secret');
+    expect(fresh.settingsManager.get('theme')).toBe('light');
+    expect(fresh.settingsManager.get('fontSize')).toBe(15);
+    expect(fresh.settingsManager.get('layout')).toBe('breadthfirst');
   });
 
   it('identifies the expected local app storage buckets', () => {

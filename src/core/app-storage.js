@@ -11,7 +11,7 @@
     {
       id: 'settings',
       label: 'Settings',
-      description: 'Theme, editor preferences, AssetLibrary settings, docs URL, and UI state.',
+      description: 'Theme, editor preferences, docs URL, and UI state.',
       type: 'localStorage',
       prefixes: [
         'tellstory_theme',
@@ -23,8 +23,7 @@
         'tellstory_default_knot_type',
         'tellstory_show_minimap',
         'tellstory_graph_animation',
-        'tellstory_type_filters',
-        'tellstory_asset_library_'
+        'tellstory_type_filters'
       ]
     },
     {
@@ -169,8 +168,7 @@
       'tellstory_default_knot_type',
       'tellstory_show_minimap',
       'tellstory_graph_animation',
-      'tellstory_type_filters',
-      'tellstory_asset_library_'
+      'tellstory_type_filters'
     ]);
     return {
       app: 'tellstory-ui',

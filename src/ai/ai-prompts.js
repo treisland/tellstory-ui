@@ -954,9 +954,9 @@
       maxRetries: 0,
       temperature: 0.25,
       buildPrompt: function (ctx) {
-        return 'Review this TellStory project for visual, audio, and AssetLibrary gaps.\n\n' +
+        return 'Review this TellStory project for visual and audio asset gaps.\n\n' +
           getProductionContext(ctx) + '\n\n' +
-          'Suggest what backgrounds, characters, props, music, and sound effects should be searched for or created. Call out missing scene metadata that would improve AssetLibrary search. Mention linked, remote-only, missing, or pending-sync assets when present.';
+          'Suggest what backgrounds, characters, props, music, and sound effects should be created or imported. Call out missing scene metadata and mention remote-only or missing assets when present.';
       },
       suggestWhen: function (state) {
         return state.knotCount >= 2 ? 0.2 : 0;
@@ -978,7 +978,7 @@
       buildPrompt: function (ctx) {
         return 'Assess this TellStory project for export readiness as a playable visual novel/game prototype.\n\n' +
           getProductionContext(ctx) + '\n\n' +
-          'Return: Blockers, Warnings, Nice-to-have polish, and a 5-step release checklist. Include linked AssetLibrary risks and missing Designer scenes if present. Keep it practical for someone about to export and test.';
+          'Return: Blockers, Warnings, Nice-to-have polish, and a 5-step release checklist. Include missing asset risks and missing Designer scenes if present. Keep it practical for someone about to export and test.';
       },
       suggestWhen: function (state) {
         return state.knotCount >= 3 ? 0.18 : 0;

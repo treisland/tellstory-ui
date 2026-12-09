@@ -44,11 +44,8 @@ _ALLOWED_REDIRECTS_RAW = os.environ.get("OIDC_REDIRECT_URIS") or os.environ.get(
 ALLOWED_REDIRECT_URIS = [u.strip() for u in _ALLOWED_REDIRECTS_RAW.replace(",", "\n").splitlines() if u.strip()]
 if REDIRECT_URI and REDIRECT_URI not in ALLOWED_REDIRECT_URIS:
     ALLOWED_REDIRECT_URIS.append(REDIRECT_URI)
-SESSION_SECRET = os.environ.get("TELLSTORY_SESSION_SECRET") or os.environ.get("ASSETLIBRARY_SESSION_SECRET", "")
+SESSION_SECRET = os.environ.get("TELLSTORY_SESSION_SECRET", "")
 SESSION_TTL = int(os.environ.get("TELLSTORY_SESSION_TTL_SECONDS", "28800"))
-ASSETLIBRARY_BASE_URL = os.environ.get("TELLSTORY_ASSETLIBRARY_BASE_URL", "").rstrip("/")
-ASSETLIBRARY_TOKEN = os.environ.get("TELLSTORY_ASSETLIBRARY_TOKEN", "")
-ASSETLIBRARY_PROXY_PREFIX = os.environ.get("TELLSTORY_ASSETLIBRARY_PROXY_PREFIX", "/api/assetlibrary").rstrip("/") or "/api/assetlibrary"
 
 _DISCOVERY = None
 _JWKS = None
@@ -295,10 +292,6 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             return self.handle_logout()
         if parsed.path == "/auth/me":
             return self.handle_me()
-        if self.is_assetlibrary_proxy(parsed.path):
-            if not self.require_session_or_redirect(parsed):
-                return
-            return self.handle_assetlibrary_proxy(parsed)
         if not self.require_session_or_redirect(parsed):
             return
         return self.serve_static(parsed.path)
@@ -316,81 +309,15 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             return
         if parsed.path in ("/favicon.svg", "/favicon.png"):
             return self.serve_static(parsed.path, head_only=True)
-        if self.is_assetlibrary_proxy(parsed.path):
-            if not self.require_session_or_redirect(parsed, head_only=True):
-                return
-            return self.handle_assetlibrary_proxy(parsed, head_only=True)
         if not self.require_session_or_redirect(parsed, head_only=True):
             return
         return self.serve_static(parsed.path, head_only=True)
 
-
     def do_POST(self) -> None:
-        parsed = urllib.parse.urlparse(self.path)
-        if self.is_assetlibrary_proxy(parsed.path):
-            if not self.require_session_or_redirect(parsed):
-                return
-            return self.handle_assetlibrary_proxy(parsed)
         self.send_error(HTTPStatus.NOT_FOUND)
 
     def do_DELETE(self) -> None:
-        parsed = urllib.parse.urlparse(self.path)
-        if self.is_assetlibrary_proxy(parsed.path):
-            if not self.require_session_or_redirect(parsed):
-                return
-            return self.handle_assetlibrary_proxy(parsed)
         self.send_error(HTTPStatus.NOT_FOUND)
-
-    def is_assetlibrary_proxy(self, path: str) -> bool:
-        return path == ASSETLIBRARY_PROXY_PREFIX or path.startswith(ASSETLIBRARY_PROXY_PREFIX + "/")
-
-    def handle_assetlibrary_proxy(self, parsed, head_only: bool = False) -> None:
-        if not ASSETLIBRARY_BASE_URL:
-            return self.proxy_json_error(HTTPStatus.SERVICE_UNAVAILABLE, "AssetLibrary proxy is not configured")
-        upstream_path = parsed.path[len(ASSETLIBRARY_PROXY_PREFIX):] or "/"
-        if not upstream_path.startswith("/api/v1/") and upstream_path != "/api/v1/health":
-            return self.proxy_json_error(HTTPStatus.NOT_FOUND, "AssetLibrary proxy path is not allowed")
-        upstream_url = ASSETLIBRARY_BASE_URL + upstream_path
-        if parsed.query:
-            upstream_url += "?" + parsed.query
-        length = int(self.headers.get("Content-Length") or "0")
-        body = self.rfile.read(length) if length else None
-        headers = {
-            "Accept": self.headers.get("Accept") or "application/json",
-            "User-Agent": "TellStoryAuthGateway/1.0",
-        }
-        content_type = self.headers.get("Content-Type")
-        if content_type:
-            headers["Content-Type"] = content_type
-        if ASSETLIBRARY_TOKEN:
-            headers["Authorization"] = "Bearer " + ASSETLIBRARY_TOKEN
-            headers["X-AssetLibrary-Token"] = ASSETLIBRARY_TOKEN
-        session = self.current_session() or {}
-        if session.get("email"):
-            headers["X-TellStory-User"] = str(session.get("email"))
-        method = self.command
-        req = urllib.request.Request(upstream_url, data=body, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                data = b"" if head_only else resp.read()
-                self.send_response(resp.status)
-                self.send_header("Content-Type", resp.headers.get("Content-Type") or "application/json")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                if not head_only:
-                    self.wfile.write(data)
-        except urllib.error.HTTPError as exc:
-            data = b"" if head_only else exc.read()
-            self.send_response(exc.code)
-            self.send_header("Content-Type", exc.headers.get("Content-Type") or "application/json")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            if not head_only:
-                self.wfile.write(data)
-        except Exception as exc:
-            return self.proxy_json_error(HTTPStatus.BAD_GATEWAY, "AssetLibrary proxy failed: " + str(exc))
 
     def proxy_json_error(self, status: HTTPStatus, message: str) -> None:
         body = json.dumps({"error": message}, separators=(",", ":")).encode("utf-8")

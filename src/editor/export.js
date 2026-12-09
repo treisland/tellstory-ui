@@ -526,30 +526,13 @@
 
     var assetIds = collectAssetRefs(exportScenes);
     var missingAssetRefs = [];
-    var remoteAssetRefs = [];
-    var pendingRemoteRefs = [];
-    var missingRemoteRefs = [];
     for (var a = 0; a < assetIds.length; a++) {
       var assetId = assetIds[a];
       var assetEntry = window.designerData && window.designerData.getAsset ? window.designerData.getAsset(assetId) : null;
       if (!assetEntry) missingAssetRefs.push(assetId);
-      if (assetEntry && assetEntry.source === 'assetlibrary') {
-        remoteAssetRefs.push(assetId);
-        if (assetEntry.assetlibraryPendingSync) pendingRemoteRefs.push(assetId);
-        if (!assetEntry.assetlibraryFileUrl && !assetEntry.sourceUrl && !assetEntry.src) missingRemoteRefs.push(assetId);
-      }
     }
     if (missingAssetRefs.length > 0) {
       result.warnings.push('Some #asset references are not registered in scene data and may export blank unless they exist in IndexedDB: ' + missingAssetRefs.slice(0, 8).join(', ') + (missingAssetRefs.length > 8 ? ', ...' : ''));
-    }
-    if (remoteAssetRefs.length > 0) {
-      result.warnings.push('Remote AssetLibrary references may not embed into single-file HTML unless cached locally: ' + remoteAssetRefs.slice(0, 8).join(', '));
-    }
-    if (pendingRemoteRefs.length > 0) {
-      result.warnings.push('Some linked Asset Library usage references are pending sync: ' + pendingRemoteRefs.slice(0, 8).join(', '));
-    }
-    if (missingRemoteRefs.length > 0) {
-      result.warnings.push('Some linked Asset Library assets are missing file URLs and may render blank: ' + missingRemoteRefs.slice(0, 8).join(', '));
     }
 
     result.info.push(designedCount + ' designed scene(s)');

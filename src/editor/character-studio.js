@@ -10,7 +10,6 @@
   var activeRef = null;
   var activeTab = 'profile';
   var activeFilter = 'story';
-  var assetLibraryResults = [];
   var characterPipeline = null;
   var enrichmentJobs = {};
   var statusTimer = null;
@@ -625,13 +624,11 @@
     var groups = (data.IMAGE_GROUPS || ['profile', 'emotion', 'action', 'outfit', 'reference']).slice();
     var imageGroups = (data.migrateWorksheet ? data.migrateWorksheet(ws) : ws).assets.imageGroups || {};
     Object.keys(imageGroups).forEach(function (group) { if (groups.indexOf(group) === -1) groups.push(group); });
-    var libHtml = assetLibraryResults.length ? '<div class="cs-image-library-results">' + assetLibraryResults.map(renderLibraryAsset).join('') + '</div>' : '';
     return '<div class="cs-images-panel">' +
       '<div class="cs-images-toolbar">' +
         '<button class="btn btn-small btn-primary" data-cs-image-action="upload">Upload Images</button>' +
-        '<button class="btn btn-small" data-cs-image-action="assetlibrary">Choose from AssetLibrary</button>' +
         '<select class="form-input cs-image-upload-group" id="cs-image-upload-group">' + groups.map(function (g) { return '<option value="' + esc(g) + '">' + esc(groupLabel(g)) + '</option>'; }).join('') + '</select>' +
-      '</div>' + libHtml +
+      '</div>' +
       groups.map(function (group) { return renderImageGroup(ws, group, imageGroups[group] || []); }).join('') +
     '</div>';
   }
@@ -659,12 +656,6 @@
         '<div class="cs-image-actions"><button class="btn btn-small" data-cs-image-action="default" data-cs-image-id="' + esc(entry.id) + '">' + (entry.isDefault ? 'Default' : 'Set Default') + '</button>' +
         '<button class="btn btn-small btn-danger" data-cs-image-action="unlink" data-cs-image-id="' + esc(entry.id) + '">Unlink</button></div>' +
       '</div></article>';
-  }
-
-  function renderLibraryAsset(asset, idx) {
-    return '<button type="button" class="cs-library-result" data-cs-image-action="import-library" data-cs-lib-index="' + idx + '">' +
-      '<span class="cs-library-thumb">' + (asset.thumbnail_url || asset.file_url ? '<img src="' + esc(asset.thumbnail_url || asset.file_url) + '" alt="">' : '') + '</span>' +
-      '<span>' + esc(asset.name || asset.display_name || 'AssetLibrary image') + '</span></button>';
   }
 
   function resolveImageThumbs() {
@@ -708,8 +699,6 @@
   function handleImageAction(btn) {
     var action = btn.getAttribute('data-cs-image-action');
     if (action === 'upload') { uploadCharacterImages(); return; }
-    if (action === 'assetlibrary') { loadAssetLibraryImages(); return; }
-    if (action === 'import-library') { importLibraryImage(parseInt(btn.getAttribute('data-cs-lib-index'), 10)); return; }
     var imageId = btn.getAttribute('data-cs-image-id');
     var ref = parseRef(activeRef);
     if (!imageId || ref.scope !== 'story') return;
@@ -740,32 +729,6 @@
       activeTab = 'images';
       render();
       toast((entries || []).length + ' image' + ((entries || []).length === 1 ? '' : 's') + ' added to character.');
-    });
-  }
-
-  function loadAssetLibraryImages() {
-    if (!window.assetLibraryClient || !window.assetLibraryClient.isEnabled || !window.assetLibraryClient.isEnabled()) {
-      toast('Enable AssetLibrary in Settings to choose shared images.');
-      return;
-    }
-    window.assetLibraryClient.listAssets({ kind: 'image' }).then(function (assets) {
-      assetLibraryResults = (assets || []).slice(0, 24);
-      renderDetail();
-      toast(assetLibraryResults.length ? 'Choose an AssetLibrary image to attach.' : 'No AssetLibrary images found.');
-    });
-  }
-
-  function importLibraryImage(index) {
-    var ref = parseRef(activeRef);
-    var asset = assetLibraryResults[index];
-    if (ref.scope !== 'story' || !asset || !window.designerAssets || !window.designerAssets.importFromAssetLibrary) return;
-    window.designerAssets.importFromAssetLibrary(asset, function (err, entry) {
-      if (err) { toast(err.message); return; }
-      data.addCharacterImage(ref.id, { id: entry.id, assetRef: '#asset:' + entry.id, name: entry.name }, { group: activeUploadGroup(), isDefault: !(data.resolveCharacterImage && data.resolveCharacterImage(ref.id, 'default')) });
-      assetLibraryResults = [];
-      activeTab = 'images';
-      render();
-      toast('AssetLibrary image linked to character.');
     });
   }
 

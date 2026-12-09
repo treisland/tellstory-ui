@@ -171,21 +171,13 @@
         missing.push(id);
         continue;
       }
-      if (asset.source === 'assetlibrary') {
-        linked.push(asset.displayName || asset.name || id);
-        if (asset.assetlibraryPendingSync) pending.push(asset.displayName || asset.name || id);
-        if (!asset.dataUrl && !asset.blob && (asset.assetlibraryFileUrl || asset.sourceUrl || asset.src)) {
-          remoteOnly.push(asset.displayName || asset.name || id);
-        }
-        if (!asset.assetlibraryFileUrl && !asset.sourceUrl && !asset.src) missing.push(asset.displayName || asset.name || id);
+      if (!asset.dataUrl && !asset.blob && (asset.sourceUrl || asset.src)) {
+        remoteOnly.push(asset.displayName || asset.name || id);
       }
     }
 
     return {
       referencedCount: refs.length,
-      linkedCount: linked.length,
-      linked: compactList(linked, 8),
-      pendingSync: compactList(pending, 8),
       missing: compactList(missing, 8),
       remoteOnly: compactList(remoteOnly, 8)
     };
@@ -209,7 +201,6 @@
     var selectedKnot = (ctx && ctx.knotName) || state.selectedKnot || '';
     var designer = summarizeDesigner(parsedData, selectedKnot);
     var assets = summarizeAssets(designer.assetRefs);
-    var assetLibraryEnabled = !!(window.assetLibraryClient && window.assetLibraryClient.isEnabled && window.assetLibraryClient.isEnabled());
 
     return {
       story: {
@@ -226,16 +217,10 @@
       validation: summarizeValidation(state),
       designer: designer,
       assets: assets,
-      assetLibrary: {
-        enabled: assetLibraryEnabled,
-        linkedCount: assets.linkedCount,
-        pendingSyncCount: assets.pendingSync.length
-      },
       exportReadiness: {
-        warningCount: designer.missingSceneCount + assets.missing.length + assets.remoteOnly.length + assets.pendingSync.length,
+        warningCount: designer.missingSceneCount + assets.missing.length + assets.remoteOnly.length,
         missingDesignedScenes: designer.missingSceneCount,
         remoteOnlyAssets: assets.remoteOnly,
-        pendingSyncAssets: assets.pendingSync,
         missingAssets: assets.missing
       }
     };
@@ -283,14 +268,11 @@
       'Designed scenes: ' + report.designer.sceneCount + ', missing designed scenes: ' + report.designer.missingSceneCount,
       report.designer.missingScenes.length ? 'Missing scene samples: ' + report.designer.missingScenes.join(', ') : 'Missing scene samples: none',
       'Widgets: ' + report.designer.widgetCount + ', asset refs: ' + report.assets.referencedCount,
-      'Linked AssetLibrary assets: ' + report.assets.linkedCount + (report.assets.linked.length ? ' (' + report.assets.linked.join(', ') + ')' : ''),
-      report.assets.remoteOnly.length ? 'Remote-only linked assets: ' + report.assets.remoteOnly.join(', ') : 'Remote-only linked assets: none',
-      report.assets.pendingSync.length ? 'Pending sync assets: ' + report.assets.pendingSync.join(', ') : 'Pending sync assets: none',
+      report.assets.remoteOnly.length ? 'Remote-only assets: ' + report.assets.remoteOnly.join(', ') : 'Remote-only assets: none',
       report.assets.missing.length ? 'Missing asset refs: ' + report.assets.missing.join(', ') : 'Missing asset refs: none',
       '',
       '--- Export Readiness ---',
-      'Warning signals: ' + report.exportReadiness.warningCount,
-      'AssetLibrary enabled: ' + (report.assetLibrary.enabled ? 'yes' : 'no')
+      'Warning signals: ' + report.exportReadiness.warningCount
     ];
     return lines.join('\n');
   }
