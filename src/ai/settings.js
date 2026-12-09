@@ -302,17 +302,18 @@
         '<input type="password" id="settings-ai-api-key" class="form-input" placeholder="Enter your API key..." value="' + esc(providerConfig.apiKey || '') + '">' +
         '<p class="form-hint">Your key is stored locally in IndexedDB. Never sent anywhere except the provider API.</p>' +
       '</div>' +
-      '<div class="form-group" id="settings-ai-base-url-group" style="display:' + (provider === 'ollama' ? '' : 'none') + '">' +
-        '<label class="form-label">Ollama Base URL</label>' +
+      '<div class="form-group" id="settings-ai-base-url-group" style="display:' + ((provider === 'ollama' || provider === 'openai') ? '' : 'none') + '">' +
+        '<label class="form-label" id="settings-ai-base-url-label">' + (provider === 'openai' ? 'OpenAI-Compatible Base URL (optional)' : 'Ollama Base URL') + '</label>' +
         '<div style="display:flex;gap:6px">' +
-          '<input type="text" id="settings-ai-base-url" class="form-input" value="' + esc(providerConfig.baseUrl || 'http://localhost:11434') + '" style="flex:1">' +
-          '<button class="btn btn-secondary btn-small" id="settings-ai-fetch-models">Fetch Models</button>' +
+          '<input type="text" id="settings-ai-base-url" class="form-input" placeholder="' + (provider === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434') + '" value="' + esc(providerConfig.baseUrl || (provider === 'ollama' ? 'http://localhost:11434' : '')) + '" style="flex:1">' +
+          '<button class="btn btn-secondary btn-small" id="settings-ai-fetch-models" style="display:' + (provider === 'ollama' ? '' : 'none') + '">Fetch Models</button>' +
         '</div>' +
-        '<p class="form-hint">For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.</p>' +
+        '<p class="form-hint" id="settings-ai-base-url-hint">' + (provider === 'openai' ? 'Leave blank for api.openai.com, or enter an OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio, vLLM).' : 'For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.') + '</p>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Model</label>' +
         '<select id="settings-ai-model" class="form-input"></select>' +
+        '<input type="text" id="settings-ai-model-custom" class="form-input" placeholder="Enter custom model ID (e.g. openai/gpt-4o, llama-3.3-70b-versatile)..." value="" style="margin-top:6px;display:none">' +
       '</div>' +
       '<h4>Generation</h4>' +
       '<div class="form-group">' +
@@ -322,6 +323,14 @@
       '<div class="form-group">' +
         '<label class="form-label">Max Tokens</label>' +
         '<input type="number" id="settings-ai-max-tokens" class="form-input" value="' + (s.maxTokens || 4096) + '" min="256" max="16384" step="256">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Fast / Cheap Model (optional)</label>' +
+        '<input type="text" id="settings-ai-fast-model" class="form-input" placeholder="Default model (used for /proofread, /fix-compile)" value="' + esc(s.fastModel || '') + '">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Frontier Model (optional)</label>' +
+        '<input type="text" id="settings-ai-frontier-model" class="form-input" placeholder="Default model (used for /generate-story)" value="' + esc(s.frontierModel || '') + '">' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Writing Style</label>' +
@@ -666,6 +675,17 @@
     var providerSelect = modalEl.querySelector('#settings-ai-provider');
     if (providerSelect) providerSelect.addEventListener('change', onProviderChange);
 
+    var modelSelect = modalEl.querySelector('#settings-ai-model');
+    if (modelSelect) {
+      modelSelect.addEventListener('change', function () {
+        var customEl = modalEl.querySelector('#settings-ai-model-custom');
+        if (customEl) {
+          customEl.style.display = this.value === '__custom__' ? '' : 'none';
+          if (this.value === '__custom__') customEl.focus();
+        }
+      });
+    }
+
     var tempSlider = modalEl.querySelector('#settings-ai-temperature');
     var tempValueEl = modalEl.querySelector('#settings-ai-temp-value');
     if (tempSlider) {
@@ -941,6 +961,9 @@
     var providerEl = modalEl.querySelector('#settings-ai-provider');
     var apiKeyEl = modalEl.querySelector('#settings-ai-api-key');
     var baseUrlGroup = modalEl.querySelector('#settings-ai-base-url-group');
+    var baseUrlLabel = modalEl.querySelector('#settings-ai-base-url-label');
+    var baseUrlHint = modalEl.querySelector('#settings-ai-base-url-hint');
+    var fetchBtn = modalEl.querySelector('#settings-ai-fetch-models');
     var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
 
     // Save current provider's key before switching
@@ -948,7 +971,7 @@
     if (apiKeyEl && aiSettings.providers[prevProvider]) {
       aiSettings.providers[prevProvider].apiKey = apiKeyEl.value.trim();
     }
-    if (prevProvider === 'ollama' && baseUrlEl && aiSettings.providers[prevProvider]) {
+    if ((prevProvider === 'ollama' || prevProvider === 'openai') && baseUrlEl && aiSettings.providers[prevProvider]) {
       aiSettings.providers[prevProvider].baseUrl = baseUrlEl.value.trim();
     }
 
@@ -957,8 +980,16 @@
     var providerConfig = aiSettings.providers[provider] || {};
 
     if (apiKeyEl) apiKeyEl.value = providerConfig.apiKey || '';
-    if (baseUrlGroup) baseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
-    if (baseUrlEl) baseUrlEl.value = providerConfig.baseUrl || 'http://localhost:11434';
+    if (baseUrlGroup) baseUrlGroup.style.display = (provider === 'ollama' || provider === 'openai') ? '' : 'none';
+    if (baseUrlLabel) baseUrlLabel.textContent = provider === 'openai' ? 'OpenAI-Compatible Base URL (optional)' : 'Ollama Base URL';
+    if (baseUrlHint) baseUrlHint.textContent = provider === 'openai'
+      ? 'Leave blank for api.openai.com, or enter an OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio, vLLM).'
+      : 'For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.';
+    if (fetchBtn) fetchBtn.style.display = provider === 'ollama' ? '' : 'none';
+    if (baseUrlEl) {
+      baseUrlEl.placeholder = provider === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434';
+      baseUrlEl.value = providerConfig.baseUrl || (provider === 'ollama' ? 'http://localhost:11434' : '');
+    }
 
     populateModelList(provider, true);
   }
@@ -966,6 +997,7 @@
   function populateModelList(provider, switchedProvider) {
     if (!modalEl) return;
     var modelSelect = modalEl.querySelector('#settings-ai-model');
+    var customEl = modalEl.querySelector('#settings-ai-model-custom');
     if (!modelSelect) return;
 
     var models = (window.aiProviders && window.aiProviders.PROVIDER_MODELS)
@@ -986,13 +1018,21 @@
       if (models[i] === targetModel) { opt.selected = true; foundTarget = true; }
       modelSelect.appendChild(opt);
     }
-    // If target model not in list, add it
+
+    var customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = 'Custom model ID...';
+    modelSelect.appendChild(customOpt);
+
     if (targetModel && !foundTarget) {
-      var opt = document.createElement('option');
-      opt.value = targetModel;
-      opt.textContent = targetModel + (switchedProvider ? '' : ' (current)');
-      opt.selected = true;
-      modelSelect.insertBefore(opt, modelSelect.firstChild);
+      customOpt.selected = true;
+      if (customEl) {
+        customEl.value = targetModel;
+        customEl.style.display = '';
+      }
+    } else if (customEl) {
+      customEl.value = '';
+      customEl.style.display = 'none';
     }
   }
 
@@ -1214,6 +1254,9 @@
       var apiKeyEl = modalEl.querySelector('#settings-ai-api-key');
       var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
       var modelEl = modalEl.querySelector('#settings-ai-model');
+      var customModelEl = modalEl.querySelector('#settings-ai-model-custom');
+      var fastModelEl = modalEl.querySelector('#settings-ai-fast-model');
+      var frontierModelEl = modalEl.querySelector('#settings-ai-frontier-model');
       var tempEl = modalEl.querySelector('#settings-ai-temperature');
       var maxTokensEl = modalEl.querySelector('#settings-ai-max-tokens');
       var toneEl = modalEl.querySelector('#settings-ai-tone');
@@ -1223,16 +1266,22 @@
       var provider = providerEl ? providerEl.value : aiSettings.provider;
       if (!aiSettings.providers[provider]) aiSettings.providers[provider] = {};
       if (apiKeyEl) aiSettings.providers[provider].apiKey = apiKeyEl.value.trim();
-      if (provider === 'ollama' && baseUrlEl) {
+      if ((provider === 'ollama' || provider === 'openai') && baseUrlEl) {
         aiSettings.providers[provider].baseUrl = baseUrlEl.value.trim();
       }
 
       var systemPromptEl = modalEl.querySelector('#settings-ai-system-prompt');
 
       aiSettings.provider = provider;
-      aiSettings.model = modelEl ? modelEl.value : aiSettings.model;
+      if (modelEl) {
+        aiSettings.model = (modelEl.value === '__custom__' && customModelEl)
+          ? (customModelEl.value.trim() || aiSettings.model)
+          : modelEl.value;
+      }
+      if (fastModelEl) aiSettings.fastModel = fastModelEl.value.trim();
+      if (frontierModelEl) aiSettings.frontierModel = frontierModelEl.value.trim();
       aiSettings.temperature = tempEl ? parseFloat(tempEl.value) : 0.7;
-      aiSettings.maxTokens = maxTokensEl ? parseInt(maxTokensEl.value, 10) : 4096;
+      aiSettings.maxTokens = maxTokensEl ? (parseInt(maxTokensEl.value, 10) || 4096) : 4096;
       aiSettings.tonePreset = toneEl ? toneEl.value : '';
       aiSettings.contextDepth = depthEl ? parseInt(depthEl.value, 10) : 2;
       aiSettings.customSystemPrompt = promptEl ? promptEl.value : '';

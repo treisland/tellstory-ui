@@ -22,12 +22,14 @@
     provider: 'anthropic',
     providers: {
       anthropic:  { apiKey: '' },
-      openai:     { apiKey: '' },
+      openai:     { apiKey: '', baseUrl: '' },
       gemini:     { apiKey: '' },
       ollama:     { apiKey: '', baseUrl: 'http://localhost:11434' },
       openrouter: { apiKey: '' }
     },
     model: 'claude-sonnet-4-6',
+    fastModel: '',
+    frontierModel: '',
     systemPrompt: '',       // empty = use built-in default from ai.js
     customSystemPrompt: '', // additional instructions appended after system prompt
     customActions: [],

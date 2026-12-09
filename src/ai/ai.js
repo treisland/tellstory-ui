@@ -585,13 +585,19 @@
 
     var providerName = settings.provider || 'anthropic';
     var providerSettings = settings.providers && settings.providers[providerName] || {};
+    var taskTier = (actionId === 'proofread' || actionId === 'fix_compile' || actionId === 'fix_issue') ? 'fast'
+      : (actionId === 'generate_story' || actionId === 'generate_story_ai') ? 'frontier'
+      : 'default';
+    var model = (window.aiProviders && window.aiProviders.resolveModelForTask)
+      ? window.aiProviders.resolveModelForTask(settings, taskTier)
+      : settings.model;
 
     window.aiProviders.stream(
       {
         provider: providerName,
         apiKey: providerSettings.apiKey,
         baseUrl: providerSettings.baseUrl,
-        model: settings.model,
+        model: model,
         system: systemPrompt,
         messages: messages,
         temperature: settings.temperature,

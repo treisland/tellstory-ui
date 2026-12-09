@@ -2751,12 +2751,16 @@
     var fullSource = '';
     var storyDraftStarted = false;
 
+    var storyModel = (window.aiProviders && window.aiProviders.resolveModelForTask)
+      ? window.aiProviders.resolveModelForTask(cachedSettings, 'frontier')
+      : cachedSettings.model;
+
     window.aiProviders.stream(
       {
         provider: providerName,
         apiKey: providerConfig.apiKey,
         baseUrl: providerConfig.baseUrl,
-        model: cachedSettings.model,
+        model: storyModel,
         system: systemPrompt,
         messages: [{ role: 'user', content: prompt }],
         temperature: cachedSettings.temperature,
