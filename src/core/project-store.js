@@ -279,8 +279,23 @@
     return null;
   }
 
+  var _persistRequested = false;
+  var _persistPromise = null;
+
+  function requestPersistentStorage() {
+    if (_persistPromise) return _persistPromise;
+    _persistRequested = true;
+    if (typeof navigator === 'undefined' || !navigator.storage || typeof navigator.storage.persist !== 'function') {
+      _persistPromise = Promise.resolve(false);
+      return _persistPromise;
+    }
+    _persistPromise = navigator.storage.persist().catch(function () { return false; });
+    return _persistPromise;
+  }
+
   function setValue(storeName, key, value) {
     if (!memCache[storeName]) return;
+    if (!_persistRequested) requestPersistentStorage();
     var kf = keyFieldFor(storeName);
     var record;
     if (kf === 'id') {
@@ -318,6 +333,188 @@
     }
   }
 
+  // ── ZIP Builder & Full Project Backup (.tellstory.zip) ───
+
+  function crc32(bytes) {
+    var table = crc32.table;
+    if (!table) {
+      table = [];
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+      crc32.table = table;
+    }
+    var crc = 0xffffffff;
+    for (var i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function utf8Bytes(text) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text);
+    var encoded = unescape(encodeURIComponent(text));
+    var bytes = new Uint8Array(encoded.length);
+    for (var i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
+    return bytes;
+  }
+
+  function push16(out, value) { out.push(value & 255, (value >>> 8) & 255); }
+  function push32(out, value) { out.push(value & 255, (value >>> 8) & 255, (value >>> 16) & 255, (value >>> 24) & 255); }
+
+  function concatBytes(parts) {
+    var length = 0;
+    for (var i = 0; i < parts.length; i++) length += parts[i].length;
+    var out = new Uint8Array(length);
+    var offset = 0;
+    for (var j = 0; j < parts.length; j++) {
+      out.set(parts[j], offset);
+      offset += parts[j].length;
+    }
+    return out;
+  }
+
+  function zipStore(files) {
+    var parts = [];
+    var central = [];
+    var offset = 0;
+    for (var i = 0; i < files.length; i++) {
+      var file = files[i];
+      var name = utf8Bytes(file.name);
+      var data = file.bytes || utf8Bytes(file.text || '');
+      var crc = crc32(data);
+      var local = [];
+      push32(local, 0x04034b50); push16(local, 20); push16(local, 2048); push16(local, 0); push16(local, 0); push16(local, 0);
+      push32(local, crc); push32(local, data.length); push32(local, data.length); push16(local, name.length); push16(local, 0);
+      var localBytes = concatBytes([new Uint8Array(local), name, data]);
+      parts.push(localBytes);
+      var cd = [];
+      push32(cd, 0x02014b50); push16(cd, 20); push16(cd, 20); push16(cd, 2048); push16(cd, 0); push16(cd, 0); push16(cd, 0);
+      push32(cd, crc); push32(cd, data.length); push32(cd, data.length); push16(cd, name.length); push16(cd, 0); push16(cd, 0); push16(cd, 0); push16(cd, 0); push32(cd, 0); push32(cd, offset);
+      central.push(concatBytes([new Uint8Array(cd), name]));
+      offset += localBytes.length;
+    }
+    var centralOffset = offset;
+    var centralBytes = concatBytes(central);
+    var end = [];
+    push32(end, 0x06054b50); push16(end, 0); push16(end, 0); push16(end, files.length); push16(end, files.length); push32(end, centralBytes.length); push32(end, centralOffset); push16(end, 0);
+    return concatBytes(parts.concat([centralBytes, new Uint8Array(end)]));
+  }
+
+  function dataUrlToBytes(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string') return null;
+    var comma = dataUrl.indexOf(',');
+    if (comma === -1) return null;
+    var b64 = dataUrl.slice(comma + 1);
+    if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(b64, 'base64'));
+    var bin = atob(b64);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function collectLore(projectId, fileName) {
+    if (!window.aiStore || typeof window.aiStore.getLore !== 'function') return Promise.resolve(null);
+    return window.aiStore.getLore(fileName || projectId).catch(function () { return null; });
+  }
+
+  function collectAssetsBundle() {
+    if (!window.assetStore || typeof window.assetStore.exportBundle !== 'function') {
+      return Promise.resolve({ assets: [] });
+    }
+    return new Promise(function (resolve) {
+      try {
+        window.assetStore.exportBundle(null, function (err, bundle) {
+          resolve(err || !bundle ? { assets: [] } : bundle);
+        });
+      } catch (e) {
+        resolve({ assets: [] });
+      }
+    });
+  }
+
+  function exportFullBackup() {
+    var st = getState() || {};
+    var projectId = ensureProjectId(st.fileName);
+    var fileName = st.fileName || 'story.ink';
+    var baseSlug = String(fileName).replace(/\.ink$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'tellstory-project';
+    var inkName = /\.ink$/i.test(fileName) ? fileName : (fileName + '.ink');
+
+    var scenes = (window.designerData && window.designerData.getSceneFile)
+      ? window.designerData.getSceneFile()
+      : getValue(STORES.scenes, projectId);
+    var characters = getValue(STORES.characters, projectId);
+    var publish = getValue(STORES.publish, projectId);
+    var snapshots = getValue(STORES.snapshots, projectId) || getValue(STORES.snapshots, 'default');
+
+    return Promise.all([
+      collectLore(projectId, fileName),
+      collectAssetsBundle()
+    ]).then(function (results) {
+      var lore = results[0];
+      var assetBundle = results[1] || { assets: [] };
+      var files = [
+        {
+          name: 'manifest.json',
+          text: JSON.stringify({
+            app: 'tellstory-ui',
+            version: 1,
+            projectId: projectId,
+            fileName: fileName,
+            exportedAt: new Date().toISOString()
+          }, null, 2)
+        },
+        { name: inkName, text: st.rawSource || '' }
+      ];
+
+      if (scenes) files.push({ name: 'scenes.json', text: JSON.stringify(scenes, null, 2) });
+      if (characters) files.push({ name: 'characters.json', text: JSON.stringify(characters, null, 2) });
+      if (publish) files.push({ name: 'publish.json', text: JSON.stringify(publish, null, 2) });
+      if (lore) files.push({ name: 'lore.json', text: JSON.stringify(lore, null, 2) });
+      if (snapshots) files.push({ name: 'snapshots.json', text: JSON.stringify(snapshots, null, 2) });
+
+      var assetIndex = [];
+      var assetsList = assetBundle.assets || [];
+      for (var i = 0; i < assetsList.length; i++) {
+        var entry = assetsList[i];
+        var meta = entry && entry.meta ? entry.meta : {};
+        var safeAssetName = String(meta.name || meta.id || ('asset-' + i)).replace(/[^a-zA-Z0-9._-]+/g, '_');
+        var assetPath = 'assets/' + (meta.id || i) + '_' + safeAssetName;
+        var bytes = entry.data ? dataUrlToBytes(entry.data) : null;
+        if (bytes) {
+          files.push({ name: assetPath, bytes: bytes });
+        }
+        assetIndex.push({ meta: meta, path: bytes ? assetPath : null });
+      }
+      files.push({ name: 'assets/index.json', text: JSON.stringify({ assets: assetIndex }, null, 2) });
+
+      var zipBytes = zipStore(files);
+      var blob = typeof Blob !== 'undefined' ? new Blob([zipBytes], { type: 'application/zip' }) : null;
+      return {
+        fileName: baseSlug + '.tellstory.zip',
+        bytes: zipBytes,
+        blob: blob,
+        fileCount: files.length
+      };
+    });
+  }
+
+  function downloadFullBackup() {
+    return exportFullBackup().then(function (result) {
+      if (result.blob && typeof URL !== 'undefined' && typeof document !== 'undefined') {
+        var url = URL.createObjectURL(result.blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = result.fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+      return result;
+    });
+  }
+
   function init() {
     if (!hasIndexedDB()) {
       migrateFromLocalStorage();
@@ -352,9 +549,12 @@
     getProjectId: getProjectId,
     setProjectId: setProjectId,
     ensureProjectId: ensureProjectId,
+    requestPersistentStorage: requestPersistentStorage,
     getValue: getValue,
     setValue: setValue,
     removeValue: removeValue,
+    exportFullBackup: exportFullBackup,
+    downloadFullBackup: downloadFullBackup,
     migrateFromLocalStorage: migrateFromLocalStorage
   };
 

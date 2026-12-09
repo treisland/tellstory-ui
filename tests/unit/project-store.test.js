@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -57,5 +57,52 @@ describe('tellstoryProjectStore', () => {
     const win = loadProjectModules();
     const ids = win.tellstoryAppStorage.listBuckets().map((b) => b.id);
     expect(ids).toContain('projects');
+  });
+
+  it('requests navigator.storage.persist() on first save', async () => {
+    const persistMock = vi.fn().mockResolvedValue(true);
+    const win = loadProjectModules((w) => {
+      Object.defineProperty(w.navigator, 'storage', {
+        value: { persist: persistMock },
+        configurable: true
+      });
+    });
+
+    win.tellstoryProjectStore.setValue('scenes', 'proj-1', { version: 1, scenes: {} });
+    win.tellstoryProjectStore.setValue('scenes', 'proj-2', { version: 1, scenes: {} });
+
+    expect(persistMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('exports a .tellstory.zip archive containing ink, scenes, lore, and assets', async () => {
+    const win = loadProjectModules((w) => {
+      w.aiStore = {
+        getLore: () => Promise.resolve({ characters: 'Mara', setting: 'Library' })
+      };
+      w.assetStore = {
+        exportBundle: (_ids, cb) => cb(null, {
+          assets: [
+            { meta: { id: 'a1', name: 'bg.png' }, data: 'data:image/png;base64,iVBORw0KGgo=' }
+          ]
+        })
+      };
+    });
+
+    const pid = win.tellstoryProjectStore.ensureProjectId('mystery.ink');
+    win.TSCore.state.fileName = 'mystery.ink';
+    win.TSCore.state.rawSource = '-> start\n=== start ===\nHello\n-> END\n';
+    win.tellstoryProjectStore.setValue('scenes', pid, { version: 1, scenes: { start: { id: 'start' } } });
+
+    const backup = await win.tellstoryProjectStore.exportFullBackup();
+    expect(backup.fileName).toBe('mystery.tellstory.zip');
+    expect(backup.bytes[0]).toBe(0x50); // 'P'
+    expect(backup.bytes[1]).toBe(0x4b); // 'K'
+    const text = Buffer.from(backup.bytes).toString('latin1');
+    expect(text).toContain('manifest.json');
+    expect(text).toContain('mystery.ink');
+    expect(text).toContain('scenes.json');
+    expect(text).toContain('lore.json');
+    expect(text).toContain('assets/index.json');
+    expect(text).toContain('assets/a1_bg.png');
   });
 });

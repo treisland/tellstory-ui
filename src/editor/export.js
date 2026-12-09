@@ -2028,6 +2028,24 @@
       });
     }
 
+    var exportBackupBtn = document.getElementById('btn-export-backup');
+    if (exportBackupBtn) {
+      exportBackupBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (window.tellstoryProjectStore && window.tellstoryProjectStore.downloadFullBackup) {
+          window.tellstoryProjectStore.downloadFullBackup().then(function (res) {
+            if (window.editor && window.editor.showToast && res) {
+              window.editor.showToast('Exported ' + res.fileName + ' (' + res.fileCount + ' files)');
+            }
+          }).catch(function (err) {
+            if (window.editor && window.editor.showToast) {
+              window.editor.showToast('Backup export failed: ' + err.message);
+            }
+          });
+        }
+      });
+    }
+
     // Export modal close button + backdrop
     var exportClose = document.getElementById('export-modal-close');
     if (exportClose) {

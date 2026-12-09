@@ -446,12 +446,13 @@
         '<button class="btn btn-secondary btn-small" id="settings-storage-refresh">Refresh</button>' +
         '<button class="btn btn-secondary btn-small" id="settings-storage-clear">Clear Selected Bucket</button>' +
         '<button class="btn btn-danger btn-small" id="settings-storage-reset">Reset All Local TellStory Data</button>' +
+        '<button class="btn btn-primary btn-small" id="settings-export-project-backup">Export Full Project Backup (.tellstory.zip)</button>' +
         '<button class="btn btn-secondary btn-small" id="settings-export-local">Export Settings</button>' +
         '<button class="btn btn-secondary btn-small" id="settings-import-local">Import Settings</button>' +
         '<input type="file" id="settings-import-local-file" accept="application/json" hidden>' +
         '<span id="settings-storage-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
-      '<p class="form-hint">Use Export Settings for a portable settings backup. IndexedDB asset binaries are not exported by that lightweight settings backup.</p>' +
+      '<p class="form-hint">Full Project Backup exports your .ink story, Designer scenes, Characters, Lore, and IndexedDB assets into a single .tellstory.zip archive.</p>' +
     '</section>';
   }
 
@@ -792,6 +793,26 @@
             if (status) status.textContent = 'Error: ' + (err.message || 'Failed');
             aiExtractBtn.disabled = false;
           }
+        });
+      });
+    }
+
+    var exportBackupBtn = modalEl.querySelector('#settings-export-project-backup');
+    if (exportBackupBtn) {
+      exportBackupBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-storage-status');
+        if (!window.tellstoryProjectStore || !window.tellstoryProjectStore.downloadFullBackup) {
+          if (statusEl) statusEl.textContent = 'Project backup export not available';
+          return;
+        }
+        exportBackupBtn.disabled = true;
+        if (statusEl) statusEl.textContent = 'Building .tellstory.zip...';
+        window.tellstoryProjectStore.downloadFullBackup().then(function (res) {
+          exportBackupBtn.disabled = false;
+          if (statusEl) statusEl.textContent = 'Exported ' + res.fileName + ' (' + res.fileCount + ' files)';
+        }).catch(function (err) {
+          exportBackupBtn.disabled = false;
+          if (statusEl) statusEl.textContent = 'Backup failed: ' + err.message;
         });
       });
     }
