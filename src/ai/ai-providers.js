@@ -201,8 +201,10 @@
 
   function openaiStream(params, onChunk, onDone, onError) {
     params.model = params.model || PROVIDER_DEFAULTS.openai;
+    var base = (params.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+    var url = /\/chat\/completions$/.test(base) ? base : (base + '/chat/completions');
     openaiCompatibleStream(
-      'https://api.openai.com/v1/chat/completions',
+      url,
       'Bearer ' + params.apiKey,
       params, onChunk, onDone, onError
     );
@@ -247,13 +249,16 @@
       body.systemInstruction = { parts: [{ text: system }] };
     }
 
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse&key=' + apiKey;
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse';
 
     if (!params._signal) { currentAbort = new AbortController(); params._signal = currentAbort.signal; }
 
     fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
       body: JSON.stringify(body),
       signal: params._signal
     }).then(function (response) {
@@ -425,6 +430,17 @@
     });
   }
 
+  function resolveModelForTask(settings, taskTier) {
+    settings = settings || {};
+    if (taskTier === 'fast' && settings.fastModel && String(settings.fastModel).trim()) {
+      return String(settings.fastModel).trim();
+    }
+    if (taskTier === 'frontier' && settings.frontierModel && String(settings.frontierModel).trim()) {
+      return String(settings.frontierModel).trim();
+    }
+    return settings.model || PROVIDER_DEFAULTS[settings.provider || 'anthropic'] || '';
+  }
+
   // ── Public API ───────────────────────────────────────────
 
   window.aiProviders = {
@@ -433,7 +449,8 @@
     PROVIDER_DEFAULTS: PROVIDER_DEFAULTS,
     stream: stream,
     abort: abort,
-    listOllamaModels: listOllamaModels
+    listOllamaModels: listOllamaModels,
+    resolveModelForTask: resolveModelForTask
   };
 
   console.log('[TellStory] ai-providers.js loaded');

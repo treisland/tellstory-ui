@@ -22,11 +22,7 @@
     defaultKnotType:  '',
     showMinimap:      true,
     graphAnimation:   true,
-    typeFilters:      null,  // null = all types active
-    // AssetLibrary
-    assetLibraryEnabled: false,
-    assetLibraryBaseUrl: '',
-    assetLibraryToken: ''
+    typeFilters:      null   // null = all types active
   };
 
   var cache = {};
@@ -58,13 +54,6 @@
     sourceMap[settingKey] = source || 'default';
   }
 
-  function getRuntimeAssetDefaults() {
-    if (window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults) {
-      return window.tellstoryRuntimeConfig.getAssetLibraryDefaults() || {};
-    }
-    return {};
-  }
-
   // ── Cache management ──────────────────────────────────────
 
   function loadCache() {
@@ -78,32 +67,6 @@
     cache.defaultKnotType = lsGet('default_knot_type') || DEFAULTS.defaultKnotType;
     cache.showMinimap = lsGet('show_minimap') !== '0';
     cache.graphAnimation = lsGet('graph_animation') !== '0';
-
-    var runtimeAsset = getRuntimeAssetDefaults();
-    if (hasLocal('asset_library_enabled')) {
-      cache.assetLibraryEnabled = lsGet('asset_library_enabled') === '1';
-      markSource('assetLibraryEnabled', 'local');
-    } else if (runtimeAsset.enabled === true || runtimeAsset.enabled === false) {
-      cache.assetLibraryEnabled = runtimeAsset.enabled;
-      markSource('assetLibraryEnabled', 'runtime');
-    } else {
-      cache.assetLibraryEnabled = DEFAULTS.assetLibraryEnabled;
-      markSource('assetLibraryEnabled', 'default');
-    }
-
-    if (hasLocal('asset_library_base_url')) {
-      cache.assetLibraryBaseUrl = lsGet('asset_library_base_url') || '';
-      markSource('assetLibraryBaseUrl', 'local');
-    } else if (runtimeAsset.baseUrl) {
-      cache.assetLibraryBaseUrl = runtimeAsset.baseUrl;
-      markSource('assetLibraryBaseUrl', 'runtime');
-    } else {
-      cache.assetLibraryBaseUrl = DEFAULTS.assetLibraryBaseUrl;
-      markSource('assetLibraryBaseUrl', 'default');
-    }
-
-    cache.assetLibraryToken = lsGet('asset_library_token') || '';
-    markSource('assetLibraryToken', hasLocal('asset_library_token') ? 'local' : 'default');
 
     var savedFilters = lsGet('type_filters');
     if (savedFilters) {
@@ -196,7 +159,6 @@
     { id: 'editor',  label: 'Editor',       icon: '\u270E' },
     { id: 'ai',      label: 'AI Assistant',  icon: '\uD83E\uDD16' },
     { id: 'story',   label: 'Lore',          icon: '\uD83D\uDCD6' },
-    { id: 'assets',  label: 'Assets',        icon: '\u25A3' },
     { id: 'storage', label: 'Storage',       icon: '\uD83D\uDCBE' }
   ];
 
@@ -340,17 +302,18 @@
         '<input type="password" id="settings-ai-api-key" class="form-input" placeholder="Enter your API key..." value="' + esc(providerConfig.apiKey || '') + '">' +
         '<p class="form-hint">Your key is stored locally in IndexedDB. Never sent anywhere except the provider API.</p>' +
       '</div>' +
-      '<div class="form-group" id="settings-ai-base-url-group" style="display:' + (provider === 'ollama' ? '' : 'none') + '">' +
-        '<label class="form-label">Ollama Base URL</label>' +
+      '<div class="form-group" id="settings-ai-base-url-group" style="display:' + ((provider === 'ollama' || provider === 'openai') ? '' : 'none') + '">' +
+        '<label class="form-label" id="settings-ai-base-url-label">' + (provider === 'openai' ? 'OpenAI-Compatible Base URL (optional)' : 'Ollama Base URL') + '</label>' +
         '<div style="display:flex;gap:6px">' +
-          '<input type="text" id="settings-ai-base-url" class="form-input" value="' + esc(providerConfig.baseUrl || 'http://localhost:11434') + '" style="flex:1">' +
-          '<button class="btn btn-secondary btn-small" id="settings-ai-fetch-models">Fetch Models</button>' +
+          '<input type="text" id="settings-ai-base-url" class="form-input" placeholder="' + (provider === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434') + '" value="' + esc(providerConfig.baseUrl || (provider === 'ollama' ? 'http://localhost:11434' : '')) + '" style="flex:1">' +
+          '<button class="btn btn-secondary btn-small" id="settings-ai-fetch-models" style="display:' + (provider === 'ollama' ? '' : 'none') + '">Fetch Models</button>' +
         '</div>' +
-        '<p class="form-hint">For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.</p>' +
+        '<p class="form-hint" id="settings-ai-base-url-hint">' + (provider === 'openai' ? 'Leave blank for api.openai.com, or enter an OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio, vLLM).' : 'For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.') + '</p>' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Model</label>' +
         '<select id="settings-ai-model" class="form-input"></select>' +
+        '<input type="text" id="settings-ai-model-custom" class="form-input" placeholder="Enter custom model ID (e.g. openai/gpt-4o, llama-3.3-70b-versatile)..." value="" style="margin-top:6px;display:none">' +
       '</div>' +
       '<h4>Generation</h4>' +
       '<div class="form-group">' +
@@ -360,6 +323,14 @@
       '<div class="form-group">' +
         '<label class="form-label">Max Tokens</label>' +
         '<input type="number" id="settings-ai-max-tokens" class="form-input" value="' + (s.maxTokens || 4096) + '" min="256" max="16384" step="256">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Fast / Cheap Model (optional)</label>' +
+        '<input type="text" id="settings-ai-fast-model" class="form-input" placeholder="Default model (used for /proofread, /fix-compile)" value="' + esc(s.fastModel || '') + '">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">Frontier Model (optional)</label>' +
+        '<input type="text" id="settings-ai-frontier-model" class="form-input" placeholder="Default model (used for /generate-story)" value="' + esc(s.frontierModel || '') + '">' +
       '</div>' +
       '<div class="form-group">' +
         '<label class="form-label">Writing Style</label>' +
@@ -443,36 +414,6 @@
     '</section>';
   }
 
-  function buildAssetsSection() {
-    var runtimeSource = window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getSource ? window.tellstoryRuntimeConfig.getSource() : 'default';
-    return '<section id="settings-assets" class="settings-section" hidden>' +
-      '<h4>AssetLibrary</h4>' +
-      '<div class="form-group">' +
-        '<label class="form-label-check"><input type="checkbox" id="settings-assetlibrary-enabled"' + (cache.assetLibraryEnabled ? ' checked' : '') + '> Enable AssetLibrary integration</label>' +
-        '<p class="form-hint">Browse and attach reusable remote assets while keeping TellStory scene data on #asset:id references.</p>' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<label class="form-label">AssetLibrary Base URL <span class="form-hint">(' + esc(getSourceLabel('assetLibraryBaseUrl')) + ')</span></label>' +
-        '<input type="text" id="settings-assetlibrary-base-url" class="form-input" placeholder="http://127.0.0.1:8080" value="' + esc(cache.assetLibraryBaseUrl || '') + '">' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<label class="form-label">API Token <span class="form-hint">(' + esc(getSourceLabel('assetLibraryToken')) + ')</span></label>' +
-        '<input type="password" id="settings-assetlibrary-token" class="form-input" placeholder="User-owned API key" value="' + esc(cache.assetLibraryToken || '') + '">' +
-        '<p class="form-hint">Stored in this browser only. Use a user-owned AssetLibrary API key from AssetLibrary > System > API Keys.</p>' +
-      '</div>' +
-      '<div class="form-group">' +
-        '<p class="form-hint">Deployment defaults: ' + esc(runtimeSource) + '. Local browser settings win over deployment defaults and are not reset by cloud sync.</p>' +
-      '</div>' +
-      '<div class="form-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-        '<button class="btn btn-secondary btn-small" id="settings-assetlibrary-test">Test Connection</button>' +
-        '<button class="btn btn-secondary btn-small" id="settings-export-local">Export Settings</button>' +
-        '<button class="btn btn-secondary btn-small" id="settings-import-local">Import Settings</button>' +
-        '<input type="file" id="settings-import-local-file" accept="application/json" hidden>' +
-        '<span id="settings-assetlibrary-status" class="form-hint" style="margin:0"></span>' +
-      '</div>' +
-    '</section>';
-  }
-
   function formatBytes(bytes) {
     if (bytes === null || bytes === undefined) return 'browser database';
     if (bytes < 1024) return bytes + ' B';
@@ -505,9 +446,13 @@
         '<button class="btn btn-secondary btn-small" id="settings-storage-refresh">Refresh</button>' +
         '<button class="btn btn-secondary btn-small" id="settings-storage-clear">Clear Selected Bucket</button>' +
         '<button class="btn btn-danger btn-small" id="settings-storage-reset">Reset All Local TellStory Data</button>' +
+        '<button class="btn btn-primary btn-small" id="settings-export-project-backup">Export Full Project Backup (.tellstory.zip)</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-export-local">Export Settings</button>' +
+        '<button class="btn btn-secondary btn-small" id="settings-import-local">Import Settings</button>' +
+        '<input type="file" id="settings-import-local-file" accept="application/json" hidden>' +
         '<span id="settings-storage-status" class="form-hint" style="margin:0"></span>' +
       '</div>' +
-      '<p class="form-hint">Use Export Settings in Assets for a portable settings backup. IndexedDB asset binaries are not exported by that lightweight settings backup.</p>' +
+      '<p class="form-hint">Full Project Backup exports your .ink story, Designer scenes, Characters, Lore, and IndexedDB assets into a single .tellstory.zip archive.</p>' +
     '</section>';
   }
 
@@ -538,7 +483,6 @@
             buildEditorSection() +
             buildAISection() +
             buildStorySection() +
-            buildAssetsSection() +
             buildStorageSection() +
           '</div>' +
         '</div>' +
@@ -732,6 +676,17 @@
     var providerSelect = modalEl.querySelector('#settings-ai-provider');
     if (providerSelect) providerSelect.addEventListener('change', onProviderChange);
 
+    var modelSelect = modalEl.querySelector('#settings-ai-model');
+    if (modelSelect) {
+      modelSelect.addEventListener('change', function () {
+        var customEl = modalEl.querySelector('#settings-ai-model-custom');
+        if (customEl) {
+          customEl.style.display = this.value === '__custom__' ? '' : 'none';
+          if (this.value === '__custom__') customEl.focus();
+        }
+      });
+    }
+
     var tempSlider = modalEl.querySelector('#settings-ai-temperature');
     var tempValueEl = modalEl.querySelector('#settings-ai-temp-value');
     if (tempSlider) {
@@ -842,33 +797,22 @@
       });
     }
 
-    // --- Assets section ---
-    var assetLibraryTestBtn = modalEl.querySelector('#settings-assetlibrary-test');
-    if (assetLibraryTestBtn) {
-      assetLibraryTestBtn.addEventListener('click', function () {
-        var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
-        var enabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
-        var baseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
-        var tokenEl = modalEl.querySelector('#settings-assetlibrary-token');
-        if (!window.assetLibraryClient) { if (statusEl) statusEl.textContent = 'AssetLibrary client not loaded'; return; }
-        var runtimeDefaults = window.tellstoryRuntimeConfig && window.tellstoryRuntimeConfig.getAssetLibraryDefaults
-          ? window.tellstoryRuntimeConfig.getAssetLibraryDefaults()
-          : {};
-        var draftSettings = {
-          enabled: enabledEl ? enabledEl.checked : true,
-          baseUrl: baseUrlEl ? baseUrlEl.value.trim() : '',
-          proxyPath: runtimeDefaults.proxyPath || '',
-          token: tokenEl ? tokenEl.value.trim() : ''
-        };
-        if (statusEl) statusEl.textContent = 'Checking...';
-        assetLibraryTestBtn.disabled = true;
-        window.assetLibraryClient.testConnection(draftSettings).then(function (data) {
-          var count = data && data.asset_count !== undefined ? ' (' + data.asset_count + ' assets readable)' : '';
-          if (statusEl) statusEl.textContent = 'Connected' + count;
-          assetLibraryTestBtn.disabled = false;
+    var exportBackupBtn = modalEl.querySelector('#settings-export-project-backup');
+    if (exportBackupBtn) {
+      exportBackupBtn.addEventListener('click', function () {
+        var statusEl = modalEl.querySelector('#settings-storage-status');
+        if (!window.tellstoryProjectStore || !window.tellstoryProjectStore.downloadFullBackup) {
+          if (statusEl) statusEl.textContent = 'Project backup export not available';
+          return;
+        }
+        exportBackupBtn.disabled = true;
+        if (statusEl) statusEl.textContent = 'Building .tellstory.zip...';
+        window.tellstoryProjectStore.downloadFullBackup().then(function (res) {
+          exportBackupBtn.disabled = false;
+          if (statusEl) statusEl.textContent = 'Exported ' + res.fileName + ' (' + res.fileCount + ' files)';
         }).catch(function (err) {
-          if (statusEl) statusEl.textContent = 'Error: ' + err.message;
-          assetLibraryTestBtn.disabled = false;
+          exportBackupBtn.disabled = false;
+          if (statusEl) statusEl.textContent = 'Backup failed: ' + err.message;
         });
       });
     }
@@ -878,10 +822,10 @@
       exportBtn.addEventListener('click', function () {
         try {
           downloadJson('tellstory-settings-backup.json', exportLocalSettings());
-          var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+          var statusEl = modalEl.querySelector('#settings-storage-status');
           if (statusEl) statusEl.textContent = 'Settings backup downloaded';
         } catch (err) {
-          var statusEl2 = modalEl.querySelector('#settings-assetlibrary-status');
+          var statusEl2 = modalEl.querySelector('#settings-storage-status');
           if (statusEl2) statusEl2.textContent = 'Export failed: ' + err.message;
         }
       });
@@ -896,7 +840,7 @@
         if (!file) return;
         var reader = new FileReader();
         reader.onload = function () {
-          var statusEl = modalEl.querySelector('#settings-assetlibrary-status');
+          var statusEl = modalEl.querySelector('#settings-storage-status');
           try {
             importLocalSettings(JSON.parse(String(reader.result || '{}')));
             if (statusEl) statusEl.textContent = 'Settings imported. Reopen settings to see refreshed fields.';
@@ -1038,6 +982,9 @@
     var providerEl = modalEl.querySelector('#settings-ai-provider');
     var apiKeyEl = modalEl.querySelector('#settings-ai-api-key');
     var baseUrlGroup = modalEl.querySelector('#settings-ai-base-url-group');
+    var baseUrlLabel = modalEl.querySelector('#settings-ai-base-url-label');
+    var baseUrlHint = modalEl.querySelector('#settings-ai-base-url-hint');
+    var fetchBtn = modalEl.querySelector('#settings-ai-fetch-models');
     var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
 
     // Save current provider's key before switching
@@ -1045,7 +992,7 @@
     if (apiKeyEl && aiSettings.providers[prevProvider]) {
       aiSettings.providers[prevProvider].apiKey = apiKeyEl.value.trim();
     }
-    if (prevProvider === 'ollama' && baseUrlEl && aiSettings.providers[prevProvider]) {
+    if ((prevProvider === 'ollama' || prevProvider === 'openai') && baseUrlEl && aiSettings.providers[prevProvider]) {
       aiSettings.providers[prevProvider].baseUrl = baseUrlEl.value.trim();
     }
 
@@ -1054,8 +1001,16 @@
     var providerConfig = aiSettings.providers[provider] || {};
 
     if (apiKeyEl) apiKeyEl.value = providerConfig.apiKey || '';
-    if (baseUrlGroup) baseUrlGroup.style.display = provider === 'ollama' ? '' : 'none';
-    if (baseUrlEl) baseUrlEl.value = providerConfig.baseUrl || 'http://localhost:11434';
+    if (baseUrlGroup) baseUrlGroup.style.display = (provider === 'ollama' || provider === 'openai') ? '' : 'none';
+    if (baseUrlLabel) baseUrlLabel.textContent = provider === 'openai' ? 'OpenAI-Compatible Base URL (optional)' : 'Ollama Base URL';
+    if (baseUrlHint) baseUrlHint.textContent = provider === 'openai'
+      ? 'Leave blank for api.openai.com, or enter an OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio, vLLM).'
+      : 'For the homelab HTTPS app, use https://ollama.lan. Raw http://192.168.x.x URLs can trigger browser CORS or mixed-content failures.';
+    if (fetchBtn) fetchBtn.style.display = provider === 'ollama' ? '' : 'none';
+    if (baseUrlEl) {
+      baseUrlEl.placeholder = provider === 'openai' ? 'https://api.openai.com/v1' : 'http://localhost:11434';
+      baseUrlEl.value = providerConfig.baseUrl || (provider === 'ollama' ? 'http://localhost:11434' : '');
+    }
 
     populateModelList(provider, true);
   }
@@ -1063,6 +1018,7 @@
   function populateModelList(provider, switchedProvider) {
     if (!modalEl) return;
     var modelSelect = modalEl.querySelector('#settings-ai-model');
+    var customEl = modalEl.querySelector('#settings-ai-model-custom');
     if (!modelSelect) return;
 
     var models = (window.aiProviders && window.aiProviders.PROVIDER_MODELS)
@@ -1083,13 +1039,21 @@
       if (models[i] === targetModel) { opt.selected = true; foundTarget = true; }
       modelSelect.appendChild(opt);
     }
-    // If target model not in list, add it
+
+    var customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = 'Custom model ID...';
+    modelSelect.appendChild(customOpt);
+
     if (targetModel && !foundTarget) {
-      var opt = document.createElement('option');
-      opt.value = targetModel;
-      opt.textContent = targetModel + (switchedProvider ? '' : ' (current)');
-      opt.selected = true;
-      modelSelect.insertBefore(opt, modelSelect.firstChild);
+      customOpt.selected = true;
+      if (customEl) {
+        customEl.value = targetModel;
+        customEl.style.display = '';
+      }
+    } else if (customEl) {
+      customEl.value = '';
+      customEl.style.display = 'none';
     }
   }
 
@@ -1305,20 +1269,15 @@
     if (minimapEl) set('showMinimap', minimapEl.checked);
     if (animationEl) set('graphAnimation', animationEl.checked);
 
-    // ── AssetLibrary ──
-    var alEnabledEl = modalEl.querySelector('#settings-assetlibrary-enabled');
-    var alBaseUrlEl = modalEl.querySelector('#settings-assetlibrary-base-url');
-    var alTokenEl = modalEl.querySelector('#settings-assetlibrary-token');
-    if (alEnabledEl) set('assetLibraryEnabled', alEnabledEl.checked);
-    if (alBaseUrlEl) set('assetLibraryBaseUrl', alBaseUrlEl.value.trim());
-    if (alTokenEl) set('assetLibraryToken', alTokenEl.value.trim());
-
     // ── AI ──
     if (aiSettings) {
       var providerEl = modalEl.querySelector('#settings-ai-provider');
       var apiKeyEl = modalEl.querySelector('#settings-ai-api-key');
       var baseUrlEl = modalEl.querySelector('#settings-ai-base-url');
       var modelEl = modalEl.querySelector('#settings-ai-model');
+      var customModelEl = modalEl.querySelector('#settings-ai-model-custom');
+      var fastModelEl = modalEl.querySelector('#settings-ai-fast-model');
+      var frontierModelEl = modalEl.querySelector('#settings-ai-frontier-model');
       var tempEl = modalEl.querySelector('#settings-ai-temperature');
       var maxTokensEl = modalEl.querySelector('#settings-ai-max-tokens');
       var toneEl = modalEl.querySelector('#settings-ai-tone');
@@ -1328,16 +1287,22 @@
       var provider = providerEl ? providerEl.value : aiSettings.provider;
       if (!aiSettings.providers[provider]) aiSettings.providers[provider] = {};
       if (apiKeyEl) aiSettings.providers[provider].apiKey = apiKeyEl.value.trim();
-      if (provider === 'ollama' && baseUrlEl) {
+      if ((provider === 'ollama' || provider === 'openai') && baseUrlEl) {
         aiSettings.providers[provider].baseUrl = baseUrlEl.value.trim();
       }
 
       var systemPromptEl = modalEl.querySelector('#settings-ai-system-prompt');
 
       aiSettings.provider = provider;
-      aiSettings.model = modelEl ? modelEl.value : aiSettings.model;
+      if (modelEl) {
+        aiSettings.model = (modelEl.value === '__custom__' && customModelEl)
+          ? (customModelEl.value.trim() || aiSettings.model)
+          : modelEl.value;
+      }
+      if (fastModelEl) aiSettings.fastModel = fastModelEl.value.trim();
+      if (frontierModelEl) aiSettings.frontierModel = frontierModelEl.value.trim();
       aiSettings.temperature = tempEl ? parseFloat(tempEl.value) : 0.7;
-      aiSettings.maxTokens = maxTokensEl ? parseInt(maxTokensEl.value, 10) : 4096;
+      aiSettings.maxTokens = maxTokensEl ? (parseInt(maxTokensEl.value, 10) || 4096) : 4096;
       aiSettings.tonePreset = toneEl ? toneEl.value : '';
       aiSettings.contextDepth = depthEl ? parseInt(depthEl.value, 10) : 2;
       aiSettings.customSystemPrompt = promptEl ? promptEl.value : '';

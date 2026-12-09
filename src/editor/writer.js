@@ -316,11 +316,18 @@
   }
 
   function autoSave() {
-    // Trigger localStorage save
     try {
       if (state.fileName && state.rawSource) {
-        localStorage.setItem('tellstory_autosave', state.rawSource);
-        localStorage.setItem('tellstory_autosave_name', state.fileName);
+        if (window.tellstoryProjectStore) {
+          window.tellstoryProjectStore.setValue('autosaves', 'latest', {
+            fileName: state.fileName,
+            rawSource: state.rawSource,
+            savedAt: Date.now()
+          });
+        } else {
+          localStorage.setItem('tellstory_autosave', state.rawSource);
+          localStorage.setItem('tellstory_autosave_name', state.fileName);
+        }
       }
     } catch (e) { /* quota exceeded — ignore */ }
   }

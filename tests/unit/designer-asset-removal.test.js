@@ -16,15 +16,15 @@ function loadRemovalHelper() {
 }
 
 describe('designerAssetRemoval', () => {
-  it('uses unlink language for AssetLibrary assets', () => {
+  it('identifies URL-sourced assets as linked', () => {
     const helper = loadRemovalHelper();
-    const linked = { id: 'asset-1', source: 'assetlibrary' };
+    const linked = { id: 'asset-1', source: 'url' };
 
     expect(helper.isLinkedAsset(linked)).toBe(true);
-    expect(helper.removalLabel(linked)).toBe('Remove Link');
-    expect(helper.removalTooltip(linked)).toBe('Remove from TellStory');
-    expect(helper.removalConfirm(linked)).toContain('AssetLibrary asset will not be deleted');
-    expect(helper.removalToast(linked)).toContain('AssetLibrary original was not deleted');
+    expect(helper.removalLabel(linked)).toBe('Delete');
+    expect(helper.removalTooltip(linked)).toBe('Delete');
+    expect(helper.removalConfirm(linked)).toBe('Delete this asset from TellStory?');
+    expect(helper.removalToast(linked)).toBe('Deleted asset from TellStory.');
   });
 
   it('keeps delete language for local TellStory assets', () => {
@@ -37,16 +37,15 @@ describe('designerAssetRemoval', () => {
     expect(helper.removalConfirm(local)).toBe('Delete this asset from TellStory?');
   });
 
-  it('explains mixed bulk removal boundaries', () => {
+  it('formats bulk deletion copy', () => {
     const helper = loadRemovalHelper();
     const assets = [
-      { id: 'linked', source: 'assetlibrary' },
+      { id: 'linked', source: 'url' },
       { id: 'local', source: 'local' }
     ];
 
-    expect(helper.bulkRemovalLabel([{ source: 'assetlibrary' }])).toBe('Remove Links');
-    expect(helper.bulkRemovalLabel(assets)).toBe('Remove Selected');
-    expect(helper.bulkRemovalConfirm(assets)).toContain('Linked AssetLibrary originals will not be deleted');
-    expect(helper.bulkRemovalToast(assets)).toBe('Removed 1 linked and deleted 1 local asset.');
+    expect(helper.bulkRemovalLabel(assets)).toBe('Delete');
+    expect(helper.bulkRemovalConfirm(assets)).toBe('Delete 2 assets from TellStory?');
+    expect(helper.bulkRemovalToast(assets)).toBe('Deleted 2 assets from TellStory.');
   });
 });

@@ -14,10 +14,6 @@
   var _searchTimer = null;
   var _cachedAssets = [];
   var _usageMap = {};
-  var _libraryTags = [];
-  var _libraryCollections = [];
-  var _libraryTag = '';
-  var _libraryCollection = '';
   var _selectedAssets = {};  // assetId -> true
   var _detailAssetId = null;
   var _initialized = false;
@@ -61,30 +57,6 @@
       return;
     }
 
-    // Library scope fetches AssetLibrary assets when configured.
-    if (_scope === 'library') {
-      if (window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
-        Promise.all([
-          window.assetLibraryClient.listAssets({ q: _searchText, kind: _filter, tag: _libraryTag, collection: _libraryCollection }),
-          window.assetLibraryClient.listTags ? window.assetLibraryClient.listTags() : Promise.resolve([]),
-          window.assetLibraryClient.listCollections ? window.assetLibraryClient.listCollections() : Promise.resolve([])
-        ]).then(function (parts) {
-          _cachedAssets = parts[0] || [];
-          _libraryTags = parts[1] || [];
-          _libraryCollections = parts[2] || [];
-          _usageMap = {};
-          _doRender();
-        });
-      } else {
-        _cachedAssets = [];
-        _libraryTags = [];
-        _libraryCollections = [];
-        _usageMap = {};
-        _doRender();
-      }
-      return;
-    }
-
     var storyId = window.designerData ? window.designerData.getStoryId() : null;
     var fetchFn = _scope === 'all' ? store.getAll :
                   _scope === 'global' ? function (cb) { store.getByScope('global', null, cb); } :
@@ -120,35 +92,6 @@
     return out;
   }
 
-  function _renderFacetSelect(id, label, value, items) {
-    items = items || [];
-    var html = '<label class="am-library-filter"><span>' + TSCore.escapeHtml(label) + '</span><select id="' + id + '">';
-    html += '<option value="">Any ' + TSCore.escapeHtml(label.toLowerCase()) + '</option>';
-    for (var i = 0; i < items.length; i++) {
-      var item = items[i] || {};
-      var name = item.name || '';
-      if (!name) continue;
-      html += '<option value="' + TSCore.escapeHtml(name) + '"' + (value === name ? ' selected' : '') + '>' +
-        TSCore.escapeHtml(name) + (item.count !== null && item.count !== undefined ? ' (' + TSCore.escapeHtml(item.count) + ')' : '') +
-        '</option>';
-    }
-    html += '</select></label>';
-    return html;
-  }
-
-  function _renderLibraryFilters() {
-    var chips = [];
-    if (_searchText) chips.push('<button type="button" class="am-filter-chip" data-am-clear-filter="query">Search: ' + TSCore.escapeHtml(_searchText) + ' &times;</button>');
-    if (_libraryTag) chips.push('<button type="button" class="am-filter-chip" data-am-clear-filter="tag">Tag: ' + TSCore.escapeHtml(_libraryTag) + ' &times;</button>');
-    if (_libraryCollection) chips.push('<button type="button" class="am-filter-chip" data-am-clear-filter="collection">Collection: ' + TSCore.escapeHtml(_libraryCollection) + ' &times;</button>');
-    return '<div class="am-library-filter-bar">' +
-      _renderFacetSelect('am-library-tag', 'Tag', _libraryTag, _libraryTags) +
-      _renderFacetSelect('am-library-collection', 'Collection', _libraryCollection, _libraryCollections) +
-      '<button type="button" class="am-btn am-btn-small" id="am-library-clear-filters">Clear Filters</button>' +
-      '</div>' +
-      (chips.length ? '<div class="am-filter-chips">' + chips.join('') + '</div>' : '');
-  }
-
   // ── Build UI ──────────────────────────────────────────────
 
   function _doRender() {
@@ -161,7 +104,7 @@
     }
     if (_searchText) {
       var lower = _searchText.toLowerCase();
-      filtered = _scope === 'library' ? filtered : filtered.filter(function (a) {
+      filtered = filtered.filter(function (a) {
         return (a.name || '').toLowerCase().indexOf(lower) !== -1;
       });
     }
@@ -173,28 +116,13 @@
     html += '<div class="am-main">';
 
     // Toolbar
-    var isLibrary = _scope === 'library';
-    html += '<div class="am-toolbar"' + (isLibrary ? ' style="display:none"' : '') + '>';
+    html += '<div class="am-toolbar">';
     html += '<button class="am-btn" id="am-import-btn">+ Import Files</button>';
     html += '<button class="am-btn" id="am-url-btn">Import URL</button>';
     html += '<button class="am-btn" id="am-cleanup-btn">Clean Up</button>';
-    html += '<button class="am-btn" id="am-reconcile-btn">Sync References</button>';
     html += '<div class="am-toolbar-spacer"></div>';
     html += '<div class="am-storage" id="am-storage"></div>';
     html += '</div>';
-
-    if (isLibrary) {
-      html += '<div class="am-toolbar">';
-      if (window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
-        html += '<button class="am-btn" id="am-picker-btn">Find Shared Assets</button>';
-        html += '<button class="am-btn" id="am-external-picker-btn">Open Full Picker</button>';
-        html += '<button class="am-btn" id="am-library-refresh-btn">Refresh</button>';
-      } else {
-        html += '<span class="am-storage">AssetLibrary is disabled. Configure it in Settings > Assets.</span>';
-      }
-      html += '<div class="am-toolbar-spacer"></div>';
-      html += '</div>';
-    }
 
     // Search
     html += '<div class="am-search">';
@@ -202,16 +130,12 @@
     if (_searchText) html += '<button class="am-search-clear" id="am-search-clear">&times;</button>';
     html += '</div>';
 
-    if (isLibrary && window.assetLibraryClient && window.assetLibraryClient.isEnabled()) {
-      html += _renderLibraryFilters();
-    }
-
     // Filters
     html += '<div class="am-filters">';
     // Scope tabs
     html += '<div class="am-scope-tabs">';
-    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All', library: 'Shared Library' };
-    ['story', 'global', 'all', 'library'].forEach(function (s) {
+    var scopeLabels = { story: 'This Story', global: 'Global', all: 'All' };
+    ['story', 'global', 'all'].forEach(function (s) {
       html += '<button class="am-scope-tab' + (_scope === s ? ' active' : '') + '" data-scope="' + s + '">' + scopeLabels[s] + '</button>';
     });
     html += '</div>';
@@ -242,20 +166,7 @@
     // Grid
     if (filtered.length === 0) {
       html += '<div class="am-empty-grid">';
-      if (isLibrary) {
-        var libraryError = window.assetLibraryClient && window.assetLibraryClient.getLastError ? window.assetLibraryClient.getLastError() : null;
-        if (libraryError && libraryError.kind === 'auth') {
-          html += '<p>AssetLibrary is configured, but this TellStory session is not authorized to read it.</p><p>Use Open Full Picker or reconnect AssetLibrary for this user.</p>';
-        } else if (libraryError && libraryError.kind === 'forbidden') {
-          html += '<p>AssetLibrary is reachable, but this user does not have access to the shared library.</p>';
-        } else if (libraryError) {
-          html += '<p>AssetLibrary could not be reached. Check the integration settings and try Refresh.</p>';
-        } else {
-          html += '<p>No shared library assets match your filters.</p>';
-        }
-      } else {
-        html += _cachedAssets.length === 0 ? '<p>No assets yet. Click <strong>+ Import Files</strong> to get started.</p>' : '<p>No assets match your filters.</p>';
-      }
+      html += _cachedAssets.length === 0 ? '<p>No assets yet. Click <strong>+ Import Files</strong> to get started.</p>' : '<p>No assets match your filters.</p>';
       html += '</div>';
     } else {
       html += '<div class="am-grid">';
@@ -316,37 +227,14 @@
       var kb = Math.round(size / 1024);
       meta += (meta ? ' \u00B7 ' : '') + (kb > 1024 ? (kb / 1024).toFixed(1) + 'MB' : kb + 'KB');
     }
-    if (_scope !== 'library') {
-      if (usage) {
-        meta += (meta ? ' \u00B7 ' : '') + usage.count + ' use' + (usage.count !== 1 ? 's' : '');
-      } else {
-        meta += (meta ? ' \u00B7 ' : '') + 'unused';
-      }
-    }
-
-    // Library assets get a platform badge + add buttons instead of scope badge + checkbox
-    if (_scope === 'library') {
-      return '<div class="am-card am-card-library" data-asset-id="' + asset.id + '">' +
-        '<div class="am-card-thumb">' + ((asset.thumbUrl || asset.thumbnail_url) ? '<img class="am-card-thumb-img" src="' + TSCore.escapeHtml(asset.thumbUrl || asset.thumbnail_url) + '" alt="" draggable="false">' : thumb) + '</div>' +
-        '<div class="am-card-info">' +
-          '<div class="am-card-name">' + TSCore.escapeHtml(asset.name || asset.display_name || 'Untitled') + '</div>' +
-          '<div class="am-card-meta">' + meta + '</div>' +
-          '<span class="am-badge am-badge-library">Linked</span>' +
-        '</div>' +
-        '<div class="am-card-library-actions">' +
-          '<button class="am-btn am-btn-small am-lib-add-story" data-asset-id="' + asset.id + '" title="Use in this story">Add to Story</button>' +
-          '<button class="am-btn am-btn-small am-lib-add-global" data-asset-id="' + asset.id + '" title="Save as reusable">Add to Global</button>' +
-        '</div>' +
-      '</div>';
+    if (usage) {
+      meta += (meta ? ' \u00B7 ' : '') + usage.count + ' use' + (usage.count !== 1 ? 's' : '');
+    } else {
+      meta += (meta ? ' \u00B7 ' : '') + 'unused';
     }
 
     var scopeBadge = asset.scope === 'global' ? '<span class="am-badge am-badge-global">Global</span>' :
                      asset.scope === 'story' ? '<span class="am-badge am-badge-story">Story</span>' : '';
-    if (asset.source === 'assetlibrary') {
-      scopeBadge += '<span class="am-badge am-badge-library">Linked</span>';
-      if (asset.assetlibraryPendingSync) scopeBadge += '<span class="am-badge am-badge-pending">Pending Sync</span>';
-      if (!asset.assetlibraryFileUrl && !asset.sourceUrl) scopeBadge += '<span class="am-badge am-badge-missing">Missing</span>';
-    }
 
     return '<div class="am-card' + (selected ? ' selected' : '') + '" data-asset-id="' + asset.id + '" draggable="true">' +
       '<input type="checkbox" class="am-card-check" data-asset-id="' + asset.id + '"' + (selected ? ' checked' : '') + '>' +
@@ -498,75 +386,8 @@
 
   // ── Events ────────────────────────────────────────────────
 
-  function _addLibraryAsset(assetId, scope) {
-    var asset = null;
-    for (var i = 0; i < _cachedAssets.length; i++) {
-      if (String(_cachedAssets[i].id) === String(assetId)) { asset = _cachedAssets[i]; break; }
-    }
-    if (!asset || !window.assetStore || !window.assetStore.importAssetLibraryAsset) {
-      if (window.editor && window.editor.showToast) window.editor.showToast('Could not find AssetLibrary asset');
-      return;
-    }
-
-    var storyId = scope === 'story' && window.designerData ? window.designerData.getStoryId() : null;
-    window.assetStore.importAssetLibraryAsset(asset, { scope: scope, storyId: storyId }, function (err, meta) {
-      if (err) {
-        if (window.editor && window.editor.showToast) window.editor.showToast('Import failed: ' + err.message);
-        return;
-      }
-      if (window.designerAssets && window.designerData) {
-        window.designerData.setAsset(meta.id, {
-          id: meta.id,
-          type: meta.category || 'image',
-          name: meta.name,
-          src: '#asset:' + meta.id,
-          thumbnail: null,
-          metadata: { width: meta.width || null, height: meta.height || null, durationMs: meta.durationMs || null, fileSize: meta.fileSize || null }
-        });
-      }
-      if (window.editor && window.editor.showToast) window.editor.showToast('Added "' + meta.name + '" to ' + (scope === 'global' ? 'My Assets' : 'this story'));
-      _scope = scope;
-      render();
-    });
-  }
-
   function _bindEvents() {
     if (!_container) return;
-
-    var pickerBtn = _container.querySelector('#am-picker-btn');
-    if (pickerBtn) pickerBtn.addEventListener('click', function () {
-      if (window.designerAssetDrawer) {
-        window.designerAssetDrawer.open({ intent: 'scene', kind: _filter, query: _searchText, tag: _libraryTag, collection: _libraryCollection });
-        return;
-      }
-      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter, tag: _libraryTag, collection: _libraryCollection });
-      if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
-    });
-
-    var externalPickerBtn = _container.querySelector('#am-external-picker-btn');
-    if (externalPickerBtn) externalPickerBtn.addEventListener('click', function () {
-      var url = window.assetLibraryClient && window.assetLibraryClient.buildPickerUrl({ kind: _filter, tag: _libraryTag, collection: _libraryCollection });
-      if (url) window.open(url, 'assetlibrary-picker', 'width=1100,height=760');
-    });
-
-    var libraryRefreshBtn = _container.querySelector('#am-library-refresh-btn');
-    if (libraryRefreshBtn) libraryRefreshBtn.addEventListener('click', function () { render(); });
-
-    var reconcileBtn = _container.querySelector('#am-reconcile-btn');
-    if (reconcileBtn) reconcileBtn.addEventListener('click', function () {
-      if (!window.assetLibraryClient) return;
-      reconcileBtn.disabled = true;
-      reconcileBtn.textContent = 'Syncing...';
-      window.assetLibraryClient.reconcileReferences(function (err, result) {
-        reconcileBtn.disabled = false;
-        reconcileBtn.textContent = 'Sync References';
-        result = result || {};
-        if (window.editor && window.editor.showToast) {
-          window.editor.showToast('AssetLibrary refs: ' + (result.created || 0) + ' created, ' + (result.removed || 0) + ' removed, ' + (result.pending || 0) + ' pending');
-        }
-        render();
-      });
-    });
 
     // Search
     var searchInput = _container.querySelector('#am-search');
@@ -576,43 +397,14 @@
         clearTimeout(_searchTimer);
         _searchTimer = setTimeout(function () {
           _searchText = val;
-          if (_scope === 'library') render();
-          else _doRender();
+          _doRender();
           var inp = _container && _container.querySelector('#am-search');
           if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; }
         }, 80);
       });
     }
     var searchClear = _container.querySelector('#am-search-clear');
-    if (searchClear) searchClear.addEventListener('click', function () { _searchText = ''; if (_scope === 'library') render(); else _doRender(); });
-
-    var libraryTag = _container.querySelector('#am-library-tag');
-    if (libraryTag) libraryTag.addEventListener('change', function () {
-      _libraryTag = this.value || '';
-      render();
-    });
-    var libraryCollection = _container.querySelector('#am-library-collection');
-    if (libraryCollection) libraryCollection.addEventListener('change', function () {
-      _libraryCollection = this.value || '';
-      render();
-    });
-    var libraryClear = _container.querySelector('#am-library-clear-filters');
-    if (libraryClear) libraryClear.addEventListener('click', function () {
-      _searchText = '';
-      _libraryTag = '';
-      _libraryCollection = '';
-      render();
-    });
-    var clearFilterBtns = _container.querySelectorAll('[data-am-clear-filter]');
-    for (var cf = 0; cf < clearFilterBtns.length; cf++) {
-      clearFilterBtns[cf].addEventListener('click', function () {
-        var filter = this.getAttribute('data-am-clear-filter');
-        if (filter === 'query') _searchText = '';
-        if (filter === 'tag') _libraryTag = '';
-        if (filter === 'collection') _libraryCollection = '';
-        render();
-      });
-    }
+    if (searchClear) searchClear.addEventListener('click', function () { _searchText = ''; _doRender(); });
 
     // Scope tabs
     var scopeTabs = _container.querySelectorAll('.am-scope-tab');
@@ -623,21 +415,7 @@
     // Category tabs
     var catTabs = _container.querySelectorAll('.am-cat-tab');
     for (var ci = 0; ci < catTabs.length; ci++) {
-      catTabs[ci].addEventListener('click', function () { _filter = this.dataset.filter; if (_scope === 'library') render(); else _doRender(); });
-    }
-
-    // Library "Add" buttons (event delegation)
-    var libAddStory = _container.querySelectorAll('.am-lib-add-story');
-    var libAddGlobal = _container.querySelectorAll('.am-lib-add-global');
-    for (var ls = 0; ls < libAddStory.length; ls++) {
-      libAddStory[ls].addEventListener('click', function () {
-        _addLibraryAsset(this.dataset.assetId, 'story');
-      });
-    }
-    for (var lg = 0; lg < libAddGlobal.length; lg++) {
-      libAddGlobal[lg].addEventListener('click', function () {
-        _addLibraryAsset(this.dataset.assetId, 'global');
-      });
+      catTabs[ci].addEventListener('click', function () { _filter = this.dataset.filter; _doRender(); });
     }
 
     // Import

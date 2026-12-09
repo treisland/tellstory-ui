@@ -2325,24 +2325,37 @@ console.log('[TellStory] editor.js v4 loaded');
   function autoSave() {
     if (!state.rawSource) return;
     var savedAt = Date.now();
+    var payload = {
+      fileName: state.fileName,
+      rawSource: state.rawSource,
+      projectId: state.projectId || null,
+      savedAt: savedAt
+    };
     try {
-      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify({
-        fileName: state.fileName,
-        rawSource: state.rawSource,
-        savedAt: savedAt
-      }));
+      if (window.tellstoryProjectStore) {
+        window.tellstoryProjectStore.setValue('autosaves', 'latest', payload);
+      } else {
+        localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(payload));
+      }
     } catch (e) {
-      // localStorage full or unavailable — silently ignore
+      // storage full or unavailable — silently ignore
     }
     setLocalSaveStatus(savedAt);
   }
 
   function clearAutoSave() {
-    try { localStorage.removeItem(AUTO_SAVE_KEY); } catch (e) { /* ignore */ }
+    try {
+      if (window.tellstoryProjectStore) window.tellstoryProjectStore.removeValue('autosaves', 'latest');
+      localStorage.removeItem(AUTO_SAVE_KEY);
+    } catch (e) { /* ignore */ }
   }
 
   function getAutoSave() {
     try {
+      if (window.tellstoryProjectStore) {
+        var stored = window.tellstoryProjectStore.getValue('autosaves', 'latest');
+        if (stored) return stored;
+      }
       var data = localStorage.getItem(AUTO_SAVE_KEY);
       return data ? JSON.parse(data) : null;
     } catch (e) { return null; }
@@ -3301,6 +3314,16 @@ console.log('[TellStory] editor.js v4 loaded');
       tellstoryBundle = stripped.metadata;
     }
 
+    if (window.tellstoryProjectStore) {
+      if (tellstoryBundle && tellstoryBundle.projectId) {
+        window.tellstoryProjectStore.setProjectId(tellstoryBundle.projectId, state.fileName);
+      } else if (tellstoryBundle && tellstoryBundle.sceneData && tellstoryBundle.sceneData.storyId) {
+        window.tellstoryProjectStore.setProjectId(tellstoryBundle.sceneData.storyId, state.fileName);
+      } else {
+        window.tellstoryProjectStore.ensureProjectId(state.fileName);
+      }
+    }
+
     // Ensure top-level divert exists if story has knots but no entry divert.
     // Detect which knot to target: look for a top-level -> divert or default to first knot.
     var hasTopDivert = /^\s*->\s*\w+/m.test(source);
@@ -3763,11 +3786,36 @@ console.log('[TellStory] editor.js v4 loaded');
   var SNAPSHOTS_KEY = 'tellstory_snapshots';
   var MAX_SNAPSHOTS = 20;
 
+  function getSnapshotsStoreKey() {
+    return (state && state.projectId) || 'default';
+  }
+
   function getLocalSnapshots() {
     try {
+      if (window.tellstoryProjectStore) {
+        var key = getSnapshotsStoreKey();
+        var rec = window.tellstoryProjectStore.getValue('snapshots', key);
+        if (rec && Array.isArray(rec.items)) return rec.items;
+        if (key !== 'default') {
+          var legacyRec = window.tellstoryProjectStore.getValue('snapshots', 'default');
+          if (legacyRec && Array.isArray(legacyRec.items)) return legacyRec.items;
+        }
+        return [];
+      }
       var data = localStorage.getItem(SNAPSHOTS_KEY);
       return data ? JSON.parse(data) : [];
     } catch (e) { return []; }
+  }
+
+  function persistLocalSnapshots(snapshots) {
+    if (window.tellstoryProjectStore) {
+      window.tellstoryProjectStore.setValue('snapshots', getSnapshotsStoreKey(), {
+        id: getSnapshotsStoreKey(),
+        items: snapshots
+      });
+    } else {
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
+    }
   }
 
   function saveSnapshot(name) {
@@ -3779,11 +3827,12 @@ console.log('[TellStory] editor.js v4 loaded');
       snapshots.unshift({
         name: snapName,
         fileName: state.fileName,
+        projectId: state.projectId || null,
         source: state.rawSource,
         savedAt: Date.now()
       });
       if (snapshots.length > MAX_SNAPSHOTS) snapshots = snapshots.slice(0, MAX_SNAPSHOTS);
-      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots));
+      persistLocalSnapshots(snapshots);
       showToast('Snapshot saved: "' + snapName + '"');
     } catch (e) {
       showToast('Could not save snapshot (storage full?)');
@@ -3825,7 +3874,7 @@ console.log('[TellStory] editor.js v4 loaded');
           var parent = btn.parentElement;
           var idx = parseInt(parent.getAttribute('data-idx'), 10);
           snapshots.splice(idx, 1);
-          try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snapshots)); } catch (e) { /* ignore */ }
+          try { persistLocalSnapshots(snapshots); } catch (e) { /* ignore */ }
           showVersionHistory();
         });
       });

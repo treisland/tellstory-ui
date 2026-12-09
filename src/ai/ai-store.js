@@ -22,12 +22,14 @@
     provider: 'anthropic',
     providers: {
       anthropic:  { apiKey: '' },
-      openai:     { apiKey: '' },
+      openai:     { apiKey: '', baseUrl: '' },
       gemini:     { apiKey: '' },
       ollama:     { apiKey: '', baseUrl: 'http://localhost:11434' },
       openrouter: { apiKey: '' }
     },
     model: 'claude-sonnet-4-6',
+    fastModel: '',
+    frontierModel: '',
     systemPrompt: '',       // empty = use built-in default from ai.js
     customSystemPrompt: '', // additional instructions appended after system prompt
     customActions: [],
@@ -134,16 +136,32 @@
     });
   }
 
+  function resolveStoreKey(storyName) {
+    if (window.TSCore && window.TSCore.state && window.TSCore.state.projectId) {
+      return window.TSCore.state.projectId;
+    }
+    return storyName;
+  }
+
   // ── Conversations ────────────────────────────────────────
 
   function getConversation(storyName) {
-    return get(STORES.conversations, storyName).then(function (val) {
-      return val || { storyName: storyName, messages: [], summary: '', lastUpdated: 0 };
+    var key = resolveStoreKey(storyName);
+    return get(STORES.conversations, key).then(function (val) {
+      if (val) return val;
+      if (key !== storyName && storyName) {
+        return get(STORES.conversations, storyName).then(function (legacy) {
+          return legacy || { storyName: key, messages: [], summary: '', lastUpdated: 0 };
+        });
+      }
+      return { storyName: key, messages: [], summary: '', lastUpdated: 0 };
     });
   }
 
   function saveConversation(storyName, data) {
-    data.storyName = storyName;
+    var key = resolveStoreKey(storyName);
+    data.storyName = key;
+    data.displayStoryName = storyName;
     data.lastUpdated = Date.now();
     return put(STORES.conversations, data);
   }
@@ -151,11 +169,22 @@
   // ── Chat Sessions ────────────────────────────────────────
 
   function saveChatSession(session) {
+    if (session && !session.projectId && window.TSCore && window.TSCore.state && window.TSCore.state.projectId) {
+      session.projectId = window.TSCore.state.projectId;
+    }
     return put(STORES.chatSessions, session);
   }
 
   function getChatSessions(storyName) {
-    return getAll(STORES.chatSessions, 'storyName', storyName);
+    var key = resolveStoreKey(storyName);
+    return getAll(STORES.chatSessions, 'storyName', key).then(function (rows) {
+      if (key !== storyName && storyName) {
+        return getAll(STORES.chatSessions, 'storyName', storyName).then(function (legacyRows) {
+          return (rows || []).concat(legacyRows || []);
+        });
+      }
+      return rows;
+    });
   }
 
   function deleteChatSession(sessionId) {
@@ -165,9 +194,24 @@
   // ── Story Lore ───────────────────────────────────────────
 
   function getLore(storyName) {
-    return get(STORES.storyBibles, storyName).then(function (val) {
-      return val || {
-        storyName: storyName,
+    var key = resolveStoreKey(storyName);
+    return get(STORES.storyBibles, key).then(function (val) {
+      if (val) return val;
+      if (key !== storyName && storyName) {
+        return get(STORES.storyBibles, storyName).then(function (legacy) {
+          return legacy || {
+            storyName: key,
+            characters: '',
+            setting: '',
+            tone: '',
+            plotPoints: '',
+            conventions: '',
+            custom: ''
+          };
+        });
+      }
+      return {
+        storyName: key,
         characters: '',
         setting: '',
         tone: '',
@@ -179,7 +223,9 @@
   }
 
   function saveLore(storyName, data) {
-    data.storyName = storyName;
+    var key = resolveStoreKey(storyName);
+    data.storyName = key;
+    data.displayStoryName = storyName;
     return put(STORES.storyBibles, data);
   }
 

@@ -82,6 +82,7 @@
           <button class="menu-action" id="btn-new">New Story</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-export">Export</button>
+          <button class="menu-action" id="btn-export-backup">Export Project Backup (.tellstory.zip)</button>
           <div class="menu-separator"></div>
           <button class="menu-action" id="btn-version-history">Version History</button>
         </div>
@@ -168,8 +169,8 @@
         <button class="menu-trigger">Help</button>
         <div class="menu-dropdown">
           <a class="menu-action" data-docs-path="" href="/docs/" target="_blank" rel="noopener">Documentation</a>
-          <a class="menu-action" data-docs-path="assets/asset-library/" href="/docs/assets/asset-library/" target="_blank" rel="noopener">AssetLibrary Guide</a>
           <a class="menu-action" data-docs-path="getting-started/quick-start/" href="/docs/getting-started/quick-start/" target="_blank" rel="noopener">Quick Start</a>
+          <button class="menu-action" id="btn-walkthrough">Interactive Walkthrough</button>
           <div class="menu-separator"></div>
           <a class="menu-action" href="https://www.inklestudios.com/ink/" target="_blank" rel="noopener">Ink Official Website</a>
           <a class="menu-action" href="https://github.com/inkle/ink" target="_blank" rel="noopener">Ink GitHub Repo</a>
@@ -178,28 +179,30 @@
     </nav>
     <div class="ds-toolbar-sep"></div>
     <span class="ws-mode-badge" id="ws-mode-badge" title="Current workspace — switch via Workspace menu">Graph</span>
+    <button type="button" class="btn btn-secondary btn-small" id="btn-ui-tier-toggle" aria-pressed="false" title="Simple Mode (Writer, Graph, Play) — click to switch to Studio Mode">Simple</button>
+    <button type="button" class="btn btn-secondary btn-small" id="btn-command-palette" aria-label="Open Command Palette (Ctrl+K)" title="Command Palette (Ctrl+K)">Ctrl+K</button>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-layout-toggles" id="layout-toggles">
-      <button class="layout-toggle active" id="toggle-left" title="Toggle left panel (Ctrl+B)">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2h4v12H1V2zm5 0h9v1H6V2zm0 11h9v1H6v-1zm0-3h9v1H6v-1zm0-2h9v1H6V8zm0-2h9v1H6V6zm0-2h9v1H6V4z" opacity="0.8"/></svg>
+      <button class="layout-toggle active" id="toggle-left" aria-label="Toggle left panel" title="Toggle left panel (Ctrl+B)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2h4v12H1V2zm5 0h9v1H6V2zm0 11h9v1H6v-1zm0-3h9v1H6v-1zm0-2h9v1H6V8zm0-2h9v1H6V6zm0-2h9v1H6V4z" opacity="0.8"/></svg>
       </button>
-      <button class="layout-toggle active" id="toggle-bottom" title="Toggle bottom panel (Ctrl+J)">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2h14v1H1V2zm0 2h14v1H1V4zm0 2h14v1H1V6zm0 2h14v1H1V8zm0 3h14v4H1v-4z" opacity="0.8"/></svg>
+      <button class="layout-toggle active" id="toggle-bottom" aria-label="Toggle bottom panel" title="Toggle bottom panel (Ctrl+J)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2h14v1H1V2zm0 2h14v1H1V4zm0 2h14v1H1V6zm0 2h14v1H1V8zm0 3h14v4H1v-4z" opacity="0.8"/></svg>
       </button>
-      <button class="layout-toggle active" id="toggle-right" title="Toggle right panel (Ctrl+Shift+B)">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h4v12h-4V2zM1 2h9v1H1V2zm0 11h9v1H1v-1zm0-3h9v1H1v-1zm0-2h9v1H1V8zm0-2h9v1H1V6zm0-2h9v1H1V4z" opacity="0.8"/></svg>
+      <button class="layout-toggle active" id="toggle-right" aria-label="Toggle right panel" title="Toggle right panel (Ctrl+Shift+B)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11 2h4v12h-4V2zM1 2h9v1H1V2zm0 11h9v1H1v-1zm0-3h9v1H1v-1zm0-2h9v1H1V8zm0-2h9v1H1V6zm0-2h9v1H1V4z" opacity="0.8"/></svg>
       </button>
       <span style="width:1px;height:16px;background:rgba(255,255,255,0.1);margin:0 2px"></span>
-      <button class="layout-toggle" id="toggle-focus" title="Focus mode — collapse all panels (Ctrl+\)">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 3h10v10H3V3zm1 1v8h8V4H4z" opacity="0.8"/><path d="M6 6h4v4H6V6z"/></svg>
+      <button class="layout-toggle" id="toggle-focus" aria-label="Toggle focus mode" title="Focus mode — collapse all panels (Ctrl+\)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 3h10v10H3V3zm1 1v8h8V4H4z" opacity="0.8"/><path d="M6 6h4v4H6V6z"/></svg>
       </button>
       <span style="width:1px;height:16px;background:rgba(255,255,255,0.1);margin:0 2px"></span>
       <div class="theme-toolbar-group" id="theme-toolbar-group">
-        <button class="layout-toggle" id="toggle-theme" title="Toggle dark/light theme">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 12.5V2.5a5.5 5.5 0 0 1 0 11z" opacity="0.8"/></svg>
+        <button class="layout-toggle" id="toggle-theme" aria-label="Toggle dark or light theme" title="Toggle dark/light theme">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 12.5V2.5a5.5 5.5 0 0 1 0 11z" opacity="0.8"/></svg>
         </button>
-        <button class="theme-toolbar-arrow" id="toggle-theme-dropdown" title="Choose theme">
-          <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><path d="M1 2.5L4 5.5L7 2.5"/></svg>
+        <button class="theme-toolbar-arrow" id="toggle-theme-dropdown" aria-label="Choose theme" title="Choose theme">
+          <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><path d="M1 2.5L4 5.5L7 2.5"/></svg>
         </button>
         <div class="theme-toolbar-dropdown" id="theme-toolbar-dropdown" hidden>
           <div class="theme-toolbar-dropdown-list" id="theme-toolbar-list"></div>
@@ -220,7 +223,7 @@
         <span id="sync-label" class="sync-label">Local</span>
         <span id="sync-ago" class="sync-ago"></span>
       </div>
-      <button class="btn btn-secondary btn-small" id="btn-ai-toggle" title="AI Assistant" style="gap:4px">
+      <button class="btn btn-secondary btn-small" id="btn-ai-toggle" aria-label="Toggle AI Assistant" title="AI Assistant" style="gap:4px">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 2h12a1 1 0 011 1v8a1 1 0 01-1 1H6l-3 2.5V12H2a1 1 0 01-1-1V3a1 1 0 011-1zm2 3h8v1H4V5zm0 2.5h5v1H4v-1z"/>
         </svg>
@@ -259,7 +262,7 @@
       <div data-ws="writer" data-ws-slot="left" id="writer-toc-panel" class="panel" style="display:none" role="navigation" aria-label="Table of contents">
         <div class="panel-header">
           <h3>Contents <span id="writer-toc-count" class="badge">0</span></h3>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-writer-left" title="Collapse panel">
+          <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-writer-left" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
         </div>
@@ -273,7 +276,7 @@
         <div class="panel-header">
           <h3>Manuscript</h3>
           <span class="badge" id="publish-outline-badge">Book</span>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-publish-left" title="Collapse panel">
+          <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-publish-left" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
         </div>
@@ -288,7 +291,7 @@
         <div class="panel-tabs">
           <button class="panel-tab active" data-ed-ltab="knots">Knots <span id="knot-count" class="badge">0</span></button>
           <button class="panel-tab" data-ed-ltab="stencils">Stencils</button>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-left" title="Collapse panel">
+          <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-left" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
         </div>
@@ -322,7 +325,7 @@
           <button class="panel-tab" data-ds-ltab="layers">Layers</button>
           <button class="panel-tab" data-ds-ltab="assets">Assets</button>
           <button class="panel-tab" data-ds-ltab="locations">Locations</button>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-ds-left" title="Collapse panel">
+          <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-ds-left" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M9 2L4 7l5 5V2z"/></svg>
           </button>
         </div>
@@ -485,8 +488,8 @@
           </div>
 
           <div class="ds-toolbar-sep"></div>
-          <button class="btn btn-icon btn-small" id="ds-undo-btn" title="Nothing to undo" disabled>&#8630;</button>
-          <button class="btn btn-icon btn-small" id="ds-redo-btn" title="Nothing to redo" disabled>&#8631;</button>
+          <button class="btn btn-icon btn-small" id="ds-undo-btn" aria-label="Undo" title="Nothing to undo" disabled>&#8630;</button>
+          <button class="btn btn-icon btn-small" id="ds-redo-btn" aria-label="Redo" title="Nothing to redo" disabled>&#8631;</button>
           <div class="designer-toolbar-spacer"></div>
           <button class="btn btn-small btn-accent" id="designer-preview-game-btn" title="Play-test with designed scenes">&#9654; Game Preview</button>
         </div>
@@ -526,8 +529,8 @@
             <button class="output-tab" data-output-tab="debug">Debug</button>
           </div>
           <div class="output-panel-actions">
-            <button class="btn btn-icon" id="output-clear" title="Clear">&times;</button>
-            <button class="btn btn-icon" id="output-close" title="Close panel">&minus;</button>
+            <button class="btn btn-icon" id="output-clear" aria-label="Clear output" title="Clear">&times;</button>
+            <button class="btn btn-icon" id="output-close" aria-label="Close output panel" title="Close panel">&minus;</button>
           </div>
         </div>
         <div id="output-tab-problems" class="output-tab-content active">
@@ -554,7 +557,7 @@
           <button class="btn btn-small" id="writer-preview-play-here" title="Play from current knot">&#9654; From Here</button>
           <button class="btn btn-small btn-icon" id="writer-preview-fullscreen" title="Fullscreen preview">&#x26F6;</button>
           <div class="writer-toolbar-spacer"></div>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-writer-right" title="Collapse panel">
+          <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-writer-right" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
           </button>
         </div>
@@ -564,7 +567,7 @@
       <aside data-ws="publish" data-ws-slot="right" id="publish-settings-panel" class="panel publish-settings-panel" style="display:none" aria-label="Book metadata">
         <div class="panel-header">
           <h3>Book Details</h3>
-          <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-publish-right" title="Collapse panel">
+          <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-publish-right" title="Collapse panel">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
           </button>
         </div>
@@ -589,7 +592,7 @@
       <!-- Editor Right: Inspector + Characters + Variables + Events -->
       <aside data-ws="editor" data-ws-slot="right" id="right-panel" class="panel" role="complementary" aria-label="Inspector panel">
       <div class="panel-tabs">
-        <button class="btn btn-icon panel-collapse-btn" id="btn-collapse-right" title="Collapse panel">
+        <button class="btn btn-icon panel-collapse-btn" aria-label="Collapse panel" id="btn-collapse-right" title="Collapse panel">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 2l5 5-5 5V2z"/></svg>
         </button>
         <button class="panel-tab active" data-tab="inspector" title="Inspector">Inspector</button>
@@ -1457,15 +1460,15 @@
   <script src="src/core/app-storage.js?v=1"></script>
   <script src="src/core/auth-session.js?v=2"></script>
   <script src="src/core/core.js?v=20"></script>
+  <script src="src/core/project-store.js?v=1"></script>
   <script src="src/core/asset-store.js?v=4"></script>
-  <script src="src/core/assetlibrary-client.js?v=3"></script>
   <script src="src/core/tellstory-metadata.js?v=1"></script>
   <script src="src/core/workspace.js?v=4"></script>
   <!-- Vendor -->
-  <script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
-  <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
-  <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-  <script src="https://unpkg.com/cytoscape-svg@0.4.0/cytoscape-svg.js"></script>
+  <script src="vendor/cytoscape.min.js?v=3.30.4"></script>
+  <script src="vendor/dagre.min.js?v=0.8.5"></script>
+  <script src="vendor/cytoscape-dagre.js?v=2.5.0"></script>
+  <script src="vendor/cytoscape-svg.js?v=0.4.0"></script>
   <!-- Editor -->
   <script src="src/core/parser.js?v=18"></script>
   <script src="src/core/validator.js?v=20"></script>
@@ -1482,6 +1485,7 @@
   <script src="src/editor/conditions.js?v=18"></script>
   <script src="src/editor/events.js?v=18"></script>
   <script src="src/editor/export.js?v=23"></script>
+  <script src="src/editor/ux-polish.js?v=1"></script>
   <!-- Publish -->
   <script src="src/publish/publish-model.js?v=1"></script>
   <script src="src/publish/publish-workspace.js?v=1"></script>
@@ -1494,7 +1498,6 @@
   <script src="src/designer/designer-canvas.js?v=3"></script>
   <script src="src/designer/designer-history.js?v=1"></script>
   <script src="src/designer/designer-asset-removal.js?v=1"></script>
-  <script src="src/designer/designer-asset-drawer.js?v=3"></script>
   <script src="src/designer/designer-asset-browser.js?v=7"></script>
   <script src="src/designer/designer-asset-manager.js?v=5"></script>
   <script src="src/designer/designer-style-editor.js?v=12"></script>

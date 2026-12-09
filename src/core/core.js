@@ -14,6 +14,7 @@
     validationResults: null,
     rawSource: '',
     fileName: '',
+    projectId: null,
     selectedKnot: null,
     knotListFilter: '',
     tagFilter: '',

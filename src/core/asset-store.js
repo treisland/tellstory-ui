@@ -522,72 +522,6 @@
     }
   }
 
-  // ── Import AssetLibrary Asset (remote reference) ───────────
-
-  function importAssetLibraryAsset(asset, opts, callback) {
-    opts = opts || {};
-    if (!asset) { callback(new Error('No AssetLibrary asset')); return; }
-
-    var normalized = window.assetLibraryClient && window.assetLibraryClient.normalizeAsset
-      ? window.assetLibraryClient.normalizeAsset(asset)
-      : asset;
-    var assetLibraryId = normalized.id || asset.id;
-    var fileUrl = normalized.file_url || normalized.fileUrl || asset.file_url || asset.fileUrl;
-    if (!assetLibraryId || !fileUrl) {
-      callback(new Error('AssetLibrary selection missing asset ID or file URL'));
-      return;
-    }
-
-    getAll(function (err, all) {
-      for (var i = 0; i < all.length; i++) {
-        if (all[i].source !== 'assetlibrary') continue;
-        if (String(all[i].assetlibraryId) !== String(assetLibraryId)) continue;
-        if (opts.scope && all[i].scope !== opts.scope) continue;
-        if ((opts.scope || 'story') === 'story' && opts.storyId && all[i].storyId !== opts.storyId) continue;
-        callback(null, all[i]);
-        return;
-      }
-
-      var assetId = generateId();
-      var category = detectCategory(normalized.mime_type || normalized.mimeType, normalized.display_name || normalized.name);
-      if (normalized.kind) {
-        if (normalized.kind === 'document' || normalized.kind === 'other') category = 'image';
-        else category = normalized.kind;
-      }
-
-      var meta = {
-        id: assetId,
-        name: normalized.display_name || normalized.name || ('AssetLibrary ' + assetLibraryId),
-        mimeType: normalized.mime_type || normalized.mimeType || null,
-        fileSize: normalized.size_bytes || normalized.sizeBytes || null,
-        category: category,
-        tags: normalized.tags || [],
-        collections: normalized.collections || [],
-        width: normalized.width || null,
-        height: normalized.height || null,
-        durationMs: normalized.durationMs || null,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        source: 'assetlibrary',
-        sourceUrl: fileUrl,
-        thumbnailUrl: normalized.thumbnail_url || normalized.thumbnailUrl || '',
-        hasBinary: false,
-        contentHash: null,
-        scope: opts.scope || 'story',
-        storyId: opts.storyId || null,
-        cloudUrl: null,
-        syncState: 'remote',
-        assetlibraryId: String(assetLibraryId),
-        assetlibraryFileUrl: fileUrl,
-        assetlibraryThumbnailUrl: normalized.thumbnail_url || normalized.thumbnailUrl || '',
-        assetlibraryReferenceIds: {},
-        assetlibraryPendingSync: false
-      };
-
-      _storeMetaOnly(meta, callback);
-    });
-  }
-
   // ── Internal Store Helpers ───────────────────────────────
 
   function _storeBinaryAndMeta(assetId, arrayBuf, meta, callback) {
@@ -729,7 +663,7 @@
 
       // URL-only asset (no binary stored)
       if (!meta.hasBinary && !meta.cloudUrl) {
-        var url = meta.sourceUrl || '';
+        var url = meta.sourceUrl || meta.assetlibraryFileUrl || '';
         _cacheUrl(assetId, url);
         callback(null, url);
         return;
@@ -1471,7 +1405,6 @@
     importFile: importFile,
     importDataUrl: importDataUrl,
     importUrl: importUrl,
-    importAssetLibraryAsset: importAssetLibraryAsset,
 
     // Retrieval
     getAll: getAll,

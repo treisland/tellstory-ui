@@ -11,7 +11,7 @@
     {
       id: 'settings',
       label: 'Settings',
-      description: 'Theme, editor preferences, AssetLibrary settings, docs URL, and UI state.',
+      description: 'Theme, editor preferences, docs URL, and UI state.',
       type: 'localStorage',
       prefixes: [
         'tellstory_theme',
@@ -23,8 +23,7 @@
         'tellstory_default_knot_type',
         'tellstory_show_minimap',
         'tellstory_graph_animation',
-        'tellstory_type_filters',
-        'tellstory_asset_library_'
+        'tellstory_type_filters'
       ]
     },
     {
@@ -62,6 +61,13 @@
       description: 'Provider settings, conversations, story bibles, and action history.',
       type: 'indexedDB',
       dbName: 'tellstory-ai'
+    },
+    {
+      id: 'projects',
+      label: 'Projects, Scenes & Snapshots',
+      description: 'IndexedDB autosaves, snapshots, Designer scenes, Characters, and Publish drafts.',
+      type: 'indexedDB',
+      dbName: 'tellstory-projects'
     },
     {
       id: 'assets',
@@ -169,8 +175,7 @@
       'tellstory_default_knot_type',
       'tellstory_show_minimap',
       'tellstory_graph_animation',
-      'tellstory_type_filters',
-      'tellstory_asset_library_'
+      'tellstory_type_filters'
     ]);
     return {
       app: 'tellstory-ui',

@@ -68,14 +68,13 @@ describe('aiProductionContext', () => {
           return {
             id,
             name: 'Library Background',
-            source: 'assetlibrary',
-            assetlibraryFileUrl: 'https://assets.local/files/bg_library'
+            source: 'url',
+            sourceUrl: 'https://assets.local/files/bg_library'
           };
         }
         return null;
       }
     };
-    win.assetLibraryClient = { isEnabled: () => true };
 
     const report = win.aiProductionContext.build({ knotName: 'start', knotSource: parsed.knots.start.rawSource });
     const markdown = win.aiProductionContext.buildMarkdown({ knotName: 'start', knotSource: parsed.knots.start.rawSource });
@@ -84,10 +83,10 @@ describe('aiProductionContext', () => {
     expect(report.story.overview.choiceCount).toBe(1);
     expect(report.currentScene.metadata.LOCATION).toBe('Library');
     expect(report.designer.missingSceneCount).toBe(1);
-    expect(report.assets.linkedCount).toBe(1);
+    expect(report.assets.remoteOnly).toContain('Library Background');
     expect(report.assets.missing).toContain('portrait_mara');
     expect(markdown).toContain('TellStory Production Diagnostics');
-    expect(markdown).toContain('Remote-only linked assets: Library Background');
+    expect(markdown).toContain('Remote-only assets: Library Background');
   });
 
   it('registers production assistant commands and resolves production prompts', () => {

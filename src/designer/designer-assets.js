@@ -18,10 +18,6 @@
       thumbnail: null,
       source: meta.source || 'local',
       sourceUrl: meta.sourceUrl || null,
-      assetlibraryId: meta.assetlibraryId || null,
-      assetlibraryFileUrl: meta.assetlibraryFileUrl || null,
-      assetlibraryThumbnailUrl: meta.assetlibraryThumbnailUrl || null,
-      assetlibraryPendingSync: !!meta.assetlibraryPendingSync,
       metadata: {
         width: meta.width || null,
         height: meta.height || null,
@@ -68,26 +64,6 @@
 
       var entry = metaToEntry(meta);
       registerAsset(entry);
-      callback(null, entry);
-    });
-  }
-
-  // ── Import from AssetLibrary ───────────────────────────────
-
-  function importFromAssetLibrary(asset, callback) {
-    var store = window.assetStore;
-    if (!store || !store.importAssetLibraryAsset) { callback(new Error('AssetLibrary import not available')); return; }
-
-    var storyId = window.designerData ? window.designerData.getStoryId() : null;
-    store.importAssetLibraryAsset(asset, {
-      scope: 'story',
-      storyId: storyId
-    }, function (err, meta) {
-      if (err) { callback(err); return; }
-
-      var entry = metaToEntry(meta);
-      registerAsset(entry);
-      if (window.assetLibraryClient) window.assetLibraryClient.scheduleReconcile();
       callback(null, entry);
     });
   }
@@ -196,7 +172,6 @@
   window.designerAssets = {
     importFromFile: importFromFile,
     importFromUrl: importFromUrl,
-    importFromAssetLibrary: importFromAssetLibrary,
     openFilePicker: openFilePicker,
     generateThumbnail: generateThumbnail,
     getAllAssets: getAllAssets,

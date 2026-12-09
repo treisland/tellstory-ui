@@ -18,10 +18,15 @@
 
   // ── Character Data Persistence ────────────────────────────
 
+  function getCharacterStorageKey(fileName) {
+    if (state.projectId) return state.projectId;
+    return (fileName || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+  }
+
   function saveCharacterData() {
     var fileName = state.fileName;
-    if (!fileName || !state.characters) return;
-    var key = CHAR_STORAGE_PREFIX + fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if ((!fileName && !state.projectId) || !state.characters) return;
+    var key = getCharacterStorageKey(fileName);
     var data = {};
     state.characters.forEach(function (ch) {
       if (!ch.key) return;
@@ -34,20 +39,34 @@
       if (Object.keys(entry).length > 0) data[ch.key] = entry;
     });
     try {
-      localStorage.setItem(key, JSON.stringify(data));
+      if (window.tellstoryProjectStore) {
+        window.tellstoryProjectStore.setValue('characters', key, data);
+      } else {
+        localStorage.setItem(CHAR_STORAGE_PREFIX + key, JSON.stringify(data));
+      }
     } catch (e) {
-      console.warn('[Characters] localStorage save failed:', e.message);
+      console.warn('[Characters] save failed:', e.message);
     }
   }
 
   function restoreCharacterData() {
     var fileName = state.fileName;
-    if (!fileName || !state.characters) return;
-    var key = CHAR_STORAGE_PREFIX + fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if ((!fileName && !state.projectId) || !state.characters) return;
+    var key = getCharacterStorageKey(fileName);
+    var legacyKey = fileName ? fileName.replace(/[^a-zA-Z0-9_-]/g, '_') : '';
     try {
-      var raw = localStorage.getItem(key);
-      if (!raw) return;
-      var data = JSON.parse(raw);
+      var data = null;
+      if (window.tellstoryProjectStore) {
+        data = window.tellstoryProjectStore.getValue('characters', key);
+        if (!data && legacyKey && legacyKey !== key) {
+          data = window.tellstoryProjectStore.getValue('characters', legacyKey);
+          if (data) window.tellstoryProjectStore.setValue('characters', key, data);
+        }
+      } else {
+        var raw = localStorage.getItem(CHAR_STORAGE_PREFIX + key) || (legacyKey ? localStorage.getItem(CHAR_STORAGE_PREFIX + legacyKey) : null);
+        data = raw ? JSON.parse(raw) : null;
+      }
+      if (!data) return;
       state.characters.forEach(function (ch) {
         var saved = data[ch.key];
         if (!saved) return;
@@ -80,7 +99,7 @@
         }
       });
     } catch (e) {
-      console.warn('[Characters] localStorage restore failed:', e.message);
+      console.warn('[Characters] restore failed:', e.message);
     }
   }
 

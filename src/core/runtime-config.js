@@ -7,11 +7,6 @@
   'use strict';
 
   var DEFAULT_CONFIG = {
-    assetLibrary: {
-      enabled: null,
-      baseUrl: '',
-      proxyPath: ''
-    },
     docsUrl: '',
     authMode: 'single'
   };
@@ -42,21 +37,6 @@
 
   function normalize(raw) {
     var next = merge(DEFAULT_CONFIG, raw || {});
-    if (!next.assetLibrary) next.assetLibrary = clone(DEFAULT_CONFIG.assetLibrary);
-    if (next.assetLibrary.proxyPath) {
-      next.assetLibrary.proxyPath = String(next.assetLibrary.proxyPath).replace(/\/+$/, '');
-      if (next.assetLibrary.proxyPath.charAt(0) !== '/') next.assetLibrary.proxyPath = '/' + next.assetLibrary.proxyPath;
-    } else {
-      next.assetLibrary.proxyPath = '';
-    }
-    if (next.assetLibrary.baseUrl) {
-      next.assetLibrary.baseUrl = String(next.assetLibrary.baseUrl).replace(/\/+$/, '');
-    } else {
-      next.assetLibrary.baseUrl = '';
-    }
-    if (next.assetLibrary.enabled !== true && next.assetLibrary.enabled !== false) {
-      next.assetLibrary.enabled = null;
-    }
     next.docsUrl = next.docsUrl ? String(next.docsUrl).replace(/\/+$/, '') : '';
     next.authMode = next.authMode || 'single';
     return next;
@@ -95,9 +75,6 @@
     get: function () { return clone(config); },
     getSource: function () { return source; },
     apply: applyConfig,
-    getAssetLibraryDefaults: function () {
-      return clone(config.assetLibrary || DEFAULT_CONFIG.assetLibrary);
-    },
     getDocsUrl: function () { return config.docsUrl || ''; },
     getAuthMode: function () { return config.authMode || 'single'; },
     _test: {
