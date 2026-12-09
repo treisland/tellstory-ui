@@ -247,13 +247,16 @@
       body.systemInstruction = { parts: [{ text: system }] };
     }
 
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse&key=' + apiKey;
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse';
 
     if (!params._signal) { currentAbort = new AbortController(); params._signal = currentAbort.signal; }
 
     fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
       body: JSON.stringify(body),
       signal: params._signal
     }).then(function (response) {
